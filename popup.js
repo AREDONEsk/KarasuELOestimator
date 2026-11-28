@@ -237,7 +237,8 @@ function showSession(cache, steam) {
       : cache ? "No rated games yet" : "Couldn't load your games. Open karasu.live to refresh";
     return;
   }
-  const day = new Date(s.games[s.games.length - 1].t).toLocaleDateString([], { day: "numeric", month: "short" });
+  // A session that runs past midnight is dated by the day it started (your evening, not "tomorrow").
+  const day = new Date(s.games[0].t).toLocaleDateString([], { day: "numeric", month: "short" });
   $("sLbl").textContent = s.today ? "Today's session" : `Last session · ${day}`;
   $("sNet").textContent = signed(s.net);
   $("sNet").className = s.net > 0 ? "pos" : s.net < 0 ? "neg" : "";
