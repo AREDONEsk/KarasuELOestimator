@@ -1068,7 +1068,7 @@
         v.style.color = M.level(fe).color;
         f.append(v);
         if (tr) f.append(trendArrow(tr));
-        f.title = `Form Elo: ${elo.toLocaleString()} Elo + 500 × (HLTV ${rating.toFixed(2)} − 1)`
+        f.title = `Form Elo: ${elo.toLocaleString()} Elo + 500 × (HLTV ${rating.toFixed(2)} − 1), triple above 1.69`
           + (Number.isFinite(games) && games < M.FORM_FULL_GAMES ? `, damped for only ${games} game${games === 1 ? "" : "s"}` : "")
           + ` · would be ${M.level(fe).label}`;
         return f;
@@ -1143,7 +1143,7 @@
     }
     const label = lbSort ? "Form ▼" : "Form";
     if (th.textContent !== label) th.textContent = label;
-    th.title = "Form Elo: Elo + 500 × (last-30 HLTV − 1), badged by the level it would be (Karasu ELO Estimator). "
+    th.title = "Form Elo: Elo + 500 × (last-30 HLTV − 1), triple above 1.69, badged by the level it would be (Karasu ELO Estimator). "
       + (lbSort ? "Sorted by form on this page; click to go back to Karasu's order." : "Click to sort this page by form.");
     const missing = [];
     for (const tr of table.querySelectorAll("tr.leaderboard-row")) {
@@ -1185,7 +1185,7 @@
         const tr = trendOf(c);
         if (tr) box.append(trendArrow(tr));
         root.append(style, box);
-        td.title = `Form Elo: ${elo.toLocaleString()} Elo + 500 × (HLTV ${c.r.toFixed(2)} − 1)`
+        td.title = `Form Elo: ${elo.toLocaleString()} Elo + 500 × (HLTV ${c.r.toFixed(2)} − 1), triple above 1.69`
           + (c.n < M.FORM_FULL_GAMES ? `, damped for only ${c.n} game${c.n === 1 ? "" : "s"}` : ` over the last ${c.n} games`)
           + ` · would be ${lv.label}`;
       }
@@ -1464,7 +1464,7 @@
     const steps = M.levels.findIndex(([, l]) => l === real.label) - M.levels.findIndex(([, l]) => l === flv.label);
     plWhy.append(
       steps > 0 ? h("span", "up", `${steps === 1 ? "A level" : `${steps} levels`} above`) : steps < 0 ? h("span", "dn", `${-steps === 1 ? "A level" : `${-steps} levels`} below`) : "Same as",
-      ` ${onMyProfile() ? "your" : "their"} ${real.label} · `, h("b", "", `${diff >= 0 ? "+" : "−"}${Math.abs(diff)}`), ` from HLTV ${p.rating.toFixed(2)}`);
+      ` ${onMyProfile() ? "your" : "their"} ${real.label} · `, h("b", "", `${diff >= 0 ? "+" : "−"}${Math.abs(diff)}`), ` · HLTV ${p.rating.toFixed(2)}`);
     plMid.append(h("div", "tag", "Plays like"), plBig, plWhy);
     pl.append(hexOf(flv, false), plMid);
     if (ftr) {
@@ -1474,7 +1474,7 @@
       side.append(arrow, h("small", "", TREND[ftr.dir][2]));
       pl.append(side);
     }
-    pl.title = `Form Elo = ${p.elo.toLocaleString()} Elo + 500 × (HLTV ${p.rating.toFixed(2)} − 1)`
+    pl.title = `Form Elo = ${p.elo.toLocaleString()} Elo + 500 × (HLTV ${p.rating.toFixed(2)} − 1), counted triple above 1.69`
       + (few ? `, damped for only ${games} game${games === 1 ? "" : "s"}` : "")
       + `: the Elo their last ${games} games play like, and the level that would be.`
       + (ftr ? ` Arrow: last 10 games ${ftr.last10.toFixed(2)} vs ${ftr.last30.toFixed(2)} over the last 30.` : "");

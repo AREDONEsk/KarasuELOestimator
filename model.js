@@ -88,7 +88,13 @@ globalThis.KarasuEloModel = (() => {
     const w = Number.isFinite(games) ? Math.min(1, Math.max(0, games) / FORM_FULL_GAMES) : 1;
     return 1 + (rating - 1) * w;
   }
-  const formElo = (elo, rating, games) => elo + FORM_WEIGHT * (formRating(rating, games) - 1);
+  // Exceptional form: every 0.10 above the flame line (1.69) counts triple, +150 instead of +50,
+  // so a 1.80 average is +510 rather than +400. Smooth, no jump at exactly 1.69.
+  const FLAME_FORM_MULT = 3;
+  const formElo = (elo, rating, games) => {
+    const r = formRating(rating, games);
+    return elo + FORM_WEIGHT * (r - 1) + FORM_WEIGHT * (FLAME_FORM_MULT - 1) * Math.max(0, r - FLAME_RATING);
+  };
 
   // Form trend: the last-10 HLTV average against the last-30 one. One game swings a 10-game
   // average a lot, so it only counts as rising or falling past ±0.07, and needs 15+ games.
