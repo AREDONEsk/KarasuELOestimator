@@ -952,8 +952,8 @@
   // Karasu's own player rows ("rdo1337 · 1 548 Elo · W L L L L"). Next to each name goes a small
   // level hexagon for the level their form Elo would be, and after the Elo their form Elo: Elo + 500 × (last-30
   // HLTV − 1), the same form the win chance uses, with the difference in green or red.
-  // Form trend arrow: ↗ rising / ↘ falling / → flat, last-10 HLTV against last-30.
-  const TREND = { up: ["↗", "#4ade80", "rising"], down: ["↘", "#f87171", "falling"], flat: ["→", "#8a8b96", "steady"] };
+  // Form trend arrow: ↗ increasing / ↘ decreasing / → stable, last-10 HLTV against last-30.
+  const TREND = { up: ["↗", "#4ade80", "increasing"], down: ["↘", "#f87171", "decreasing"], flat: ["→", "#8a8b96", "stable"] };
   function trendArrow(t) {
     const [ch, color, word] = TREND[t.dir];
     const x = h("span", "tr", ch);
@@ -1471,7 +1471,7 @@
       const side = h("div", "side");
       const arrow = trendArrow(ftr);
       arrow.classList.add(ftr.dir);
-      side.append(arrow, h("small", "", ftr.dir === "up" ? "rising" : ftr.dir === "down" ? "falling" : "steady"));
+      side.append(arrow, h("small", "", TREND[ftr.dir][2]));
       pl.append(side);
     }
     pl.title = `Form Elo = ${p.elo.toLocaleString()} Elo + 500 × (HLTV ${p.rating.toFixed(2)} − 1)`
