@@ -1,0 +1,106 @@
+// Karasu-like stand-in pages (match, leaderboard, profile) filled with the demo players, so the real
+// content.js can decorate them for the store images. Styling imitates karasu.live; names are made up.
+const D = require("./demo");
+const steamOf = (name) => {
+  const all = [...D.teams.flatMap((t) => t.players.map((p) => p.name)), ...D.board.map((b) => b[0])];
+  return String(76561198000000000n + BigInt(all.indexOf(name) + 1) * 7919n);
+};
+const fmt = (n) => n.toLocaleString("en-US");
+const BASE = `
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; background: #0b0c10; color: #e5e7eb; width: 1100px;
+    font: 500 12px "Inter", "Segoe UI", sans-serif; }
+  button { all: unset; cursor: pointer; }
+  .side { position: fixed; left: 10px; bottom: 10px; width: 200px; }
+  .side .min-w-0 { display: flex; gap: 6px; opacity: .01; }
+`;
+const avatar = (p) => `<div class="av" style="background:linear-gradient(135deg, ${p.av}, #111)">${p.name[0]}</div>`;
+const row = (p) => `
+  <li class="match-overview__player">
+    ${avatar(p)}
+    <div class="match-overview__identity">
+      <div class="match-overview__name"><button class="match-overview__player-name" type="button"><span><!---->${p.name}</span></button></div>
+      <div class="match-overview__meta"><span class="match-overview__rank"><span>${fmt(p.elo)} <span>Elo</span></span></span>
+        <button class="match-overview__form">${[...p.form].map((c) => `<span class="${c === "W" ? "is-win" : "is-loss"}">${c}</span>`).join("")}</button></div>
+    </div>
+    <dl class="match-overview__history" aria-label="Based on ${p.games} completed matches">
+      <div class="match-overview__rating"><dt>Rating</dt><dd>${p.r.toFixed(2)}</dd></div>
+      <div><dt>K/D</dt><dd>${p.kd.toFixed(2)}</dd></div>
+      <div><dt>Avg kills</dt><dd>${p.kills.toFixed(1)}</dd></div>
+      <div><dt>Win rate</dt><dd>${p.wr}%</dd></div>
+    </dl>
+  </li>`;
+const meBlock = (elo) => `<div class="side"><div class="min-w-0"><div class="truncate"><span>${D.viewer}</span></div>
+  <button aria-label="ELO, primary ${elo}"><span>${fmt(elo)}</span></button></div></div>`;
+
+exports.match = () => `<!doctype html><html><head><meta charset="utf-8"><style>${BASE}
+  .match-room__panel-context { display: none; }
+  section.match-overview { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  .match-overview__team { background: #101218; border: 1px solid #1d2029; border-radius: 10px; padding: 12px 12px 4px; }
+  .match-overview__heading h2 { margin: 0; font-size: 14px; font-weight: 700; }
+  .match-overview__heading p { margin: 2px 0 8px; color: #6b7280; font-size: 11px; }
+  .match-overview__roster { list-style: none; margin: 0; padding: 0; }
+  .match-overview__player { display: grid; grid-template-columns: 40px 1fr; column-gap: 10px; padding: 9px 4px; border-top: 1px solid #1a1d25; }
+  .av { width: 40px; height: 40px; border-radius: 7px; display: grid; place-items: center; font: 800 17px Inter; color: #fff; grid-row: span 2; }
+  .match-overview__name { display: flex; align-items: center; font-weight: 700; font-size: 12.5px; color: #fff; }
+  .match-overview__meta { display: flex; align-items: center; margin-top: 3px; color: #9ca3af; font-size: 11px; }
+  .match-overview__rank > span > span { color: #6b7280; }
+  .match-overview__form { display: inline-flex; gap: 3px; }
+  .match-overview__form span { width: 15px; height: 15px; border-radius: 3px; display: grid; place-items: center; font-size: 8.5px; font-weight: 800; }
+  .is-win { background: rgba(34,197,94,.15); color: #4ade80; } .is-loss { background: rgba(239,68,68,.15); color: #f87171; }
+  .match-overview__history { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); margin: 7px 0 0; }
+  .match-overview__history div { display: flex; align-items: baseline; gap: 6px; }
+  .match-overview__history dt { color: #6b7280; font-size: 10px; } .match-overview__history dd { margin: 0; font-weight: 700; color: #e5e7eb; }
+</style></head><body>
+<div class="match-room__panel-context">Live</div>
+<section class="match-overview">${D.teams.map((t) => `<article class="match-overview__team">
+  <header class="match-overview__heading"><div><h2>${t.name}</h2><p>5 players · Last 30 matches</p></div></header>
+  <ul class="match-overview__roster">${t.players.map(row).join("")}</ul></article>`).join("")}</section>
+${meBlock(1646)}</body></html>`;
+
+exports.leaderboard = () => `<!doctype html><html><head><meta charset="utf-8"><style>${BASE}
+  body { width: 640px; }
+  h1 { margin: 0 0 12px; font-size: 18px; }
+  table { width: 100%; border-collapse: collapse; background: #101218; border: 1px solid #1d2029; border-radius: 10px; overflow: hidden; }
+  th { text-align: left; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #6b7280; padding: 10px 12px; border-bottom: 1px solid #1d2029; }
+  td { padding: 8px 12px; border-top: 1px solid #16181f; font-variant-numeric: tabular-nums; }
+  td.rk { color: #6b7280; width: 34px; } td.nm a { color: #fff; font-weight: 700; text-decoration: none; display: flex; align-items: center; gap: 8px; }
+  td.nm .av { width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center; font: 800 10px Inter; color: #fff; }
+  td.lv span { display: inline-block; padding: 1px 6px; border-radius: 4px; font-weight: 800; font-size: 10.5px; color: #38bdf8; background: rgba(56,189,248,.12); }
+  td.wl { color: #9ca3af; }
+</style></head><body><h1>Leaderboard</h1>
+<table class="leaderboard-table"><thead><tr><th>#</th><th>Player</th><th>Elo</th><th>Lvl</th><th>W / L</th></tr></thead><tbody>
+${D.board.map(([n, elo, , , wl], i) => `<tr class="leaderboard-row"><td class="rk">${i + 1}</td>
+  <td class="nm"><a href="/players/${steamOf(n)}"><span class="av" style="background:hsl(${i * 37} 60% 40%)">${n[0]}</span>${n}</a></td>
+  <td>${fmt(elo)}</td><td class="lv"><span>${elo >= 4500 ? "U" : "10"}</span></td><td class="wl">${wl}</td></tr>`).join("")}
+</tbody></table></body></html>`;
+
+// A profile with a strong recent run: Level 4 by Elo, plays like Level 5.
+exports.profile = () => `<!doctype html><html><head><meta charset="utf-8"><style>${BASE}
+  body { width: 480px; }
+  .card { background: #101218; border: 1px solid #1d2029; border-radius: 12px; padding: 16px; }
+  .top { display: flex; gap: 12px; align-items: center; }
+  .top .av { width: 56px; height: 56px; border-radius: 10px; display: grid; place-items: center; font: 800 24px Inter; color: #fff; background: linear-gradient(135deg, #0ea5e9, #111); }
+  .top h1 { margin: 0; font-size: 20px; } .top p { margin: 2px 0 0; color: #6b7280; }
+  .profile-identity-standing { margin-top: 14px; }
+  .profile-identity-elo { font-size: 22px; font-weight: 800; } .profile-identity-elo small { font-size: 12px; color: #6b7280; margin-left: 4px; }
+  .lvl { display: flex; justify-content: space-between; color: #9ca3af; margin-top: 4px; }
+  .bar { height: 5px; border-radius: 3px; background: #1f222b; margin-top: 6px; } .bar i { display: block; height: 100%; width: 87%; border-radius: 3px; background: #22c55e; }
+  .form { margin-top: 14px; } .form h3 { margin: 0 0 8px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #6b7280; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+  .profile-form-tile { background: #0c0e13; border: 1px solid #1a1d25; border-radius: 8px; padding: 8px 10px; }
+  .profile-form-tile dt { color: #6b7280; font-size: 10px; } .profile-form-tile dd { margin: 2px 0 0; font-weight: 800; font-size: 15px; }
+  .profile-form-tile dd span { font-size: 10px; color: #6b7280; font-weight: 600; margin-left: 3px; }
+</style></head><body><div class="card">
+  <div class="top"><div class="av">Q</div><div><h1>Quillon</h1><p>🇸🇰 Slovakia · Member since 2025</p></div></div>
+  <div class="profile-identity-standing">
+    <div class="profile-identity-elo">1,548<small>Elo</small></div>
+    <div class="lvl"><span>Level 4</span><span>52 to next</span></div><div class="bar"><i></i></div>
+  </div>
+  <div class="form"><h3>Last 30 games</h3><dl class="tiles">
+    <div class="profile-form-tile"><dt>Wins / Losses</dt><dd>18 / 12</dd></div>
+    <div class="profile-form-tile"><dt>ELO gained</dt><dd>+306</dd></div>
+    <div class="profile-form-tile"><dt>Rating</dt><dd>1.46 <span>Average</span></dd></div>
+  </dl></div>
+</div></body></html>`;
+exports.steamOf = steamOf;

@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- v2 store graphic: the popup with the session tracker. Render: node store/v2/render.js -->
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
+  body { background: radial-gradient(60% 80% at 0% 0%, rgba(74,222,128,.16), transparent 60%),
+                     radial-gradient(55% 70% at 100% 100%, rgba(249,115,22,.10), transparent 60%), #0d0f13; }
+  .text { position: absolute; left: 72px; top: 0; bottom: 0; width: 420px; display: flex; flex-direction: column; justify-content: center; }
+  h1 { margin-top: 14px; font-size: 44px; }
+  ul.pts { margin-top: 34px; }
+  .pop { position: absolute; border-radius: 18px; overflow: hidden; border: 1px solid rgba(255,255,255,.1);
+    box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 0 6px rgba(255,255,255,.02); background: #0d0f13; }
+  .pop img { display: block; width: 100%; }
+  .pop::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 90px; background: linear-gradient(transparent, #0d0f13); }
+  .a { left: 530px; top: 59px; width: 348px; height: 682px; }
+  .b { left: 906px; top: 96px; width: 318px; height: 632px; }
+</style></head><body>
+  <div class="text">
+    <div class="tag">THE POPUP</div>
+    <h1>Your night,<br>your rank,<br>one click away.</h1>
+    <ul class="pts">
+      <li style="--c:#4ade80"><b>Session tracker <span class="new">NEW</span></b><span>Tonight's net Elo, wins and losses, average HLTV and an Elo graph.</span></li>
+      <li style="--c:#a855f7"><b>Your level, live</b><span>Badge, Elo and progress to the next level.</span></li>
+      <li style="--c:#f97316"><b>Levels preview</b><span>The whole ladder from Level 1 to Ultimate.</span></li>
+      <li style="--c:#b1c3d9"><b>Auto-accept</b><span>Optional, with your own delay.</span></li>
+    </ul>
+  </div>
+  <div class="pop a"><img src="shots/popup-session.png" alt=""></div>
+  <div class="pop b"><img src="shots/popup-levels.png" alt=""></div>
+</body></html>
