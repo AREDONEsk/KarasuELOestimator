@@ -1,6 +1,8 @@
 // Karasu-like stand-in pages (match, leaderboard, profile) filled with the demo players, so the real
 // content.js can decorate them for the store images. Styling imitates karasu.live; names are made up.
 const D = require("./demo");
+require("../../model.js");
+const M = globalThis.KarasuEloModel; // level colours, as Karasu shows them
 const steamOf = (name) => {
   const all = [...D.teams.flatMap((t) => t.players.map((p) => p.name)), ...D.board.map((b) => b[0])];
   return String(76561198000000000n + BigInt(all.indexOf(name) + 1) * 7919n);
@@ -66,13 +68,13 @@ exports.leaderboard = () => `<!doctype html><html><head><meta charset="utf-8"><s
   td { padding: 8px 12px; border-top: 1px solid #16181f; font-variant-numeric: tabular-nums; }
   td.rk { color: #6b7280; width: 34px; } td.nm a { color: #fff; font-weight: 700; text-decoration: none; display: flex; align-items: center; gap: 8px; }
   td.nm .av { width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center; font: 800 10px Inter; color: #fff; }
-  td.lv span { display: inline-block; padding: 1px 6px; border-radius: 4px; font-weight: 800; font-size: 10.5px; color: #38bdf8; background: rgba(56,189,248,.12); }
+  td.lv span { display: inline-block; padding: 1px 6px; border-radius: 4px; font-weight: 800; font-size: 10.5px; color: var(--lc); background: color-mix(in srgb, var(--lc) 14%, transparent); }
   td.wl { color: #9ca3af; }
 </style></head><body><h1>Leaderboard</h1>
 <table class="leaderboard-table"><thead><tr><th>#</th><th>Player</th><th>Elo</th><th>Lvl</th><th>W / L</th></tr></thead><tbody>
 ${D.board.map(([n, elo, , , wl], i) => `<tr class="leaderboard-row"><td class="rk">${i + 1}</td>
   <td class="nm"><a href="/players/${steamOf(n)}"><span class="av" style="background:hsl(${i * 37} 60% 40%)">${n[0]}</span>${n}</a></td>
-  <td>${fmt(elo)}</td><td class="lv"><span>${elo >= 4500 ? "U" : "10"}</span></td><td class="wl">${wl}</td></tr>`).join("")}
+  <td>${fmt(elo)}</td><td class="lv"><span style="--lc:${M.level(elo).color}">${elo >= 4500 ? "U" : "10"}</span></td><td class="wl">${wl}</td></tr>`).join("")}
 </tbody></table></body></html>`;
 
 // A profile with a strong recent run: Level 4 by Elo, plays like Level 5.
