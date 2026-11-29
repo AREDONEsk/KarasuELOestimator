@@ -1,42 +1,49 @@
 # Karasu ELO Estimator – Privacy Policy
 
-Last updated: 28 November 2026
+Last updated: 29 November 2026
 
 Karasu ELO Estimator is an unofficial browser extension for karasu.live. It is not affiliated with, endorsed by, or made by Karasu.
 
 ## Summary
 
-The extension does not collect, sell, or share any personal data. It does not send any data to the developer or to any third party. Everything it does happens inside your own browser, apart from one read-only request to karasu.live's own public stats service, described below.
+The extension does not collect, sell, or share any personal data. It does not send any data to the developer or to any third party. Everything it does happens inside your own browser, apart from read-only requests to karasu.live's own public stats service, described below.
 
 ## What the extension reads
 
 On karasu.live pages, the extension reads what karasu.live already shows you:
 
 - on match pages, the team names, each player's Elo, and (on finished matches) the scoreboard with each player's Elo change
-- on your own profile, your current Elo and HLTV rating
+- on player profiles, the player's Elo, level and recent form (wins and losses, Elo gained, HLTV rating), and on your own profile your current Elo and HLTV rating
+- on the leaderboard, the players listed on the page you are viewing
+- the "My stats" link on karasu.live, to learn your own public Steam ID
 
-It uses this only to calculate each team's win chance and the estimated Elo gain or loss, and shows the result on the same page.
+It uses this only to calculate win chances, estimated Elo gain or loss, level estimates and form, and shows the result on the same page or in the extension's popup.
 
 ## Network requests
 
-When you open your own karasu.live profile, the extension asks karasu.live's public stats API (api.karasu.live) for the HLTV ratings of your last 30 games, the same data your profile page loads. It sends only your public Steam ID, which is already in the page address. It does this at most once every 5 minutes, and uses the answer only to work out your usual HLTV range. To show your current play session in the extension's popup (net Elo, wins and losses, average HLTV rating and an Elo graph), the extension also asks the same API for your last 30 games' Elo changes and HLTV ratings, using your public Steam ID read from the "My stats" link on karasu.live. It does this at most once every 2 minutes, and right after your Elo changes. The extension makes no other network requests, and never contacts any server run by the developer.
+The extension's only network requests are read-only queries to karasu.live's public stats API (api.karasu.live). This is the same public data karasu.live's own pages load, and it needs no login. The extension never sends your karasu.live login or any account details, and never contacts any server run by the developer. It asks for:
+
+- **Your usual HLTV range.** When you open your own profile, the HLTV ratings of your last 30 games, using your public Steam ID from the page address. At most once every 5 minutes.
+- **Your play session** (for the popup's session tracker: net Elo, wins and losses, average HLTV rating and an Elo graph). Your last 30 games' Elo changes and HLTV ratings, using your public Steam ID. At most once every 2 minutes, and right after your Elo changes.
+- **Match line-ups.** When you open a match page, the match's players with their public country, Steam ID and party (who queued together), using the match ID from the page address. Once per match while the page is open. This is used for country flags and to mark premade parties.
+- **Other players' form and HLTV range.** On match pages, player profiles and the leaderboard, the public HLTV ratings of the players shown (their last 30 and last 10 games), using their public Steam IDs. This is used for the form chips, form trend arrows, level estimates and the leaderboard form column. Leaderboard and match form results are cached for 30 minutes, so each page usually costs at most one request.
 
 ## What the extension stores
 
 The extension saves a small amount of data using Chrome's built-in extension storage:
 
-- whether the overlay is turned on
-- your own current Elo, your usual HLTV rating and HLTV range, used for the estimate, and when they were last updated
-- your public Steam ID and a copy of your last 30 games (time, result, Elo change and HLTV rating), for the session tracker
-- whether auto-accept is turned on, and the delay before accepting
+- settings: whether the overlay is turned on, whether auto-accept is turned on and the delay before accepting, and whether the leaderboard is sorted by form
+- your own current Elo, your public Steam ID, your usual HLTV rating and HLTV range, used for the estimates, and when they were last updated
+- a copy of your last 30 games (time, result, Elo before and after, Elo change and HLTV rating), for the session tracker
 - for up to the 50 most recent finished matches you opened, the scoreboard rows shown there (player names and each player's Elo before that match), so the estimate stays correct when you return to the match overview
+- a short-lived cache of other players' public form (their Steam ID and average HLTV rating over their last 30 and 10 games), deleted after a day
 
-This data stays in your Chrome profile. If you are signed in to Chrome with sync turned on, Chrome may sync your settings (not the saved scoreboards) between your own devices, as it does for any extension setting. The developer cannot see any of it.
+This data stays in your Chrome profile. If you are signed in to Chrome with sync turned on, Chrome may sync your settings (except the leaderboard sort), your Elo, Steam ID and HLTV range between your own devices, as it does for any extension setting. The saved scoreboards, games and form cache are not synced. The developer cannot see any of it.
 
 ## What the extension does not do
 
 - It does not send any data to the developer or to any third party.
-- It makes no network requests other than the karasu.live stats request described above.
+- It makes no network requests other than the karasu.live stats requests described above.
 - It does not read your karasu.live login, passwords, or account details.
 - It does not track your browsing; it only runs on karasu.live.
 - It does not use analytics, advertising, or cookies.
