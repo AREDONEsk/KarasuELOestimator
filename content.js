@@ -463,9 +463,9 @@
   }
 
   // Premade group: the party's chips are joined into one block in the party's colour, with a
-  // "🔗 Duo" / "Trio" / "Party of 4" badge on top.
+  // "🔗 Duo" / "Trio" / "4-stack" / "Full stack" badge on top.
   const LINK = ["M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71", "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"];
-  const partyName = (n) => (n === 2 ? "Duo" : n === 3 ? "Trio" : `Party of ${n}`);
+  const partyName = (n) => (n === 2 ? "Duo" : n === 3 ? "Trio" : n === 4 ? "4-stack" : n === 5 ? "Full stack" : `Party of ${n}`);
   function partyBadge(party) {
     const ns = "http://www.w3.org/2000/svg";
     const t = h("span", "grp-l");
