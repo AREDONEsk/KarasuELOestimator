@@ -1425,14 +1425,19 @@
       const style = h("style");
       style.textContent = RCSS + `.lbf { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800;
         font-variant-numeric: tabular-nums; white-space: nowrap; } .lbf.wait { color: #4b4c55; font-weight: 600; }
-        .lbf .hotv { position: relative; display: inline-block; cursor: help; }
-        .lbf .hotv .n { position: relative; z-index: 1; text-shadow: 0 0 8px color-mix(in srgb, currentColor 55%, transparent); }
-        .lbf .hotv .sp { position: absolute; bottom: 0; z-index: 0; font-size: 10px; line-height: 1; opacity: 0; text-shadow: 0 0 4px currentColor;
-          pointer-events: none; animation: lbRise 2.4s ease-out infinite; }
-        .lbf .hotv .sp.g { color: #fde68a; font-size: 9px; }
-        @keyframes lbRise { 0% { opacity: 0; transform: translateY(2px) scale(.7); } 20% { opacity: 1; }
-          100% { opacity: 0; transform: translateY(-18px) scale(1.05); } }
-        @media (prefers-reduced-motion: reduce) { .lbf .hotv .sp { animation: none; opacity: 0; } }`;
+        .lbf .hotv { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 5px; cursor: help;
+          padding: 1px 6px 1px 7px; margin: -2px 0; border-radius: 6px;
+          background: color-mix(in srgb, var(--lc) 13%, #12141a); border: 1px solid color-mix(in srgb, var(--lc) 50%, transparent);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+        .lbf .hotv::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; pointer-events: none;
+          background: linear-gradient(100deg, transparent, rgba(255,255,255,.12), transparent); animation: lbSheen 4s ease-in-out infinite; }
+        @keyframes lbSheen { 0% { left: -60%; } 35%, 100% { left: 130%; } }
+        .lbf .hotv svg { display: block; width: 9px; height: 11px; overflow: visible; }
+        .lbf .hotv svg path { fill: none; stroke: #fbbf24; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+          opacity: .55; animation: lbChev 1.5s ease-in-out infinite; }
+        .lbf .hotv svg path.b { animation-delay: .25s; }
+        @keyframes lbChev { 0%, 100% { opacity: .55; transform: translateY(1px); } 40% { opacity: 1; transform: translateY(-1px); } }
+        @media (prefers-reduced-motion: reduce) { .lbf .hotv::after, .lbf .hotv svg path { animation: none; opacity: 1; } }`;
       if (!c) {
         root.append(style, h("span", "lbf wait", "…"));
       } else if (c.r === null) {
@@ -1449,17 +1454,19 @@
         const v = h("span", "", fe.toLocaleString());
         v.style.color = lv.color;
         if (hot) {
-          // Overperformer: small arrows and sparkles rise up behind the number, staggered.
+          // Overperformer: the number sits in a tinted badge with a gold double chevron that pulses upward.
           const wrap = h("span", "hotv");
-          v.className = "n";
-          for (const [ch, left, delay, gold] of [["▲", 8, 0, false], ["✦", 30, 0.6, true], ["▲", 55, 1.2, false], ["✦", 78, 1.8, true], ["▲", 40, 0.9, true]]) {
-            const s = h("span", gold ? "sp g" : "sp", ch);
-            s.style.left = `${left}%`;
-            s.style.animationDelay = `${delay}s`;
-            wrap.append(s);
+          wrap.style.setProperty("--lc", lv.color);
+          const NS = "http://www.w3.org/2000/svg";
+          const svg = document.createElementNS(NS, "svg");
+          svg.setAttribute("viewBox", "0 0 9 11");
+          for (const [d, cls] of [["M1 9.5 4.5 6 8 9.5", "a"], ["M1 5 4.5 1.5 8 5", "b"]]) {
+            const p = document.createElementNS(NS, "path");
+            p.setAttribute("d", d);
+            p.setAttribute("class", cls);
+            svg.append(p);
           }
-          wrap.append(v);
-          wrap.style.color = lv.color;
+          wrap.append(v, svg);
           wrap.title = `Overperforming: playing ${gap.toLocaleString()} Elo above their real Elo`;
           box.append(x, wrap);
         } else box.append(x, v);
