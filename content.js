@@ -306,33 +306,76 @@
     .pty { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; flex: none; color: var(--pc);
       font-size: 9.5px; font-weight: 800; line-height: 1; }
     .pty svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
-    .maps { margin-top: 12px; padding: 10px 14px 9px; border-radius: 12px; border: 1px solid rgba(255,255,255,.07);
+    .maps { margin-top: 12px; padding: 12px 14px 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,.07);
       background: linear-gradient(180deg, #16181f, #0f1116); box-shadow: 0 8px 24px rgba(0,0,0,.35);
       font: 600 12px/1.3 "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea; animation: in .35s ease-out both; }
-    .mtop { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 7px; }
-    .mtop .lbl b { color: #fff; letter-spacing: .06em; }
-    .minfo { font-size: 9.5px; font-weight: 600; color: #62636e; border: 1px solid rgba(255,255,255,.1); border-radius: 4px; padding: 0 5px; cursor: help; }
-    .mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    @media (max-width: 900px) { .mgrid { grid-template-columns: 1fr; } }
-    .mrow { display: grid; grid-template-columns: minmax(0,1fr) 46px 38px 34px; gap: 6px; align-items: baseline;
+    .mhead { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+    .mhead .lbl b { color: #fff; letter-spacing: .06em; }
+    .mside { font-size: 10px; font-weight: 600; color: #6f707b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 50%; }
+    .mtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; }
+    .mt { --c: #4ade80; --c2: rgba(74,222,128,.16); position: relative; overflow: hidden; border-radius: 10px; padding: 10px 11px 9px;
+      border: 1px solid rgba(255,255,255,.09); isolation: isolate; font-variant-numeric: tabular-nums;
+      background: #12141a; box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
+    .mt::before { content: ""; position: absolute; inset: 0; z-index: -2; background: var(--art) center / cover no-repeat;
+      opacity: .38; filter: saturate(.8); transition: opacity .2s, transform .4s; }
+    .mt::after { content: ""; position: absolute; inset: 0; z-index: -1;
+      background: linear-gradient(180deg, rgba(12,13,18,.35), rgba(12,13,18,.92) 62%),
+                  radial-gradient(120% 90% at 0% 0%, var(--c2), transparent 60%); }
+    .mt:hover::before { opacity: .55; transform: scale(1.04); }
+    .mt.bad { --c: #f87171; --c2: rgba(248,113,113,.16); }
+    .mt-top { display: flex; align-items: center; gap: 6px; }
+    .mt-name { font-size: 13.5px; font-weight: 800; color: #fff; letter-spacing: .01em; text-shadow: 0 1px 6px rgba(0,0,0,.8);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mt-tag { margin-left: auto; flex: none; padding: 1px 6px; border-radius: 4px; font-size: 9px; font-weight: 800; letter-spacing: .08em;
+      text-transform: uppercase; color: #cbd5e1; background: rgba(15,17,22,.75); border: 1px solid rgba(255,255,255,.14); }
+    .mt-tag + .mt-tag { margin-left: 0; }
+    .mt-tag.best { color: #4ade80; border-color: rgba(74,222,128,.45); box-shadow: 0 0 8px rgba(74,222,128,.25); }
+    .mt-tag.worst { color: #f87171; border-color: rgba(248,113,113,.45); }
+    .mt-tag.play { color: #fbbf24; border-color: rgba(251,191,36,.45); box-shadow: 0 0 8px rgba(251,191,36,.25); }
+    .mt-pct { display: flex; align-items: baseline; gap: 7px; margin-top: 8px; }
+    .mt-pct b { font-size: 24px; font-weight: 800; letter-spacing: -.02em; line-height: 1; color: var(--c); text-shadow: 0 0 16px var(--c2); }
+    .mt-pct small { font-size: 10px; font-weight: 700; color: #8a8b96; }
+    .mt-bar { position: relative; height: 4px; margin: 7px 0 8px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
+    .mt-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--c); box-shadow: 0 0 8px var(--c);
+      animation: grow .6s cubic-bezier(.2,.8,.2,1) both; }
+    .mt-bar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: rgba(255,255,255,.35); }
+    .mt-rec { display: grid; gap: 1px; font-size: 11px; white-space: nowrap; }
+    .mt-rec > div { display: grid; grid-template-columns: 44px 34px 1fr; align-items: baseline; }
+    .mt-rec .mp { text-align: right; } .mt-rec small { text-align: right; }
+    .mt-rec i { font-style: normal; font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #6f707b; }
+    .mt-rec small { color: #8a8b96; font-size: 10px; font-weight: 600; }
+    .mt-rec .them { opacity: .75; }
+    .mt-elo { margin-top: 7px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.08); }
+    .mt-elo .who { display: flex; align-items: baseline; gap: 4px; font-size: 10px; color: #7a7b86; white-space: nowrap; }
+    .mt-elo .wn { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #a1a1aa; font-weight: 700; }
+    .mt-elo .who b { color: #e7e7ea; } .mt-elo .who b.bad { color: #f87171; } .mt-elo .who b.good { color: #4ade80; } .mt-elo .who b.gold { color: #fbbf24; }
+    .mt-elo .nums { display: flex; gap: 12px; margin-top: 2px; }
+    .mt-elo .nums b { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+    .mt-elo .nums small { font-size: 9.5px; font-weight: 600; color: #6f707b; }
+    .mt-elo .w b { color: #4ade80; } .mt-elo .l b { color: #f87171; }
+    .mbans { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+    .mbans .lbl { margin-right: 2px; }
+    .mban { position: relative; overflow: hidden; isolation: isolate; padding: 3px 9px; border-radius: 6px; font-size: 10.5px; font-weight: 700;
+      color: #8a8b96; border: 1px solid rgba(255,255,255,.08); background: #12141a; text-decoration: line-through;
+      text-decoration-color: rgba(248,113,113,.6); }
+    .mban::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--art) center / cover; opacity: .18; filter: grayscale(1); }
+    .mt.big { padding: 14px 16px 12px; }
+    .mt.big .mt-name { font-size: 18px; }
+    .mt.big .mt-pct b { font-size: 34px; }
+    .mt.big .mt-elo .nums b { font-size: 20px; }
+    .mplay { display: grid; grid-template-columns: minmax(220px, 1fr) 2fr; gap: 14px; align-items: start; }
+    @media (max-width: 900px) { .mplay { grid-template-columns: 1fr; } }
+    .mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .mrow { display: grid; grid-template-columns: minmax(0,1fr) 40px 34px 32px; gap: 5px; align-items: baseline;
       padding: 2px 0; font-size: 11px; font-variant-numeric: tabular-nums; }
     .mrow .mn { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #c4c4cc; }
     .mrow > span:not(.mn) { text-align: right; }
-    .mteam { padding-bottom: 4px; margin-bottom: 2px; border-bottom: 1px solid rgba(255,255,255,.07); font-size: 12px; }
+    .mteam { padding-bottom: 4px; margin-bottom: 2px; border-bottom: 1px solid rgba(255,255,255,.07); font-size: 11.5px; }
     .mteam .mn { color: #fff; font-weight: 700; }
     .mg { color: #8a8b96; }
     .mp, .mh { color: #e7e7ea; font-weight: 700; }
     .mp.bad, .mh.bad { color: #f87171; } .mp.good, .mh.good { color: #4ade80; } .mh.gold { color: #fbbf24; }
-    .mveto { display: grid; gap: 1px; font-variant-numeric: tabular-nums; }
-    .mvrow { display: grid; grid-template-columns: 90px 1fr 1fr; gap: 10px; align-items: baseline; padding: 2px 0; font-size: 11px; }
-    .mvhead { color: #8a8b96; font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; }
-    .mvhead span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .mvm { color: #fff; font-weight: 700; }
-    .mvc { display: grid; grid-template-columns: 34px 62px 32px; gap: 4px; align-items: baseline; }
-    .mvc > * { text-align: right; }
-    .mvc small { color: #7a7b86; font-size: 10px; font-weight: 500; }
-    .mvc .mh { font-size: 10.5px; }
-    @media (prefers-reduced-motion: reduce) { .card, .split i, .maps { animation: none; } }`;
+    @media (prefers-reduced-motion: reduce) { .card, .split i, .maps, .mt-bar i { animation: none; } .mt::before { transition: none; } }`;
 
   // HLTV rating colour: red below 1.00, white to 1.25, green to 1.60, gold from 1.60.
   const hltvTone = (r) => (r < 1 ? "bad" : r < 1.25 ? "" : r < 1.6 ? "good" : "gold");
@@ -668,7 +711,7 @@
                 buildCard(teams[1], avg[1], avg[0], finished, approx, forms && forms[1], 1, meIn));
     if (myElo() !== null) root.append(meStrip(myElo()));
     root.append(grid);
-    const maps = mapStrip(teams);
+    const maps = mapStrip(teams, avg, forms, meIn);
     if (maps) root.append(maps);
     section.insertAdjacentElement("beforebegin", host);
   }
@@ -925,10 +968,10 @@
   // { map: { name, label } | null, left: [{ name, label }] } — the played map, or the maps not yet banned.
   function mapState(s) {
     const played = s?.match_maps?.[0]?.map;
-    if (played) return { map: { name: played.name, label: mapLabel(played) }, left: [] };
+    if (played) return { map: { name: played.name, label: mapLabel(played) }, left: [], banned: [] };
     const banned = new Set((s?.map_veto_picks || []).filter((p) => p.type === "Ban").map((p) => p.map?.name));
-    const left = (s?.options?.map_pool?.maps || []).filter((m) => !banned.has(m.name)).map((m) => ({ name: m.name, label: mapLabel(m) }));
-    return { map: null, left };
+    const pool = (s?.options?.map_pool?.maps || []).map((m) => ({ name: m.name, label: mapLabel(m) }));
+    return { map: null, left: pool.filter((m) => !banned.has(m.name)), banned: pool.filter((m) => banned.has(m.name)) };
   }
   const gql = async (query, variables) => (await (await fetch(API, { method: "POST",
     headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }) })).json())?.data;
@@ -995,27 +1038,111 @@
     return e;
   };
 
-  // The strip under the two team cards, or null when there's nothing to show yet.
-  function mapStrip(teams) {
+  // Per-map estimate. "Map form": each player's last-30 HLTV form, blended with their HLTV on this
+  // map as if the usual form were MAP_BLEND extra games (5 Mirage games at 1.40 for a usual 1.00
+  // player count as 1.13), then turned into form Elo the same way the main win chance does.
+  // The Elo gain/loss uses Karasu's own math (plain Elo averages) at the player's map HLTV, which is
+  // where the map really changes your Elo: a better game on your best map earns more.
+  const MAP_BLEND = 10;
+  const mapArt = (name) => `https://karasu.live/_ipx/s_480x270/img/maps/screenshots/${encodeURIComponent(name)}.webp`;
+  function mapRating(name, map, base) {
+    const r = mapData.get(pageMatchId())?.recs.get(String(lineupInfo(name)?.steam))?.get(map);
+    return r && r.hn ? (r.hs + MAP_BLEND * base) / (r.hn + MAP_BLEND) : base;
+  }
+  // Everything a map tile needs, from the side of team `t`.
+  function mapEstimate(map, ctx) {
+    const { teams, avg, forms, who } = ctx;
+    const own = teams.map((team, i) => {
+      const ps = forms?.[i]?.players?.length ? forms[i].players : team.players.map((p) => ({ ...p, pre: p.elo }));
+      if (!ps.length) return avg[i];
+      return ps.reduce((sum, p) => sum + (p.pre ?? p.elo) + M.formElo(0, mapRating(p.name, map, M.formRating(p.rating, p.games))), 0) / ps.length;
+    });
+    const t = who.team;
+    const chance = M.winChance(own[t], own[1 - t]) * 100;
+    const r = mapRating(who.name, map, who.base);
+    const est = M.estimate(avg[t], avg[1 - t], r);
+    return { chance, r, est, recs: [mapRec(ctx.names[t], map), mapRec(ctx.names[1 - t], map)], mine: mapRec([who.name], map) };
+  }
+
+  function mapTile(map, ctx, opts = {}) {
+    const e = mapEstimate(map.name, ctx);
+    const tile = h("div", `mt${opts.big ? " big" : ""}`);
+    tile.style.setProperty("--art", `url("${mapArt(map.name)}")`);
+    if (e.chance < 50) tile.classList.add("bad");
+    const top = h("div", "mt-top");
+    top.append(h("span", "mt-name", map.label));
+    if (opts.tag) top.append(h("span", `mt-tag ${opts.tagCls || ""}`, opts.tag));
+    const pct = h("div", "mt-pct");
+    pct.append(h("b", "", `${Math.round(e.chance)}%`));
+    const d = Math.round(e.chance - ctx.base);
+    pct.append(h("small", d > 0 ? "up-t" : d < 0 ? "dn-t" : "", d === 0 ? "same as overall" : `${d > 0 ? "+" : "−"}${Math.abs(d)}% vs overall`));
+    pct.title = `${ctx.teamName} win chance on ${map.label} with each player's HLTV on this map blended into their form (overall: ${Math.round(ctx.base)}%)`;
+    const bar = h("div", "mt-bar");
+    const fill = h("i");
+    fill.style.width = `${Math.round(e.chance)}%`;
+    bar.append(fill);
+    const rec = h("div", "mt-rec");
+    e.recs.forEach((r, i) => {
+      const c = h("div", i ? "them" : "us");
+      c.append(h("i", "", i ? "Enemy" : "Team"), pctCell(r), h("small", "", r.n ? `${r.w}–${r.l}` : "no games"));
+      c.title = `${i ? "Enemy" : ctx.teamName}: ${r.w} wins, ${r.l} losses on ${map.label}${r.hltv !== null ? `, ${r.hltv.toFixed(2)} avg HLTV` : ""}`;
+      rec.append(c);
+    });
+    const elo = h("div", "mt-elo");
+    const who = h("div", "who");
+    const rr = h("b", "", e.r.toFixed(2));
+    const tone = hltvTone(e.r);
+    if (tone) rr.classList.add(tone);
+    who.append(h("span", "wn", ctx.who.label), " at ", rr, " HLTV");
+    const nums = h("div", "nums");
+    const win = h("span", "w"), loss = h("span", "l");
+    win.append(h("b", "", `+${e.est.win}`), h("small", "", " win"));
+    loss.append(h("b", "", `−${e.est.loss}`), h("small", "", " loss"));
+    nums.append(win, loss);
+    elo.append(who, nums);
+    elo.title = `${ctx.who.label === "You" ? "Your" : `${ctx.who.label}'s`} Elo if ${ctx.teamName} wins or loses on ${map.label}, at ${e.mine.n ? `their ${e.r.toFixed(2)} HLTV on this map (${e.mine.n} games, blended with their usual ${ctx.who.base.toFixed(2)})` : `their usual ${ctx.who.base.toFixed(2)} HLTV (no games on this map yet)`}`;
+    tile.append(top, pct, bar, rec, elo);
+    return { tile, e };
+  }
+
+  // The map section under the two team cards, or null when there's nothing to show yet.
+  function mapStrip(teams, avg, forms, meIn) {
     const d = mapData.get(pageMatchId());
     if (!d || !feat("featMaps")) return null;
     const names = teams.map((t) => t.players.map((p) => p.name));
+    // Seen from your side when you play; otherwise from the first team's first player.
+    const me = myName();
+    let team = meIn && me ? names.findIndex((ns) => ns.includes(me)) : -1;
+    let who;
+    if (team >= 0) who = { name: me, team, base: settings.rating || 1, label: "You" };
+    else {
+      team = 0;
+      const p = teams[0].players[0];
+      if (!p) return null;
+      who = { name: p.name, team, base: M.formRating(p.rating, p.games), label: p.name };
+    }
+    const baseChance = forms?.[team] ? M.winChance(forms[team].own, forms[team].enemy) * 100 : M.winChance(avg[team], avg[1 - team]) * 100;
+    const ctx = { teams, avg, forms, names, who, base: baseChance, teamName: teams[team].name };
+
     const box = h("div", "maps");
-    const top = h("div", "mtop");
-    const info = h("span", "minfo", "info only");
-    info.title = "Not part of the win chance: across 1,998 Karasu matches, map win rates and map HLTV didn't predict results once Elo and form were known.";
+    const head = h("div", "mhead");
+    const ttl = h("div", "lbl", d.state.map ? "Map · " : "Map veto · ");
+    ttl.append(h("b", "", d.state.map ? d.state.map.label : `${d.state.left.length} left`));
+    const side = h("span", "mside", `${teams[team].name}'s view`);
+    head.append(ttl, side);
+    box.append(head);
+
     if (d.state.map) {
       const map = d.state.map;
-      const ttl = h("div", "lbl", "Map records · ");
-      ttl.append(h("b", "", map.label));
-      top.append(ttl, info);
-      const grid = h("div", "mgrid");
-      teams.forEach((team, i) => {
+      const wrap = h("div", "mplay");
+      wrap.append(mapTile(map, ctx, { big: true, tag: "Playing", tagCls: "play" }).tile);
+      const tbl = h("div", "mgrid");
+      [team, 1 - team].forEach((i) => {
         const col = h("div", "mcol");
         const r = mapRec(names[i], map.name);
-        const head = h("div", "mrow mteam");
-        head.append(h("span", "mn", team.name), h("span", "mg", `${r.w}–${r.l}`), pctCell(r), hltvCell(r));
-        col.append(head);
+        const hd = h("div", "mrow mteam");
+        hd.append(h("span", "mn", teams[i].name), h("span", "mg", `${r.w}–${r.l}`), pctCell(r), hltvCell(r));
+        col.append(hd);
         for (const name of names[i]) {
           const pr = mapRec([name], map.name);
           const row = h("div", "mrow");
@@ -1023,32 +1150,37 @@
           row.title = pr.n ? `${name} on ${map.label}: ${pr.w} wins, ${pr.l} losses${pr.hltv !== null ? `, ${pr.hltv.toFixed(2)} HLTV` : ""}` : `${name} hasn't played ${map.label} on Karasu`;
           col.append(row);
         }
-        grid.append(col);
+        tbl.append(col);
       });
-      box.append(top, grid);
+      wrap.append(tbl);
+      box.append(wrap);
     } else {
       if (!d.state.left.length) return null;
-      const ttl = h("div", "lbl", "Map records · veto");
-      top.append(ttl, info);
-      const tbl = h("div", "mveto");
-      const hd = h("div", "mvrow mvhead");
-      hd.append(h("span", "", "Map"), h("span", "", teams[0].name), h("span", "", teams[1].name));
-      tbl.append(hd);
-      for (const map of d.state.left) {
-        const rs = names.map((ns) => mapRec(ns, map.name));
-        const row = h("div", "mvrow");
-        row.append(h("span", "mvm", map.label));
-        rs.forEach((r) => {
-          const c = h("span", "mvc");
-          c.append(pctCell(r), h("small", "", `${r.n} games`), hltvCell(r));
-          c.title = `${r.w} wins, ${r.l} losses${r.hltv !== null ? `, ${r.hltv.toFixed(2)} HLTV` : ""}`;
-          row.append(c);
-        });
-        tbl.append(row);
+      const built = d.state.left.map((m) => ({ m, ...mapTile(m, ctx) })).sort((x, y) => y.e.chance - x.e.chance);
+      if (built.length > 1) {
+        const best = built[0], worst = built[built.length - 1];
+        if (best.e.chance - worst.e.chance >= 1) {
+          const tag = (x, txt, cls) => { const t = h("span", `mt-tag ${cls}`, txt); x.tile.querySelector(".mt-top").append(t); };
+          tag(best, "Best", "best");
+          tag(worst, "Worst", "worst");
+        }
       }
-      box.append(top, tbl);
+      const grid = h("div", "mtiles");
+      for (const x of built) grid.append(x.tile);
+      box.append(grid);
+      if (d.state.banned?.length) {
+        const row = h("div", "mbans");
+        row.append(h("span", "lbl", "Banned"));
+        for (const m of d.state.banned) {
+          const t = h("span", "mban", m.label);
+          t.style.setProperty("--art", `url("${mapArt(m.name)}")`);
+          row.append(t);
+        }
+        box.append(row);
+      }
     }
-    box.append(h("div", "foot", `Wins–losses, win rate and average HLTV of the five players on ${d.state.map ? "this map" : "each map left in the veto"}, from their Karasu history.`));
+    const foot = h("div", "foot", "Map form = each player's HLTV on the map blended with their last-30 form. Elo = your gain/loss at your HLTV on that map. A rough guide: map records only weakly predict results.");
+    box.append(foot);
     return box;
   }
 

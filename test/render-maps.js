@@ -1,5 +1,5 @@
 // Renders the match panel's map-records strip on test/match-finished.html with the stats API stubbed,
-// and saves test/maps.png (map decided) or test/maps-veto.png. Usage: node test/render-maps.js [veto]
+// and saves test/maps.png (map decided) or test/maps-veto.png. Map pictures are not loaded here. Usage: node test/render-maps.js [veto]
 const { chromium } = require("playwright");
 const path = require("path");
 const veto = process.argv[2] === "veto";
@@ -43,7 +43,8 @@ const POOL = ["de_ancient", "de_anubis", "de_inferno", "de_mirage", "de_nuke", "
   page.on("pageerror", (e) => console.error("page error:", e.message));
   // Serve the fixture at a real match address, so the script finds the match ID.
   const url = "https://karasu.live/matches/0b516974-f452-4d2d-8a32-0bdae9993bf9";
-  await page.route("https://karasu.live/**", (r) => r.fulfill({ path: path.join(__dirname, "match-finished.html"), contentType: "text/html" }));
+  await page.route("https://karasu.live/**", (r) => (r.request().resourceType() === "document"
+    ? r.fulfill({ path: path.join(__dirname, "match-finished.html"), contentType: "text/html" }) : r.abort()));
   await page.goto(url);
   await page.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
