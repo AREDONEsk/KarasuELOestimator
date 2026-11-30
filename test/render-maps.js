@@ -1,5 +1,5 @@
 // Renders the match panel's map-records strip on test/match-finished.html with the stats API stubbed,
-// and saves test/maps.png (map decided) or test/maps-veto.png. Map pictures are not loaded here. Usage: node test/render-maps.js [veto]
+// and saves test/maps.png (map picked: chips and win chance use map HLTV) or test/maps-veto.png. Map pictures are not loaded here. Usage: node test/render-maps.js [veto]
 const { chromium } = require("playwright");
 const path = require("path");
 const veto = process.argv[2] === "veto";
@@ -50,9 +50,13 @@ const POOL = ["de_ancient", "de_anubis", "de_inferno", "de_mirage", "de_nuke", "
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
   const box = page.locator("[data-kee-box]");
   await box.waitFor();
-  await page.waitForFunction(() => document.querySelector("[data-kee-box]")?.shadowRoot.querySelector(".maps"), null, { timeout: 5000 });
+  // Veto: the map tiles appear under the cards. Map picked: the cards switch to map HLTV instead.
+  await page.waitForFunction((veto) => { const r = document.querySelector("[data-kee-box]")?.shadowRoot;
+    return veto ? r?.querySelector(".maps") : /form/.test(r?.querySelector(".sub")?.textContent || "") && /Mirage/.test(r.querySelector(".sub").textContent); }, veto, { timeout: 5000 });
   await page.waitForTimeout(600);
-  console.log(await page.evaluate(() => document.querySelector("[data-kee-box]").shadowRoot.querySelector(".maps").innerText));
+  console.log(await page.evaluate((veto) => { const r = document.querySelector("[data-kee-box]").shadowRoot;
+    return veto ? r.querySelector(".maps").innerText : [...r.querySelectorAll(".card")].map((c) => c.querySelector(".pct").textContent + " " + c.querySelector(".sub").textContent
+      + " | " + [...c.querySelectorAll(".chip .ht")].map((x) => x.textContent).join(", ")).join("\n") + "\nstrip: " + !!r.querySelector(".maps"); }, veto));
   await box.screenshot({ path: path.join(__dirname, veto ? "maps-veto.png" : "maps.png") });
   await browser.close();
 })();
