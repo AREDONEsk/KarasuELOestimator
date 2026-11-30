@@ -339,11 +339,9 @@
     .mt-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--c); box-shadow: 0 0 8px var(--c);
       animation: grow .6s cubic-bezier(.2,.8,.2,1) both; }
     .mt-bar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: rgba(255,255,255,.35); }
-    .mt-rec { display: grid; gap: 1px; font-size: 11px; white-space: nowrap; }
-    .mt-rec > div { display: grid; grid-template-columns: 44px 34px; align-items: baseline; }
-    .mt-rec .mp { text-align: right; }
-    .mt-rec i { font-style: normal; font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #6f707b; }
-    .mt-rec .them { opacity: .75; }
+    .mt-rec { display: flex; align-items: baseline; gap: 6px; font-size: 12px; white-space: nowrap; }
+    .mt-rec i { font-style: normal; font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #6f707b; margin-right: 2px; }
+    .mt-rec .vs { font-size: 9.5px; font-weight: 700; color: #62636e; text-transform: uppercase; }
     .mbans { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
     .mbans .lbl { margin-right: 2px; }
     .mban { position: relative; overflow: hidden; isolation: isolate; padding: 3px 9px; border-radius: 6px; font-size: 10.5px; font-weight: 700;
@@ -1066,13 +1064,10 @@
     const fill = h("i");
     fill.style.width = `${Math.round(e.chance)}%`;
     bar.append(fill);
+    // One row: "Win rate 42% vs 52%" (your team first, then the enemy's), on this map.
     const rec = h("div", "mt-rec");
-    e.recs.forEach((r, i) => {
-      const c = h("div", i ? "them" : "us");
-      c.append(h("i", "", i ? "Enemy" : "Team"), pctCell(r));
-      c.title = `${i ? "Enemy" : ctx.teamName}: ${r.w} wins, ${r.l} losses on ${map.label}${r.hltv !== null ? `, ${r.hltv.toFixed(2)} avg HLTV` : ""}`;
-      rec.append(c);
-    });
+    rec.append(h("i", "", "Win rate"), pctCell(e.recs[0]), h("span", "vs", "vs"), pctCell(e.recs[1]));
+    rec.title = e.recs.map((r, i) => `${i ? "Enemy" : ctx.teamName}: ${r.pct === null ? "no games" : `${Math.round(r.pct)}%`} on ${map.label}`).join(" · ");
     tile.append(top, pct, bar, rec);
     return { tile, e };
   }
@@ -1130,7 +1125,7 @@
         box.append(row);
       }
     }
-    const foot = h("div", "foot", "Win chance with each player's HLTV on the map blended with their last-30 form · Team/Enemy = map win rate. A rough guide: map records only weakly predict results.");
+    const foot = h("div", "foot", "Win chance with each player's HLTV on the map blended with their last-30 form · win rate = your team vs the enemy on that map. A rough guide: map records only weakly predict results.");
     box.append(foot);
     return box;
   }
