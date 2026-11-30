@@ -24,6 +24,7 @@
 - **Session tracker in the popup**: your current session (games started less than 3 hours apart, or your last session if you're not playing) with net Elo, wins and losses, average HLTV rating and an Elo graph.
 - **Map estimates**: during the veto, each map still in play on Karasu's own veto cards shows your team's win chance on that map and the map win rates, yours vs the enemy's; the best and worst map left get a green and red frame. Once the map is picked, the team cards switch to map form: each player's chip shows their HLTV on that map (blended with their last-30 form, as if the usual form were 10 extra games), and the win chance and win/lose tiles use it. In a test on 1,998 Karasu matches map records only weakly predicted results, so this is a rough guide.
 - **Optional auto-accept** with an adjustable delay. It is off until you turn it on.
+- **Last-5 W/L strip hidden** on Karasu's player rows by default, since it mostly fuels blaming (switch it back on in Settings).
 - **Settings tab in the popup**: switch each feature on or off (match panel, player row badges, premade groups, leaderboard column, profile outlook, session tracker, map estimates, auto-accept).
 
 ## How the estimate works
