@@ -1487,16 +1487,50 @@
     if (missing.length) loadForms(missing);
   }
 
+  // The # cell's own text node (Karasu's rank). We only ever change its value, never replace it,
+  // so Karasu's re-render keeps working. Original rank lives in data-kee-rank; when Karasu writes a
+  // new number (another page), the text no longer matches what we wrote and is read afresh.
+  const rankNode = (tr) => {
+    const cell = tr.cells[0];
+    if (!cell) return null;
+    const w = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) if (/\d/.test(n.nodeValue)) return n;
+    return null;
+  };
+  function origRank(tr, i) {
+    const node = rankNode(tr);
+    const shown = node ? node.nodeValue.trim() : "";
+    if (!tr.dataset.keeRank || shown !== tr.dataset.keeShown) {
+      const n = parseInt(shown.replace(/\D/g, ""), 10);
+      tr.dataset.keeRank = Number.isFinite(n) ? n : 1e6 + i;
+      tr.dataset.keeShown = shown;
+    }
+    return Number(tr.dataset.keeRank);
+  }
+  function showRank(tr, n) {
+    const node = rankNode(tr);
+    if (!node) return;
+    const txt = String(n);
+    if (node.nodeValue.trim() !== txt) node.nodeValue = txt;
+    tr.dataset.keeShown = txt;
+  }
+
   // Sorting by form only moves the 50 rows already on the page (sorting all 11,000 players would
   // need everyone's rating). The order is worked out fresh every time, so it holds when Karasu
-  // redraws the rows, and switching it off puts them back in Karasu's rank order.
+  // redraws the rows, and switching it off puts them back in Karasu's rank order. While sorted, the # column counts
+  // 1, 2, 3… in form order (from the page's first rank, so page 2 starts at 51); switching back
+  // restores Karasu's ranks.
   function sortLeaderboard(table) {
     const rows = [...table.querySelectorAll("tr.leaderboard-row")];
     if (!rows.length || (!lbSort && !table.dataset.keeSorted)) return;
-    const rank = (tr, i) => { const n = parseInt(tr.cells[0]?.textContent.replace(/\D/g, ""), 10); return Number.isFinite(n) ? n : 1e6 + i; };
     const fe = (tr) => (tr.dataset.keeFe ? Number(tr.dataset.keeFe) : -1);
-    const keyed = rows.map((tr, i) => ({ tr, rank: rank(tr, i), fe: fe(tr) }));
+    const keyed = rows.map((tr, i) => ({ tr, rank: origRank(tr, i), fe: fe(tr) }));
     keyed.sort((a, b) => (lbSort ? b.fe - a.fe : 0) || a.rank - b.rank);
+    const first = Math.min(...keyed.map((k) => k.rank).filter((r) => r < 1e6));
+    keyed.forEach((k, i) => {
+      if (lbSort) showRank(k.tr, (Number.isFinite(first) ? first : 1) + i);
+      else if (k.rank < 1e6) showRank(k.tr, k.rank);
+    });
     if (lbSort) table.dataset.keeSorted = "1"; else delete table.dataset.keeSorted;
     if (keyed.every((k, i) => k.tr === rows[i])) return;
     const body = rows[0].parentElement;
