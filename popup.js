@@ -181,7 +181,6 @@ $("acceptDelay").addEventListener("change", (e) => {
   chrome.storage.sync.set({ acceptDelay: Number(e.target.value) });
 });
 // Settings tab: feature switches. All on by default; the page scripts read the same keys.
-// featMaps is reserved for the map-based estimate (shown, but not switchable yet).
 const FEATS = { featPanel: true, featRows: true, featParties: true, featLeaderboard: true, featProfile: true, featSession: true, featMaps: true };
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
 function applyFeats(v) {

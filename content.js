@@ -4,7 +4,7 @@
   const RANGE = { bad: 0.6, great: 1.69 };
 
   // Feature switches from the popup's Settings tab (all on unless turned off there).
-  const FEATURES = { featPanel: true, featRows: true, featParties: true, featLeaderboard: true, featProfile: true };
+  const FEATURES = { featPanel: true, featRows: true, featParties: true, featLeaderboard: true, featProfile: true, featMaps: true };
   let settings = { on: true, ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => settings.on !== false && settings[k] !== false;
   let lastKey = "";
@@ -306,7 +306,33 @@
     .pty { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; flex: none; color: var(--pc);
       font-size: 9.5px; font-weight: 800; line-height: 1; }
     .pty svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
-    @media (prefers-reduced-motion: reduce) { .card, .split i { animation: none; } }`;
+    .maps { margin-top: 12px; padding: 10px 14px 9px; border-radius: 12px; border: 1px solid rgba(255,255,255,.07);
+      background: linear-gradient(180deg, #16181f, #0f1116); box-shadow: 0 8px 24px rgba(0,0,0,.35);
+      font: 600 12px/1.3 "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea; animation: in .35s ease-out both; }
+    .mtop { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 7px; }
+    .mtop .lbl b { color: #fff; letter-spacing: .06em; }
+    .minfo { font-size: 9.5px; font-weight: 600; color: #62636e; border: 1px solid rgba(255,255,255,.1); border-radius: 4px; padding: 0 5px; cursor: help; }
+    .mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 900px) { .mgrid { grid-template-columns: 1fr; } }
+    .mrow { display: grid; grid-template-columns: minmax(0,1fr) 46px 38px 34px; gap: 6px; align-items: baseline;
+      padding: 2px 0; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .mrow .mn { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #c4c4cc; }
+    .mrow > span:not(.mn) { text-align: right; }
+    .mteam { padding-bottom: 4px; margin-bottom: 2px; border-bottom: 1px solid rgba(255,255,255,.07); font-size: 12px; }
+    .mteam .mn { color: #fff; font-weight: 700; }
+    .mg { color: #8a8b96; }
+    .mp, .mh { color: #e7e7ea; font-weight: 700; }
+    .mp.bad, .mh.bad { color: #f87171; } .mp.good, .mh.good { color: #4ade80; } .mh.gold { color: #fbbf24; }
+    .mveto { display: grid; gap: 1px; font-variant-numeric: tabular-nums; }
+    .mvrow { display: grid; grid-template-columns: 90px 1fr 1fr; gap: 10px; align-items: baseline; padding: 2px 0; font-size: 11px; }
+    .mvhead { color: #8a8b96; font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; }
+    .mvhead span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mvm { color: #fff; font-weight: 700; }
+    .mvc { display: grid; grid-template-columns: 34px 62px 32px; gap: 4px; align-items: baseline; }
+    .mvc > * { text-align: right; }
+    .mvc small { color: #7a7b86; font-size: 10px; font-weight: 500; }
+    .mvc .mh { font-size: 10.5px; }
+    @media (prefers-reduced-motion: reduce) { .card, .split i, .maps { animation: none; } }`;
 
   // HLTV rating colour: red below 1.00, white to 1.25, green to 1.60, gold from 1.60.
   const hltvTone = (r) => (r < 1 ? "bad" : r < 1.25 ? "" : r < 1.6 ? "good" : "gold");
@@ -642,6 +668,8 @@
                 buildCard(teams[1], avg[1], avg[0], finished, approx, forms && forms[1], 1, meIn));
     if (myElo() !== null) root.append(meStrip(myElo()));
     root.append(grid);
+    const maps = mapStrip(teams);
+    if (maps) root.append(maps);
     section.insertAdjacentElement("beforebegin", host);
   }
 
@@ -694,7 +722,8 @@
     const approx = finished && !exact;
     const forms = teamForms(teams, avg, sb);
     loadLineup();
-    const key = `${lineups.get(pageMatchId())?.size || 0}|${avg}|${finished}|${approx}|${settings.rating}|${settings.myElo}|${settings.ratingLow}|${settings.ratingHigh}`
+    loadMaps();
+    const key = `${lineups.get(pageMatchId())?.size || 0}|${feat("featMaps") && mapKey()}|${avg}|${finished}|${approx}|${settings.rating}|${settings.myElo}|${settings.ratingLow}|${settings.ratingHigh}`
       + `|${myName()}|${teams.map((t) => t.players.map((p) => `${p.name}:${p.elo}:${p.rating}:${p.games}`).join(",")).join(";")}`;
     if (!force && key === lastKey && old.length === 1 && old[0].isConnected) return;
     old.forEach((b) => b.remove());
@@ -874,6 +903,153 @@
       lineups.set(id, map);
       if (map.size && alive()) refresh(true);
     } catch { lineups.delete(id); }
+  }
+
+  // ---------- map records ----------
+  // Each player's past wins, losses and HLTV on each map, plus the map being played (or the maps
+  // left in the veto). Info only: in a backtest on 1,998 Karasu matches (Nov 2026), map win rate and
+  // map HLTV predicted nothing once Elo and last-30 form were known, so the win chance ignores them.
+  // One request per match for the records (all maps, so the veto needs no refetch); while the map is
+  // still undecided, only the small map/veto query repeats, at most every MAP_POLL ms.
+  const MAP_STATE = `matches_by_pk(id: $m) { match_maps(order_by: { order: asc }) { map { name label } }
+    map_veto_picks { type map { name } } options { map_pool { maps { name label } } } }`;
+  const MAP_REC_QUERY = `query ($s: [bigint!], $m: uuid!) {
+    w: v_player_map_wins(where: { steam_id: { _in: $s }, match_id: { _neq: $m } }) { steam_id map { name } }
+    l: v_player_map_losses(where: { steam_id: { _in: $s }, match_id: { _neq: $m } }) { steam_id map { name } }
+    h: v_player_match_map_hltv(where: { steam_id: { _in: $s }, match_id: { _neq: $m } }) { steam_id hltv_rating match_map { map { name } } }
+    s: ${MAP_STATE} }`;
+  const MAP_STATE_QUERY = `query ($m: uuid!) { s: ${MAP_STATE} }`;
+  const MAP_POLL = 20000;
+  const mapData = new Map(); // match ID -> { recs, state, t }, or null while loading
+  const mapLabel = (m) => m.label || m.name.replace(/^de_/, "").replace(/^./, (c) => c.toUpperCase());
+  // { map: { name, label } | null, left: [{ name, label }] } — the played map, or the maps not yet banned.
+  function mapState(s) {
+    const played = s?.match_maps?.[0]?.map;
+    if (played) return { map: { name: played.name, label: mapLabel(played) }, left: [] };
+    const banned = new Set((s?.map_veto_picks || []).filter((p) => p.type === "Ban").map((p) => p.map?.name));
+    const left = (s?.options?.map_pool?.maps || []).filter((m) => !banned.has(m.name)).map((m) => ({ name: m.name, label: mapLabel(m) }));
+    return { map: null, left };
+  }
+  const gql = async (query, variables) => (await (await fetch(API, { method: "POST",
+    headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }) })).json())?.data;
+  async function loadMaps() {
+    const id = pageMatchId();
+    if (!id || !feat("featMaps") || !feat("featPanel")) return;
+    const lu = lineups.get(id);
+    if (!lu) return; // needs the line-up's Steam IDs first; loadLineup redraws when they arrive
+    const cur = mapData.get(id);
+    if (cur === null || cur?.busy) return;
+    if (cur && (cur.state.map || Date.now() - cur.t < MAP_POLL)) return;
+    if (cur) cur.busy = true; else mapData.set(id, null); // keep showing the old records meanwhile
+    try {
+      if (cur) { // records already here; only the veto may have moved on
+        const d = await gql(MAP_STATE_QUERY, { m: id });
+        if (!d?.s) throw new Error("no data");
+        mapData.set(id, { recs: cur.recs, state: mapState(d.s), t: Date.now() });
+      } else {
+        const steams = [...lu.values()].map((p) => p.steam).filter(Boolean);
+        const d = await gql(MAP_REC_QUERY, { s: steams, m: id });
+        if (!d) throw new Error("no data");
+        const recs = new Map(); // Steam ID -> Map(map name -> { w, l, hs, hn })
+        const at = (steam, map) => {
+          if (!recs.has(steam)) recs.set(steam, new Map());
+          const m = recs.get(steam);
+          if (!m.has(map)) m.set(map, { w: 0, l: 0, hs: 0, hn: 0 });
+          return m.get(map);
+        };
+        for (const x of d.w || []) if (x.map) at(String(x.steam_id), x.map.name).w++;
+        for (const x of d.l || []) if (x.map) at(String(x.steam_id), x.map.name).l++;
+        for (const x of d.h || []) {
+          const r = Number(x.hltv_rating), map = x.match_map?.map?.name;
+          if (map && Number.isFinite(r)) { const o = at(String(x.steam_id), map); o.hs += r; o.hn++; }
+        }
+        mapData.set(id, { recs, state: mapState(d.s), t: Date.now() });
+      }
+      const now = mapData.get(id);
+      if (!now.state.map) setTimeout(() => { if (alive() && pageMatchId() === id) refresh(false); }, MAP_POLL + 200);
+      if (alive()) refresh(false);
+    } catch { if (cur) mapData.set(id, { recs: cur.recs, state: cur.state, t: Date.now() }); else mapData.delete(id); }
+  }
+  const mapKey = () => { const d = mapData.get(pageMatchId()); return d ? `${d.state.map?.name || ""}:${d.state.left.map((m) => m.name)}` : ""; };
+
+  // A team's (or player's) record on one map: { w, l, n, pct, hltv }.
+  function mapRec(names, map) {
+    const d = mapData.get(pageMatchId());
+    const t = { w: 0, l: 0, hs: 0, hn: 0 };
+    for (const name of names) {
+      const r = d?.recs.get(String(lineupInfo(name)?.steam))?.get(map);
+      if (r) { t.w += r.w; t.l += r.l; t.hs += r.hs; t.hn += r.hn; }
+    }
+    const n = t.w + t.l;
+    return { w: t.w, l: t.l, n, pct: n ? (t.w / n) * 100 : null, hltv: t.hn ? t.hs / t.hn : null };
+  }
+  const MAP_MIN = 5; // fewer games than this: shown, but not coloured
+  const pctCell = (r, cls = "mp") => {
+    const e = h("span", cls, r.pct === null ? "–" : `${Math.round(r.pct)}%`);
+    if (r.n >= MAP_MIN && r.pct !== null) { const t = winTone(r.pct); if (t) e.classList.add(t); }
+    return e;
+  };
+  const hltvCell = (r) => {
+    const e = h("span", "mh", r.hltv === null ? "–" : r.hltv.toFixed(2));
+    if (r.hltv !== null) { const t = hltvTone(r.hltv); if (t) e.classList.add(t); }
+    return e;
+  };
+
+  // The strip under the two team cards, or null when there's nothing to show yet.
+  function mapStrip(teams) {
+    const d = mapData.get(pageMatchId());
+    if (!d || !feat("featMaps")) return null;
+    const names = teams.map((t) => t.players.map((p) => p.name));
+    const box = h("div", "maps");
+    const top = h("div", "mtop");
+    const info = h("span", "minfo", "info only");
+    info.title = "Not part of the win chance: across 1,998 Karasu matches, map win rates and map HLTV didn't predict results once Elo and form were known.";
+    if (d.state.map) {
+      const map = d.state.map;
+      const ttl = h("div", "lbl", "Map records · ");
+      ttl.append(h("b", "", map.label));
+      top.append(ttl, info);
+      const grid = h("div", "mgrid");
+      teams.forEach((team, i) => {
+        const col = h("div", "mcol");
+        const r = mapRec(names[i], map.name);
+        const head = h("div", "mrow mteam");
+        head.append(h("span", "mn", team.name), h("span", "mg", `${r.w}–${r.l}`), pctCell(r), hltvCell(r));
+        col.append(head);
+        for (const name of names[i]) {
+          const pr = mapRec([name], map.name);
+          const row = h("div", "mrow");
+          row.append(h("span", "mn", name), h("span", "mg", pr.n ? `${pr.w}–${pr.l}` : "new"), pctCell(pr), hltvCell(pr));
+          row.title = pr.n ? `${name} on ${map.label}: ${pr.w} wins, ${pr.l} losses${pr.hltv !== null ? `, ${pr.hltv.toFixed(2)} HLTV` : ""}` : `${name} hasn't played ${map.label} on Karasu`;
+          col.append(row);
+        }
+        grid.append(col);
+      });
+      box.append(top, grid);
+    } else {
+      if (!d.state.left.length) return null;
+      const ttl = h("div", "lbl", "Map records · veto");
+      top.append(ttl, info);
+      const tbl = h("div", "mveto");
+      const hd = h("div", "mvrow mvhead");
+      hd.append(h("span", "", "Map"), h("span", "", teams[0].name), h("span", "", teams[1].name));
+      tbl.append(hd);
+      for (const map of d.state.left) {
+        const rs = names.map((ns) => mapRec(ns, map.name));
+        const row = h("div", "mvrow");
+        row.append(h("span", "mvm", map.label));
+        rs.forEach((r) => {
+          const c = h("span", "mvc");
+          c.append(pctCell(r), h("small", "", `${r.n} games`), hltvCell(r));
+          c.title = `${r.w} wins, ${r.l} losses${r.hltv !== null ? `, ${r.hltv.toFixed(2)} HLTV` : ""}`;
+          row.append(c);
+        });
+        tbl.append(row);
+      }
+      box.append(top, tbl);
+    }
+    box.append(h("div", "foot", `Wins–losses, win rate and average HLTV of the five players on ${d.state.map ? "this map" : "each map left in the veto"}, from their Karasu history.`));
+    return box;
   }
 
   // Another player's usual HLTV range (10th–90th percentile of their last 30 games), like yours.
