@@ -109,8 +109,11 @@ globalThis.KarasuEloModel = (() => {
   // Form trend: the last-10 HLTV average against the last-30 one. One game swings a 10-game
   // average a lot, so it only counts as rising or falling past ±0.07, and needs 15+ games.
   const TREND_STEP = 0.07;
+  // Under 15 games (but at least one) it returns dir "few", shown as a grey "?" (v2.2.1).
+  const TREND_GAMES = 15;
   function formTrend(last10, last30, games) {
-    if (!Number.isFinite(last10) || !Number.isFinite(last30) || !(games >= 15)) return null;
+    if (!Number.isFinite(last10) || !Number.isFinite(last30) || !(games >= 1)) return null;
+    if (games < TREND_GAMES) return { dir: "few", d: 0, last10, last30, games, need: TREND_GAMES - games };
     const d = last10 - last30;
     return { dir: d >= TREND_STEP ? "up" : d <= -TREND_STEP ? "down" : "flat", d, last10, last30 };
   }
