@@ -1218,6 +1218,8 @@
     return x;
   }
   const trendOf = (c) => (c ? M.formTrend(c.r10, c.r, c.n) : null);
+  // Overperforming: form Elo this far above real Elo gets the "hot" look (profile card, leaderboard).
+  const HOT_FORM = 500;
 
   const RBOX = "data-kee-row";
   const RCSS = `
@@ -1422,7 +1424,14 @@
       const root = host.attachShadow({ mode: "open" });
       const style = h("style");
       style.textContent = RCSS + `.lbf { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800;
-        font-variant-numeric: tabular-nums; white-space: nowrap; } .lbf.wait { color: #4b4c55; font-weight: 600; }`;
+        font-variant-numeric: tabular-nums; white-space: nowrap; } .lbf.wait { color: #4b4c55; font-weight: 600; }
+        .lbf .hotv { background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24); background-size: 200% 100%;
+          -webkit-background-clip: text; background-clip: text; color: transparent !important; animation: lbShine 2.2s linear infinite; }
+        @keyframes lbShine { to { background-position: -200% 0; } }
+        .lbf .fire { font-size: 13px; line-height: 1; cursor: help; display: inline-block; transform-origin: 50% 90%;
+          filter: drop-shadow(0 0 4px rgba(251,146,60,.7)); animation: lbFlick 1.3s ease-in-out infinite; }
+        @keyframes lbFlick { 0%, 100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.12) rotate(3deg); } }
+        @media (prefers-reduced-motion: reduce) { .lbf .hotv, .lbf .fire { animation: none; } }`;
       if (!c) {
         root.append(style, h("span", "lbf wait", "…"));
       } else if (c.r === null) {
@@ -1438,10 +1447,17 @@
         const v = h("span", "", fe.toLocaleString());
         v.style.color = lv.color;
         box.append(x, v);
+        const gap = fe - elo, hot = gap >= HOT_FORM;
+        if (hot) {
+          v.classList.add("hotv");
+          const fire = h("span", "fire", "🔥");
+          fire.title = `Overperforming: playing ${gap.toLocaleString()} Elo above their real Elo`;
+          box.append(fire);
+        }
         const tr = trendOf(c);
         if (tr) box.append(trendArrow(tr));
         root.append(style, box);
-        td.title = `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${c.r.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.69`
+        td.title = (hot ? `🔥 Overperforming: +${gap.toLocaleString()} above their Elo · ` : "") + `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${c.r.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.69`
           + (c.n < M.FORM_FULL_GAMES ? `, damped for only ${c.n} game${c.n === 1 ? "" : "s"}` : ` over the last ${c.n} games`)
           + ` · would be ${lv.label}`;
       }
@@ -1728,7 +1744,6 @@
       + ` Form Elo = Elo + 700 × (HLTV − 1.10), plus 400 × the part above 1.30 and 900 × the part above 1.69, the same form the match-room win chance uses.`;
     box.append(head, track, scale, pills);
 
-    const HOT_FORM = 500;
     // "Plays like": their form Elo (Elo + 700 x (HLTV − 1.10), the number the match-room win chance
     // uses) as the level they're playing at right now, in its own card above the outlook.
     const pl = h("div", "est pl");
