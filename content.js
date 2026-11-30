@@ -1423,8 +1423,8 @@
       const host = h("span");
       const root = host.attachShadow({ mode: "open" });
       const style = h("style");
-      style.textContent = RCSS + `.lbf { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800;
-        font-variant-numeric: tabular-nums; white-space: nowrap; } .lbf.wait { color: #4b4c55; font-weight: 600; }
+      style.textContent = RCSS + `.lbf { display: inline-flex; align-items: center; justify-content: flex-start; gap: 6px; font-size: 13px; font-weight: 800;
+        font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 118px; text-align: left; vertical-align: middle; } .lbf.wait { color: #4b4c55; font-weight: 600; }
         .lbf .hotv { position: relative; display: inline-flex; align-items: center; gap: 5px; cursor: help; }
         .lbf .hotv .spk { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fde68a; pointer-events: none;
           box-shadow: 0 0 3px #fbbf24; opacity: 0; animation: lbTwinkle 2.8s ease-in-out infinite; }
