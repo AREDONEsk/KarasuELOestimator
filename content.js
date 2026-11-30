@@ -1416,12 +1416,11 @@
     :host([data-kee-row="lv"]) { margin-left: 6px; }
     :host([data-kee-row="form"]) { margin: 0 6px 0 7px; }
     .hx { --lc: #8a8b96; position: relative; width: 17px; height: 19px; flex: none; }
-    .hx svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--lc) 40%, transparent)); }
+    .hx svg { display: block; width: 100%; height: 100%; }
     .hx path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3.5; }
     .f { --lc: #8a8b96; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 7px; border-radius: 6px; white-space: nowrap;
-      background: linear-gradient(180deg, color-mix(in srgb, var(--lc) 22%, #12141a), color-mix(in srgb, var(--lc) 10%, #0e1015));
+      background: color-mix(in srgb, var(--lc) 14%, #111319);
       border: 1px solid color-mix(in srgb, var(--lc) 55%, transparent);
-      box-shadow: 0 0 10px color-mix(in srgb, var(--lc) 30%, transparent), inset 0 1px 0 rgba(255,255,255,.06);
       font-size: 11px; font-weight: 600; color: #8a8b96; font-variant-numeric: tabular-nums; line-height: 1.5; }
     .f .fl { font-size: 8.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: color-mix(in srgb, var(--lc) 70%, #fff); }
     .f b { font-weight: 800; font-size: 13px; }
@@ -1523,7 +1522,8 @@
 
   // Karasu's last-5 W/L strip next to each player's Elo, hidden by default (Settings: "Hide last-5
   // results") because it mostly fuels blaming. One page-level style rule; removed when switched off.
-  // Karasu's country flag goes in front of the nickname (between avatar and name), via CSS order
+  // Karasu's country flag goes in front of the nickname (between avatar and name), via CSS order,
+  // and the Elo labels get one width so the Form pills form a column.
   // inside its flex row, so Karasu's own DOM is left as it is.
   function rowLayoutCss() {
     let st = document.getElementById("kee-row-css");
@@ -1531,7 +1531,8 @@
     if (st) return;
     st = document.createElement("style");
     st.id = "kee-row-css";
-    st.textContent = ".match-overview__name > .timezone-flag { order: -1; }";
+    // Same width for every Elo label ("505 Elo" and "1 507 Elo"), so the Form pills line up.
+    st.textContent = ".match-overview__name > .timezone-flag { order: -1; } .match-overview__rank { min-width: 4.4em; }";
     document.head.append(st);
   }
   function hideRecentResults() {
@@ -1553,7 +1554,6 @@
   const PFCSS = `
     :host { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
     .pf { position: absolute; box-sizing: border-box; border-radius: 10px; border: 1.5px solid var(--pc);
-      box-shadow: 0 0 12px color-mix(in srgb, var(--pc) 28%, transparent), inset 0 0 18px color-mix(in srgb, var(--pc) 7%, transparent);
       background: color-mix(in srgb, var(--pc) 3%, transparent); }
     .pl { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 3px;
       padding: 1px 7px; border-radius: 9px; background: #101217; border: 1px solid var(--pc); color: var(--pc); white-space: nowrap;
