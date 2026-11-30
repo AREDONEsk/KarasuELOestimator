@@ -302,6 +302,14 @@
   </section>
 
   <section id="tabSettings" role="tabpanel" aria-labelledby="tabBtnSettings" hidden>
+    <div class="card">
+    <div class="row">
+      <div><div class="lbl">Auto-accept</div>Accept matches for me</div>
+      <label class="sw"><input type="checkbox" id="autoAccept"><span></span></label>
+    </div>
+    <div class="sub" id="delayRow">Wait before accepting
+      <span class="num"><input type="number" id="acceptDelay" min="0" max="10" step="0.5">s</span></div>
+  </div>
     <div class="card opts">
       <div class="lbl">Match room</div>
       <label class="opt"><span class="tx">Win chance &amp; Elo panel<small>Both teams' win chance and your Elo gain or loss</small></span>
@@ -322,14 +330,6 @@
       <label class="opt"><span class="tx">Session tracker<small>Your current session in the Overview tab</small></span>
         <span class="sw"><input type="checkbox" data-feat="featSession"><span></span></span></label>
     </div>
-  <div class="card">
-    <div class="row">
-      <div><div class="lbl">Auto-accept</div>Accept matches for me</div>
-      <label class="sw"><input type="checkbox" id="autoAccept"><span></span></label>
-    </div>
-    <div class="sub" id="delayRow">Wait before accepting
-      <span class="num"><input type="number" id="acceptDelay" min="0" max="10" step="0.5">s</span></div>
-  </div>
   </section>
   <p>Unofficial. Estimates are based on real Karasu matches and are usually within 1–2 Elo. Not affiliated with Karasu.</p>
 
