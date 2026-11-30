@@ -824,6 +824,7 @@
     rememberMySession();
     refreshProfile();
     decorateRows();
+    decoratePartyFrames();
     decorateLeaderboard();
     const dropVeto = () => document.querySelectorAll(`[${VBOX}]`).forEach((x) => x.remove());
     if (!feat("featPanel")) { old.forEach((b) => b.remove()); dropVeto(); lastKey = ""; return; }
@@ -1507,6 +1508,67 @@
     if (missing.length && lbCache) loadForms(missing);
   }
 
+  // ---------- premade frames on Karasu's own player rows ----------
+  // The same joined look as the chips: one frame in the party's colour around the rows of players
+  // who queued together, with the Duo / Trio / 4-stack / Full stack badge on its top edge. It is an
+  // overlay on top of the team box (pointer-events: none), so Karasu's own rows are never moved or
+  // wrapped; it is re-measured whenever the page changes or the box resizes.
+  const PFBOX = "data-kee-pframe";
+  const PFCSS = `
+    :host { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+    .pf { position: absolute; box-sizing: border-box; border-radius: 10px; border: 1.5px solid var(--pc);
+      box-shadow: 0 0 12px color-mix(in srgb, var(--pc) 28%, transparent), inset 0 0 18px color-mix(in srgb, var(--pc) 7%, transparent);
+      background: color-mix(in srgb, var(--pc) 3%, transparent); }
+    .pl { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 3px;
+      padding: 1px 7px; border-radius: 9px; background: #101217; border: 1px solid var(--pc); color: var(--pc); white-space: nowrap;
+      font: 800 9px/13px Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+    .pl svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  `;
+  const pfResize = new ResizeObserver(() => { if (alive()) decoratePartyFrames(); });
+  const pfWatched = new WeakSet();
+  function decoratePartyFrames() {
+    for (const team of document.querySelectorAll("article.match-overview__team")) {
+      let host = team.querySelector(`:scope > [${PFBOX}]`);
+      const rows = [...team.querySelectorAll(".match-overview__roster > li, .match-overview__player")].filter((li, i, a) => a.indexOf(li) === i);
+      // Runs of neighbouring rows from the same party (a party split up in Karasu's order gets one frame per run).
+      const runs = [];
+      for (const li of rows) {
+        const name = li.querySelector(".match-overview__player-name")?.textContent.trim();
+        const party = name ? partyOf(name) : null;
+        const last = runs[runs.length - 1];
+        if (party && last && last.party === party && last.rows[last.rows.length - 1] === rows[rows.indexOf(li) - 1]) last.rows.push(li);
+        else if (party) runs.push({ party, rows: [li] });
+      }
+      const show = runs.filter((r) => r.rows.length > 1);
+      if (!settings.on || !show.length) { host?.remove(); continue; }
+      if (getComputedStyle(team).position === "static") team.style.position = "relative";
+      const base = team.getBoundingClientRect();
+      const boxes = show.map((r) => {
+        const a = r.rows[0].getBoundingClientRect(), b = r.rows[r.rows.length - 1].getBoundingClientRect();
+        return { r, x: Math.round(a.left - base.left + 3), y: Math.round(a.top - base.top + 3),
+          w: Math.round(Math.max(a.right, b.right) - a.left - 6), hgt: Math.round(b.bottom - a.top - 6) };
+      });
+      const key = boxes.map((b) => `${b.r.party.color}:${b.r.party.names.length}:${b.x},${b.y},${b.w},${b.hgt}`).join("|");
+      if (host && host.dataset.key === key) continue;
+      host?.remove();
+      host = document.createElement("div");
+      host.setAttribute(PFBOX, "");
+      host.dataset.key = key;
+      const root = host.attachShadow({ mode: "open" });
+      root.append(h("style", "", PFCSS));
+      for (const b of boxes) {
+        const f = h("div", "pf");
+        f.style.cssText = `--pc:${b.r.party.color};left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.hgt}px`;
+        const l = partyBadge(b.r.party);
+        l.className = "pl";
+        f.append(l);
+        root.append(f);
+      }
+      team.append(host);
+      if (!pfWatched.has(team)) { pfWatched.add(team); pfResize.observe(team); }
+    }
+  }
+
   // ---------- leaderboard: a Form column ----------
   // Karasu's leaderboard has no ratings, so the last-30 HLTV average of every player on the page
   // is fetched in ONE request (a GraphQL query with one small server-side average per player, about
@@ -2088,7 +2150,7 @@
   const watcher = new MutationObserver((records) => {
     if (!alive()) { watcher.disconnect(); return; }
     // Ignore changes inside our own boxes and the row decorations being added or removed.
-    const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX));
+    const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX) || n.hasAttribute(PFBOX));
     if (records.every((r) => (r.target.closest && r.target.closest(`[${BOX}]`))
       || ((r.addedNodes.length || r.removedNodes.length) && [...r.addedNodes, ...r.removedNodes].every(ours)))) return;
     if (pending) return;
