@@ -3,7 +3,10 @@
   const BOX = "data-kee-box";
   const RANGE = { bad: 0.6, great: 1.69 };
 
-  let settings = { on: true, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
+  // Feature switches from the popup's Settings tab (all on unless turned off there).
+  const FEATURES = { featPanel: true, featRows: true, featParties: true, featLeaderboard: true, featProfile: true };
+  let settings = { on: true, ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
+  const feat = (k) => settings.on !== false && settings[k] !== false;
   let lastKey = "";
 
   // After the extension is reloaded or updated, this copy of the script keeps running in tabs that
@@ -685,7 +688,7 @@
     refreshProfile();
     decorateRows();
     decorateLeaderboard();
-    if (!settings.on) { old.forEach((b) => b.remove()); lastKey = ""; return; }
+    if (!feat("featPanel")) { old.forEach((b) => b.remove()); lastKey = ""; return; }
     rememberScoreboard();
     const { teams, finished } = readTeams();
     if (teams.length !== 2) { old.forEach((b) => b.remove()); lastKey = ""; return; }
@@ -846,7 +849,7 @@
   // One colour (and letter, for colour-blind eyes) per premade in the match. Kept clear of the
   // win/lose green and red.
   const PARTY_COLORS = ["#60a5fa", "#c084fc", "#facc15", "#22d3ee", "#f472b6"];
-  const partyOf = (name) => lineupInfo(name)?.party || null;
+  const partyOf = (name) => (feat("featParties") ? lineupInfo(name)?.party || null : null);
   const pageMatchId = () => location.pathname.match(/\/matches?\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i)?.[1];
   function lineupInfo(name) {
     const id = pageMatchId();
@@ -1027,7 +1030,7 @@
 
   function decorateRows() {
     const rows = document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
-    if (!settings.on) { document.querySelectorAll(`[${RBOX}]`).forEach((x) => x.remove()); rows.forEach((li) => tintStats(li, false)); return; }
+    if (!feat("featRows")) { document.querySelectorAll(`[${RBOX}]:not([${RBOX}^="lb"])`).forEach((x) => x.remove()); rows.forEach((li) => tintStats(li, false)); return; }
     const missing = [];
     for (const li of new Set(rows)) {
       tintStats(li, true);
@@ -1124,7 +1127,7 @@
   function decorateLeaderboard() {
     const table = document.querySelector("table.leaderboard-table");
     const ours = table ? table.querySelectorAll(`[${RBOX}="lbh"], [${RBOX}="lb"]`) : [];
-    if (!table || !settings.on || !/^\/leaderboard/.test(location.pathname)) { ours.forEach((x) => x.remove()); return; }
+    if (!table || !feat("featLeaderboard") || !/^\/leaderboard/.test(location.pathname)) { ours.forEach((x) => x.remove()); return; }
     if (!lbCache) return; // still reading the stored cache
     const head = table.tHead?.rows[0];
     const ths = head ? [...head.cells].filter((c) => !c.hasAttribute(RBOX)) : [];
@@ -1341,7 +1344,7 @@
   let profileKey = "";
   function refreshProfile() {
     const old = document.querySelectorAll(`[${PBOX}]`);
-    const p = settings.on && /^\/players\//.test(location.pathname) ? readProfile() : null;
+    const p = feat("featProfile") && /^\/players\//.test(location.pathname) ? readProfile() : null;
     if (!p) { old.forEach((b) => b.remove()); profileKey = ""; return; }
     // Their usual HLTV range (10th–90th percentile of the last 30 games), loaded once per player
     // from Karasu's API like the match-room chips; the card redraws when it arrives.
@@ -1498,7 +1501,7 @@
   watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
 
   chrome.storage.local.get({ [SB_KEY]: {}, [LB_KEY]: {}, [LB_SORT]: false }, (v) => { saved = v[SB_KEY] || {}; lbCache = v[LB_KEY] || {}; lbSort = !!v[LB_SORT]; refresh(true); });
-  chrome.storage.sync.get({ on: true, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => { settings = v; refresh(true); });
+  chrome.storage.sync.get({ on: true, ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => { settings = v; refresh(true); });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "sync") return;
     for (const k of Object.keys(c)) settings[k] = c[k].newValue;

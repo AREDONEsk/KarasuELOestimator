@@ -23,6 +23,7 @@
 - **Level outlook on player profiles**: from the last-30 HLTV rating and win rate, the average Elo per game and roughly how many games until the next level (or a level drop), plus the player's HLTV-form Elo.
 - **Session tracker in the popup**: your current session (games started less than 3 hours apart, or your last session if you're not playing) with net Elo, wins and losses, average HLTV rating and an Elo graph.
 - **Optional auto-accept** with an adjustable delay. It is off until you turn it on.
+- **Settings tab in the popup**: switch each feature on or off (match panel, player row badges, premade tags, leaderboard column, profile outlook, session tracker, auto-accept). A map-based estimate is coming next.
 
 ## How the estimate works
 
@@ -57,7 +58,7 @@ The model is in [`model.js`](model.js).
 | `content.js` | Reads both teams' Elo on the match page and draws the estimate cards |
 | `session.js` | Loads your recent games for the session tracker |
 | `accept.js` | Optional auto-accept |
-| `popup.html`, `popup.js` | Settings popup |
+| `popup.html`, `popup.js` | Popup: Overview tab (level, session, rating) and Settings tab (feature switches, auto-accept) |
 | `icons/`, `assets/icon.svg` | Icons |
 
 ## Privacy
