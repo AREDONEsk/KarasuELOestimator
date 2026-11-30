@@ -1982,26 +1982,29 @@
     .pl.hot .why b { background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24); background-size: 200% 100%;
       -webkit-background-clip: text; background-clip: text; color: transparent; animation: hotShine 2.2s linear infinite; }
     @keyframes hotShine { to { background-position: -200% 0; } }
-    /* Strong form (form Elo 300+ above real Elo, v2.5.0): red, and a different motion from
-       Overperforming. Instead of a light running round the border, the card beats like a heart
-       (two quick thumps of a red border glow, then rest), a red pulse line spreads out from the
-       middle of the bottom edge on each beat, and the +diff flares with the beat. The tag itself stays still so it reads cleanly. */
-    .pl.warm { border-color: rgba(239,68,68,.55); animation: in .35s ease-out both, warmBeat 2.2s ease-in-out infinite; }
-    @keyframes warmBeat {
-      0%, 40%, 100% { border-color: rgba(239,68,68,.4); box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 0 rgba(239,68,68,0); }
-      10% { border-color: rgba(248,113,113,.95); box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 16px rgba(239,68,68,.45); }
-      20% { border-color: rgba(239,68,68,.55); box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 6px rgba(239,68,68,.2); }
-      28% { border-color: rgba(252,165,165,.9); box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 20px rgba(239,68,68,.5); } }
-    .pl .pulse { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; pointer-events: none;
-      background: linear-gradient(90deg, transparent, #ef4444 30%, #fecaca 50%, #ef4444 70%, transparent);
-      transform: scaleX(0); opacity: 0; animation: warmPulse 2.2s ease-out infinite; }
-    @keyframes warmPulse { 0% { transform: scaleX(0); opacity: 0; } 8% { opacity: 1; } 45% { transform: scaleX(1); opacity: 0; } 100% { transform: scaleX(1); opacity: 0; } }
+    /* Strong form (form Elo 300+ above real Elo): "on fire". Faint red flames lick up from the
+       bottom edge of the card, each tongue rising, narrowing and fading on its own beat, over a dim
+       ember glow. Kept very transparent so it never competes with the text; the tag stays still.
+       (v2.5.3; was a heartbeat border in v2.5.0.) */
+    .pl.warm { border-color: rgba(239,68,68,.45); }
+    .pl.warm > :not(.flames) { position: relative; z-index: 1; }
+    .pl .flames { position: absolute; left: 0; right: 0; bottom: 0; height: 75%; pointer-events: none; z-index: 0;
+      opacity: .5; mix-blend-mode: screen;
+      background: linear-gradient(0deg, rgba(220,38,38,.28), transparent 45%); }
+    .pl .flames i { position: absolute; bottom: -12px; width: var(--w); height: var(--h); border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%;
+      background: radial-gradient(ellipse at 50% 85%, rgba(254,215,170,.9), rgba(249,115,22,.75) 25%, rgba(220,38,38,.6) 50%, transparent 72%);
+      filter: blur(3px); transform-origin: 50% 100%; opacity: 0;
+      animation: warmFlame var(--d) ease-in infinite; animation-delay: var(--dl); }
+    @keyframes warmFlame {
+      0% { opacity: 0; transform: translateY(8px) scale(1, .55); }
+      25% { opacity: 1; }
+      60% { opacity: .75; transform: translateY(-6px) scale(.8, 1) skewX(var(--sk)); }
+      100% { opacity: 0; transform: translateY(-18px) scale(.5, 1.1) skewX(calc(var(--sk) * -1)); } }
     .pl .tag .warmTag { margin-left: 6px; padding: 1px 5px; border-radius: 4px; vertical-align: 1px;
       font-size: 8px; letter-spacing: .09em; color: #fff;
       background: linear-gradient(180deg, #dc2626, #b91c1c); box-shadow: inset 0 0 0 1px rgba(254,202,202,.25); }
-    .pl.warm .why b { color: #f87171; animation: warmFlare 2.2s ease-in-out infinite; }
-    @keyframes warmFlare { 0%, 40%, 100% { text-shadow: 0 0 0 transparent; } 10%, 28% { text-shadow: 0 0 8px rgba(239,68,68,.85); color: #fca5a5; } }
-    @media (prefers-reduced-motion: reduce) { .pl.warm, .pl .pulse, .pl.warm .why b { animation: none; } }
+    .pl.warm .why b { color: #f87171; }
+    @media (prefers-reduced-motion: reduce) { .pl .flames i { animation: none; opacity: .5; transform: none; } }
     @media (prefers-reduced-motion: reduce) { .pl.hot, .pl .ring::before, .pl .tag .hotTag, .pl.hot .why b { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .pl .hex svg, .pl .big .lvn, .pl .side .tr { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .est, .rail .ghost { animation: none; } }
@@ -2175,7 +2178,7 @@
       steps > 0 ? h("span", "up", `${steps === 1 ? "A level" : `${steps} levels`} above`) : steps < 0 ? h("span", "dn", `${-steps === 1 ? "A level" : `${-steps} levels`} below`) : "Same as",
       ` ${onMyProfile() ? "your" : "their"} ${real.label} · `, h("b", "", `${diff >= 0 ? "+" : "−"}${Math.abs(diff)}`), ` · HLTV ${p.rating.toFixed(2)}`);
     // Overperforming: form 450+ Elo above their real Elo gets the animated "hot" card;
-    // Strong form (300+) gets the red, heartbeat "warm" one.
+    // Strong form (300+) gets the red "on fire" one with faint flames.
     const tier = formTier(diff), hot = tier === "hot";
     const plTag = h("div", "tag", "Plays like");
     if (tier === "warm") {
@@ -2183,7 +2186,17 @@
       const wt = h("span", "warmTag", "Strong form");
       wt.title = `Playing ${diff.toLocaleString()} Elo above ${onMyProfile() ? "your" : "their"} real Elo (${WARM_FORM}+; ${HOT_FORM}+ is Overperforming)`;
       plTag.append(wt);
-      pl.append(h("div", "pulse"));
+      // Faint flames along the bottom edge: spread out, different sizes and speeds so they never sync up.
+      const fl = h("div", "flames");
+      [[3, 36, 38, 1.9, 0, 4], [13, 30, 30, 1.6, 0.7, -5], [24, 42, 44, 2.2, 0.3, 3], [36, 32, 32, 1.7, 1.2, -4], [48, 40, 40, 2.0, 0.5, 5],
+        [60, 30, 30, 1.5, 1.0, -3], [72, 42, 46, 2.3, 0.2, 4], [84, 32, 32, 1.8, 0.9, -5], [95, 28, 28, 1.6, 1.4, 3]]
+        .forEach(([left, w, ht, d, dl, sk]) => {
+          const f = h("i");
+          f.style.left = `calc(${left}% - ${w / 2}px)`;
+          Object.entries({ "--w": `${w}px`, "--h": `${ht}px`, "--d": `${d}s`, "--dl": `${dl}s`, "--sk": `${sk}deg` }).forEach(([k, v]) => f.style.setProperty(k, v));
+          fl.append(f);
+        });
+      pl.append(fl);
     }
     if (hot) {
       pl.classList.add("hot");
