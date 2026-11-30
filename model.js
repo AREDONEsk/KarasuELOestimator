@@ -77,23 +77,28 @@ globalThis.KarasuEloModel = (() => {
     };
   }
 
-  // HLTV form: a player's Elo plus 50 for every 0.10 of last-30 HLTV rating above 1.00
-  // (a 1.30 player counts as +150, a 0.80 player as -100). Players with fewer than 10 rated games
-  // are pulled toward 1.00 in proportion (2 games at 2.04 count as 1.21), so a short hot streak
-  // can't swing a whole team. A missing rating counts as 1.00. The 500 weight is a first guess.
-  const FORM_WEIGHT = 500;
+  // HLTV form: a player's Elo plus 70 for every 0.10 of last-30 HLTV rating above 1.00
+  // (a 1.20 player counts as +140, a 0.80 player as -140). Above 1.30 every 0.10 counts 110
+  // instead, so strong players get more: a 1.50 player is +430 rather than +350.
+  // Players with fewer than 10 rated games are pulled toward 1.00 in proportion (2 games at 2.04
+  // count as 1.21), so a short hot streak can't swing a whole team. A missing rating counts as 1.00.
+  // Fitted (v2.1.5) on 4,394 finished Competitive matches (Nov 16-30, 2026), tuned on the first
+  // week and checked on the second: log-loss 0.6365 -> 0.6352 against the old 500 weight with the
+  // triple-above-1.69 bonus. K/D, ADR, MVPs (top rating in the match) and win rate added nothing
+  // once HLTV was in; the boost above 1.30 was the only extra term that held up on both weeks.
+  const FORM_WEIGHT = 700;
   const FORM_FULL_GAMES = 10;
+  const FORM_STRONG = 1.3;       // boost starts here
+  const FORM_STRONG_WEIGHT = 400; // extra Elo per 1.00 above FORM_STRONG
   function formRating(rating, games) {
     if (!Number.isFinite(rating)) return 1;
     const w = Number.isFinite(games) ? Math.min(1, Math.max(0, games) / FORM_FULL_GAMES) : 1;
     return 1 + (rating - 1) * w;
   }
-  // Exceptional form: every 0.10 above the flame line (1.69) counts triple, +150 instead of +50,
-  // so a 1.80 average is +510 rather than +400. Smooth, no jump at exactly 1.69.
-  const FLAME_FORM_MULT = 3;
+  // Smooth, no jump at exactly 1.30.
   const formElo = (elo, rating, games) => {
     const r = formRating(rating, games);
-    return elo + FORM_WEIGHT * (r - 1) + FORM_WEIGHT * (FLAME_FORM_MULT - 1) * Math.max(0, r - FLAME_RATING);
+    return elo + FORM_WEIGHT * (r - 1) + FORM_STRONG_WEIGHT * Math.max(0, r - FORM_STRONG);
   };
 
   // Form trend: the last-10 HLTV average against the last-30 one. One game swings a 10-game
