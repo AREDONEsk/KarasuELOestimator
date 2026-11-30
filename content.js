@@ -1994,8 +1994,8 @@
     .pl.warm { border-color: rgba(239,68,68,.4); }
     .pl.warm > :not(.flames) { position: relative; z-index: 1; }
     .pl .flames { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; pointer-events: none; z-index: 0; }
-    .pl .flames::before { content: ""; position: absolute; left: 6%; right: 6%; bottom: 0; height: 1.5px; border-radius: 2px;
-      background: linear-gradient(90deg, transparent, #b91c1c 12%, #f97316 35%, #fde68a 50%, #f97316 65%, #b91c1c 88%, transparent);
+    .pl .flames::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1.5px;
+      background: linear-gradient(90deg, #b91c1c, #dc2626 12%, #f97316 35%, #fde68a 50%, #f97316 65%, #dc2626 88%, #b91c1c);
       background-size: 200% 100%; box-shadow: 0 0 6px rgba(249,115,22,.55), 0 0 14px rgba(239,68,68,.25);
       animation: warmHeat 3.4s ease-in-out infinite, warmFlicker 1.3s steps(6, end) infinite; }
     @keyframes warmHeat { 0%, 100% { background-position: 0 0; } 50% { background-position: 100% 0; } }
