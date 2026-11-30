@@ -340,19 +340,10 @@
       animation: grow .6s cubic-bezier(.2,.8,.2,1) both; }
     .mt-bar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: rgba(255,255,255,.35); }
     .mt-rec { display: grid; gap: 1px; font-size: 11px; white-space: nowrap; }
-    .mt-rec > div { display: grid; grid-template-columns: 44px 34px 1fr; align-items: baseline; }
-    .mt-rec .mp { text-align: right; } .mt-rec small { text-align: right; }
+    .mt-rec > div { display: grid; grid-template-columns: 44px 34px; align-items: baseline; }
+    .mt-rec .mp { text-align: right; }
     .mt-rec i { font-style: normal; font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #6f707b; }
-    .mt-rec small { color: #8a8b96; font-size: 10px; font-weight: 600; }
     .mt-rec .them { opacity: .75; }
-    .mt-elo { margin-top: 7px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.08); }
-    .mt-elo .who { display: flex; align-items: baseline; gap: 4px; font-size: 10px; color: #7a7b86; white-space: nowrap; }
-    .mt-elo .wn { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #a1a1aa; font-weight: 700; }
-    .mt-elo .who b { color: #e7e7ea; } .mt-elo .who b.bad { color: #f87171; } .mt-elo .who b.good { color: #4ade80; } .mt-elo .who b.gold { color: #fbbf24; }
-    .mt-elo .nums { display: flex; gap: 12px; margin-top: 2px; }
-    .mt-elo .nums b { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
-    .mt-elo .nums small { font-size: 9.5px; font-weight: 600; color: #6f707b; }
-    .mt-elo .w b { color: #4ade80; } .mt-elo .l b { color: #f87171; }
     .mbans { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
     .mbans .lbl { margin-right: 2px; }
     .mban { position: relative; overflow: hidden; isolation: isolate; padding: 3px 9px; border-radius: 6px; font-size: 10.5px; font-weight: 700;
@@ -1037,8 +1028,8 @@
   // Per-map estimate. "Map form": each player's last-30 HLTV form, blended with their HLTV on this
   // map as if the usual form were MAP_BLEND extra games (5 Mirage games at 1.40 for a usual 1.00
   // player count as 1.13), then turned into form Elo the same way the main win chance does.
-  // The Elo gain/loss uses Karasu's own math (plain Elo averages) at the player's map HLTV, which is
-  // where the map really changes your Elo: a better game on your best map earns more.
+  // Veto tiles show the win chance and each team's map win rate; once the map is picked, the same
+  // map ratings feed the team cards instead (chips, win chance, win/lose tiles).
   const MAP_BLEND = 10;
   const mapArt = (name) => `https://karasu.live/_ipx/s_480x270/img/maps/screenshots/${encodeURIComponent(name)}.webp`;
   function mapRating(name, map, base) {
@@ -1055,9 +1046,7 @@
     });
     const t = who.team;
     const chance = M.winChance(own[t], own[1 - t]) * 100;
-    const r = mapRating(who.name, map, who.base);
-    const est = M.estimate(avg[t], avg[1 - t], r);
-    return { chance, r, est, recs: [mapRec(ctx.names[t], map), mapRec(ctx.names[1 - t], map)], mine: mapRec([who.name], map) };
+    return { chance, recs: [mapRec(ctx.names[t], map), mapRec(ctx.names[1 - t], map)] };
   }
 
   function mapTile(map, ctx, opts = {}) {
@@ -1080,24 +1069,11 @@
     const rec = h("div", "mt-rec");
     e.recs.forEach((r, i) => {
       const c = h("div", i ? "them" : "us");
-      c.append(h("i", "", i ? "Enemy" : "Team"), pctCell(r), h("small", "", r.n ? `${r.w}–${r.l}` : "no games"));
+      c.append(h("i", "", i ? "Enemy" : "Team"), pctCell(r));
       c.title = `${i ? "Enemy" : ctx.teamName}: ${r.w} wins, ${r.l} losses on ${map.label}${r.hltv !== null ? `, ${r.hltv.toFixed(2)} avg HLTV` : ""}`;
       rec.append(c);
     });
-    const elo = h("div", "mt-elo");
-    const who = h("div", "who");
-    const rr = h("b", "", e.r.toFixed(2));
-    const tone = hltvTone(e.r);
-    if (tone) rr.classList.add(tone);
-    who.append(h("span", "wn", ctx.who.label), " at ", rr, " HLTV");
-    const nums = h("div", "nums");
-    const win = h("span", "w"), loss = h("span", "l");
-    win.append(h("b", "", `+${e.est.win}`), h("small", "", " win"));
-    loss.append(h("b", "", `−${e.est.loss}`), h("small", "", " loss"));
-    nums.append(win, loss);
-    elo.append(who, nums);
-    elo.title = `${ctx.who.label === "You" ? "Your" : `${ctx.who.label}'s`} Elo if ${ctx.teamName} wins or loses on ${map.label}, at ${e.mine.n ? `their ${e.r.toFixed(2)} HLTV on this map (${e.mine.n} games, blended with their usual ${ctx.who.base.toFixed(2)})` : `their usual ${ctx.who.base.toFixed(2)} HLTV (no games on this map yet)`}`;
-    tile.append(top, pct, bar, rec, elo);
+    tile.append(top, pct, bar, rec);
     return { tile, e };
   }
 
@@ -1154,7 +1130,7 @@
         box.append(row);
       }
     }
-    const foot = h("div", "foot", "Map form = each player's HLTV on the map blended with their last-30 form. Elo = your gain/loss at your HLTV on that map. A rough guide: map records only weakly predict results.");
+    const foot = h("div", "foot", "Win chance with each player's HLTV on the map blended with their last-30 form · Team/Enemy = map win rate. A rough guide: map records only weakly predict results.");
     box.append(foot);
     return box;
   }
