@@ -1203,11 +1203,17 @@
   // level hexagon for the level their form Elo would be, and after the Elo their form Elo: Elo + 700 × (last-30
   // HLTV − 1.10), the same form the win chance uses, with the difference in green or red.
   // Form trend arrow: ↗ increasing / ↘ decreasing / → stable, last-10 HLTV against last-30.
-  const TREND = { up: ["↗", "#4ade80", "increasing"], down: ["↘", "#f87171", "decreasing"], flat: ["→", "#8a8b96", "stable"] };
+  // Fewer than 15 games: a grey "?" instead, since the last 10 would be most of the sample.
+  const TREND = { up: ["↗", "#4ade80", "increasing"], down: ["↘", "#f87171", "decreasing"], flat: ["→", "#8a8b96", "stable"],
+    few: ["?", "#6f707b", "too few games"] };
   function trendArrow(t) {
     const [ch, color, word] = TREND[t.dir];
     const x = h("span", "tr", ch);
     x.style.color = color;
+    if (t.dir === "few") {
+      x.title = `Form trend needs 15 games: only ${t.games} so far (${t.need} more)`;
+      return x;
+    }
     x.title = `Form ${word}: last 10 games ${t.last10.toFixed(2)} HLTV vs ${t.last30.toFixed(2)} over the last 30 (${t.d >= 0 ? "+" : "−"}${Math.abs(t.d).toFixed(2)})`;
     return x;
   }
@@ -1727,7 +1733,7 @@
     pl.title = `Form Elo = ${p.elo.toLocaleString()} Elo + 700 × (HLTV ${p.rating.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.69`
       + (few ? `, damped for only ${games} game${games === 1 ? "" : "s"}` : "")
       + `: the Elo their last ${games} games play like, and the level that would be.`
-      + (ftr ? ` Arrow: last 10 games ${ftr.last10.toFixed(2)} vs ${ftr.last30.toFixed(2)} over the last 30.` : "");
+      + (ftr && ftr.dir !== "few" ? ` Arrow: last 10 games ${ftr.last10.toFixed(2)} vs ${ftr.last30.toFixed(2)} over the last 30.` : "");
     root.append(style, pl, box);
     p.standing.append(host);
   }
