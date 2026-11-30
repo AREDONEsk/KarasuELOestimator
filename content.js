@@ -1382,7 +1382,7 @@
   function decorateLeaderboard() {
     const table = document.querySelector("table.leaderboard-table");
     const ours = table ? table.querySelectorAll(`[${RBOX}="lbh"], [${RBOX}="lb"]`) : [];
-    if (!table || !feat("featLeaderboard") || !/^\/leaderboard/.test(location.pathname)) { ours.forEach((x) => x.remove()); return; }
+    if (!table || !feat("featLeaderboard") || !/^\/leaderboard/.test(location.pathname)) { ours.forEach((x) => x.remove()); formPodium(null); return; }
     if (!lbCache) return; // still reading the stored cache
     const head = table.tHead?.rows[0];
     const ths = head ? [...head.cells].filter((c) => !c.hasAttribute(RBOX)) : [];
@@ -1484,7 +1484,73 @@
       cells[after].after(td);
     }
     sortLeaderboard(table);
+    formPodium(table, eloCol);
     if (missing.length) loadForms(missing);
+  }
+
+  // While the page is sorted by form, Karasu's top-3 podium is hidden and a copy of it shows the
+  // page's top 3 by form instead: same cards, with their form Elo as the big number (coloured by the
+  // level it would be) and their real Elo underneath. Switching the sort off removes the copy and
+  // shows Karasu's podium again. Karasu's own podium is never edited, only hidden, so its re-renders
+  // keep working. Clicking a card opens the player through the row's own link (no page reload).
+  function formPodium(table, eloCol) {
+    const orig = document.querySelector(".leaderboard-podium:not([data-kee-podium])");
+    let copy = document.querySelector("[data-kee-podium]");
+    const off = () => { copy?.remove(); if (orig && orig.style.display === "none") orig.style.display = ""; };
+    if (!table || !lbSort || !orig) return off();
+    const head = [...table.tHead.rows[0].cells].filter((c) => !c.hasAttribute(RBOX));
+    const wlCol = head.findIndex((c) => /w\/l\s*%/i.test(c.textContent));
+    const top = [...table.querySelectorAll("tr.leaderboard-row")]
+      .filter((tr) => tr.dataset.keeFe !== "" && tr.dataset.keeFe !== undefined)
+      .sort((a, b) => Number(b.dataset.keeFe) - Number(a.dataset.keeFe)).slice(0, 3)
+      .map((tr) => {
+        const cells = [...tr.cells].filter((c) => !c.hasAttribute(RBOX));
+        const link = tr.querySelector('a[href*="/players/"]');
+        const img = tr.querySelector("img[role=img]") || tr.querySelector("img");
+        return { tr, link, href: link?.getAttribute("href") || "", avatar: img?.src || "", name: img?.alt || link?.textContent.trim() || "",
+          flag: tr.querySelector(".timezone-flag"), elo: toInt(cells[eloCol]?.textContent || ""), fe: Number(tr.dataset.keeFe),
+          wl: wlCol >= 0 ? (cells[wlCol]?.textContent.trim() || "") : "" };
+      });
+    if (top.length < 3) return off();
+    const key = top.map((t) => `${t.href}|${t.fe}|${t.elo}|${t.wl}`).join(",");
+    if (copy && copy.dataset.keePodium === key && copy.previousElementSibling === orig) { orig.style.display = "none"; return; }
+    copy?.remove();
+    copy = orig.cloneNode(true);
+    copy.setAttribute("data-kee-podium", key);
+    copy.classList.remove("opacity-0", "translate-y-5");
+    copy.style.opacity = "1";
+    copy.style.transform = "none";
+    copy.title = "Top 3 of this page by form (Karasu ELO Estimator). Click the Form header to go back to Karasu's podium.";
+    for (const card of copy.querySelectorAll("a.podium-card")) {
+      const place = toInt(card.querySelector(".podium-placement")?.textContent || "");
+      const t = top[place - 1];
+      if (!t) continue;
+      card.setAttribute("href", t.href);
+      card.addEventListener("click", (e) => { if (t.link && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) { e.preventDefault(); t.link.click(); } });
+      // The cards carry the original players' own cosmetics (card background, avatar effect, Karasu+ badge): drop them.
+      card.querySelectorAll(".podium-player-surface > .bg-cover, .podium-premium-badge").forEach((x) => x.remove());
+      card.querySelectorAll(".kp-cosmetic").forEach((x) => { x.className = "rounded-full"; });
+      const img = card.querySelector(".podium-player-avatar img");
+      if (img) { img.src = t.avatar; img.alt = t.name; }
+      const flag = card.querySelector(".podium-name .timezone-flag");
+      if (flag && t.flag) flag.replaceWith(t.flag.cloneNode(true)); else flag?.remove();
+      const nm = card.querySelector(".podium-name .truncate");
+      if (nm) nm.textContent = t.name;
+      const lv = M.level(t.fe);
+      const pe = card.querySelector(".podium-player-elo");
+      if (pe) pe.textContent = `${t.elo.toLocaleString()} ELO · ${lv.label} form`;
+      const rec = card.querySelector(".podium-record");
+      if (rec) rec.textContent = t.wl ? `${t.wl} W/L%` : "";
+      const score = card.querySelector(".podium-score");
+      if (score) {
+        const strong = score.querySelector("strong"), unit = score.querySelector("span");
+        if (strong) { strong.textContent = t.fe.toLocaleString(); strong.style.color = lv.color; }
+        if (unit) unit.textContent = "FORM";
+      }
+      card.title = `${t.name}: form ${t.fe.toLocaleString()} (${t.fe - t.elo >= 0 ? "+" : "−"}${Math.abs(t.fe - t.elo).toLocaleString()} on their ${t.elo.toLocaleString()} Elo)`;
+    }
+    orig.style.display = "none";
+    orig.after(copy);
   }
 
   // The # cell's own text node (Karasu's rank). We only ever change its value, never replace it,
