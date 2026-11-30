@@ -29,6 +29,8 @@ The extension's only network requests are read-only queries to karasu.live's pub
 - **Other players' form and HLTV range.** On match pages, player profiles and the leaderboard, the public HLTV ratings of the players shown (their last 30 and last 10 games), using their public Steam IDs. This is used for the form chips, form trend arrows, level estimates and the leaderboard form column. Leaderboard and match form results are cached for 30 minutes, so each page usually costs at most one request.
 - **Map records.** On match pages, the match's map and veto, plus each player's public past wins, losses and HLTV ratings per map, using their public Steam IDs. Once per match while the page is open; while the map is still being vetoed, the map and veto alone are checked again at most every 20 seconds. Nothing from this is saved.
 
+The map tiles also show karasu.live's own map pictures, loaded from karasu.live the same way its pages load them. No data is sent with them.
+
 ## What the extension stores
 
 The extension saves a small amount of data using Chrome's built-in extension storage:
@@ -44,7 +46,7 @@ This data stays in your Chrome profile. If you are signed in to Chrome with sync
 ## What the extension does not do
 
 - It does not send any data to the developer or to any third party.
-- It makes no network requests other than the karasu.live stats requests described above.
+- It makes no network requests other than the karasu.live requests described above.
 - It does not read your karasu.live login, passwords, or account details.
 - It does not track your browsing; it only runs on karasu.live.
 - It does not use analytics, advertising, or cookies.
