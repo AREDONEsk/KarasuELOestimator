@@ -170,7 +170,7 @@
   // ---------- drawing ----------
   // Each box lives in a shadow root, so Karasu's own CSS can't bend it and ours can't leak.
   const CSS = `
-    :host { all: initial; display: block; margin: 0 0 14px; }
+    :host { all: initial; display: block; margin: 0 0 14px; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
     .team { font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 8px;
@@ -183,7 +183,7 @@
                   linear-gradient(180deg, #16181f, #0f1116);
       border: 1px solid rgba(255,255,255,.07);
       box-shadow: 0 8px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04);
-      font: 600 12px/1.3 "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea;
+      font: 600 12px/1.3 Oxanium, "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea;
       animation: in .35s ease-out both; }
     .card.bad { --c: #f87171; --c2: rgba(248,113,113,.14); }
     .card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
@@ -192,7 +192,7 @@
 
     .head { display: flex; align-items: flex-end; justify-content: space-between; }
     .lbl { font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: #8a8b96; font-weight: 700; }
-    .pct { font-size: 26px; font-weight: 800; letter-spacing: -.02em; color: var(--c);
+    .pct { font-size: 26px; font-weight: 800; letter-spacing: 0; color: var(--c);
       text-shadow: 0 0 18px var(--c2); line-height: 1; margin-top: 3px; font-variant-numeric: tabular-nums; }
     .avg { text-align: right; }
     .avg b { display: block; font-size: 15px; color: #fff; margin-top: 3px; font-variant-numeric: tabular-nums; }
@@ -217,7 +217,7 @@
       border-radius: 12px; border: 1px solid rgba(255,255,255,.07);
       background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--lc) 12%, transparent), transparent 55%),
                   linear-gradient(180deg, #16181f, #0f1116);
-      font: 600 12px/1.3 "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea; animation: in .35s ease-out both; }
+      font: 600 12px/1.3 Oxanium, "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea; animation: in .35s ease-out both; }
     .hex { position: relative; width: 32px; height: 35px; flex: none;
       filter: drop-shadow(0 0 6px color-mix(in srgb, var(--lc) 45%, transparent)); }
     .hex svg { display: block; width: 100%; height: 100%; }
@@ -314,7 +314,7 @@
     .grp-l svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
     .maps { margin-top: 12px; padding: 12px 14px 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,.07);
       background: linear-gradient(180deg, #16181f, #0f1116); box-shadow: 0 8px 24px rgba(0,0,0,.35);
-      font: 600 12px/1.3 "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea; animation: in .35s ease-out both; }
+      font: 600 12px/1.3 Oxanium, "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea; animation: in .35s ease-out both; }
     .mhead { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
     .mhead .lbl b { color: #fff; letter-spacing: .06em; }
     .mside { font-size: 10px; font-weight: 600; color: #6f707b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 50%; }
@@ -339,7 +339,7 @@
     .mt-tag.worst { color: #f87171; border-color: rgba(248,113,113,.45); }
     .mt-tag.play { color: #fbbf24; border-color: rgba(251,191,36,.45); box-shadow: 0 0 8px rgba(251,191,36,.25); }
     .mt-pct { display: flex; align-items: baseline; gap: 7px; margin-top: 8px; }
-    .mt-pct b { font-size: 24px; font-weight: 800; letter-spacing: -.02em; line-height: 1; color: var(--c); text-shadow: 0 0 16px var(--c2); }
+    .mt-pct b { font-size: 24px; font-weight: 800; letter-spacing: 0; line-height: 1; color: var(--c); text-shadow: 0 0 16px var(--c2); }
     .mt-pct small { font-size: 10px; font-weight: 700; color: #8a8b96; }
     .mt-bar { position: relative; height: 4px; margin: 7px 0 8px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
     .mt-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--c); box-shadow: 0 0 8px var(--c);
@@ -1174,14 +1174,14 @@
   const VBOX = "data-kee-veto";
   const VETO_CSS = `
     :host { all: initial; position: absolute; inset: 0; pointer-events: none; z-index: 2; border-radius: inherit;
-      font: 700 11px/1.15 "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea; font-variant-numeric: tabular-nums; }
+      font: 700 11px/1.15 Oxanium, "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea; font-variant-numeric: tabular-nums; }
     .frame { position: absolute; inset: 0; border-radius: inherit; }
     .frame.best { box-shadow: inset 0 0 0 2px #4ade80, inset 0 0 18px rgba(74,222,128,.25); }
     .frame.worst { box-shadow: inset 0 0 0 2px #f87171, inset 0 0 18px rgba(248,113,113,.22); }
     .top { position: absolute; left: 4px; top: 4px; max-width: calc(100% - 8px); box-sizing: border-box; padding: 2px 5px 2px;
       border-radius: 4px; background: rgba(0,0,0,.74); box-shadow: 0 1px 6px rgba(0,0,0,.4); }
     .row { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
-    .pct { font-size: 13px; font-weight: 800; letter-spacing: -.02em; }
+    .pct { font-size: 13px; font-weight: 800; letter-spacing: 0; }
     .pct.good { color: #4ade80; } .pct.bad { color: #f87171; }
     .wr { display: flex; align-items: baseline; gap: 2px; font-size: 9.5px; white-space: nowrap; }
     .wr i { font-style: normal; font-size: 8px; font-weight: 700; color: rgba(255,255,255,.55); text-transform: uppercase; }
