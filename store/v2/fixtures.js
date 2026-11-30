@@ -11,7 +11,7 @@ const fmt = (n) => n.toLocaleString("en-US");
 const BASE = `
   * { box-sizing: border-box; }
   body { margin: 0; padding: 20px; background: #0b0c10; color: #e5e7eb; width: 1100px;
-    font: 500 12px "Inter", "Segoe UI", sans-serif; }
+    font: 500 12px Oxanium, "Inter", "Segoe UI", sans-serif; }
   button { all: unset; cursor: pointer; }
   .side { position: fixed; left: 10px; bottom: 10px; width: 200px; }
   .side .min-w-0 { display: flex; gap: 6px; opacity: .01; }
@@ -35,14 +35,14 @@ const row = (p) => `
 const meBlock = (elo) => `<div class="side"><div class="min-w-0"><div class="truncate"><span>${D.viewer}</span></div>
   <button aria-label="ELO, primary ${elo}"><span>${fmt(elo)}</span></button></div></div>`;
 
-exports.match = () => `<!doctype html><html><head><meta charset="utf-8"><style>${BASE}
+exports.match = () => `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700;800&display=swap"><style>${BASE}
   .match-room__panel-context { display: none; }
   section.match-overview { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
   .match-overview__team { background: #101218; border: 1px solid #1d2029; border-radius: 10px; padding: 12px 12px 4px; }
   .match-overview__heading h2 { margin: 0; font-size: 14px; font-weight: 700; }
   .match-overview__heading p { margin: 2px 0 8px; color: #6b7280; font-size: 11px; }
   .match-overview__roster { list-style: none; margin: 0; padding: 0; }
-  .match-overview__player { display: grid; grid-template-columns: 40px 1fr; column-gap: 10px; padding: 9px 4px; border-top: 1px solid #1a1d25; }
+  .match-overview__player { display: grid; grid-template-columns: 40px 1fr; column-gap: 10px; padding: 10px 12px; border-top: 1px solid #1a1d25; }
   .av { width: 40px; height: 40px; border-radius: 7px; display: grid; place-items: center; font: 800 17px Inter; color: #fff; grid-row: span 2; }
   .match-overview__name { display: flex; align-items: center; font-weight: 700; font-size: 12.5px; color: #fff; }
   .match-overview__meta { display: flex; align-items: center; margin-top: 3px; color: #9ca3af; font-size: 11px; }
@@ -53,8 +53,20 @@ exports.match = () => `<!doctype html><html><head><meta charset="utf-8"><style>$
   .match-overview__history { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); margin: 7px 0 0; }
   .match-overview__history div { display: flex; align-items: baseline; gap: 6px; }
   .match-overview__history dt { color: #6b7280; font-size: 10px; } .match-overview__history dd { margin: 0; font-weight: 700; color: #e5e7eb; }
+  .veto-map-grid { display: grid; gap: 8px; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 0 0 14px; }
+  .veto-map { aspect-ratio: 16/10; background: #1a1c22; border-radius: 8px; overflow: hidden; position: relative; border: 0; padding: 0; }
+  .veto-map__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .veto-map.is-ban .veto-map__img { filter: grayscale(1) brightness(.5); }
+  .veto-map__shade { background: linear-gradient(0deg, #000000eb, #00000040 65%, #00000014); inset: 0; position: absolute; }
+  .veto-map__label { display: flex; flex-direction: column; inset: auto 0 0; line-height: 1.2; padding: 0 9px 8px; position: absolute; text-align: left; }
+  .veto-map__name { color: #fff; font: 700 13px Oxanium, sans-serif; } .veto-map.is-ban .veto-map__name { color: #777; text-decoration: line-through; }
+  .veto-map__tag { position: absolute; left: 6px; top: 6px; background: #000000b3; color: #999; font: 700 10px Oxanium, sans-serif; padding: 1px 6px; border-radius: 3px; text-transform: uppercase; }
 </style></head><body>
 <div class="match-room__panel-context">Live</div>
+<div class="veto-map-grid">${D.veto.pool.map((m) => { const ban = D.veto.banned.indexOf(m);
+  return `<button class="veto-map${ban >= 0 ? " is-used is-ban" : ""}"><img class="veto-map__img" src="/_ipx/s_240x135/img/maps/screenshots/${m}.webp" alt="">
+  <span class="veto-map__shade"></span>${ban >= 0 ? `<span class="veto-map__tag"><b>${ban + 1}</b> Banned</span>` : ""}
+  <span class="veto-map__label"><span class="veto-map__name">${m.replace(/^de_/, "").replace(/^./, (c) => c.toUpperCase())}</span></span></button>`; }).join("")}</div>
 <section class="match-overview">${D.teams.map((t) => `<article class="match-overview__team">
   <header class="match-overview__heading"><div><h2>${t.name}</h2><p>5 players · Last 30 matches</p></div></header>
   <ul class="match-overview__roster">${t.players.map(row).join("")}</ul></article>`).join("")}</section>
@@ -62,7 +74,7 @@ ${meBlock(1646)}</body></html>`;
 
 const avData = (n, i) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="hsl(${i * 37} 60% 40%)"/><text x="32" y="43" font-family="Inter" font-weight="800" font-size="30" fill="#fff" text-anchor="middle">${n[0]}</text></svg>`);
 const pct = (wl) => { const [w, l] = wl.split("/").map((x) => parseInt(x, 10)); return Math.round((w / (w + l)) * 100) + "%"; };
-exports.leaderboard = () => `<!doctype html><html><head><meta charset="utf-8"><style>${BASE}
+exports.leaderboard = () => `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700;800&display=swap"><style>${BASE}
   body { width: 640px; }
   h1 { margin: 0 0 12px; font-size: 18px; }
   table { width: 100%; border-collapse: collapse; background: #101218; border: 1px solid #1d2029; border-radius: 10px; overflow: hidden; }
@@ -98,7 +110,7 @@ ${D.board.map(([n, elo, , , wl], i) => `<tr class="leaderboard-row"><td class="r
 </tbody></table></body></html>`;
 
 // A profile with a strong recent run: Level 4 by Elo, plays like Level 5.
-exports.profile = () => `<!doctype html><html><head><meta charset="utf-8"><style>${BASE}
+exports.profile = () => `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700;800&display=swap"><style>${BASE}
   body { width: 480px; }
   .card { background: #101218; border: 1px solid #1d2029; border-radius: 12px; padding: 16px; }
   .top { display: flex; gap: 12px; align-items: center; }

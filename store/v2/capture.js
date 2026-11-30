@@ -23,8 +23,8 @@ function games(r, r10, lo = r - 0.32, hi = r + 0.34) {
   return [...fix(a, r10), ...fix(b, rest)];
 }
 // Map veto in progress: 3 of 7 maps banned. Each player gets a record per map (deterministic).
-const POOL = ["de_ancient", "de_anubis", "de_inferno", "de_mirage", "de_nuke", "de_dust2", "de_train"];
-const VETO = { match_maps: [], map_veto_picks: ["de_train", "de_nuke", "de_inferno"].map((n) => ({ type: "Ban", map: { name: n } })),
+const POOL = D.veto.pool;
+const VETO = { match_maps: [], map_veto_picks: D.veto.banned.map((n) => ({ type: "Ban", map: { name: n } })),
   options: { map_pool: { maps: POOL.map((n) => ({ name: n, label: null })) } } };
 // How each team does on each map (team 0 = the viewer's): win share and HLTV shift.
 const MAP_BIAS = { de_ancient: [0.62, 0.12, 0.45, -0.02], de_anubis: [0.38, -0.12, 0.6, 0.08], de_mirage: [0.55, 0.04, 0.5, 0.0],
@@ -111,12 +111,13 @@ async function open(browser, url, html, sync, local, viewport) {
   // Match room: the team cards and Karasu's own rows.
   const m = await open(browser, `https://karasu.live/matches/${D.matchId}`, F.match(), me, {}, { width: 1140, height: 1400 });
   await m.locator("[data-kee-box]").waitFor();
-  await m.waitForTimeout(1500);
+  await m.waitForFunction(() => document.querySelectorAll("[data-kee-veto]").length === 4, null, { timeout: 8000 });
+  await m.waitForTimeout(2500); // count-up animations settle
+  {
+    const a = await m.locator(".veto-map-grid").boundingBox(), b = await m.locator("[data-kee-box]").boundingBox();
+    await m.screenshot({ path: path.join(OUT, "veto-cards.png"), clip: { x: b.x, y: a.y, width: b.width, height: b.y + b.height - a.y } });
+  }
   await m.locator("[data-kee-box]").screenshot({ path: path.join(OUT, "cards.png") });
-  // Same panel without the "You" strip on top, for the match image (it has the map veto under it).
-  await m.evaluate(() => document.querySelector("[data-kee-box]").shadowRoot.querySelector(".me").style.display = "none");
-  await m.locator("[data-kee-box]").screenshot({ path: path.join(OUT, "cards-veto.png") });
-  await m.evaluate(() => document.querySelector("[data-kee-box]").shadowRoot.querySelector(".me").style.display = "");
   await m.locator("article.match-overview__team").first().screenshot({ path: path.join(OUT, "rows.png") });
   await m.locator("[data-kee-box] .card").last().screenshot({ path: path.join(OUT, "team-card.png") });
   // Click an enemy chip: their card switches to that player's win/lose range.
