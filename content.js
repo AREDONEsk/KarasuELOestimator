@@ -826,6 +826,7 @@
     decorateRows();
     decoratePartyFrames();
     hideRecentResults();
+    rowLayoutCss();
     decorateLeaderboard();
     const dropVeto = () => document.querySelectorAll(`[${VBOX}]`).forEach((x) => x.remove());
     if (!feat("featPanel")) { old.forEach((b) => b.remove()); dropVeto(); lastKey = ""; return; }
@@ -1423,7 +1424,8 @@
       box-shadow: 0 0 10px color-mix(in srgb, var(--lc) 30%, transparent), inset 0 1px 0 rgba(255,255,255,.06);
       font-size: 11px; font-weight: 600; color: #8a8b96; font-variant-numeric: tabular-nums; line-height: 1.5; }
     .f .fl { font-size: 8.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: color-mix(in srgb, var(--lc) 70%, #fff); }
-    .f b { font-weight: 800; font-size: 13px; text-shadow: 0 0 8px color-mix(in srgb, var(--lc) 60%, transparent); } .f .u { color: #4ade80; } .f .d { color: #f87171; }
+    .f b { font-weight: 800; font-size: 13px; }
+    .f .hx { width: 16px; height: 18px; margin: -1px 0 -1px -2px; } .f .u { color: #4ade80; } .f .d { color: #f87171; }
     .tr { font-weight: 800; font-size: 1.2em; line-height: 1; cursor: help; }
   `;
   // Last-30 HLTV average and how many games it covers, from one overview row.
@@ -1483,15 +1485,17 @@
       // The badge is the level their form Elo would be (their real level if there's no rating).
       const lv = M.level(fe);
       const name = li.querySelector(".match-overview__player-name");
-      if (name) rowDeco(li, name, "lv", lv.label, () => {
+      const rank = li.querySelector(".match-overview__rank");
+      // With a form pill the badge sits inside it, in front of "FORM"; otherwise after the name.
+      const inPill = hasForm && !!rank;
+      if (inPill) li.querySelector(`[${RBOX}="lv"]`)?.remove();
+      else if (name) rowDeco(li, name, "lv", lv.label, () => {
         const x = h("span", "hx");
         x.style.setProperty("--lc", lv.color);
         x.title = hasForm ? `Form level: ${lv.label} (form ${fe.toLocaleString()}, real ${M.level(elo).label})` : `${lv.label} · ${elo.toLocaleString()} Elo`;
         x.append(hexSvg(lv, 22));
         return x;
       });
-      // Karasu marks premades in its own rows (coloured brackets), so no tag of ours here.
-      const rank = li.querySelector(".match-overview__rank");
       if (!rank || !hasForm) { li.querySelector(`[${RBOX}="form"]`)?.remove(); continue; }
       // Trend from the shared batched cache (one request for the whole match, see loadForms).
       const steam = name ? lineupInfo(name.textContent.trim())?.steam : null;
@@ -1500,9 +1504,13 @@
       rowDeco(li, rank, "form", `${fe}|${tr ? tr.dir + tr.d.toFixed(2) : ""}`, () => {
         const f = h("span", "f");
         f.style.setProperty("--lc", M.level(fe).color);
+        const x = h("span", "hx");
+        x.style.setProperty("--lc", lv.color);
+        x.title = `Form level: ${lv.label} (real ${M.level(elo).label})`;
+        x.append(hexSvg(lv, 22));
         const v = h("b", "", fe.toLocaleString());
         v.style.color = M.level(fe).color;
-        f.append(h("span", "fl", "Form"), v);
+        f.append(x, h("span", "fl", "Form"), v);
         if (tr) f.append(trendArrow(tr));
         f.title = `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${rating.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.69`
           + (Number.isFinite(games) && games < M.FORM_FULL_GAMES ? `, damped for only ${games} game${games === 1 ? "" : "s"}` : "")
@@ -1515,6 +1523,17 @@
 
   // Karasu's last-5 W/L strip next to each player's Elo, hidden by default (Settings: "Hide last-5
   // results") because it mostly fuels blaming. One page-level style rule; removed when switched off.
+  // Karasu's country flag goes in front of the nickname (between avatar and name), via CSS order
+  // inside its flex row, so Karasu's own DOM is left as it is.
+  function rowLayoutCss() {
+    let st = document.getElementById("kee-row-css");
+    if (!feat("featRows")) { st?.remove(); return; }
+    if (st) return;
+    st = document.createElement("style");
+    st.id = "kee-row-css";
+    st.textContent = ".match-overview__name > .timezone-flag { order: -1; }";
+    document.head.append(st);
+  }
   function hideRecentResults() {
     let st = document.getElementById("kee-hide-wl");
     if (!feat("featHideWL")) { st?.remove(); return; }
