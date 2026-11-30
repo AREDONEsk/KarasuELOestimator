@@ -1463,8 +1463,8 @@
     .hx svg { display: block; width: 100%; height: 100%; }
     .hx path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3.5; }
     .f { --lc: #8a8b96; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 7px; border-radius: 6px; white-space: nowrap;
-      background: color-mix(in srgb, var(--lc) 14%, #111319);
-      border: 1px solid transparent; /* no outline (v2.5.7), but the same size so the pills stay aligned */
+      background: none; /* no tint (v2.5.8) and no outline (v2.5.7) */
+      border: 1px solid transparent; /* keeps the same size so the Form column stays aligned */
       font-size: 11px; font-weight: 600; color: #8a8b96; font-variant-numeric: tabular-nums; line-height: 1.5; }
     .f .fl { font-size: 8.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: color-mix(in srgb, var(--lc) 70%, #fff); }
     .f b { font-weight: 800; font-size: 13px; }
