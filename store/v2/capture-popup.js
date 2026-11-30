@@ -10,7 +10,9 @@ fs.mkdirSync(OUT, { recursive: true });
 const NIGHT = [[true, 24, 1.31], [false, -17, 0.92], [true, 28, 1.46], [true, 21, 1.18], [false, -14, 1.04], [true, 31, 1.62]];
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 300, height: 600 }, deviceScaleFactor: 3 });
+  const page = await browser.newPage({ viewport: { width: 300, height: 600 }, deviceScaleFactor: 3, timezoneId: "UTC" });
+  // A fixed evening clock, so the session line reads the same on every render.
+  await page.clock.setFixedTime(new Date("2026-11-28T21:40:00Z"));
   await page.addInitScript((night) => {
     const now = Date.now();
     let elo = 1646 - night.reduce((s, g) => s + g[1], 0);
@@ -19,7 +21,7 @@ const NIGHT = [[true, 24, 1.31], [false, -17, 0.92], [true, 28, 1.46], [true, 21
       elo += d;
       return g;
     }).reverse();
-    const sync = { myElo: 1646, rating: 1.14, ratingAuto: true, ratingLow: 0.86, ratingHigh: 1.74, autoAccept: false, acceptDelay: 2, mySteam: "76561198000000001" };
+    const sync = { myElo: 1646, rating: 1.14, ratingAuto: true, ratingLow: 0.86, ratingHigh: 1.74, autoAccept: true, acceptDelay: 2, mySteam: "76561198000000001" };
     const local = { myEloSeen: now - 60000, ratingSeen: now - 60000, sessionCache: { steam: "76561198000000001", t: now, games } };
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {} });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area(sync), local: area(local), onChanged: { addListener() {} } } };
@@ -29,8 +31,8 @@ const NIGHT = [[true, 24, 1.31], [false, -17, 0.92], [true, 28, 1.46], [true, 21
   await page.addStyleTag({ content: "*, *::before, *::after { animation: none !important; transition: none !important; }" });
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(OUT, "popup-session.png"), fullPage: true });
-  await page.click("#lvBtn");
+  await page.click("#tabBtnSettings");
   await page.waitForTimeout(300);
-  await page.screenshot({ path: path.join(OUT, "popup-levels.png"), fullPage: true });
+  await page.screenshot({ path: path.join(OUT, "popup-settings.png"), fullPage: true });
   await browser.close();
 })();
