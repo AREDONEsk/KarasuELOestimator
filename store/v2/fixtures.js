@@ -60,6 +60,8 @@ exports.match = () => `<!doctype html><html><head><meta charset="utf-8"><style>$
   <ul class="match-overview__roster">${t.players.map(row).join("")}</ul></article>`).join("")}</section>
 ${meBlock(1646)}</body></html>`;
 
+const avData = (n, i) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="hsl(${i * 37} 60% 40%)"/><text x="32" y="43" font-family="Inter" font-weight="800" font-size="30" fill="#fff" text-anchor="middle">${n[0]}</text></svg>`);
+const pct = (wl) => { const [w, l] = wl.split("/").map((x) => parseInt(x, 10)); return Math.round((w / (w + l)) * 100) + "%"; };
 exports.leaderboard = () => `<!doctype html><html><head><meta charset="utf-8"><style>${BASE}
   body { width: 640px; }
   h1 { margin: 0 0 12px; font-size: 18px; }
@@ -67,14 +69,32 @@ exports.leaderboard = () => `<!doctype html><html><head><meta charset="utf-8"><s
   th { text-align: left; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #6b7280; padding: 10px 12px; border-bottom: 1px solid #1d2029; }
   td { padding: 8px 12px; border-top: 1px solid #16181f; font-variant-numeric: tabular-nums; }
   td.rk { color: #6b7280; width: 34px; } td.nm a { color: #fff; font-weight: 700; text-decoration: none; display: flex; align-items: center; gap: 8px; }
-  td.nm .av { width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center; font: 800 10px Inter; color: #fff; }
+  td.nm .av { width: 22px; height: 22px; border-radius: 5px; }
+  .leaderboard-podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: end; margin-bottom: 14px; }
+  .podium-card { display: block; text-decoration: none; color: inherit; }
+  .podium-player-surface { position: relative; text-align: center; padding: 16px 10px 12px; border-radius: 12px; background: linear-gradient(180deg, #171a22, #101218); border: 1px solid #23262f; }
+  .p1 .podium-player-surface { padding-top: 26px; border-color: rgba(251,191,36,.45); box-shadow: 0 0 24px rgba(251,191,36,.12); }
+  .p2 .podium-player-surface { border-color: rgba(203,213,225,.35); } .p3 .podium-player-surface { border-color: rgba(217,119,6,.4); }
+  .podium-placement { position: absolute; top: 8px; left: 10px; font-weight: 800; color: #6b7280; }
+  .podium-player-avatar img { width: 48px; height: 48px; border-radius: 50%; }
+  .podium-name { margin-top: 6px; font-weight: 800; font-size: 14px; color: #fff; }
+  .podium-player-elo, .podium-record { color: #6b7280; font-size: 11px; margin-top: 2px; }
+  .podium-score { margin-top: 6px; } .podium-score strong { font-size: 20px; font-weight: 800; } .podium-score span { font-size: 10px; color: #9ca3af; letter-spacing: .08em; }
   td.lv span { display: inline-block; padding: 1px 6px; border-radius: 4px; font-weight: 800; font-size: 10.5px; color: var(--lc); background: color-mix(in srgb, var(--lc) 14%, transparent); }
   td.wl { color: #9ca3af; }
 </style></head><body><h1>Leaderboard</h1>
-<table class="leaderboard-table"><thead><tr><th>#</th><th>Player</th><th>Elo</th><th>Lvl</th><th>W / L</th></tr></thead><tbody>
+<div class="leaderboard-podium">${[1, 0, 2].map((k) => { const [n, elo, , , wl] = D.board[k]; return `
+  <a class="podium-card p${k + 1}" href="/players/${steamOf(n)}"><div class="podium-player-surface">
+    <span class="podium-placement">${k + 1}</span>
+    <div class="podium-player-avatar"><img src="${avData(n, k)}" alt="${n}"></div>
+    <div class="podium-name"><span class="truncate">${n}</span></div>
+    <div class="podium-player-elo">${fmt(elo)} ELO</div>
+    <div class="podium-score"><strong>${fmt(elo)}</strong> <span>ELO</span></div>
+    <div class="podium-record">${pct(wl)} W/L%</div></div></a>`; }).join("")}</div>
+<table class="leaderboard-table"><thead><tr><th>#</th><th>Player</th><th>Elo</th><th>Lvl</th><th>W/L %</th></tr></thead><tbody>
 ${D.board.map(([n, elo, , , wl], i) => `<tr class="leaderboard-row"><td class="rk">${i + 1}</td>
-  <td class="nm"><a href="/players/${steamOf(n)}"><span class="av" style="background:hsl(${i * 37} 60% 40%)">${n[0]}</span>${n}</a></td>
-  <td>${fmt(elo)}</td><td class="lv"><span style="--lc:${M.level(elo).color}">${elo >= 4500 ? "U" : "10"}</span></td><td class="wl">${wl}</td></tr>`).join("")}
+  <td class="nm"><a href="/players/${steamOf(n)}"><img class="av" role="img" src="${avData(n, i)}" alt="${n}">${n}</a></td>
+  <td>${fmt(elo)}</td><td class="lv"><span style="--lc:${M.level(elo).color}">${elo >= 4500 ? "U" : "10"}</span></td><td class="wl">${pct(wl)}</td></tr>`).join("")}
 </tbody></table></body></html>`;
 
 // A profile with a strong recent run: Level 4 by Elo, plays like Level 5.
@@ -100,9 +120,9 @@ exports.profile = () => `<!doctype html><html><head><meta charset="utf-8"><style
     <div class="lvl"><span>Level 4</span><span>52 to next</span></div><div class="bar"><i></i></div>
   </div>
   <div class="form"><h3>Last 30 games</h3><dl class="tiles">
-    <div class="profile-form-tile"><dt>Wins / Losses</dt><dd>18 / 12</dd></div>
-    <div class="profile-form-tile"><dt>ELO gained</dt><dd>+306</dd></div>
-    <div class="profile-form-tile"><dt>Rating</dt><dd>1.46 <span>Average</span></dd></div>
+    <div class="profile-form-tile"><dt>Wins / Losses</dt><dd>20 / 10</dd></div>
+    <div class="profile-form-tile"><dt>ELO gained</dt><dd>+352</dd></div>
+    <div class="profile-form-tile"><dt>Rating</dt><dd>1.66 <span>Average</span></dd></div>
   </dl></div>
 </div></body></html>`;
 exports.steamOf = steamOf;
