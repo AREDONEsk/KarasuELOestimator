@@ -311,6 +311,9 @@
     .grp-l { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); z-index: 2; display: inline-flex; align-items: center; gap: 3px;
       padding: 1px 6px; border-radius: 9px; background: #13151b; border: 1px solid var(--pc); color: var(--pc);
       font-size: 8.5px; font-weight: 800; line-height: 12px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+    .solo-l { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); z-index: 2;
+      padding: 1px 6px; border-radius: 9px; background: #13151b; border: 1px solid rgba(255,255,255,.16); color: #8a8b96;
+      font-size: 8.5px; font-weight: 800; line-height: 12px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
     .grp-l svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
     .maps { margin-top: 12px; padding: 12px 14px 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,.07);
       background: linear-gradient(180deg, #16181f, #0f1116); box-shadow: 0 8px 24px rgba(0,0,0,.35);
@@ -549,11 +552,19 @@
         }
         g.append(chip);
         g.style.setProperty("--n", String(g.querySelectorAll(".chip").length));
-      } else wrap.append(chip);
+      } else {
+        if (isSolo(p.name)) {
+          const sb = h("span", "solo-l", "Solo");
+          sb.title = `${p.name} queued alone`;
+          chip.append(sb);
+          wrap.classList.add("has-grp");
+        }
+        wrap.append(chip);
+      }
     }
     // A "party" whose other members aren't on this card (shouldn't happen) is just a normal chip.
     for (const g of groups.values()) if (g.querySelectorAll(".chip").length < 2) { g.replaceWith(...g.querySelectorAll(".chip")); }
-    if (!wrap.querySelector(".grp")) wrap.classList.remove("has-grp");
+    if (!wrap.querySelector(".grp, .solo-l")) wrap.classList.remove("has-grp");
     return wrap;
   }
 
@@ -929,6 +940,7 @@
   // win/lose green and red.
   const PARTY_COLORS = ["#60a5fa", "#c084fc", "#facc15", "#22d3ee", "#f472b6"];
   const partyOf = (name) => (feat("featParties") ? lineupInfo(name)?.party || null : null);
+  const isSolo = (name) => feat("featParties") && !!lineupInfo(name)?.solo;
   const pageMatchId = () => location.pathname.match(/\/matches?\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i)?.[1];
   function lineupInfo(name) {
     const id = pageMatchId();
@@ -957,6 +969,8 @@
         for (const nm of names) map.get(nm).party = party;
         n++;
       }
+      // Everyone else queued alone, as long as Karasu gave party data for this match at all.
+      if (groups.size) for (const v of map.values()) v.solo = !v.party;
       lineups.set(id, map);
       if (map.size && alive()) refresh(true);
     } catch { lineups.delete(id); }
