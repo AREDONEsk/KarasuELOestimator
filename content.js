@@ -1407,8 +1407,11 @@
     return x;
   }
   const trendOf = (c) => (c ? M.formTrend(c.r10, c.r, c.n) : null);
-  // Overperforming: form Elo this far above real Elo gets the "hot" look (profile card, leaderboard).
-  const HOT_FORM = 500;
+  // Form Elo this far above real Elo gets a highlight (profile card, leaderboard), in two tiers:
+  // "Strong form" (+300) is the quiet version, "Overperforming" (+450) the full animated one.
+  const WARM_FORM = 300;
+  const HOT_FORM = 450;
+  const formTier = (gap) => (gap >= HOT_FORM ? "hot" : gap >= WARM_FORM ? "warm" : "");
 
   const RBOX = "data-kee-row";
   const RCSS = `
@@ -1703,6 +1706,7 @@
         .lbf .hotv svg path { fill: none; stroke: #fbbf24; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
           opacity: .55; animation: lbChev 1.5s ease-in-out infinite; }
         .lbf .hotv svg path.b { animation-delay: .25s; }
+        .lbf .hotv.warm svg { height: 7px; } .lbf .hotv.warm svg path { opacity: .45; animation-duration: 2.4s; }
         @keyframes lbChev { 0%, 100% { opacity: .55; transform: translateY(1px); } 40% { opacity: 1; transform: translateY(-1px); } }
         @media (prefers-reduced-motion: reduce) { .lbf .hotv svg path { animation: none; opacity: 1; } .lbf .hotv .spk { animation: none; } }`;
       if (!c) {
@@ -1717,17 +1721,18 @@
         const x = h("span", "hx");
         x.style.setProperty("--lc", lv.color);
         x.append(hexSvg(lv, 22));
-        const gap = fe - elo, hot = gap >= HOT_FORM;
+        const gap = fe - elo, tier = formTier(gap), hot = tier === "hot";
         const v = h("span", "", fe.toLocaleString());
         v.style.color = lv.color;
-        if (hot) {
-          // Overperformer: a gold double chevron pulses upward next to the number.
-          const wrap = h("span", "hotv");
+        if (tier) {
+          // Overperformer: a gold double chevron pulses upward next to the number, with faint sparks.
+          // Strong form: a single, dimmer and slower chevron, no sparks.
+          const wrap = h("span", hot ? "hotv" : "hotv warm");
           wrap.style.setProperty("--lc", lv.color);
           const NS = "http://www.w3.org/2000/svg";
           const svg = document.createElementNS(NS, "svg");
-          svg.setAttribute("viewBox", "0 0 9 11");
-          for (const [d, cls] of [["M1 9.5 4.5 6 8 9.5", "a"], ["M1 5 4.5 1.5 8 5", "b"]]) {
+          svg.setAttribute("viewBox", hot ? "0 0 9 11" : "0 1 9 7");
+          for (const [d, cls] of hot ? [["M1 9.5 4.5 6 8 9.5", "a"], ["M1 5 4.5 1.5 8 5", "b"]] : [["M1 6.5 4.5 3 8 6.5", "a"]]) {
             const p = document.createElementNS(NS, "path");
             p.setAttribute("d", d);
             p.setAttribute("class", cls);
@@ -1735,18 +1740,18 @@
           }
           wrap.append(v, svg);
           // A few tiny, very faint sparks twinkle around the number, out of step with each other.
-          for (const [top, left, delay] of [["-3px", "8%", 0], ["-2px", "62%", 1.1], ["calc(100% + 1px)", "30%", 0.5], ["calc(100% + 0px)", "85%", 1.7], ["40%", "-5px", 2.2]]) {
+          if (hot) for (const [top, left, delay] of [["-3px", "8%", 0], ["-2px", "62%", 1.1], ["calc(100% + 1px)", "30%", 0.5], ["calc(100% + 0px)", "85%", 1.7], ["40%", "-5px", 2.2]]) {
             const s = h("span", "spk");
             Object.assign(s.style, { top, left, animationDelay: `${delay}s` });
             wrap.append(s);
           }
-          wrap.title = `Overperforming: playing ${gap.toLocaleString()} Elo above their real Elo`;
+          wrap.title = `${hot ? "Overperforming" : "Strong form"}: playing ${gap.toLocaleString()} Elo above their real Elo`;
           box.append(x, wrap);
         } else box.append(x, v);
         const tr = trendOf(c);
         if (tr) box.append(trendArrow(tr));
         root.append(style, box);
-        td.title = (hot ? `Overperforming: +${gap.toLocaleString()} above their Elo · ` : "") + `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${c.r.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.69`
+        td.title = (tier ? `${hot ? "Overperforming" : "Strong form"}: +${gap.toLocaleString()} above their Elo · ` : "") + `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${c.r.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.69`
           + (c.n < M.FORM_FULL_GAMES ? `, damped for only ${c.n} game${c.n === 1 ? "" : "s"}` : ` over the last ${c.n} games`)
           + ` · would be ${lv.label}`;
       }
@@ -1962,7 +1967,7 @@
     .pl .side .tr.down { animation: plDown 1.6s ease-in-out infinite; }
     @keyframes plUp { 50% { transform: translate(2px, -2px); } }
     @keyframes plDown { 50% { transform: translate(2px, 2px); } }
-    /* Overperforming (form Elo 500+ above real Elo, v2.2.2): a light runs round the card's border in
+    /* Overperforming (form Elo 450+ above real Elo; 500+ before v2.4.9): a light runs round the card's border in
        the form level's colour and gold, the card glows, and the tag and +diff shimmer gold. */
     .pl.hot { border-color: transparent; animation: in .35s ease-out both, hotGlow 2.4s ease-in-out infinite; }
     @keyframes hotGlow {
@@ -1981,6 +1986,13 @@
     .pl.hot .why b { background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24); background-size: 200% 100%;
       -webkit-background-clip: text; background-clip: text; color: transparent; animation: hotShine 2.2s linear infinite; }
     @keyframes hotShine { to { background-position: -200% 0; } }
+    /* Strong form (form Elo 300+ above real Elo): the quiet tier. A steady border in the form level's
+       colour, an outlined gold tag and a gold +diff, nothing moving. */
+    .pl.warm { border-color: color-mix(in srgb, var(--lc) 55%, transparent);
+      box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 12px color-mix(in srgb, var(--lc) 22%, transparent); }
+    .pl .tag .warmTag { margin-left: 6px; padding: 0 4px; border-radius: 4px; letter-spacing: .1em;
+      color: #fbbf24; border: 1px solid rgba(251,191,36,.45); }
+    .pl.warm .why b { color: #fbbf24; }
     @media (prefers-reduced-motion: reduce) { .pl.hot, .pl .ring::before, .pl .tag .hotTag, .pl.hot .why b { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .pl .hex svg, .pl::after, .pl .big .lvn, .pl .side .tr { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .est, .rail .ghost { animation: none; } }
@@ -2153,9 +2165,16 @@
     plWhy.append(
       steps > 0 ? h("span", "up", `${steps === 1 ? "A level" : `${steps} levels`} above`) : steps < 0 ? h("span", "dn", `${-steps === 1 ? "A level" : `${-steps} levels`} below`) : "Same as",
       ` ${onMyProfile() ? "your" : "their"} ${real.label} · `, h("b", "", `${diff >= 0 ? "+" : "−"}${Math.abs(diff)}`), ` · HLTV ${p.rating.toFixed(2)}`);
-    // Overperforming: form 500+ Elo above their real Elo gets the animated "hot" card.
-    const hot = diff >= HOT_FORM;
+    // Overperforming: form 450+ Elo above their real Elo gets the animated "hot" card;
+    // Strong form (300+) gets the quiet "warm" one.
+    const tier = formTier(diff), hot = tier === "hot";
     const plTag = h("div", "tag", "Plays like");
+    if (tier === "warm") {
+      pl.classList.add("warm");
+      const wt = h("span", "warmTag", "Strong form");
+      wt.title = `Playing ${diff.toLocaleString()} Elo above ${onMyProfile() ? "your" : "their"} real Elo (${WARM_FORM}+; ${HOT_FORM}+ is Overperforming)`;
+      plTag.append(wt);
+    }
     if (hot) {
       pl.classList.add("hot");
       const ht = h("span", "hotTag", "Overperforming");
