@@ -1416,10 +1416,13 @@
     .hx { --lc: #8a8b96; position: relative; width: 17px; height: 19px; flex: none; }
     .hx svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--lc) 40%, transparent)); }
     .hx path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3.5; }
-    .f { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 5px; white-space: nowrap;
-      background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08);
+    .f { --lc: #8a8b96; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 7px; border-radius: 6px; white-space: nowrap;
+      background: linear-gradient(180deg, color-mix(in srgb, var(--lc) 22%, #12141a), color-mix(in srgb, var(--lc) 10%, #0e1015));
+      border: 1px solid color-mix(in srgb, var(--lc) 55%, transparent);
+      box-shadow: 0 0 10px color-mix(in srgb, var(--lc) 30%, transparent), inset 0 1px 0 rgba(255,255,255,.06);
       font-size: 11px; font-weight: 600; color: #8a8b96; font-variant-numeric: tabular-nums; line-height: 1.5; }
-    .f b { font-weight: 800; } .f .u { color: #4ade80; } .f .d { color: #f87171; }
+    .f .fl { font-size: 8.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: color-mix(in srgb, var(--lc) 70%, #fff); }
+    .f b { font-weight: 800; font-size: 13px; text-shadow: 0 0 8px color-mix(in srgb, var(--lc) 60%, transparent); } .f .u { color: #4ade80; } .f .d { color: #f87171; }
     .tr { font-weight: 800; font-size: 1.2em; line-height: 1; cursor: help; }
   `;
   // Last-30 HLTV average and how many games it covers, from one overview row.
@@ -1494,10 +1497,11 @@
       if (steam && !lbFresh(String(steam))) missing.push(String(steam));
       const tr = steam ? trendOf(lbCache?.[steam]) : null;
       rowDeco(li, rank, "form", `${fe}|${tr ? tr.dir + tr.d.toFixed(2) : ""}`, () => {
-        const f = h("span", "f", "Form ");
+        const f = h("span", "f");
+        f.style.setProperty("--lc", M.level(fe).color);
         const v = h("b", "", fe.toLocaleString());
         v.style.color = M.level(fe).color;
-        f.append(v);
+        f.append(h("span", "fl", "Form"), v);
         if (tr) f.append(trendArrow(tr));
         f.title = `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${rating.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.69`
           + (Number.isFinite(games) && games < M.FORM_FULL_GAMES ? `, damped for only ${games} game${games === 1 ? "" : "s"}` : "")
