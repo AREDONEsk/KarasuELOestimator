@@ -1,5 +1,5 @@
 // Renders test/match-finished.html as if it were served at a karasu.live match address, with the
-// lineup API answer mocked so that two premades show up, and saves test/parties.png (chips + rows).
+// lineup API answer mocked so that three premades show up (one split up in Karasu's order), and saves test/parties.png (chips + rows).
 // Usage: node test/render-parties.js
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -7,7 +7,7 @@ const path = require("path");
 const MATCH = "https://karasu.live/matches/ae894e7f-0000-4000-8000-000000000000";
 const team = (names, parties) => ({ lineup_players: names.map((name, i) => ({ party_id: parties[i], player: { name, country: "SK", steam_id: String(i) } })) });
 const lineup = { data: { matches_by_pk: {
-  lineup_1: team(["rdo1337", "AREDONE", "Hrdina", "Killua", "Vlasticekk"], ["p1", "p1", "s1", "p2", "p2"]),
+  lineup_1: team(["rdo1337", "AREDONE", "Hrdina", "Killua", "Vlasticekk"], ["p1", "s1", "p1", "p2", "p2"]),
   lineup_2: team(["hidan", "Sannis Livisa enjoyer", "xBUGx", "Sevollta", "Torturak"], ["p3", "p3", "p3", "s2", "s3"]) } } };
 (async () => {
   const browser = await chromium.launch();
@@ -31,8 +31,9 @@ const lineup = { data: { matches_by_pk: {
   await page.locator("[data-kee-box]").waitFor();
   await page.waitForTimeout(1200);
   console.log(await page.evaluate(() => ({
-    chips: [...document.querySelector("[data-kee-box]").shadowRoot.querySelectorAll(".chip")].map((c) => c.querySelector(".nm").textContent + ":" + (c.querySelector(".pty")?.textContent || "-")).join(" "),
-    rows: [...document.querySelectorAll('[data-kee-row="party"]')].map((x) => x.closest("li").querySelector(".match-overview__player-name").textContent.trim() + ":" + x.shadowRoot.querySelector(".pty").textContent).join(" "),
+    chips: [...document.querySelector("[data-kee-box]").shadowRoot.querySelectorAll(".chips")].map((w) => [...w.children].map((c) => c.classList.contains("grp")
+      ? `[${c.querySelector(".grp-l").textContent}: ${[...c.querySelectorAll(".nm")].map((x) => x.textContent).join(", ")}]` : c.querySelector(".nm").textContent).join(" ")).join(" | "),
+    rowTags: document.querySelectorAll('[data-kee-row="party"]').length,
   })), "API calls:", calls);
   await page.screenshot({ path: path.join(__dirname, "parties.png"), fullPage: true });
   await browser.close();
