@@ -1982,29 +1982,32 @@
     .pl.hot .why b { background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24); background-size: 200% 100%;
       -webkit-background-clip: text; background-clip: text; color: transparent; animation: hotShine 2.2s linear infinite; }
     @keyframes hotShine { to { background-position: -200% 0; } }
-    /* Strong form (form Elo 300+ above real Elo): "on fire". Faint red flames lick up from the
-       bottom edge of the card, each tongue rising, narrowing and fading on its own beat, over a dim
-       ember glow. Kept very transparent so it never competes with the text; the tag stays still.
-       (v2.5.3; was a heartbeat border in v2.5.0.) */
-    .pl.warm { border-color: rgba(239,68,68,.45); }
+    /* Strong form (form Elo 300+ above real Elo): "on fire", kept small. The bottom edge is a thin
+       line of heat that flickers red to orange, and a few tiny embers lift off it, drift and sway
+       upward and burn out before they reach the text. Nothing covers the card. (v2.5.4; v2.5.3
+       had big soft flames, v2.5.0 a heartbeat.) */
+    .pl.warm { border-color: rgba(239,68,68,.4); }
     .pl.warm > :not(.flames) { position: relative; z-index: 1; }
-    .pl .flames { position: absolute; left: 0; right: 0; bottom: 0; height: 75%; pointer-events: none; z-index: 0;
-      opacity: .5; mix-blend-mode: screen;
-      background: linear-gradient(0deg, rgba(220,38,38,.28), transparent 45%); }
-    .pl .flames i { position: absolute; bottom: -12px; width: var(--w); height: var(--h); border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%;
-      background: radial-gradient(ellipse at 50% 85%, rgba(254,215,170,.9), rgba(249,115,22,.75) 25%, rgba(220,38,38,.6) 50%, transparent 72%);
-      filter: blur(3px); transform-origin: 50% 100%; opacity: 0;
-      animation: warmFlame var(--d) ease-in infinite; animation-delay: var(--dl); }
-    @keyframes warmFlame {
-      0% { opacity: 0; transform: translateY(8px) scale(1, .55); }
-      25% { opacity: 1; }
-      60% { opacity: .75; transform: translateY(-6px) scale(.8, 1) skewX(var(--sk)); }
-      100% { opacity: 0; transform: translateY(-18px) scale(.5, 1.1) skewX(calc(var(--sk) * -1)); } }
+    .pl .flames { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; pointer-events: none; z-index: 0; }
+    .pl .flames::before { content: ""; position: absolute; left: 6%; right: 6%; bottom: 0; height: 1.5px; border-radius: 2px;
+      background: linear-gradient(90deg, transparent, #b91c1c 12%, #f97316 35%, #fde68a 50%, #f97316 65%, #b91c1c 88%, transparent);
+      background-size: 200% 100%; box-shadow: 0 0 6px rgba(249,115,22,.55), 0 0 14px rgba(239,68,68,.25);
+      animation: warmHeat 3.4s ease-in-out infinite, warmFlicker 1.3s steps(6, end) infinite; }
+    @keyframes warmHeat { 0%, 100% { background-position: 0 0; } 50% { background-position: 100% 0; } }
+    @keyframes warmFlicker { 0%, 100% { opacity: .85; } 20% { opacity: .6; } 45% { opacity: 1; } 70% { opacity: .7; } }
+    .pl .flames i { position: absolute; bottom: 1px; width: var(--s); height: var(--s); border-radius: 50%; opacity: 0;
+      background: radial-gradient(circle, #fff7ed, #fb923c 45%, rgba(239,68,68,0) 75%); box-shadow: 0 0 4px rgba(249,115,22,.8);
+      animation: warmEmber var(--d) ease-out infinite; animation-delay: var(--dl); }
+    @keyframes warmEmber {
+      0% { opacity: 0; transform: translate(0, 0) scale(1); }
+      12% { opacity: .9; }
+      50% { transform: translate(var(--sx), -14px) scale(.8); }
+      100% { opacity: 0; transform: translate(calc(var(--sx) * -.5), -28px) scale(.3); } }
     .pl .tag .warmTag { margin-left: 6px; padding: 1px 5px; border-radius: 4px; vertical-align: 1px;
       font-size: 8px; letter-spacing: .09em; color: #fff;
       background: linear-gradient(180deg, #dc2626, #b91c1c); box-shadow: inset 0 0 0 1px rgba(254,202,202,.25); }
     .pl.warm .why b { color: #f87171; }
-    @media (prefers-reduced-motion: reduce) { .pl .flames i { animation: none; opacity: .5; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .pl .flames::before { animation: none; } .pl .flames i { display: none; } }
     @media (prefers-reduced-motion: reduce) { .pl.hot, .pl .ring::before, .pl .tag .hotTag, .pl.hot .why b { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .pl .hex svg, .pl .big .lvn, .pl .side .tr { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .est, .rail .ghost { animation: none; } }
@@ -2178,7 +2181,7 @@
       steps > 0 ? h("span", "up", `${steps === 1 ? "A level" : `${steps} levels`} above`) : steps < 0 ? h("span", "dn", `${-steps === 1 ? "A level" : `${-steps} levels`} below`) : "Same as",
       ` ${onMyProfile() ? "your" : "their"} ${real.label} · `, h("b", "", `${diff >= 0 ? "+" : "−"}${Math.abs(diff)}`), ` · HLTV ${p.rating.toFixed(2)}`);
     // Overperforming: form 450+ Elo above their real Elo gets the animated "hot" card;
-    // Strong form (300+) gets the red "on fire" one with faint flames.
+    // Strong form (300+) gets the red "on fire" one: a heat line and tiny embers on the bottom edge.
     const tier = formTier(diff), hot = tier === "hot";
     const plTag = h("div", "tag", "Plays like");
     if (tier === "warm") {
@@ -2186,14 +2189,14 @@
       const wt = h("span", "warmTag", "Strong form");
       wt.title = `Playing ${diff.toLocaleString()} Elo above ${onMyProfile() ? "your" : "their"} real Elo (${WARM_FORM}+; ${HOT_FORM}+ is Overperforming)`;
       plTag.append(wt);
-      // Faint flames along the bottom edge: spread out, different sizes and speeds so they never sync up.
+      // A heat line on the bottom edge with a few tiny embers lifting off it, out of step with each other.
       const fl = h("div", "flames");
-      [[3, 36, 38, 1.9, 0, 4], [13, 30, 30, 1.6, 0.7, -5], [24, 42, 44, 2.2, 0.3, 3], [36, 32, 32, 1.7, 1.2, -4], [48, 40, 40, 2.0, 0.5, 5],
-        [60, 30, 30, 1.5, 1.0, -3], [72, 42, 46, 2.3, 0.2, 4], [84, 32, 32, 1.8, 0.9, -5], [95, 28, 28, 1.6, 1.4, 3]]
-        .forEach(([left, w, ht, d, dl, sk]) => {
+      [[14, 2, 2.6, 0, 4], [27, 1.5, 3.1, 1.4, -5], [41, 2.5, 2.8, 0.7, 3], [56, 1.5, 3.3, 2.0, -4],
+        [68, 2, 2.7, 0.3, 5], [81, 1.5, 3.0, 1.7, -3], [91, 2, 2.9, 1.0, 4]]
+        .forEach(([left, size, d, dl, sx]) => {
           const f = h("i");
-          f.style.left = `calc(${left}% - ${w / 2}px)`;
-          Object.entries({ "--w": `${w}px`, "--h": `${ht}px`, "--d": `${d}s`, "--dl": `${dl}s`, "--sk": `${sk}deg` }).forEach(([k, v]) => f.style.setProperty(k, v));
+          f.style.left = `${left}%`;
+          Object.entries({ "--s": `${size}px`, "--d": `${d}s`, "--dl": `${dl}s`, "--sx": `${sx}px` }).forEach(([k, v]) => f.style.setProperty(k, v));
           fl.append(f);
         });
       pl.append(fl);
