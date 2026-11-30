@@ -4,7 +4,7 @@
   const RANGE = { bad: 0.6, great: 1.69 };
 
   // Feature switches from the popup's Settings tab (all on unless turned off there).
-  const FEATURES = { featPanel: true, featRows: true, featParties: true, featLeaderboard: true, featProfile: true, featMaps: true };
+  const FEATURES = { featPanel: true, featRows: true, featParties: true, featLeaderboard: true, featProfile: true, featMaps: true, featHideWL: true };
   let settings = { on: true, ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => settings.on !== false && settings[k] !== false;
   let lastKey = "";
@@ -825,6 +825,7 @@
     refreshProfile();
     decorateRows();
     decoratePartyFrames();
+    hideRecentResults();
     decorateLeaderboard();
     const dropVeto = () => document.querySelectorAll(`[${VBOX}]`).forEach((x) => x.remove());
     if (!feat("featPanel")) { old.forEach((b) => b.remove()); dropVeto(); lastKey = ""; return; }
@@ -1510,6 +1511,18 @@
       });
     }
     if (missing.length && lbCache) loadForms(missing);
+  }
+
+  // Karasu's last-5 W/L strip next to each player's Elo, hidden by default (Settings: "Hide last-5
+  // results") because it mostly fuels blaming. One page-level style rule; removed when switched off.
+  function hideRecentResults() {
+    let st = document.getElementById("kee-hide-wl");
+    if (!feat("featHideWL")) { st?.remove(); return; }
+    if (st) return;
+    st = document.createElement("style");
+    st.id = "kee-hide-wl";
+    st.textContent = ".match-overview__form { display: none !important; }";
+    document.head.append(st);
   }
 
   // ---------- premade frames on Karasu's own player rows ----------
