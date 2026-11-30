@@ -1556,6 +1556,26 @@
     .pl .side .tr.down { animation: plDown 1.6s ease-in-out infinite; }
     @keyframes plUp { 50% { transform: translate(2px, -2px); } }
     @keyframes plDown { 50% { transform: translate(2px, 2px); } }
+    /* Overperforming (form Elo 500+ above real Elo, v2.2.2): a light runs round the card's border in
+       the form level's colour and gold, the card glows, and the tag and +diff shimmer gold. */
+    .pl.hot { border-color: transparent; animation: in .35s ease-out both, hotGlow 2.4s ease-in-out infinite; }
+    @keyframes hotGlow {
+      0%, 100% { box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 0 rgba(0,0,0,0); }
+      50% { box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 18px color-mix(in srgb, var(--lc) 45%, transparent); } }
+    .pl .ring { position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; overflow: hidden;
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+    .pl .ring::before { content: ""; position: absolute; left: 50%; top: 50%; width: 150%; aspect-ratio: 1; translate: -50% -50%;
+      background: conic-gradient(from 0deg, rgba(255,255,255,.06) 0 50%, var(--lc) 72%, #fde68a 82%, #fff 84%, rgba(255,255,255,.06) 92%);
+      animation: hotSpin 3.2s linear infinite; }
+    @keyframes hotSpin { to { rotate: 360deg; } }
+    .pl .tag .hotTag { margin-left: 6px; padding: 1px 5px; border-radius: 4px; letter-spacing: .1em;
+      color: #1a1205; background: linear-gradient(90deg, #f59e0b, #fde68a, #f59e0b); background-size: 200% 100%;
+      animation: hotShine 2.2s linear infinite; }
+    .pl.hot .why b { background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24); background-size: 200% 100%;
+      -webkit-background-clip: text; background-clip: text; color: transparent; animation: hotShine 2.2s linear infinite; }
+    @keyframes hotShine { to { background-position: -200% 0; } }
+    @media (prefers-reduced-motion: reduce) { .pl.hot, .pl .ring::before, .pl .tag .hotTag, .pl.hot .why b { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .pl .hex svg, .pl::after, .pl .big .lvn, .pl .side .tr { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .est, .rail .ghost { animation: none; } }
   `;
@@ -1708,6 +1728,7 @@
       + ` Form Elo = Elo + 700 × (HLTV − 1.10), plus 400 × the part above 1.30 and 900 × the part above 1.69, the same form the match-room win chance uses.`;
     box.append(head, track, scale, pills);
 
+    const HOT_FORM = 500;
     // "Plays like": their form Elo (Elo + 700 x (HLTV − 1.10), the number the match-room win chance
     // uses) as the level they're playing at right now, in its own card above the outlook.
     const pl = h("div", "est pl");
@@ -1721,7 +1742,17 @@
     plWhy.append(
       steps > 0 ? h("span", "up", `${steps === 1 ? "A level" : `${steps} levels`} above`) : steps < 0 ? h("span", "dn", `${-steps === 1 ? "A level" : `${-steps} levels`} below`) : "Same as",
       ` ${onMyProfile() ? "your" : "their"} ${real.label} · `, h("b", "", `${diff >= 0 ? "+" : "−"}${Math.abs(diff)}`), ` · HLTV ${p.rating.toFixed(2)}`);
-    plMid.append(h("div", "tag", "Plays like"), plBig, plWhy);
+    // Overperforming: form 500+ Elo above their real Elo gets the animated "hot" card.
+    const hot = diff >= HOT_FORM;
+    const plTag = h("div", "tag", "Plays like");
+    if (hot) {
+      pl.classList.add("hot");
+      const ht = h("span", "hotTag", "Overperforming");
+      ht.title = `Playing ${diff.toLocaleString()} Elo above ${onMyProfile() ? "your" : "their"} real Elo (${HOT_FORM}+)`;
+      plTag.append(ht);
+      pl.append(h("div", "ring"));
+    }
+    plMid.append(plTag, plBig, plWhy);
     pl.append(hexOf(flv, false), plMid);
     if (ftr) {
       const side = h("div", "side");
