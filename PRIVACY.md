@@ -1,6 +1,6 @@
 # Karasu ELO Estimator – Privacy Policy
 
-Last updated: 29 November 2026
+Last updated: 30 November 2026
 
 Karasu ELO Estimator is an unofficial browser extension for karasu.live. It is not affiliated with, endorsed by, or made by Karasu.
 
@@ -12,7 +12,7 @@ The extension does not collect, sell, or share any personal data. It does not se
 
 On karasu.live pages, the extension reads what karasu.live already shows you:
 
-- on match pages, the team names, each player's Elo, and (on finished matches) the scoreboard with each player's Elo change
+- on match pages, the team names, the map being played (or the maps still in the veto), each player's Elo, and (on finished matches) the scoreboard with each player's Elo change
 - on player profiles, the player's Elo, level and recent form (wins and losses, Elo gained, HLTV rating), and on your own profile your current Elo and HLTV rating
 - on the leaderboard, the players listed on the page you are viewing
 - the "My stats" link on karasu.live, to learn your own public Steam ID
@@ -27,6 +27,7 @@ The extension's only network requests are read-only queries to karasu.live's pub
 - **Your play session** (for the popup's session tracker: net Elo, wins and losses, average HLTV rating and an Elo graph). Your last 30 games' Elo changes and HLTV ratings, using your public Steam ID. At most once every 2 minutes, and right after your Elo changes.
 - **Match line-ups.** When you open a match page, the match's players with their public country, Steam ID and party (who queued together), using the match ID from the page address. Once per match while the page is open. This is used for country flags and to mark premade parties.
 - **Other players' form and HLTV range.** On match pages, player profiles and the leaderboard, the public HLTV ratings of the players shown (their last 30 and last 10 games), using their public Steam IDs. This is used for the form chips, form trend arrows, level estimates and the leaderboard form column. Leaderboard and match form results are cached for 30 minutes, so each page usually costs at most one request.
+- **Map records.** On match pages, the match's map and veto, plus each player's public past wins, losses and HLTV ratings per map, using their public Steam IDs. Once per match while the page is open; while the map is still being vetoed, the map and veto alone are checked again at most every 20 seconds. Nothing from this is saved.
 
 ## What the extension stores
 
