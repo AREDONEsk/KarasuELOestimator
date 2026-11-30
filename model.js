@@ -95,11 +95,17 @@ globalThis.KarasuEloModel = (() => {
     const w = Number.isFinite(games) ? Math.min(1, Math.max(0, games) / FORM_FULL_GAMES) : 1;
     return 1 + (rating - 1) * w;
   }
-  // Smooth, no jump at exactly 1.30.
-  const formElo = (elo, rating, games) => {
-    const r = formRating(rating, games);
-    return elo + FORM_WEIGHT * (r - 1) + FORM_STRONG_WEIGHT * Math.max(0, r - FORM_STRONG);
+  // Carry bonus (v2.1.6, Miroslav's call): players averaging above the flame line (1.69) get
+  // the whole form bonus raised by 1% per 0.01 above 1.69, up to +15% from 1.84. It ramps in, so
+  // a 1.70 player isn't ~100 Elo ahead of a 1.68 one. Only 0.7% of players average 1.69+, so the
+  // backtest can't confirm or rule it out; it is kept on purpose to reward uber-carrying.
+  const CARRY_MAX = 0.15;
+  const formBonus = (r) => {
+    const b = FORM_WEIGHT * (r - 1) + FORM_STRONG_WEIGHT * Math.max(0, r - FORM_STRONG);
+    return b * (1 + Math.min(CARRY_MAX, Math.max(0, r - FLAME_RATING)));
   };
+  // Smooth everywhere: no jump at 1.30 or 1.69.
+  const formElo = (elo, rating, games) => elo + formBonus(formRating(rating, games));
 
   // Form trend: the last-10 HLTV average against the last-30 one. One game swings a 10-game
   // average a lot, so it only counts as rising or falling past ±0.07, and needs 15+ games.
