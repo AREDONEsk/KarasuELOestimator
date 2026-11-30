@@ -1425,13 +1425,14 @@
       const style = h("style");
       style.textContent = RCSS + `.lbf { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800;
         font-variant-numeric: tabular-nums; white-space: nowrap; } .lbf.wait { color: #4b4c55; font-weight: 600; }
-        .lbf .hotv { background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24); background-size: 200% 100%;
-          -webkit-background-clip: text; background-clip: text; color: transparent !important; animation: lbShine 2.2s linear infinite; }
-        @keyframes lbShine { to { background-position: -200% 0; } }
-        .lbf .fire { font-size: 13px; line-height: 1; cursor: help; display: inline-block; transform-origin: 50% 90%;
-          filter: drop-shadow(0 0 4px rgba(251,146,60,.7)); animation: lbFlick 1.3s ease-in-out infinite; }
-        @keyframes lbFlick { 0%, 100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.12) rotate(3deg); } }
-        @media (prefers-reduced-motion: reduce) { .lbf .hotv, .lbf .fire { animation: none; } }`;
+        .lbf .hotv { position: relative; display: inline-block; cursor: help; }
+        .lbf .hotv .n { position: relative; z-index: 1; text-shadow: 0 0 8px color-mix(in srgb, currentColor 55%, transparent); }
+        .lbf .hotv .sp { position: absolute; bottom: 0; z-index: 0; font-size: 10px; line-height: 1; opacity: 0; text-shadow: 0 0 4px currentColor;
+          pointer-events: none; animation: lbRise 2.4s ease-out infinite; }
+        .lbf .hotv .sp.g { color: #fde68a; font-size: 9px; }
+        @keyframes lbRise { 0% { opacity: 0; transform: translateY(2px) scale(.7); } 20% { opacity: 1; }
+          100% { opacity: 0; transform: translateY(-18px) scale(1.05); } }
+        @media (prefers-reduced-motion: reduce) { .lbf .hotv .sp { animation: none; opacity: 0; } }`;
       if (!c) {
         root.append(style, h("span", "lbf wait", "…"));
       } else if (c.r === null) {
@@ -1444,20 +1445,28 @@
         const x = h("span", "hx");
         x.style.setProperty("--lc", lv.color);
         x.append(hexSvg(lv, 22));
+        const gap = fe - elo, hot = gap >= HOT_FORM;
         const v = h("span", "", fe.toLocaleString());
         v.style.color = lv.color;
-        box.append(x, v);
-        const gap = fe - elo, hot = gap >= HOT_FORM;
         if (hot) {
-          v.classList.add("hotv");
-          const fire = h("span", "fire", "🔥");
-          fire.title = `Overperforming: playing ${gap.toLocaleString()} Elo above their real Elo`;
-          box.append(fire);
-        }
+          // Overperformer: small arrows and sparkles rise up behind the number, staggered.
+          const wrap = h("span", "hotv");
+          v.className = "n";
+          for (const [ch, left, delay, gold] of [["▲", 8, 0, false], ["✦", 30, 0.6, true], ["▲", 55, 1.2, false], ["✦", 78, 1.8, true], ["▲", 40, 0.9, true]]) {
+            const s = h("span", gold ? "sp g" : "sp", ch);
+            s.style.left = `${left}%`;
+            s.style.animationDelay = `${delay}s`;
+            wrap.append(s);
+          }
+          wrap.append(v);
+          wrap.style.color = lv.color;
+          wrap.title = `Overperforming: playing ${gap.toLocaleString()} Elo above their real Elo`;
+          box.append(x, wrap);
+        } else box.append(x, v);
         const tr = trendOf(c);
         if (tr) box.append(trendArrow(tr));
         root.append(style, box);
-        td.title = (hot ? `🔥 Overperforming: +${gap.toLocaleString()} above their Elo · ` : "") + `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${c.r.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.69`
+        td.title = (hot ? `Overperforming: +${gap.toLocaleString()} above their Elo · ` : "") + `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${c.r.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.69`
           + (c.n < M.FORM_FULL_GAMES ? `, damped for only ${c.n} game${c.n === 1 ? "" : "s"}` : ` over the last ${c.n} games`)
           + ` · would be ${lv.label}`;
       }
