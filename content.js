@@ -1412,9 +1412,50 @@
   const WARM_FORM = 300;
   const HOT_FORM = 450;
   const formTier = (gap) => (gap >= HOT_FORM ? "hot" : gap >= WARM_FORM ? "warm" : "");
+  // The tier mark next to a form number (leaderboard and match rows): Overperforming gets a gold
+  // double chevron pulsing upward with a few very faint sparks; Strong form a single, slower chevron
+  // running red to yellow. Returns the number wrapped with its mark, or the number alone.
+  const TIER_CSS = `
+    .hotv { position: relative; display: inline-flex; align-items: center; gap: 5px; cursor: help; }
+    .hotv .spk { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fde68a; pointer-events: none;
+      box-shadow: 0 0 3px #fbbf24; opacity: 0; animation: lbTwinkle 2.8s ease-in-out infinite; }
+    @keyframes lbTwinkle { 0%, 100% { opacity: 0; transform: scale(.5); } 50% { opacity: .35; transform: scale(1); } }
+    .hotv svg { display: block; width: 9px; height: 11px; overflow: visible; }
+    .hotv svg path { fill: none; stroke: #fbbf24; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+      opacity: .55; animation: lbChev 1.5s ease-in-out infinite; }
+    .hotv svg path.b { animation-delay: .25s; }
+    .hotv.warm svg { height: 7px; } .hotv.warm svg path { stroke: url(#keeWarm); opacity: .7; animation-duration: 2.2s; }
+    @keyframes lbChev { 0%, 100% { opacity: .55; transform: translateY(1px); } 40% { opacity: 1; transform: translateY(-1px); } }
+    @media (prefers-reduced-motion: reduce) { .hotv svg path { animation: none; opacity: 1; } .hotv .spk { animation: none; } }`;
+  function tierMark(v, gap) {
+    const tier = formTier(gap), hot = tier === "hot";
+    if (!tier) return v;
+    const wrap = h("span", hot ? "hotv" : "hotv warm");
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", hot ? "0 0 9 11" : "0 1 9 7");
+    if (!hot) {
+      svg.innerHTML = '<defs><linearGradient id="keeWarm" gradientUnits="userSpaceOnUse" x1="0" y1="6.5" x2="0" y2="3">'
+        + '<stop offset="0" stop-color="#ef4444"/><stop offset="1" stop-color="#fde047"/></linearGradient></defs>';
+    }
+    for (const [d, cls] of hot ? [["M1 9.5 4.5 6 8 9.5", "a"], ["M1 5 4.5 1.5 8 5", "b"]] : [["M1 6.5 4.5 3 8 6.5", "a"]]) {
+      const p = document.createElementNS(NS, "path");
+      p.setAttribute("d", d);
+      p.setAttribute("class", cls);
+      svg.append(p);
+    }
+    wrap.append(v, svg);
+    if (hot) for (const [top, left, delay] of [["-3px", "8%", 0], ["-2px", "62%", 1.1], ["calc(100% + 1px)", "30%", 0.5], ["calc(100% + 0px)", "85%", 1.7], ["40%", "-5px", 2.2]]) {
+      const sp = h("span", "spk");
+      Object.assign(sp.style, { top, left, animationDelay: `${delay}s` });
+      wrap.append(sp);
+    }
+    wrap.title = `${hot ? "Overperforming" : "Strong form"}: playing ${gap.toLocaleString()} Elo above their real Elo`;
+    return wrap;
+  }
 
   const RBOX = "data-kee-row";
-  const RCSS = `
+  const RCSS = TIER_CSS + `
     :host { display: inline-flex; align-items: center; vertical-align: middle; font-family: inherit; }
     :host([data-kee-row="lv"]) { margin-left: 6px; }
     :host([data-kee-row="form"]) { margin: 0 6px 0 7px; }
@@ -1423,7 +1464,7 @@
     .hx path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3.5; }
     .f { --lc: #8a8b96; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 7px; border-radius: 6px; white-space: nowrap;
       background: color-mix(in srgb, var(--lc) 14%, #111319);
-      border: 1px solid color-mix(in srgb, var(--lc) 55%, transparent);
+      border: 1px solid transparent; /* no outline (v2.5.7), but the same size so the pills stay aligned */
       font-size: 11px; font-weight: 600; color: #8a8b96; font-variant-numeric: tabular-nums; line-height: 1.5; }
     .f .fl { font-size: 8.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: color-mix(in srgb, var(--lc) 70%, #fff); }
     .f b { font-weight: 800; font-size: 13px; }
@@ -1503,7 +1544,7 @@
       const steam = name ? lineupInfo(name.textContent.trim())?.steam : null;
       if (steam && !lbFresh(String(steam))) missing.push(String(steam));
       const tr = steam ? trendOf(lbCache?.[steam]) : null;
-      rowDeco(li, rank, "form", `${fe}|${tr ? tr.dir + tr.d.toFixed(2) : ""}`, () => {
+      rowDeco(li, rank, "form", `${fe}|${elo}|${tr ? tr.dir + tr.d.toFixed(2) : ""}`, () => {
         const f = h("span", "f");
         f.style.setProperty("--lc", M.level(fe).color);
         const x = h("span", "hx");
@@ -1512,7 +1553,7 @@
         x.append(hexSvg(lv, 22));
         const v = h("b", "", fe.toLocaleString());
         v.style.color = M.level(fe).color;
-        f.append(x, h("span", "fl", "Form"), v);
+        f.append(x, h("span", "fl", "Form"), tierMark(v, fe - elo));
         if (tr) f.append(trendArrow(tr));
         f.title = `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${rating.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.69`
           + (Number.isFinite(games) && games < M.FORM_FULL_GAMES ? `, damped for only ${games} game${games === 1 ? "" : "s"}` : "")
@@ -1698,17 +1739,7 @@
       const style = h("style");
       style.textContent = RCSS + `.lbf { display: inline-flex; align-items: center; justify-content: flex-start; gap: 6px; font-size: 13px; font-weight: 800;
         font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 118px; text-align: left; vertical-align: middle; } .lbf.wait { color: #4b4c55; font-weight: 600; }
-        .lbf .hotv { position: relative; display: inline-flex; align-items: center; gap: 5px; cursor: help; }
-        .lbf .hotv .spk { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fde68a; pointer-events: none;
-          box-shadow: 0 0 3px #fbbf24; opacity: 0; animation: lbTwinkle 2.8s ease-in-out infinite; }
-        @keyframes lbTwinkle { 0%, 100% { opacity: 0; transform: scale(.5); } 50% { opacity: .35; transform: scale(1); } }
-        .lbf .hotv svg { display: block; width: 9px; height: 11px; overflow: visible; }
-        .lbf .hotv svg path { fill: none; stroke: #fbbf24; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
-          opacity: .55; animation: lbChev 1.5s ease-in-out infinite; }
-        .lbf .hotv svg path.b { animation-delay: .25s; }
-        .lbf .hotv.warm svg { height: 7px; } .lbf .hotv.warm svg path { stroke: url(#keeWarm); opacity: .7; animation-duration: 2.2s; }
-        @keyframes lbChev { 0%, 100% { opacity: .55; transform: translateY(1px); } 40% { opacity: 1; transform: translateY(-1px); } }
-        @media (prefers-reduced-motion: reduce) { .lbf .hotv svg path { animation: none; opacity: 1; } .lbf .hotv .spk { animation: none; } }`;
+`;
       if (!c) {
         root.append(style, h("span", "lbf wait", "…"));
       } else if (c.r === null) {
@@ -1724,35 +1755,7 @@
         const gap = fe - elo, tier = formTier(gap), hot = tier === "hot";
         const v = h("span", "", fe.toLocaleString());
         v.style.color = lv.color;
-        if (tier) {
-          // Overperformer: a gold double chevron pulses upward next to the number, with faint sparks.
-          // Strong form: a single, dimmer and slower chevron, no sparks.
-          const wrap = h("span", hot ? "hotv" : "hotv warm");
-          wrap.style.setProperty("--lc", lv.color);
-          const NS = "http://www.w3.org/2000/svg";
-          const svg = document.createElementNS(NS, "svg");
-          svg.setAttribute("viewBox", hot ? "0 0 9 11" : "0 1 9 7");
-          if (!hot) {
-            // Strong form: the single chevron runs from red at its base to yellow at the tip.
-            svg.innerHTML = '<defs><linearGradient id="keeWarm" gradientUnits="userSpaceOnUse" x1="0" y1="6.5" x2="0" y2="3">'
-              + '<stop offset="0" stop-color="#ef4444"/><stop offset="1" stop-color="#fde047"/></linearGradient></defs>';
-          }
-          for (const [d, cls] of hot ? [["M1 9.5 4.5 6 8 9.5", "a"], ["M1 5 4.5 1.5 8 5", "b"]] : [["M1 6.5 4.5 3 8 6.5", "a"]]) {
-            const p = document.createElementNS(NS, "path");
-            p.setAttribute("d", d);
-            p.setAttribute("class", cls);
-            svg.append(p);
-          }
-          wrap.append(v, svg);
-          // A few tiny, very faint sparks twinkle around the number, out of step with each other.
-          if (hot) for (const [top, left, delay] of [["-3px", "8%", 0], ["-2px", "62%", 1.1], ["calc(100% + 1px)", "30%", 0.5], ["calc(100% + 0px)", "85%", 1.7], ["40%", "-5px", 2.2]]) {
-            const s = h("span", "spk");
-            Object.assign(s.style, { top, left, animationDelay: `${delay}s` });
-            wrap.append(s);
-          }
-          wrap.title = `${hot ? "Overperforming" : "Strong form"}: playing ${gap.toLocaleString()} Elo above their real Elo`;
-          box.append(x, wrap);
-        } else box.append(x, v);
+        box.append(x, tierMark(v, gap));
         const tr = trendOf(c);
         if (tr) box.append(trendArrow(tr));
         root.append(style, box);
