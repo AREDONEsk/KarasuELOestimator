@@ -1989,7 +1989,7 @@
     /* Strong form (form Elo 300+ above real Elo, v2.5.0): red, and a different motion from
        Overperforming. Instead of a light running round the border, the card beats like a heart
        (two quick thumps of a red border glow, then rest), a red pulse line spreads out from the
-       middle of the bottom edge on each beat, and the tag and +diff glow like embers, flaring upward. */
+       middle of the bottom edge on each beat, and the +diff flares with the beat. The tag itself stays still so it reads cleanly. */
     .pl.warm { border-color: rgba(239,68,68,.55); animation: in .35s ease-out both, warmBeat 2.2s ease-in-out infinite; }
     @keyframes warmBeat {
       0%, 40%, 100% { border-color: rgba(239,68,68,.4); box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 0 rgba(239,68,68,0); }
@@ -2000,13 +2000,12 @@
       background: linear-gradient(90deg, transparent, #ef4444 30%, #fecaca 50%, #ef4444 70%, transparent);
       transform: scaleX(0); opacity: 0; animation: warmPulse 2.2s ease-out infinite; }
     @keyframes warmPulse { 0% { transform: scaleX(0); opacity: 0; } 8% { opacity: 1; } 45% { transform: scaleX(1); opacity: 0; } 100% { transform: scaleX(1); opacity: 0; } }
-    .pl .tag .warmTag { margin-left: 6px; padding: 1px 5px; border-radius: 4px; letter-spacing: .1em; color: #fff1f1;
-      background: linear-gradient(0deg, #991b1b, #ef4444 45%, #fca5a5 55%, #b91c1c); background-size: 100% 300%;
-      animation: warmEmber 1.8s ease-in-out infinite alternate; }
-    @keyframes warmEmber { from { background-position: 0 0; } to { background-position: 0 100%; } }
+    .pl .tag .warmTag { margin-left: 6px; padding: 1px 5px; border-radius: 4px; vertical-align: 1px;
+      font-size: 8px; letter-spacing: .09em; color: #fff;
+      background: linear-gradient(180deg, #dc2626, #b91c1c); box-shadow: inset 0 0 0 1px rgba(254,202,202,.25); }
     .pl.warm .why b { color: #f87171; animation: warmFlare 2.2s ease-in-out infinite; }
     @keyframes warmFlare { 0%, 40%, 100% { text-shadow: 0 0 0 transparent; } 10%, 28% { text-shadow: 0 0 8px rgba(239,68,68,.85); color: #fca5a5; } }
-    @media (prefers-reduced-motion: reduce) { .pl.warm, .pl .pulse, .pl .tag .warmTag, .pl.warm .why b { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .pl.warm, .pl .pulse, .pl.warm .why b { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .pl.hot, .pl .ring::before, .pl .tag .hotTag, .pl.hot .why b { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .pl .hex svg, .pl::after, .pl .big .lvn, .pl .side .tr { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .est, .rail .ghost { animation: none; } }
