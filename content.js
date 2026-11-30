@@ -1134,27 +1134,13 @@
   // Resolves true when it newly loaded.
   const playerRanges = new Map(); // Steam ID -> [low, high], or null when unknown
   const playerTrends = new Map(); // Steam ID -> M.formTrend() from the same 30 games
-  const playerOdds = new Map();   // Steam ID -> { chance, n, rWin, rLoss } from the last 30 Elo results
-  const PROFILE_QUERY = `query ($s: bigint!) { v_player_match_map_hltv(where: { steam_id: { _eq: $s } },
-    order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { hltv_rating match_id }
-    e: v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 30) { expected_score match_result match_id } }`;
   async function loadPlayerRange(steam) {
     if (!steam || playerRanges.has(steam)) return false;
     playerRanges.set(steam, null);
     try {
       const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ query: PROFILE_QUERY, variables: { s: steam } }) });
-      const data = (await res.json())?.data;
-      const rows = data?.v_player_match_map_hltv || [];
-      // Their usual odds and how they rate in wins vs losses, for the level outlook (v2.2.9).
-      const byMatch = new Map(rows.map((r) => [r.match_id, Number(r.hltv_rating)]));
-      const eloRows = (data?.e || []).filter((r) => Number.isFinite(Number(r.expected_score)));
-      if (eloRows.length) {
-        const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
-        const rIn = (res) => avg(eloRows.filter((r) => r.match_result === res).map((r) => byMatch.get(r.match_id)).filter(Number.isFinite));
-        playerOdds.set(steam, { chance: avg(eloRows.map((r) => Number(r.expected_score))), n: eloRows.length,
-          rWin: rIn("win"), rLoss: rIn("loss") });
-      }
+        body: JSON.stringify({ query: RANGE_QUERY, variables: { s: steam } }) });
+      const rows = (await res.json())?.data?.v_player_match_map_hltv || [];
       const recent = rows.map((r) => Number(r.hltv_rating)).filter(Number.isFinite); // newest first
       const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
       if (recent.length) playerTrends.set(steam, M.formTrend(mean(recent.slice(0, 10)), mean(recent), recent.length));
@@ -1520,8 +1506,8 @@
   // ---------- profile page: where this player's form is taking them ----------
   // Under "Level 3 · 294 to next" on any player's profile. From the "Last 30 games" box it takes
   // the HLTV rating average and the win rate, and works out the average Elo per game with the
-  // match-room model: wins sized at their usual win chance (from Karasu's expected score over the
-  // last 30) and their average HLTV in wins, losses at their average HLTV in losses. That gives how many games to the next level, or to dropping one. "Form" is the
+  // match-room model (an even match each game; the win chance blends their win rate with what their
+  // HLTV form predicts, see profileTrend). That gives how many games to the next level, or to dropping one. "Form" is the
   // same HLTV-form Elo the match room uses: Elo + 700 x (rating − 1.10).
   const PBOX = "data-kee-profile";
   const PCSS = `
@@ -1632,22 +1618,18 @@
   const PREVIEW_GAMES = 10; // the striped part of the bar: where the next 10 games take you
 
   // Average Elo per game and where it leads, for a player at `elo` with this HLTV average and win rate.
-  // Enemy average that gives this win chance against an `elo` team (Karasu's 400-point logistic).
-  const enemyFor = (elo, chance) => {
-    const p = Math.min(0.95, Math.max(0.05, chance));
-    return elo - 400 * Math.log10(p / (1 - p));
-  };
-  // odds (optional): { chance, rWin, rLoss } from their last 30 games. Wins are sized at their usual
-  // odds and their average HLTV in wins, losses at their average HLTV in losses. Without it: an even
-  // match at the overall average. (Even odds overstated the pace for strong players, who are
-  // usually favourites: smaller wins, bigger losses.)
-  function profileTrend(elo, rating, winRate, odds = null) {
+  // Win chance for the outlook (v2.3.0): half their real win rate, half what their HLTV form predicts.
+  // Form predicts: their form edge (form Elo − Elo) lifts their team's average by a fifth of it, and
+  // that team's chance in an even match is what their form "should" win. Win/loss sizes stay at an
+  // even match at their average rating.
+  const OUTLOOK_FORM_SHARE = 0.5;
+  function profileTrend(elo, rating, winRate, games) {
     // An average can't be a flame game, so keep it just under the flame line.
-    const cap = (r) => Math.min(Number.isFinite(r) ? r : rating, M.FLAME_RATING - 0.01);
-    const enemy = odds ? enemyFor(elo, odds.chance) : elo;
-    const ew = M.estimate(elo, enemy, cap(odds?.rWin)), el = M.estimate(elo, enemy, cap(odds?.rLoss));
-    const e = { win: ew.win, loss: el.loss };
-    const perGame = winRate * e.win - (1 - winRate) * e.loss;
+    const e = M.estimate(elo, elo, Math.min(rating, M.FLAME_RATING - 0.01));
+    const edge = (M.formElo(elo, rating, games) - elo) / 5;
+    const formChance = M.winChance(elo + edge, elo);
+    const chance = (1 - OUTLOOK_FORM_SHARE) * winRate + OUTLOOK_FORM_SHARE * formChance;
+    const perGame = chance * e.win - (1 - chance) * e.loss;
     const lv = M.level(elo);
     let target = null; // { label, games, up }
     if (perGame >= 0.5 && lv.next) target = { label: lv.next.label, games: Math.ceil(lv.next.toGo / perGame), up: true };
@@ -1655,7 +1637,7 @@
       const below = M.levels.find(([min]) => min < lv.min);
       target = { label: below[1], games: Math.ceil((elo - lv.min + 1) / -perGame), up: false };
     }
-    return { perGame, win: e.win, loss: e.loss, target, level: lv };
+    return { perGame, win: e.win, loss: e.loss, target, level: lv, chance, formChance };
   }
 
   // The numbers this needs, read from the profile: Elo, last-30 W/L and HLTV rating average.
@@ -1685,7 +1667,7 @@
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1] || null;
     if (steam && !playerRanges.has(steam)) loadPlayerRange(steam).then((got) => { if (got && alive()) { profileKey = ""; refreshProfile(); } });
     const usual = steam ? playerRanges.get(steam) || null : null;
-    const key = `${location.pathname}|${p.elo}|${p.wins}|${p.losses}|${p.rating}|${p.gained}|${usual}|${playerTrends.get(steam)?.dir}|${playerOdds.get(steam)?.chance}`;
+    const key = `${location.pathname}|${p.elo}|${p.wins}|${p.losses}|${p.rating}|${p.gained}|${usual}|${playerTrends.get(steam)?.dir}`;
     if (key === profileKey && old.length === 1 && p.standing.contains(old[0])) return;
     old.forEach((b) => b.remove());
     profileKey = key;
@@ -1696,15 +1678,7 @@
     const few = games < M.FORM_FULL_GAMES;
     const useRating = M.formRating(p.rating, games);
     const useWin = 0.5 + (winRate - 0.5) * Math.min(1, games / M.FORM_FULL_GAMES);
-    // Usual odds and win/loss ratings, pulled toward even / the overall rating when there are few games.
-    const od = steam ? playerOdds.get(steam) : null;
-    const ow = od ? Math.min(1, od.n / M.FORM_FULL_GAMES) : 0;
-    const odds = od && Number.isFinite(od.chance) ? {
-      chance: 0.5 + (od.chance - 0.5) * ow,
-      rWin: Number.isFinite(od.rWin) ? useRating + (od.rWin - useRating) * ow : useRating,
-      rLoss: Number.isFinite(od.rLoss) ? useRating + (od.rLoss - useRating) * ow : useRating,
-    } : null;
-    const t = profileTrend(p.elo, useRating, useWin, odds);
+    const t = profileTrend(p.elo, useRating, useWin, games);
     const host = document.createElement("div");
     host.setAttribute(PBOX, "");
     const root = host.attachShadow({ mode: "open" });
@@ -1762,8 +1736,7 @@
     // (10th–90th percentile of the last 30, at an even match). Without the range yet, the average.
     const rAvg = Math.round(Math.min(2.5, Math.max(0.3, p.rating)) * 100) / 100;
     const range = usual && !few ? [Math.min(usual[0], rAvg), Math.max(usual[1], rAvg)] : null;
-    const oppAvg = odds ? enemyFor(p.elo, odds.chance) : p.elo;
-    const est = (r) => M.estimate(p.elo, oppAvg, r);
+    const est = (r) => M.estimate(p.elo, p.elo, r);
     const loE = range && est(range[0]), hiE = range && est(range[1]);
     const span = (key, sign, cls) => {
       const b = h("b", cls, range && loE[key] !== hiE[key] ? `${sign}${loE[key]} to ${sign}${hiE[key]}` : `${sign}${range ? loE[key] : t[key]}`);
@@ -1771,9 +1744,8 @@
     };
     const wlPill = h("span", "pill");
     wlPill.append("Win", span("win", "+", "up"), "· Loss", span("loss", "−", "dn"));
-    const oddsTxt = odds ? `At their usual ${Math.round(odds.chance * 100)}% win chance` : "Even match";
-    wlPill.title = range ? `${oddsTxt}, from a ${range[0].toFixed(2)} game to a ${range[1].toFixed(2)} game (their usual range over the last 30)`
-      : `${oddsTxt}, at a ${useRating.toFixed(2)} rating`;
+    wlPill.title = range ? `Even match, from a ${range[0].toFixed(2)} game to a ${range[1].toFixed(2)} game (their usual range over the last 30)`
+      : `Even match, at a ${useRating.toFixed(2)} rating`;
 
     // Pills: what it's based on.
     const pill = (...parts) => { const x = h("span", "pill"); x.append(...parts); return x; };
@@ -1793,9 +1765,8 @@
     const ftr = steam ? playerTrends.get(steam) : null;
     if (few) pills.append(Object.assign(pill(`Only ${games} game${games === 1 ? "" : "s"} · damped`), { className: "pill warn" }));
 
-    box.title = `Estimate from the last ${games} games: won ${Math.round(winRate * 100)}% of the time`
-      + (odds ? ` at a usual ${Math.round(odds.chance * 100)}% win chance, rating ${odds.rWin.toFixed(2)} in wins and ${odds.rLoss.toFixed(2)} in losses`
-        : `, an even match each game at a ${p.rating.toFixed(2)} HLTV rating`)
+    box.title = `Estimate from the last ${games} games at a ${p.rating.toFixed(2)} HLTV rating, an even match each game: `
+      + `expected to win ${Math.round(t.chance * 100)}% (half their real ${Math.round(winRate * 100)}%, half the ${Math.round(t.formChance * 100)}% their form predicts)`
       + (few ? ` (few games, so counted as ${useRating.toFixed(2)} and ${Math.round(useWin * 100)}%)` : "")
       + `. Striped bar: where ${PREVIEW_GAMES} more games at this pace would take you.`
       + ` Form Elo = Elo + 700 × (HLTV − 1.10), plus 400 × the part above 1.30 and 900 × the part above 1.69, the same form the match-room win chance uses.`;
