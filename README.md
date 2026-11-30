@@ -22,9 +22,9 @@
 - **Premade parties marked**: players who queued together share a coloured link tag (A, B, C…) on the player chips and on Karasu's own player rows. This comes from the same lineup request the flags use, so it adds no API calls. Across 2,000 recent 5v5 matches the team with more premade players won about 50% of the time, so premades don't change the win chance.
 - **Level outlook on player profiles**: from the last-30 HLTV rating and win rate, the average Elo per game and roughly how many games until the next level (or a level drop), plus the player's HLTV-form Elo.
 - **Session tracker in the popup**: your current session (games started less than 3 hours apart, or your last session if you're not playing) with net Elo, wins and losses, average HLTV rating and an Elo graph.
-- **Map records**: each team's win rate, games and HLTV rating on the map being played, per player, or a side-by-side for every map still in the veto. This is shown as info only: across 1,998 recent Karasu matches, players' map win rates and map HLTV didn't predict results once Elo and form were known, so the win chance ignores them.
+- **Map estimates**: a tile per map (with Karasu's map art) showing your team's win chance on that map, each team's record there, and your Elo gain/loss at your HLTV on that map. During the veto it ranks the maps left from best to worst and lists the bans; once a map is picked it shows that map with each player's record. Map form = each player's HLTV on the map blended with their last-30 form (as if their usual form were 10 extra games). In a test on 1,998 Karasu matches map records only weakly predicted results, so the main win chance stays on Elo + form.
 - **Optional auto-accept** with an adjustable delay. It is off until you turn it on.
-- **Settings tab in the popup**: switch each feature on or off (match panel, player row badges, premade tags, leaderboard column, profile outlook, session tracker, map records, auto-accept).
+- **Settings tab in the popup**: switch each feature on or off (match panel, player row badges, premade tags, leaderboard column, profile outlook, session tracker, map estimates, auto-accept).
 
 ## How the estimate works
 
