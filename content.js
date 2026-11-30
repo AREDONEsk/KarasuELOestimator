@@ -1538,7 +1538,7 @@
       if (nm) nm.textContent = t.name;
       const lv = M.level(t.fe);
       const pe = card.querySelector(".podium-player-elo");
-      if (pe) pe.textContent = `${t.elo.toLocaleString()} ELO · ${lv.label} form`;
+      if (pe) pe.textContent = `${t.elo.toLocaleString()} ELO`;
       const rec = card.querySelector(".podium-record");
       if (rec) rec.textContent = t.wl ? `${t.wl} W/L%` : "";
       const score = card.querySelector(".podium-score");
