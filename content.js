@@ -314,6 +314,9 @@
     .solo-l { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); z-index: 2;
       padding: 1px 6px; border-radius: 9px; background: #13151b; border: 1px solid rgba(255,255,255,.16); color: #8a8b96;
       font-size: 8.5px; font-weight: 800; line-height: 12px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+    .kee-flash { animation: kflash 1s ease-out; }
+    @keyframes kflash { 0%, 25% { filter: brightness(1.7) drop-shadow(0 0 7px currentColor); } 100% { filter: none; } }
+    @media (prefers-reduced-motion: reduce) { .kee-flash { animation: none; } }
     .grp-l svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
     .maps { margin-top: 12px; padding: 12px 14px 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,.07);
       background: linear-gradient(180deg, #16181f, #0f1116); box-shadow: 0 8px 24px rgba(0,0,0,.35);
@@ -688,6 +691,7 @@
         const next = rangeParts(ownAvg, enemyAvg, finished, who, meIn);
         tiles.replaceWith(next.tiles); foot.replaceWith(next.foot);
         ({ tiles, foot } = next);
+        tweenNumbers(tiles);
         const c = playerChips(form, who && who.name, pick, meIn);
         chips.replaceWith(c); chips = c;
         if (!again) chips.querySelector(".chip.sel")?.focus({ preventScroll: true });
@@ -705,6 +709,63 @@
   }
 
   // One panel with both teams, placed just above Karasu's overview section.
+  // Number polish: the big numbers count up when the panel first appears on a match, and when one
+  // changes later (veto, map pick, match end, picking another player) it counts from the old value
+  // to the new one with a short glow. Unchanged numbers don't move, so redraws stay calm.
+  const numMemo = new Map(); // "path|card|slot|n" -> last shown value
+  const NUM_RE = /\d+(?:,\d{3})*/;
+  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function numSlot(el) {
+    const card = el.closest(".card");
+    const ci = card ? [...card.parentElement.children].indexOf(card) : "x";
+    const tile = el.closest(".tile");
+    return `${location.pathname}|${ci}|${tile ? [...tile.classList].join(".") : el.className || el.tagName}`;
+  }
+  function tweenNumbers(root) {
+    const now0 = performance.now();
+    const firstTime = ![...numMemo.keys()].some((k) => k.startsWith(`${location.pathname}|`));
+    for (const el of root.querySelectorAll(".pct, .tile .big, .avg b")) {
+      const slot = numSlot(el);
+      const texts = [];
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      while (walk.nextNode()) if (NUM_RE.test(walk.currentNode.nodeValue)) texts.push(walk.currentNode);
+      let changed = false;
+      const jobs = [];
+      texts.forEach((node, n) => {
+        const raw = node.nodeValue.match(NUM_RE)[0];
+        const to = Number(raw.replace(/,/g, ""));
+        const key = `${slot}|${n}`;
+        const old = numMemo.get(key);
+        let run;
+        if (old && old.v === to) {
+          // Same number: if it's still counting (the panel was redrawn mid-way), carry on from there.
+          if (now0 < old.t0 + old.dur) run = old;
+        } else {
+          if (old) changed = true;
+          const from = old ? old.v : firstTime ? 0 : to;
+          run = { v: to, from, t0: now0, dur: old ? 550 : 750 };
+          numMemo.set(key, run);
+          if (from === to) run = null;
+        }
+        if (run) jobs.push({ node, tpl: node.nodeValue, raw, run, comma: raw.includes(",") });
+      });
+      if (!jobs.length || calm()) continue;
+      const fmt = (j, v) => j.tpl.replace(j.raw, j.comma ? Math.round(v).toLocaleString("en-US") : String(Math.round(v)));
+      const step = (now) => {
+        let more = false;
+        for (const j of jobs) {
+          const t = Math.min(1, Math.max(0, (now - j.run.t0) / j.run.dur)), e = 1 - Math.pow(1 - t, 3);
+          j.node.nodeValue = t < 1 ? fmt(j, j.run.from + (j.run.v - j.run.from) * e) : j.tpl;
+          if (t < 1) more = true;
+        }
+        if (more && el.isConnected) requestAnimationFrame(step);
+        else for (const j of jobs) j.node.nodeValue = j.tpl;
+      };
+      step(now0);
+      if (changed) { el.classList.remove("kee-flash"); void el.offsetWidth; el.classList.add("kee-flash"); }
+    }
+  }
+
   function drawPanel(teams, avg, finished, approx, forms) {
     const section = document.querySelector("section.match-overview");
     if (!section) return;
@@ -724,6 +785,7 @@
     const maps = mapStrip(teams, avg, forms, meIn);
     if (maps) root.append(maps);
     section.insertAdjacentElement("beforebegin", host);
+    tweenNumbers(root);
   }
 
   // HLTV form for both teams, or null when Karasu shows no ratings at all.
