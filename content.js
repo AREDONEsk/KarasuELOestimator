@@ -1522,7 +1522,8 @@
 
   // Karasu's last-5 W/L strip next to each player's Elo, hidden by default (Settings: "Hide last-5
   // results") because it mostly fuels blaming. One page-level style rule; removed when switched off.
-  // Karasu's country flag goes in front of the nickname (between avatar and name), via CSS order
+  // Karasu's country flag goes in front of the nickname (between avatar and name), via CSS order,
+  // and the Elo labels get one width so the Form pills form a column.
   // inside its flex row, so Karasu's own DOM is left as it is.
   function rowLayoutCss() {
     let st = document.getElementById("kee-row-css");
@@ -1530,7 +1531,8 @@
     if (st) return;
     st = document.createElement("style");
     st.id = "kee-row-css";
-    st.textContent = ".match-overview__name > .timezone-flag { order: -1; }";
+    // Same width for every Elo label ("505 Elo" and "1 507 Elo"), so the Form pills line up.
+    st.textContent = ".match-overview__name > .timezone-flag { order: -1; } .match-overview__rank { min-width: 4.4em; }";
     document.head.append(st);
   }
   function hideRecentResults() {
