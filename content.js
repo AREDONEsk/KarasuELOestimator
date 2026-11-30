@@ -301,11 +301,17 @@
     .chip.sel { border-color: rgba(255,255,255,.7); background: rgba(255,255,255,.07);
       box-shadow: 0 0 0 1px rgba(255,255,255,.35), 0 0 12px rgba(255,255,255,.12); }
     .tile .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .chip.party::before { content: ""; position: absolute; left: 7px; right: 7px; top: -1px; height: 2px; border-radius: 2px;
-      background: var(--pc); box-shadow: 0 0 6px var(--pc); }
-    .pty { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; flex: none; color: var(--pc);
-      font-size: 9.5px; font-weight: 800; line-height: 1; }
-    .pty svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+    .chips.has-grp { margin-top: 15px; }
+    .grp { position: relative; display: flex; flex: var(--n); min-width: 0; border-radius: 8px;
+      box-shadow: 0 0 0 1.5px var(--pc), 0 0 12px color-mix(in srgb, var(--pc) 30%, transparent); }
+    .grp > .chip { border-radius: 0; border-color: transparent; background: color-mix(in srgb, var(--pc) 6%, rgba(255,255,255,.03)); }
+    .grp > .chip:first-of-type { border-radius: 8px 0 0 8px; } .grp > .chip:last-child { border-radius: 0 8px 8px 0; }
+    .grp > .chip + .chip { border-left: 1px dashed color-mix(in srgb, var(--pc) 45%, transparent); }
+    .grp > .chip.sel { border-color: rgba(255,255,255,.7); }
+    .grp-l { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); z-index: 2; display: inline-flex; align-items: center; gap: 3px;
+      padding: 1px 6px; border-radius: 9px; background: #13151b; border: 1px solid var(--pc); color: var(--pc);
+      font-size: 8.5px; font-weight: 800; line-height: 12px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+    .grp-l svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
     .maps { margin-top: 12px; padding: 12px 14px 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,.07);
       background: linear-gradient(180deg, #16181f, #0f1116); box-shadow: 0 8px 24px rgba(0,0,0,.35);
       font: 600 12px/1.3 "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea; animation: in .35s ease-out both; }
@@ -456,12 +462,13 @@
     return hex;
   }
 
-  // Premade mark: a link icon and the party's letter, in the party's colour.
+  // Premade group: the party's chips are joined into one block in the party's colour, with a
+  // "🔗 Duo" / "Trio" / "Party of 4" badge on top.
   const LINK = ["M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71", "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"];
-  function partyTag(party) {
+  const partyName = (n) => (n === 2 ? "Duo" : n === 3 ? "Trio" : `Party of ${n}`);
+  function partyBadge(party) {
     const ns = "http://www.w3.org/2000/svg";
-    const t = h("span", "pty");
-    t.style.setProperty("--pc", party.color);
+    const t = h("span", "grp-l");
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", "0 0 24 24");
     for (const d of LINK) {
@@ -469,10 +476,10 @@
       path.setAttribute("d", d);
       svg.append(path);
     }
-    t.append(svg, h("b", "", party.tag));
+    t.append(svg, partyName(party.names.length));
     return t;
   }
-  const partyText = (party, name) => `premade ${party.tag} (party of ${party.names.length}) with ${party.names.filter((x) => x !== name).join(", ")}`;
+  const partyText = (party, name) => `${partyName(party.names.length).toLowerCase()} premade with ${party.names.filter((x) => x !== name).join(", ")}`;
 
   // One chip per player: level, name, how much win chance they add vs a team-average player
   // (using HLTV form), their Elo and last-30 HLTV, and their country flag bottom right.
@@ -481,6 +488,7 @@
   function playerChips(form, selected, onPick, meIn = true) {
     const wrap = h("div", "chips");
     const me = myName();
+    const groups = new Map(); // party -> its joined group of chips
     for (const p of form.players) {
       const lv = M.level(p.pre);
       const isMe = !!me && p.name === me;
@@ -498,11 +506,6 @@
       const n = h("div", "cn");
       n.append(miniHex(lv), h("span", "nm", p.name));
       const party = partyOf(p.name);
-      if (party) {
-        chip.classList.add("party");
-        chip.style.setProperty("--pc", party.color);
-        n.append(partyTag(party));
-      }
       const e = h("div", "ce", `${Math.round(p.pre).toLocaleString()} Elo`);
       // HLTV row, with the country flag at its right end.
       const hr = h("div", "hr");
@@ -532,8 +535,25 @@
         + (party ? ` · ${partyText(party, p.name)}` : "")
         + (isMe ? "" : isSel ? (meIn ? " · click to show yours again" : "") : " · click to see their win/lose Elo");
       chip.append(n, e, mb);
-      wrap.append(chip);
+      // Party members go next to each other inside one joined group (where the first of them is).
+      if (party) {
+        let g = groups.get(party);
+        if (!g) {
+          g = h("div", "grp");
+          g.style.setProperty("--pc", party.color);
+          g.title = `${partyName(party.names.length)}: ${party.names.join(", ")} queued together`;
+          g.append(partyBadge(party));
+          groups.set(party, g);
+          wrap.append(g);
+          wrap.classList.add("has-grp");
+        }
+        g.append(chip);
+        g.style.setProperty("--n", String(g.querySelectorAll(".chip").length));
+      } else wrap.append(chip);
     }
+    // A "party" whose other members aren't on this card (shouldn't happen) is just a normal chip.
+    for (const g of groups.values()) if (g.querySelectorAll(".chip").length < 2) { g.replaceWith(...g.querySelectorAll(".chip")); }
+    if (!wrap.querySelector(".grp")) wrap.classList.remove("has-grp");
     return wrap;
   }
 
@@ -1323,11 +1343,6 @@
       background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08);
       font-size: 11px; font-weight: 600; color: #8a8b96; font-variant-numeric: tabular-nums; line-height: 1.5; }
     .f b { font-weight: 800; } .f .u { color: #4ade80; } .f .d { color: #f87171; }
-    :host([data-kee-row="party"]) { margin-left: 5px; }
-    .pty { display: inline-flex; align-items: center; gap: 3px; padding: 1px 5px; border-radius: 5px; color: var(--pc);
-      background: color-mix(in srgb, var(--pc) 12%, transparent); border: 1px solid color-mix(in srgb, var(--pc) 35%, transparent);
-      font-size: 10.5px; font-weight: 800; line-height: 1.4; }
-    .pty svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
     .tr { font-weight: 800; font-size: 1.2em; line-height: 1; cursor: help; }
   `;
   // Last-30 HLTV average and how many games it covers, from one overview row.
@@ -1394,16 +1409,7 @@
         x.append(hexSvg(lv, 22));
         return x;
       });
-      // Premade mark after the badge: same colour and letter as on the chips.
-      const pname = name?.textContent.trim();
-      const party = pname ? partyOf(pname) : null;
-      const pAnchor = li.querySelector(`[${RBOX}="lv"]`) || name;
-      if (party && pAnchor) rowDeco(li, pAnchor, "party", party.tag + party.color + party.names.join(","), () => {
-        const t = partyTag(party);
-        t.title = partyText(party, pname);
-        return t;
-      });
-      else li.querySelector(`[${RBOX}="party"]`)?.remove();
+      // Karasu marks premades in its own rows (coloured brackets), so no tag of ours here.
       const rank = li.querySelector(".match-overview__rank");
       if (!rank || !hasForm) { li.querySelector(`[${RBOX}="form"]`)?.remove(); continue; }
       // Trend from the shared batched cache (one request for the whole match, see loadForms).

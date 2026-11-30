@@ -19,12 +19,12 @@
 - **Win chance** for both teams, from the teams' average Elo.
 - **Estimated Elo gain and loss** at your usual HLTV rating, plus the range from a bad game (0.6 rating) to a great game (1.69 rating).
 - **Shown on the Overview tab** of every match, before, during and after the game.
-- **Premade parties marked**: players who queued together share a coloured link tag (A, B, C…) on the player chips and on Karasu's own player rows. This comes from the same lineup request the flags use, so it adds no API calls. Across 2,000 recent 5v5 matches the team with more premade players won about 50% of the time, so premades don't change the win chance.
+- **Premade parties marked**: players who queued together are joined into one coloured block on the player chips, with a "Duo" / "Trio" badge (Karasu's own rows already bracket them). This comes from the same lineup request the flags use, so it adds no API calls. Across 2,000 recent 5v5 matches the team with more premade players won about 50% of the time, so premades don't change the win chance.
 - **Level outlook on player profiles**: from the last-30 HLTV rating and win rate, the average Elo per game and roughly how many games until the next level (or a level drop), plus the player's HLTV-form Elo.
 - **Session tracker in the popup**: your current session (games started less than 3 hours apart, or your last session if you're not playing) with net Elo, wins and losses, average HLTV rating and an Elo graph.
 - **Map estimates**: during the veto, each map still in play on Karasu's own veto cards shows your team's win chance on that map and the map win rates, yours vs the enemy's; the best and worst map left get a green and red frame. Once the map is picked, the team cards switch to map form: each player's chip shows their HLTV on that map (blended with their last-30 form, as if the usual form were 10 extra games), and the win chance and win/lose tiles use it. In a test on 1,998 Karasu matches map records only weakly predicted results, so this is a rough guide.
 - **Optional auto-accept** with an adjustable delay. It is off until you turn it on.
-- **Settings tab in the popup**: switch each feature on or off (match panel, player row badges, premade tags, leaderboard column, profile outlook, session tracker, map estimates, auto-accept).
+- **Settings tab in the popup**: switch each feature on or off (match panel, player row badges, premade groups, leaderboard column, profile outlook, session tracker, map estimates, auto-accept).
 
 ## How the estimate works
 
