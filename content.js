@@ -1201,7 +1201,7 @@
   // ---------- match overview rows: level badge by the name, form Elo by the Elo ----------
   // Karasu's own player rows ("rdo1337 · 1 548 Elo · W L L L L"). Next to each name goes a small
   // level hexagon for the level their form Elo would be, and after the Elo their form Elo: Elo + 700 × (last-30
-  // HLTV − 1.15), the same form the win chance uses, with the difference in green or red.
+  // HLTV − 1.10), the same form the win chance uses, with the difference in green or red.
   // Form trend arrow: ↗ increasing / ↘ decreasing / → stable, last-10 HLTV against last-30.
   const TREND = { up: ["↗", "#4ade80", "increasing"], down: ["↘", "#f87171", "decreasing"], flat: ["→", "#8a8b96", "stable"] };
   function trendArrow(t) {
@@ -1318,7 +1318,7 @@
         v.style.color = M.level(fe).color;
         f.append(v);
         if (tr) f.append(trendArrow(tr));
-        f.title = `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${rating.toFixed(2)} − 1.15), +400 × the part above 1.30, +900 × the part above 1.69`
+        f.title = `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${rating.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.69`
           + (Number.isFinite(games) && games < M.FORM_FULL_GAMES ? `, damped for only ${games} game${games === 1 ? "" : "s"}` : "")
           + ` · would be ${M.level(fe).label}`;
         return f;
@@ -1332,7 +1332,7 @@
   // is fetched in ONE request (a GraphQL query with one small server-side average per player, about
   // 2 KB back for 50 players). Results are kept in chrome.storage.local for 30 minutes, so paging
   // back and forth or reopening the board within that time costs nothing; only players not seen
-  // lately are asked for. The column shows their form Elo (Elo + 700 × (HLTV − 1.15), more above 1.30, like the match
+  // lately are asked for. The column shows their form Elo (Elo + 700 × (HLTV − 1.10), more above 1.30, like the match
   // rows), coloured and badged by the level that form Elo would be.
   const LB_KEY = "lbForm";
   const LB_TTL = 30 * 60000;
@@ -1393,7 +1393,7 @@
     }
     const label = lbSort ? "Form ▼" : "Form";
     if (th.textContent !== label) th.textContent = label;
-    th.title = "Form Elo: Elo + 700 × (last-30 HLTV − 1.15), +400 × the part above 1.30, +900 × the part above 1.69, badged by the level it would be (Karasu ELO Estimator). "
+    th.title = "Form Elo: Elo + 700 × (last-30 HLTV − 1.10), +400 × the part above 1.30, +900 × the part above 1.69, badged by the level it would be (Karasu ELO Estimator). "
       + (lbSort ? "Sorted by form on this page; click to go back to Karasu's order." : "Click to sort this page by form.");
     const missing = [];
     for (const tr of table.querySelectorAll("tr.leaderboard-row")) {
@@ -1435,7 +1435,7 @@
         const tr = trendOf(c);
         if (tr) box.append(trendArrow(tr));
         root.append(style, box);
-        td.title = `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${c.r.toFixed(2)} − 1.15), +400 × the part above 1.30, +900 × the part above 1.69`
+        td.title = `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${c.r.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.69`
           + (c.n < M.FORM_FULL_GAMES ? `, damped for only ${c.n} game${c.n === 1 ? "" : "s"}` : ` over the last ${c.n} games`)
           + ` · would be ${lv.label}`;
       }
@@ -1467,7 +1467,7 @@
   // the HLTV rating average and the win rate, and works out the average Elo per game with the
   // match-room model (an even match each game, so each win is worth the same as each loss is at
   // that rating). That gives how many games to the next level, or to dropping one. "Form" is the
-  // same HLTV-form Elo the match room uses: Elo + 700 x (rating − 1.15).
+  // same HLTV-form Elo the match room uses: Elo + 700 x (rating − 1.10).
   const PBOX = "data-kee-profile";
   const PCSS = `
     :host { display: block; margin-top: 8px; font-family: inherit; }
@@ -1603,7 +1603,7 @@
     old.forEach((b) => b.remove());
     profileKey = key;
 
-    // Under 10 games, pull the rating toward 1.15 and the win rate toward 50% in proportion,
+    // Under 10 games, pull the rating toward 1.10 and the win rate toward 50% in proportion,
     // like the match room does, so one lucky game doesn't promise a level in 5 games.
     const games = p.wins + p.losses, winRate = p.wins / games;
     const few = games < M.FORM_FULL_GAMES;
@@ -1699,10 +1699,10 @@
     box.title = `Estimate from the last ${games} games: an even match each game, won ${Math.round(winRate * 100)}% of the time at a ${p.rating.toFixed(2)} HLTV rating`
       + (few ? ` (few games, so counted as ${useRating.toFixed(2)} and ${Math.round(useWin * 100)}%)` : "")
       + `. Striped bar: where ${PREVIEW_GAMES} more games at this pace would take you.`
-      + ` Form Elo = Elo + 700 × (HLTV − 1.15), plus 400 × the part above 1.30 and 900 × the part above 1.69, the same form the match-room win chance uses.`;
+      + ` Form Elo = Elo + 700 × (HLTV − 1.10), plus 400 × the part above 1.30 and 900 × the part above 1.69, the same form the match-room win chance uses.`;
     box.append(head, track, scale, pills);
 
-    // "Plays like": their form Elo (Elo + 700 x (HLTV − 1.15), the number the match-room win chance
+    // "Plays like": their form Elo (Elo + 700 x (HLTV − 1.10), the number the match-room win chance
     // uses) as the level they're playing at right now, in its own card above the outlook.
     const pl = h("div", "est pl");
     pl.style.setProperty("--lc", flv.color);
@@ -1724,7 +1724,7 @@
       side.append(arrow, h("small", "", TREND[ftr.dir][2]));
       pl.append(side);
     }
-    pl.title = `Form Elo = ${p.elo.toLocaleString()} Elo + 700 × (HLTV ${p.rating.toFixed(2)} − 1.15), +400 × the part above 1.30, +900 × the part above 1.69`
+    pl.title = `Form Elo = ${p.elo.toLocaleString()} Elo + 700 × (HLTV ${p.rating.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.69`
       + (few ? `, damped for only ${games} game${games === 1 ? "" : "s"}` : "")
       + `: the Elo their last ${games} games play like, and the level that would be.`
       + (ftr ? ` Arrow: last 10 games ${ftr.last10.toFixed(2)} vs ${ftr.last30.toFixed(2)} over the last 30.` : "");
