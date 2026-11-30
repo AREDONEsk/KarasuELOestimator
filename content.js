@@ -1518,6 +1518,7 @@
     copy = orig.cloneNode(true);
     copy.setAttribute("data-kee-podium", key);
     copy.classList.remove("opacity-0", "translate-y-5");
+    copy.style.display = ""; // the original is usually hidden by now, and the clone would inherit that
     copy.style.opacity = "1";
     copy.style.transform = "none";
     copy.title = "Top 3 of this page by form (Karasu ELO Estimator). Click the Form header to go back to Karasu's podium.";
