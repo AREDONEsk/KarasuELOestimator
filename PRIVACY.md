@@ -32,13 +32,13 @@ The extension's only network requests are read-only queries to karasu.live's pub
 
 The extension saves a small amount of data using Chrome's built-in extension storage:
 
-- settings: whether the overlay is turned on, whether auto-accept is turned on and the delay before accepting, and whether the leaderboard is sorted by form
+- settings: whether the overlay is turned on, which features are switched on in the Settings tab, which popup tab you last opened, whether auto-accept is turned on and the delay before accepting, and whether the leaderboard is sorted by form
 - your own current Elo, your public Steam ID, your usual HLTV rating and HLTV range, used for the estimates, and when they were last updated
 - a copy of your last 30 games (time, result, Elo before and after, Elo change and HLTV rating), for the session tracker
 - for up to the 50 most recent finished matches you opened, the scoreboard rows shown there (player names and each player's Elo before that match), so the estimate stays correct when you return to the match overview
 - a short-lived cache of other players' public form (their Steam ID and average HLTV rating over their last 30 and 10 games), deleted after a day
 
-This data stays in your Chrome profile. If you are signed in to Chrome with sync turned on, Chrome may sync your settings (except the leaderboard sort), your Elo, Steam ID and HLTV range between your own devices, as it does for any extension setting. The saved scoreboards, games and form cache are not synced. The developer cannot see any of it.
+This data stays in your Chrome profile. If you are signed in to Chrome with sync turned on, Chrome may sync your settings (except the leaderboard sort and last popup tab), your Elo, Steam ID and HLTV range between your own devices, as it does for any extension setting. The saved scoreboards, games and form cache are not synced. The developer cannot see any of it.
 
 ## What the extension does not do
 

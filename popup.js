@@ -180,6 +180,41 @@ $("acceptDelay").addEventListener("change", (e) => {
   e.target.value = Math.round(num(e.target.value, 0, 10, 2) * 2) / 2;
   chrome.storage.sync.set({ acceptDelay: Number(e.target.value) });
 });
+// Settings tab: feature switches. All on by default; the page scripts read the same keys.
+// featMaps is reserved for the map-based estimate (shown, but not switchable yet).
+const FEATS = { featPanel: true, featRows: true, featParties: true, featLeaderboard: true, featProfile: true, featSession: true, featMaps: true };
+const featBoxes = [...document.querySelectorAll("[data-feat]")];
+function applyFeats(v) {
+  for (const b of featBoxes) b.checked = v[b.dataset.feat] !== false;
+  $("sesCard").hidden = v.featSession === false;
+}
+chrome.storage.sync.get(FEATS, applyFeats);
+for (const b of featBoxes) {
+  b.addEventListener("change", () => {
+    chrome.storage.sync.set({ [b.dataset.feat]: b.checked });
+    if (b.dataset.feat === "featSession") $("sesCard").hidden = !b.checked;
+  });
+}
+
+// Overview / Settings tabs; the last one you opened is remembered.
+function openTab(name) {
+  for (const [id, panel] of [["tabBtnMain", "tabMain"], ["tabBtnSettings", "tabSettings"]]) {
+    const on = panel === name;
+    $(id).setAttribute("aria-selected", String(on));
+    $(id).tabIndex = on ? 0 : -1;
+    $(panel).hidden = !on;
+  }
+}
+$("tabBtnMain").addEventListener("click", () => { openTab("tabMain"); chrome.storage.local.set({ popupTab: "tabMain" }); });
+$("tabBtnSettings").addEventListener("click", () => { openTab("tabSettings"); chrome.storage.local.set({ popupTab: "tabSettings" }); });
+document.querySelector(".tabs").addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  const next = $("tabBtnMain").getAttribute("aria-selected") === "true" ? "tabBtnSettings" : "tabBtnMain";
+  $(next).click();
+  $(next).focus();
+});
+chrome.storage.local.get({ popupTab: "tabMain" }, (v) => openTab(v.popupTab === "tabSettings" ? "tabSettings" : "tabMain"));
+
 rating.addEventListener("input", () => show(clean(rating.value), null));
 rating.addEventListener("change", () => chrome.storage.sync.set({ rating: clean(rating.value) }));
 
