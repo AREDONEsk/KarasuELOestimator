@@ -1706,7 +1706,7 @@
         .lbf .hotv svg path { fill: none; stroke: #fbbf24; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
           opacity: .55; animation: lbChev 1.5s ease-in-out infinite; }
         .lbf .hotv svg path.b { animation-delay: .25s; }
-        .lbf .hotv.warm svg { height: 7px; } .lbf .hotv.warm svg path { opacity: .45; animation-duration: 2.4s; }
+        .lbf .hotv.warm svg { height: 7px; } .lbf .hotv.warm svg path { stroke: #ef4444; opacity: .55; animation-duration: 2.2s; }
         @keyframes lbChev { 0%, 100% { opacity: .55; transform: translateY(1px); } 40% { opacity: 1; transform: translateY(-1px); } }
         @media (prefers-reduced-motion: reduce) { .lbf .hotv svg path { animation: none; opacity: 1; } .lbf .hotv .spk { animation: none; } }`;
       if (!c) {
@@ -1986,13 +1986,27 @@
     .pl.hot .why b { background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24); background-size: 200% 100%;
       -webkit-background-clip: text; background-clip: text; color: transparent; animation: hotShine 2.2s linear infinite; }
     @keyframes hotShine { to { background-position: -200% 0; } }
-    /* Strong form (form Elo 300+ above real Elo): the quiet tier. A steady border in the form level's
-       colour, an outlined gold tag and a gold +diff, nothing moving. */
-    .pl.warm { border-color: color-mix(in srgb, var(--lc) 55%, transparent);
-      box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 12px color-mix(in srgb, var(--lc) 22%, transparent); }
-    .pl .tag .warmTag { margin-left: 6px; padding: 0 4px; border-radius: 4px; letter-spacing: .1em;
-      color: #fbbf24; border: 1px solid rgba(251,191,36,.45); }
-    .pl.warm .why b { color: #fbbf24; }
+    /* Strong form (form Elo 300+ above real Elo, v2.5.0): red, and a different motion from
+       Overperforming. Instead of a light running round the border, the card beats like a heart
+       (two quick thumps of a red border glow, then rest), a red pulse line spreads out from the
+       middle of the bottom edge on each beat, and the tag and +diff glow like embers, flaring upward. */
+    .pl.warm { border-color: rgba(239,68,68,.55); animation: in .35s ease-out both, warmBeat 2.2s ease-in-out infinite; }
+    @keyframes warmBeat {
+      0%, 40%, 100% { border-color: rgba(239,68,68,.4); box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 0 rgba(239,68,68,0); }
+      10% { border-color: rgba(248,113,113,.95); box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 16px rgba(239,68,68,.45); }
+      20% { border-color: rgba(239,68,68,.55); box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 6px rgba(239,68,68,.2); }
+      28% { border-color: rgba(252,165,165,.9); box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 20px rgba(239,68,68,.5); } }
+    .pl .pulse { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; pointer-events: none;
+      background: linear-gradient(90deg, transparent, #ef4444 30%, #fecaca 50%, #ef4444 70%, transparent);
+      transform: scaleX(0); opacity: 0; animation: warmPulse 2.2s ease-out infinite; }
+    @keyframes warmPulse { 0% { transform: scaleX(0); opacity: 0; } 8% { opacity: 1; } 45% { transform: scaleX(1); opacity: 0; } 100% { transform: scaleX(1); opacity: 0; } }
+    .pl .tag .warmTag { margin-left: 6px; padding: 1px 5px; border-radius: 4px; letter-spacing: .1em; color: #fff1f1;
+      background: linear-gradient(0deg, #991b1b, #ef4444 45%, #fca5a5 55%, #b91c1c); background-size: 100% 300%;
+      animation: warmEmber 1.8s ease-in-out infinite alternate; }
+    @keyframes warmEmber { from { background-position: 0 0; } to { background-position: 0 100%; } }
+    .pl.warm .why b { color: #f87171; animation: warmFlare 2.2s ease-in-out infinite; }
+    @keyframes warmFlare { 0%, 40%, 100% { text-shadow: 0 0 0 transparent; } 10%, 28% { text-shadow: 0 0 8px rgba(239,68,68,.85); color: #fca5a5; } }
+    @media (prefers-reduced-motion: reduce) { .pl.warm, .pl .pulse, .pl .tag .warmTag, .pl.warm .why b { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .pl.hot, .pl .ring::before, .pl .tag .hotTag, .pl.hot .why b { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .pl .hex svg, .pl::after, .pl .big .lvn, .pl .side .tr { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .est, .rail .ghost { animation: none; } }
@@ -2166,7 +2180,7 @@
       steps > 0 ? h("span", "up", `${steps === 1 ? "A level" : `${steps} levels`} above`) : steps < 0 ? h("span", "dn", `${-steps === 1 ? "A level" : `${-steps} levels`} below`) : "Same as",
       ` ${onMyProfile() ? "your" : "their"} ${real.label} · `, h("b", "", `${diff >= 0 ? "+" : "−"}${Math.abs(diff)}`), ` · HLTV ${p.rating.toFixed(2)}`);
     // Overperforming: form 450+ Elo above their real Elo gets the animated "hot" card;
-    // Strong form (300+) gets the quiet "warm" one.
+    // Strong form (300+) gets the red, heartbeat "warm" one.
     const tier = formTier(diff), hot = tier === "hot";
     const plTag = h("div", "tag", "Plays like");
     if (tier === "warm") {
@@ -2174,6 +2188,7 @@
       const wt = h("span", "warmTag", "Strong form");
       wt.title = `Playing ${diff.toLocaleString()} Elo above ${onMyProfile() ? "your" : "their"} real Elo (${WARM_FORM}+; ${HOT_FORM}+ is Overperforming)`;
       plTag.append(wt);
+      pl.append(h("div", "pulse"));
     }
     if (hot) {
       pl.classList.add("hot");
