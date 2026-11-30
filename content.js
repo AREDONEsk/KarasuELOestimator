@@ -285,7 +285,6 @@
     .chip .hr .ht { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .chip .flag { margin-left: auto; flex: none; font-size: 12px; line-height: 1;
       font-family: "Twemoji Country Flags", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
-    .chip .cw { font-size: 15px; font-weight: 800; margin-top: 2px; letter-spacing: -.01em; }
     .chip .ce { font-size: 9.5px; font-weight: 600; color: #7a7b86; margin-top: 1px; line-height: 1.35; }
     .chip .ce .hl { color: #fff; font-weight: 700; } .chip .ce .hl.bad { color: #f87171; } .chip .ce .hl.good { color: #4ade80; } .chip .ce .hl.gold { color: #fbbf24; }
     .chip .mb { position: relative; height: 3px; border-radius: 2px; margin-top: 5px; background: rgba(255,255,255,.07); overflow: hidden; }
@@ -461,8 +460,6 @@
         chip.style.setProperty("--pc", party.color);
         n.append(partyTag(party));
       }
-      const imp = Math.round(p.impact * 10) / 10;
-      const w = h("div", `cw ${imp >= 0 ? "up-t" : "dn-t"}`, `${imp >= 0 ? "+" : "−"}${Math.abs(imp).toFixed(1)}%`);
       const e = h("div", "ce", `${Math.round(p.pre).toLocaleString()} Elo`);
       // HLTV row, with the country flag at its right end.
       const hr = h("div", "hr");
@@ -489,7 +486,7 @@
         + ` · form Elo ${Math.round(p.eff).toLocaleString()} · bar = form vs team average`
         + (party ? ` · ${partyText(party, p.name)}` : "")
         + (isMe ? "" : isSel ? (meIn ? " · click to show yours again" : "") : " · click to see their win/lose Elo");
-      chip.append(n, w, e, mb);
+      chip.append(n, e, mb);
       wrap.append(chip);
     }
     return wrap;
@@ -619,7 +616,7 @@
       chips = playerChips(form, who && who.name, pick, meIn);
       if (who) loadPlayerRange(lineupInfo(who.name)?.steam).then((got) => got && pick(who.name, true));
       card.append(chips);
-      const legend = h("div", "foot legend", "Impact = Elo + last-30 HLTV form (0.10 HLTV ≈ 50 Elo) · click a player to see their win/lose Elo");
+      const legend = h("div", "foot legend", "Bar = form Elo vs team average · click a player to see their win/lose Elo");
       card.append(legend);
     }
     card.append(foot);
@@ -666,13 +663,9 @@
     });
     return base.map((f, i) => {
       const enemy = base[1 - i].own;
-      const chance = M.winChance(f.own, enemy);
-      const n = f.players.length;
       const players = f.players.map((p) => ({
         ...p,
         vsAvg: p.eff - f.own,
-        // Win chance this player adds compared with a team-average player in their place.
-        impact: (chance - M.winChance(f.own - (p.eff - f.own) / n, enemy)) * 100,
       }));
       return { own: f.own, enemy, players };
     });

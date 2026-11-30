@@ -21,7 +21,7 @@ const path = require("path");
   await page.waitForTimeout(600);
   console.log(await page.evaluate(() => [...document.querySelector("[data-kee-box]").shadowRoot.querySelectorAll(".card")]
     .map((c) => c.querySelector(".pct").textContent + " " + (c.querySelector(".sub")?.textContent || "") + " | "
-      + [...c.querySelectorAll(".chip")].map((x) => x.querySelector(".nm").textContent + " " + x.querySelector(".cw").textContent).join(", ")).join("\n")));
+      + [...c.querySelectorAll(".chip")].map((x) => x.querySelector(".nm").textContent + " " + x.querySelector(".ce").textContent).join(", ")).join("\n")));
   await box.screenshot({ path: path.join(__dirname, process.argv[2] === "noscoreboard" ? "chips-approx.png" : "chips.png") });
   await browser.close();
 })();
