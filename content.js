@@ -359,22 +359,7 @@
       color: #8a8b96; border: 1px solid rgba(255,255,255,.08); background: #12141a; text-decoration: line-through;
       text-decoration-color: rgba(248,113,113,.6); }
     .mban::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--art) center / cover; opacity: .18; filter: grayscale(1); }
-    .mt.big { padding: 14px 16px 12px; }
-    .mt.big .mt-name { font-size: 18px; }
-    .mt.big .mt-pct b { font-size: 34px; }
-    .mt.big .mt-elo .nums b { font-size: 20px; }
-    .mplay { display: grid; grid-template-columns: minmax(220px, 1fr) 2fr; gap: 14px; align-items: start; }
-    @media (max-width: 900px) { .mplay { grid-template-columns: 1fr; } }
-    .mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    .mrow { display: grid; grid-template-columns: minmax(0,1fr) 40px 34px 32px; gap: 5px; align-items: baseline;
-      padding: 2px 0; font-size: 11px; font-variant-numeric: tabular-nums; }
-    .mrow .mn { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #c4c4cc; }
-    .mrow > span:not(.mn) { text-align: right; }
-    .mteam { padding-bottom: 4px; margin-bottom: 2px; border-bottom: 1px solid rgba(255,255,255,.07); font-size: 11.5px; }
-    .mteam .mn { color: #fff; font-weight: 700; }
-    .mg { color: #8a8b96; }
-    .mp, .mh { color: #e7e7ea; font-weight: 700; }
-    .mp.bad, .mh.bad { color: #f87171; } .mp.good, .mh.good { color: #4ade80; } .mh.gold { color: #fbbf24; }
+    .mp { color: #e7e7ea; font-weight: 700; } .mp.bad { color: #f87171; } .mp.good { color: #4ade80; }
     @media (prefers-reduced-motion: reduce) { .card, .split i, .maps, .mt-bar i { animation: none; } .mt::before { transition: none; } }`;
 
   // HLTV rating colour: red below 1.00, white to 1.25, green to 1.60, gold from 1.60.
@@ -549,7 +534,9 @@
       const frac = Math.min(1, Math.abs(p.vsAvg) / 200) * 50;
       bar.style.cssText = p.vsAvg >= 0 ? `left:50%;width:${frac}%;background:#4ade80` : `right:50%;width:${frac}%;background:#f87171`;
       mb.append(bar);
-      chip.title = `${p.name}: ${Number.isFinite(p.rating) ? `HLTV ${p.rating.toFixed(2)}` : "no HLTV rating"}`
+      chip.title = (p.map
+        ? `${p.name}: HLTV ${p.rating.toFixed(2)} on ${p.map} (${p.mapGames} game${p.mapGames === 1 ? "" : "s"} there, blended with their usual ${Number.isFinite(p.usual) ? p.usual.toFixed(2) : "1.00"})`
+        : `${p.name}: ${Number.isFinite(p.rating) ? `HLTV ${p.rating.toFixed(2)}` : "no HLTV rating"}`)
         + `${Number.isFinite(p.games) ? ` over ${p.games} game${p.games === 1 ? "" : "s"}` : ""}`
         + `${Number.isFinite(p.games) && p.games < M.FORM_FULL_GAMES ? ` (counted as ${M.formRating(p.rating, p.games).toFixed(2)}: few games)` : ""}`
         + ` · form Elo ${Math.round(p.eff).toLocaleString()} · bar = form vs team average`
@@ -566,7 +553,7 @@
   // shows none), with their own usual range once it has loaded from Karasu's API.
   function rangeParts(ownAvg, enemyAvg, finished, who, meIn = true) {
     const other = who && Number.isFinite(who.rating) ? who.rating : 1;
-    const r = who ? r2(other) : settings.rating;
+    const r = who ? r2(other) : (myMapRating ?? settings.rating);
     const now = M.estimate(ownAvg, enemyAvg, r);
     const theirs = who && playerRanges.get(lineupInfo(who.name)?.steam);
     const range = who ? (theirs && Number.isFinite(who.rating) ? [Math.min(theirs[0], r), Math.max(theirs[1], r)] : null) : usualRange();
@@ -596,6 +583,7 @@
     if (who) {
       foot.append(h("b", "", who.name), range ? "'s usual HLTV " : " at ");
       if (range) foot.append(h("b", "", `${range[0].toFixed(2)}–${range[1].toFixed(2)}`), " · dot = their ", h("b", "", r.toFixed(2)), " average");
+      else if (who.map) foot.append(`their ${who.map} HLTV `, h("b", "", r.toFixed(2)), ` (${who.mapGames} game${who.mapGames === 1 ? "" : "s"} there, blended with their usual form)`);
       else if (Number.isFinite(who.rating)) foot.append("their last-30 HLTV ", h("b", "", r.toFixed(2)),
         Number.isFinite(who.games) ? ` (${who.games} game${who.games === 1 ? "" : "s"})` : "");
       else foot.append("HLTV ", h("b", "", "1.00"), " (no rating shown)");
@@ -628,9 +616,11 @@
     left.append(h("div", "lbl", "Win chance"), h("div", "pct", `${pct}%`));
     if (form) {
       const d = pct - eloPct;
-      const sub = h("div", "sub", `Elo only ${eloPct}% · HLTV form `);
+      const sub = h("div", "sub", `Elo only ${eloPct}% · ${form.map ? `${form.map} form` : "HLTV form"} `);
       sub.append(h("b", d >= 0 ? "up-t" : "dn-t", `${d >= 0 ? "+" : "−"}${Math.abs(d)}%`));
-      sub.title = "Win chance with each player's Elo adjusted for their last-30 HLTV rating (0.10 HLTV ≈ 50 Elo)";
+      sub.title = form.map
+        ? `Win chance with each player's Elo adjusted for their HLTV on ${form.map}, blended with their last-30 form (0.10 HLTV ≈ 50 Elo)`
+        : "Win chance with each player's Elo adjusted for their last-30 HLTV rating (0.10 HLTV ≈ 50 Elo)";
       left.append(sub);
     }
     const avg = h("div", "avg");
@@ -685,7 +675,7 @@
       chips = playerChips(form, who && who.name, pick, meIn);
       if (who) loadPlayerRange(lineupInfo(who.name)?.steam).then((got) => got && pick(who.name, true));
       card.append(chips);
-      const legend = h("div", "foot legend", "Bar = form Elo vs team average · click a player to see their win/lose Elo");
+      const legend = h("div", "foot legend", `${form.map ? `HLTV = on ${form.map}, blended with last-30 form · ` : ""}Bar = form Elo vs team average · click a player to see their win/lose Elo`);
       card.append(legend);
     }
     card.append(foot);
@@ -742,6 +732,7 @@
     });
   }
 
+  let myMapRating = null; // your map HLTV while a map is picked, for your win/lose tiles
   function refresh(force) {
     if (!alive()) return;
     const old = document.querySelectorAll(`[${BOX}]`);
@@ -763,7 +754,17 @@
     const exact = !!sb;
     const avg = sb ? sb.avg : teams.map(shownAvg);
     const approx = finished && !exact;
-    const forms = teamForms(teams, avg, sb);
+    // Map picked (and the map switch on): each player's HLTV becomes their map HLTV, blended with
+    // their last-30 form, so the chips, the big win chance and the win/lose tiles all use it.
+    const playing = feat("featMaps") ? mapData.get(pageMatchId())?.state.map : null;
+    const rated = playing && teams.some((t) => t.players.some((p) => Number.isFinite(p.rating)));
+    const formTeams = rated ? teams.map((t) => ({ ...t, players: t.players.map((p) => ({ ...p,
+      usual: p.rating, usualGames: p.games, mapGames: mapRec([p.name], playing.name).n, map: playing.label,
+      rating: mapRating(p.name, playing.name, M.formRating(p.rating, p.games)), games: undefined })) })) : teams;
+    const forms = teamForms(formTeams, avg, sb);
+    if (forms && rated) forms.forEach((f) => { f.map = playing.label; });
+    const meMap = rated ? forms.flatMap((f) => f.players).find((p) => p.name === myName()) : null;
+    myMapRating = meMap ? r2(meMap.rating) : null;
     loadLineup();
     loadMaps();
     const key = `${lineups.get(pageMatchId())?.size || 0}|${feat("featMaps") && mapKey()}|${avg}|${finished}|${approx}|${settings.rating}|${settings.myElo}|${settings.ratingLow}|${settings.ratingHigh}`
@@ -1032,11 +1033,6 @@
     if (r.n >= MAP_MIN && r.pct !== null) { const t = winTone(r.pct); if (t) e.classList.add(t); }
     return e;
   };
-  const hltvCell = (r) => {
-    const e = h("span", "mh", r.hltv === null ? "–" : r.hltv.toFixed(2));
-    if (r.hltv !== null) { const t = hltvTone(r.hltv); if (t) e.classList.add(t); }
-    return e;
-  };
 
   // Per-map estimate. "Map form": each player's last-30 HLTV form, blended with their HLTV on this
   // map as if the usual form were MAP_BLEND extra games (5 Mirage games at 1.40 for a usual 1.00
@@ -1066,7 +1062,7 @@
 
   function mapTile(map, ctx, opts = {}) {
     const e = mapEstimate(map.name, ctx);
-    const tile = h("div", `mt${opts.big ? " big" : ""}`);
+    const tile = h("div", "mt");
     tile.style.setProperty("--art", `url("${mapArt(map.name)}")`);
     if (e.chance < 50) tile.classList.add("bad");
     const top = h("div", "mt-top");
@@ -1108,7 +1104,8 @@
   // The map section under the two team cards, or null when there's nothing to show yet.
   function mapStrip(teams, avg, forms, meIn) {
     const d = mapData.get(pageMatchId());
-    if (!d || !feat("featMaps")) return null;
+    // Once the map is picked, its numbers go straight into the cards above instead.
+    if (!d || !feat("featMaps") || d.state.map) return null;
     const names = teams.map((t) => t.players.map((p) => p.name));
     // Seen from your side when you play; otherwise from the first team's first player.
     const me = myName();
@@ -1126,35 +1123,13 @@
 
     const box = h("div", "maps");
     const head = h("div", "mhead");
-    const ttl = h("div", "lbl", d.state.map ? "Map · " : "Map veto · ");
-    ttl.append(h("b", "", d.state.map ? d.state.map.label : `${d.state.left.length} left`));
+    const ttl = h("div", "lbl", "Map veto · ");
+    ttl.append(h("b", "", `${d.state.left.length} left`));
     const side = h("span", "mside", `${teams[team].name}'s view`);
     head.append(ttl, side);
     box.append(head);
 
-    if (d.state.map) {
-      const map = d.state.map;
-      const wrap = h("div", "mplay");
-      wrap.append(mapTile(map, ctx, { big: true, tag: "Playing", tagCls: "play" }).tile);
-      const tbl = h("div", "mgrid");
-      [team, 1 - team].forEach((i) => {
-        const col = h("div", "mcol");
-        const r = mapRec(names[i], map.name);
-        const hd = h("div", "mrow mteam");
-        hd.append(h("span", "mn", teams[i].name), h("span", "mg", `${r.w}–${r.l}`), pctCell(r), hltvCell(r));
-        col.append(hd);
-        for (const name of names[i]) {
-          const pr = mapRec([name], map.name);
-          const row = h("div", "mrow");
-          row.append(h("span", "mn", name), h("span", "mg", pr.n ? `${pr.w}–${pr.l}` : "new"), pctCell(pr), hltvCell(pr));
-          row.title = pr.n ? `${name} on ${map.label}: ${pr.w} wins, ${pr.l} losses${pr.hltv !== null ? `, ${pr.hltv.toFixed(2)} HLTV` : ""}` : `${name} hasn't played ${map.label} on Karasu`;
-          col.append(row);
-        }
-        tbl.append(col);
-      });
-      wrap.append(tbl);
-      box.append(wrap);
-    } else {
+    {
       if (!d.state.left.length) return null;
       const built = d.state.left.map((m) => ({ m, ...mapTile(m, ctx) })).sort((x, y) => y.e.chance - x.e.chance);
       if (built.length > 1) {
