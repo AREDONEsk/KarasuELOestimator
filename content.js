@@ -1951,16 +1951,12 @@
     .pl .side { flex: none; text-align: right; }
     .pl .side .tr { display: block; font-size: 20px; font-weight: 800; line-height: 1; cursor: help; }
     .pl .side small { display: block; margin-top: 2px; font-size: 10px; font-weight: 600; color: #6f707b; }
-    /* Make "Plays like" stand out: the hex breathes in its level colour, a soft sheen sweeps across
-       the card every few seconds, and the trend arrow nudges in its direction. */
+    /* Make "Plays like" stand out: the hex breathes in its level colour and the trend arrow nudges
+       in its direction. (The sweeping sheen across the card was removed in v2.5.2.) */
     .pl .hex svg { animation: plGlow 2.6s ease-in-out infinite; }
     @keyframes plGlow {
       0%, 100% { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--lc) 35%, transparent)); }
       50% { filter: drop-shadow(0 0 9px color-mix(in srgb, var(--lc) 85%, transparent)); } }
-    .pl::after { content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 35%; pointer-events: none;
-      background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--lc) 14%, transparent) 45%, rgba(255,255,255,.07) 50%, transparent);
-      animation: plSheen 5.5s ease-in-out 0.4s infinite; }
-    @keyframes plSheen { 0% { left: -40%; } 28%, 100% { left: 110%; } }
     .pl .big .lvn { animation: plText 2.6s ease-in-out infinite; }
     @keyframes plText { 50% { text-shadow: 0 0 14px color-mix(in srgb, var(--lc) 70%, transparent); } }
     .pl .side .tr.up { animation: plUp 1.6s ease-in-out infinite; }
@@ -2007,7 +2003,7 @@
     @keyframes warmFlare { 0%, 40%, 100% { text-shadow: 0 0 0 transparent; } 10%, 28% { text-shadow: 0 0 8px rgba(239,68,68,.85); color: #fca5a5; } }
     @media (prefers-reduced-motion: reduce) { .pl.warm, .pl .pulse, .pl.warm .why b { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .pl.hot, .pl .ring::before, .pl .tag .hotTag, .pl.hot .why b { animation: none; } }
-    @media (prefers-reduced-motion: reduce) { .pl .hex svg, .pl::after, .pl .big .lvn, .pl .side .tr { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .pl .hex svg, .pl .big .lvn, .pl .side .tr { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .est, .rail .ghost { animation: none; } }
   `;
   const MAX_GAMES = 200; // beyond this it says "200+ games"
