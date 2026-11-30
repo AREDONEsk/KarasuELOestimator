@@ -1756,10 +1756,7 @@
       wlPill,
       pill(h("b", winRate < 0.45 ? "bad" : winRate > 0.55 ? "good" : "", `${Math.round(winRate * 100)}%`), "winrate"),
     );
-    if (p.gained !== null) {
-      const act = Math.round((p.gained / games) * 10) / 10;
-      pills.append(pill("Actual", h("b", act > 0 ? "up" : act < 0 ? "dn" : "", signed(act)), "per game"));
-    }
+    // No "Actual +X per game" pill (removed v2.3.1 at Miroslav's request).
     const fe = Math.max(0, Math.round(M.formElo(p.elo, p.rating, games)));
     const flv = M.level(fe);
     const ftr = steam ? playerTrends.get(steam) : null;
