@@ -1426,9 +1426,8 @@
       style.textContent = RCSS + `.lbf { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800;
         font-variant-numeric: tabular-nums; white-space: nowrap; } .lbf.wait { color: #4b4c55; font-weight: 600; }
         .lbf .hotv { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 5px; cursor: help;
-          padding: 1px 6px 1px 7px; margin: -2px 0; border-radius: 6px;
-          background: color-mix(in srgb, var(--lc) 13%, #12141a); border: 1px solid color-mix(in srgb, var(--lc) 50%, transparent);
-          box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+          padding: 2px 7px 2px 8px; margin: -2px 0; border-radius: 6px;
+          background: color-mix(in srgb, var(--lc) 18%, #12141a); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
         .lbf .hotv::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; pointer-events: none;
           background: linear-gradient(100deg, transparent, rgba(255,255,255,.12), transparent); animation: lbSheen 4s ease-in-out infinite; }
         @keyframes lbSheen { 0% { left: -60%; } 35%, 100% { left: 130%; } }
