@@ -77,17 +77,17 @@ globalThis.KarasuEloModel = (() => {
     };
   }
 
-  // HLTV form: a player's Elo plus 70 for every 0.10 of last-30 HLTV rating above 1.10, Karasu's
-  // typical rating (v2.1.8: the average last-30 rating is ~1.18, so 1.00 is below average and now
-  // counts -70). A 1.30 player counts as +140, a 0.90 player as -140. Above 1.30 every 0.10 counts
+  // HLTV form: a player's Elo plus 70 for every 0.10 of last-30 HLTV rating above 1.15, Karasu's
+  // typical rating (v2.1.9: the average last-30 rating is ~1.18, so 1.00 is below average and now
+  // counts -105). A 1.30 player counts as +105, a 0.95 player as -140. Above 1.30 every 0.10 counts
   // 110 instead, so strong players get more. Players with fewer than 10 rated games are pulled
-  // toward 1.10 in proportion, so a short hot streak can't swing a whole team. A missing rating
-  // counts as 1.10. Moving the centre shifts every player equally, so win chances don't change.
+  // toward 1.15 in proportion, so a short hot streak can't swing a whole team. A missing rating
+  // counts as 1.15. Moving the centre shifts every player equally, so win chances don't change.
   // Fitted (v2.1.5) on 4,394 finished Competitive matches (Nov 16-30, 2026), tuned on the first
   // week and checked on the second: log-loss 0.6365 -> 0.6352 against the old 500 weight with the
   // triple-above-1.69 bonus. K/D, ADR, MVPs (top rating in the match) and win rate added nothing
   // once HLTV was in; the boost above 1.30 was the only extra term that held up on both weeks.
-  const FORM_CENTER = 1.1;
+  const FORM_CENTER = 1.15;
   const FORM_WEIGHT = 700;
   const FORM_FULL_GAMES = 10;
   const FORM_STRONG = 1.3;       // boost starts here
@@ -98,7 +98,7 @@ globalThis.KarasuEloModel = (() => {
     return FORM_CENTER + (rating - FORM_CENTER) * w;
   }
   // Carry bonus (v2.1.7, Miroslav's call): above the flame line (1.69) every 0.10 counts 200
-  // instead of 110, with no cap, so the biggest carries keep gaining (1.80 is +789, 2.00 is +1,189).
+  // instead of 110, with no cap, so the biggest carries keep gaining (1.80 is +754, 2.00 is +1,154).
   // Smooth, no jump at 1.69. Only 0.7% of players average 1.69+, so the backtest can't confirm or
   // rule it out; it is kept on purpose to reward uber-carrying.
   const FORM_CARRY_WEIGHT = 900; // extra Elo per 1.00 above FLAME_RATING
