@@ -732,10 +732,11 @@
     refreshProfile();
     decorateRows();
     decorateLeaderboard();
-    if (!feat("featPanel")) { old.forEach((b) => b.remove()); lastKey = ""; return; }
+    const dropVeto = () => document.querySelectorAll(`[${VBOX}]`).forEach((x) => x.remove());
+    if (!feat("featPanel")) { old.forEach((b) => b.remove()); dropVeto(); lastKey = ""; return; }
     rememberScoreboard();
     const { teams, finished } = readTeams();
-    if (teams.length !== 2) { old.forEach((b) => b.remove()); lastKey = ""; return; }
+    if (teams.length !== 2) { old.forEach((b) => b.remove()); dropVeto(); lastKey = ""; return; }
     // Finished match: rebuild pre-match Elo from the scoreboard. If it can't be read, fall back
     // to the overview's (current) Elo and mark the estimate approximate.
     const shownAvg = (t) => t.elos.reduce((a, b) => a + b, 0) / t.elos.length;
@@ -756,6 +757,9 @@
     myMapRating = meMap ? r2(meMap.rating) : null;
     loadLineup();
     loadMaps();
+    const me = myName();
+    const meIn = !forms || !forms.some((f) => f && f.players.length) || (!!me && forms.some((f) => f?.players.some((p) => p.name === me)));
+    decorateVeto(teams, avg, forms, meIn);
     const key = `${lineups.get(pageMatchId())?.size || 0}|${feat("featMaps") && mapKey()}|${avg}|${finished}|${approx}|${settings.rating}|${settings.myElo}|${settings.ratingLow}|${settings.ratingHigh}`
       + `|${myName()}|${teams.map((t) => t.players.map((p) => `${p.name}:${p.elo}:${p.rating}:${p.games}`).join(",")).join(";")}`;
     if (!force && key === lastKey && old.length === 1 && old[0].isConnected) return;
@@ -1072,11 +1076,8 @@
     return { tile, e };
   }
 
-  // The map section under the two team cards, or null when there's nothing to show yet.
-  function mapStrip(teams, avg, forms, meIn) {
-    const d = mapData.get(pageMatchId());
-    // Once the map is picked, its numbers go straight into the cards above instead.
-    if (!d || !feat("featMaps") || d.state.map) return null;
+  // Whose side the veto numbers are seen from: yours when you play, otherwise the first team's.
+  function vetoCtx(teams, avg, forms, meIn) {
     const names = teams.map((t) => t.players.map((p) => p.name));
     // Seen from your side when you play; otherwise from the first team's first player.
     const me = myName();
@@ -1090,7 +1091,18 @@
       who = { name: p.name, team, base: M.formRating(p.rating, p.games), label: p.name };
     }
     const baseChance = forms?.[team] ? M.winChance(forms[team].own, forms[team].enemy) * 100 : M.winChance(avg[team], avg[1 - team]) * 100;
-    const ctx = { teams, avg, forms, names, who, base: baseChance, teamName: teams[team].name };
+    return { teams, avg, forms, names, who, team, base: baseChance, teamName: teams[team].name };
+  }
+
+  // The map section under the two team cards, or null when there's nothing to show yet. Only a
+  // fallback now: when Karasu shows its own veto cards, the numbers go on those (decorateVeto).
+  function mapStrip(teams, avg, forms, meIn) {
+    const d = mapData.get(pageMatchId());
+    // Once the map is picked, its numbers go straight into the cards above instead.
+    if (!d || !feat("featMaps") || d.state.map || document.querySelector("button.veto-map")) return null;
+    const ctx = vetoCtx(teams, avg, forms, meIn);
+    if (!ctx) return null;
+    const { team } = ctx;
 
     const box = h("div", "maps");
     const head = h("div", "mhead");
@@ -1128,6 +1140,87 @@
     const foot = h("div", "foot", "Win chance with each player's HLTV on the map blended with their last-30 form · win rate = your team vs the enemy on that map. A rough guide: map records only weakly predict results.");
     box.append(foot);
     return box;
+  }
+
+  // ---------- numbers on Karasu's own veto cards ----------
+  // Karasu's veto grid (component MapSelector):
+  //   <div class="veto-map-grid"><button class="veto-map [is-used is-ban is-pick]" title="Dust2 · Banned · Team">
+  //     <img class="veto-map__img" src=".../de_dust2.webp"> <span class="veto-map__shade">
+  //     [<span class="veto-map__tag">1 Banned</span>]  (top left, only once banned/picked)
+  //     [check or side icon]                              (top right)
+  //     <span class="veto-map__label"><span class="veto-map__name">Dust2</span>…</span>  (bottom left)
+  // Each map still in play gets an overlay top left: win chance, then "42% vs 52%" map win rate,
+  // and a green/red frame on the best and worst map left. Read from the DOM, so a ban shows at once.
+  const VBOX = "data-kee-veto";
+  const VETO_CSS = `
+    :host { all: initial; position: absolute; inset: 0; pointer-events: none; z-index: 2; border-radius: inherit;
+      font: 700 11px/1.15 "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea; font-variant-numeric: tabular-nums; }
+    .frame { position: absolute; inset: 0; border-radius: inherit; }
+    .frame.best { box-shadow: inset 0 0 0 2px #4ade80, inset 0 0 18px rgba(74,222,128,.25); }
+    .frame.worst { box-shadow: inset 0 0 0 2px #f87171, inset 0 0 18px rgba(248,113,113,.22); }
+    .top { position: absolute; left: 4px; top: 4px; max-width: calc(100% - 8px); box-sizing: border-box; padding: 2px 5px 2px;
+      border-radius: 4px; background: rgba(0,0,0,.74); box-shadow: 0 1px 6px rgba(0,0,0,.4); }
+    .row { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+    .pct { font-size: 13px; font-weight: 800; letter-spacing: -.02em; }
+    .pct.good { color: #4ade80; } .pct.bad { color: #f87171; }
+    .d { font-size: 9px; font-weight: 700; color: #a1a1aa; }
+    .d.up { color: #86efac; } .d.dn { color: #fca5a5; }
+    .wr { display: flex; align-items: baseline; gap: 2px; font-size: 9.5px; white-space: nowrap; }
+    .wr i { font-style: normal; font-size: 8px; font-weight: 700; color: rgba(255,255,255,.55); text-transform: uppercase; }
+    .wr .good { color: #4ade80; } .wr .bad { color: #f87171; }
+    @media (prefers-reduced-motion: no-preference) { .top { animation: in .3s ease-out both; } }
+    @keyframes in { from { opacity: 0; transform: translateY(-2px); } }`;
+  function vetoMapName(btn, pool) {
+    const m = (btn.querySelector("img.veto-map__img")?.getAttribute("src") || "").match(/(de_[a-z0-9_]+)\.(?:webp|png|jpe?g)/i);
+    if (m) return m[1].toLowerCase();
+    const label = (btn.querySelector(".veto-map__name")?.textContent || "").trim().toLowerCase();
+    return pool.find((p) => p.label.toLowerCase() === label || p.name.replace(/^de_/, "") === label)?.name || null;
+  }
+  function decorateVeto(teams, avg, forms, meIn) {
+    const tiles = [...document.querySelectorAll("button.veto-map")];
+    const d = mapData.get(pageMatchId());
+    const ctx = tiles.length && d && !d.state.map && feat("featMaps") && feat("featPanel") ? vetoCtx(teams, avg, forms, meIn) : null;
+    if (!ctx) { document.querySelectorAll(`[${VBOX}]`).forEach((x) => x.remove()); return; }
+    const pool = [...d.state.left, ...(d.state.banned || [])];
+    const items = [];
+    for (const btn of tiles) {
+      const host = btn.querySelector(`:scope > [${VBOX}]`);
+      const name = btn.classList.contains("is-used") ? null : vetoMapName(btn, pool);
+      if (!name) { host?.remove(); continue; }
+      items.push({ btn, host, e: mapEstimate(name, ctx) });
+    }
+    const ranked = [...items].sort((x, y) => y.e.chance - x.e.chance);
+    const spread = ranked.length > 1 && ranked[0].e.chance - ranked[ranked.length - 1].e.chance >= 1;
+    for (const it of items) {
+      const tag = spread && it === ranked[0] ? "best" : spread && it === ranked[ranked.length - 1] ? "worst" : "";
+      const pct = Math.round(it.e.chance), diff = Math.round(it.e.chance - ctx.base);
+      const wr = it.e.recs.map((r) => (r.pct === null ? "–" : Math.round(r.pct)));
+      const key = `${pct}|${diff}|${wr}|${tag}`;
+      if (it.host && it.host.dataset.k === key) continue;
+      it.host?.remove();
+      const host = document.createElement("span");
+      host.setAttribute(VBOX, "");
+      host.dataset.k = key;
+      const root = host.attachShadow({ mode: "open" });
+      const frame = h("div", `frame ${tag}`);
+      // Win chance (and its change from overall), then the map win rates: yours vs the enemy's.
+      const top = h("div", "top");
+      const row = h("div", "row");
+      row.append(h("b", `pct ${pct >= 50 ? "good" : "bad"}`, `${pct}%`));
+      if (diff) row.append(h("span", `d ${diff > 0 ? "up" : "dn"}`, `${diff > 0 ? "+" : "−"}${Math.abs(diff)}`));
+      top.append(row);
+      const rec = h("div", "wr");
+      it.e.recs.forEach((r, i) => {
+        if (i) rec.append(h("i", "", "vs"));
+        const c = h("span", "", r.pct === null ? "–" : `${Math.round(r.pct)}%`);
+        if (r.n >= MAP_MIN && r.pct !== null) { const t = winTone(r.pct); if (t) c.classList.add(t); }
+        rec.append(c);
+      });
+      rec.title = "Win rate on this map: your team vs the enemy";
+      top.append(rec);
+      root.append(h("style", "", VETO_CSS), frame, top);
+      it.btn.append(host);
+    }
   }
 
   // Another player's usual HLTV range (10th–90th percentile of their last 30 games), like yours.
@@ -1916,7 +2009,7 @@
   const watcher = new MutationObserver((records) => {
     if (!alive()) { watcher.disconnect(); return; }
     // Ignore changes inside our own boxes and the row decorations being added or removed.
-    const ours = (n) => n.nodeType === 1 && n.hasAttribute(RBOX);
+    const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX));
     if (records.every((r) => (r.target.closest && r.target.closest(`[${BOX}]`))
       || ((r.addedNodes.length || r.removedNodes.length) && [...r.addedNodes, ...r.removedNodes].every(ours)))) return;
     if (pending) return;

@@ -1,5 +1,6 @@
 // Renders the match panel's map-records strip on test/match-finished.html with the stats API stubbed,
-// and saves test/maps.png (map picked: chips and win chance use map HLTV) or test/maps-veto.png. Map pictures are not loaded here. Usage: node test/render-maps.js [veto]
+// and saves test/maps.png (map picked: chips and win chance use map HLTV) or test/maps-veto.png
+// (numbers on a copy of Karasu's veto cards). Map pictures are not loaded here. Usage: node test/render-maps.js [veto]
 const { chromium } = require("playwright");
 const path = require("path");
 const veto = process.argv[2] === "veto";
@@ -46,17 +47,40 @@ const POOL = ["de_ancient", "de_anubis", "de_inferno", "de_mirage", "de_nuke", "
   await page.route("https://karasu.live/**", (r) => (r.request().resourceType() === "document"
     ? r.fulfill({ path: path.join(__dirname, "match-finished.html"), contentType: "text/html" }) : r.abort()));
   await page.goto(url);
+  if (veto) await page.evaluate((POOL) => {
+    // A copy of Karasu's veto grid (MapSelector): 4 maps banned, 5 left.
+    const banned = ["de_cbble", "de_train", "de_cache", "de_nuke"];
+    const css = `.veto-map-grid{display:grid;gap:6px;grid-template-columns:repeat(8,minmax(0,1fr));width:760px;margin:12px 0}
+      .veto-map{aspect-ratio:16/10;background:#1a1c22;border-radius:8px;overflow:hidden;position:relative;border:0;padding:0}
+      .veto-map__shade{background:linear-gradient(0deg,#000000eb,#00000040 65%,#00000014);inset:0;position:absolute}
+      .veto-map__label{display:flex;flex-direction:column;inset:auto 0 0;line-height:1.2;padding:0 8px 7px;position:absolute;text-align:left}
+      .veto-map__name{color:#fff;font:650 11.5px system-ui} .veto-map.is-ban .veto-map__name{color:#777;text-decoration:line-through}
+      .veto-map__tag{position:absolute;left:5px;top:5px;background:#000000b3;color:#999;font:700 9.5px system-ui;padding:1px 5px;border-radius:3px;text-transform:uppercase}`;
+    const style = document.createElement("style"); style.textContent = css; document.head.append(style);
+    const grid = document.createElement("div"); grid.className = "veto-map-grid";
+    POOL.forEach((m, i) => {
+      const b = document.createElement("button"); b.className = "veto-map" + (banned.includes(m) ? " is-used is-ban" : "");
+      const label = m === "de_train" ? "OG Train" : m.replace(/^de_/, "").replace(/^./, (c) => c.toUpperCase());
+      b.innerHTML = `<img class="veto-map__img" src="/_ipx/s_240x135/img/maps/screenshots/${m}.webp" alt="" style="display:none"><span class="veto-map__shade"></span>`
+        + (banned.includes(m) ? `<span class="veto-map__tag"><b>${banned.indexOf(m) + 1}</b> Banned</span>` : "")
+        + `<span class="veto-map__label"><span class="veto-map__name">${label}</span></span>`;
+      grid.append(b);
+    });
+    document.querySelector("section.match-overview").before(grid);
+  }, POOL);
   await page.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
   const box = page.locator("[data-kee-box]");
   await box.waitFor();
   // Veto: the map tiles appear under the cards. Map picked: the cards switch to map HLTV instead.
   await page.waitForFunction((veto) => { const r = document.querySelector("[data-kee-box]")?.shadowRoot;
-    return veto ? r?.querySelector(".maps") : /form/.test(r?.querySelector(".sub")?.textContent || "") && /Mirage/.test(r.querySelector(".sub").textContent); }, veto, { timeout: 5000 });
+    return veto ? document.querySelectorAll("[data-kee-veto]").length === 5 : /form/.test(r?.querySelector(".sub")?.textContent || "") && /Mirage/.test(r.querySelector(".sub").textContent); }, veto, { timeout: 5000 });
   await page.waitForTimeout(600);
   console.log(await page.evaluate((veto) => { const r = document.querySelector("[data-kee-box]").shadowRoot;
-    return veto ? r.querySelector(".maps").innerText : [...r.querySelectorAll(".card")].map((c) => c.querySelector(".pct").textContent + " " + c.querySelector(".sub").textContent
+    return veto ? [...document.querySelectorAll("button.veto-map")].map((b) => b.querySelector(".veto-map__name").textContent + ": "
+      + (b.querySelector("[data-kee-veto]")?.shadowRoot.textContent.replace(/\s+/g, " ").replace(/:host[\s\S]*?}\s*}/, "").trim().slice(-40) || "–")).join("\n")
+      + "\nstrip: " + !!r.querySelector(".maps") : [...r.querySelectorAll(".card")].map((c) => c.querySelector(".pct").textContent + " " + c.querySelector(".sub").textContent
       + " | " + [...c.querySelectorAll(".chip .ht")].map((x) => x.textContent).join(", ")).join("\n") + "\nstrip: " + !!r.querySelector(".maps"); }, veto));
-  await box.screenshot({ path: path.join(__dirname, veto ? "maps-veto.png" : "maps.png") });
+  await (veto ? page.locator(".veto-map-grid") : box).screenshot({ path: path.join(__dirname, veto ? "maps-veto.png" : "maps.png") });
   await browser.close();
 })();
