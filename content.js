@@ -1163,8 +1163,6 @@
     .row { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
     .pct { font-size: 13px; font-weight: 800; letter-spacing: -.02em; }
     .pct.good { color: #4ade80; } .pct.bad { color: #f87171; }
-    .d { font-size: 9px; font-weight: 700; color: #a1a1aa; }
-    .d.up { color: #86efac; } .d.dn { color: #fca5a5; }
     .wr { display: flex; align-items: baseline; gap: 2px; font-size: 9.5px; white-space: nowrap; }
     .wr i { font-style: normal; font-size: 8px; font-weight: 700; color: rgba(255,255,255,.55); text-transform: uppercase; }
     .wr .good { color: #4ade80; } .wr .bad { color: #f87171; }
@@ -1193,9 +1191,9 @@
     const spread = ranked.length > 1 && ranked[0].e.chance - ranked[ranked.length - 1].e.chance >= 1;
     for (const it of items) {
       const tag = spread && it === ranked[0] ? "best" : spread && it === ranked[ranked.length - 1] ? "worst" : "";
-      const pct = Math.round(it.e.chance), diff = Math.round(it.e.chance - ctx.base);
+      const pct = Math.round(it.e.chance);
       const wr = it.e.recs.map((r) => (r.pct === null ? "–" : Math.round(r.pct)));
-      const key = `${pct}|${diff}|${wr}|${tag}`;
+      const key = `${pct}|${wr}|${tag}`;
       if (it.host && it.host.dataset.k === key) continue;
       it.host?.remove();
       const host = document.createElement("span");
@@ -1203,11 +1201,10 @@
       host.dataset.k = key;
       const root = host.attachShadow({ mode: "open" });
       const frame = h("div", `frame ${tag}`);
-      // Win chance (and its change from overall), then the map win rates: yours vs the enemy's.
+      // Win chance on this map, then the map win rates: yours vs the enemy's.
       const top = h("div", "top");
       const row = h("div", "row");
       row.append(h("b", `pct ${pct >= 50 ? "good" : "bad"}`, `${pct}%`));
-      if (diff) row.append(h("span", `d ${diff > 0 ? "up" : "dn"}`, `${diff > 0 ? "+" : "−"}${Math.abs(diff)}`));
       top.append(row);
       const rec = h("div", "wr");
       it.e.recs.forEach((r, i) => {
