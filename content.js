@@ -1706,7 +1706,7 @@
         .lbf .hotv svg path { fill: none; stroke: #fbbf24; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
           opacity: .55; animation: lbChev 1.5s ease-in-out infinite; }
         .lbf .hotv svg path.b { animation-delay: .25s; }
-        .lbf .hotv.warm svg { height: 7px; } .lbf .hotv.warm svg path { stroke: #ef4444; opacity: .55; animation-duration: 2.2s; }
+        .lbf .hotv.warm svg { height: 7px; } .lbf .hotv.warm svg path { stroke: url(#keeWarm); opacity: .7; animation-duration: 2.2s; }
         @keyframes lbChev { 0%, 100% { opacity: .55; transform: translateY(1px); } 40% { opacity: 1; transform: translateY(-1px); } }
         @media (prefers-reduced-motion: reduce) { .lbf .hotv svg path { animation: none; opacity: 1; } .lbf .hotv .spk { animation: none; } }`;
       if (!c) {
@@ -1732,6 +1732,11 @@
           const NS = "http://www.w3.org/2000/svg";
           const svg = document.createElementNS(NS, "svg");
           svg.setAttribute("viewBox", hot ? "0 0 9 11" : "0 1 9 7");
+          if (!hot) {
+            // Strong form: the single chevron runs from red at its base to yellow at the tip.
+            svg.innerHTML = '<defs><linearGradient id="keeWarm" gradientUnits="userSpaceOnUse" x1="0" y1="6.5" x2="0" y2="3">'
+              + '<stop offset="0" stop-color="#ef4444"/><stop offset="1" stop-color="#fde047"/></linearGradient></defs>';
+          }
           for (const [d, cls] of hot ? [["M1 9.5 4.5 6 8 9.5", "a"], ["M1 5 4.5 1.5 8 5", "b"]] : [["M1 6.5 4.5 3 8 6.5", "a"]]) {
             const p = document.createElementNS(NS, "path");
             p.setAttribute("d", d);
