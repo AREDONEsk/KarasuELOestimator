@@ -2430,7 +2430,7 @@
         if (room >= 300) {
           ph.style.left = `${c.right - a.left + 16}px`;
           ph.style.top = `${c.top - a.top}px`;
-          ph.style.width = `${Math.min(440, room)}px`;
+          ph.style.width = `${Math.min(Math.max(c.width, 320), room)}px`; // about the width of the stats card
         } else {
           const w = Math.min(340, c.width - 16);
           ph.style.left = `${b.right - a.left - w}px`;
