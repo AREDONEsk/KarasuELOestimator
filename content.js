@@ -2522,8 +2522,9 @@
   // cards. We add "Your form" (and "Party form" once someone has joined you) to that bar, using
   // Karasu's own stat classes so the columns line up exactly, and on every party card the player's
   // form Elo above the avatar plus a border glow in their form level's colour. Strong form (+300)
-  // and Overperforming (+450) keep that colour (v2.6.5, Miroslav) and add motion only: a thicker
-  // border with a flickering glow, or a light sweeping around the border with a pulsing glow.
+  // and Overperforming (+450) get a cap in the chevron colour along the top edge (red with a touch of
+  // amber in the middle, or gold) that fades into the form level colour, blended in OKLCH so it never
+  // goes muddy, and slowly drifts a little further down and back (v2.6.6, Miroslav's picks).
   // The numbers themselves never glow.
   // Party cards carry no profile link, so Steam IDs are looked up once per name through the API.
   const QBOX = "data-kee-queue";
@@ -2549,21 +2550,30 @@
   }
 
   const QUEUE_CSS = `
-    @property --kee-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+    @property --kee-d { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
     [${QSLOT}] > .party-card { background: color-mix(in srgb, var(--kee-lc) 80%, transparent) !important; }
-    [${QSLOT}="hot"] > .party-card { background: conic-gradient(from var(--kee-a), var(--kee-lc), color-mix(in srgb, var(--kee-lc) 45%, #fff) 25%, var(--kee-lc) 50%,
-      color-mix(in srgb, var(--kee-lc) 45%, #fff) 75%, var(--kee-lc)) !important; animation: keeSpin 4s linear infinite; }
+    [${QSLOT}="warm"], [${QSLOT}="hot"] { animation: keeDrift 7s ease-in-out infinite; }
+    [${QSLOT}="warm"] > .party-card { background: radial-gradient(ellipse 12% 5% at 50% 0%, #f59e0b, transparent),
+      linear-gradient(180deg in oklch, #dc2626 0%, #dc2626 calc(7% + var(--kee-d)), color-mix(in oklch, #dc2626 55%, var(--kee-lc)) calc(13% + var(--kee-d)),
+      color-mix(in oklch, #dc2626 20%, var(--kee-lc)) calc(19% + var(--kee-d)), var(--kee-lc) calc(26% + var(--kee-d))) !important; }
+    [${QSLOT}="hot"] > .party-card { background: linear-gradient(180deg in oklch, #fde68a 0%, #fbbf24 calc(6% + var(--kee-d)),
+      color-mix(in oklch, #fbbf24 55%, var(--kee-lc)) calc(13% + var(--kee-d)), color-mix(in oklch, #fbbf24 20%, var(--kee-lc)) calc(19% + var(--kee-d)),
+      var(--kee-lc) calc(27% + var(--kee-d))) !important; }
     [${QSLOT}="warm"] > .party-card > .party-card-surface, [${QSLOT}="hot"] > .party-card > .party-card-surface { inset: 2px; }
     [${QBOX}="glow"] { position: absolute; inset: -14px; pointer-events: none; filter: blur(9px); opacity: var(--kee-go, .4); }
     [${QBOX}="glow"] > i { position: absolute; inset: 14px; background: var(--kee-lc);
       clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px); }
+    [${QBOX}="glow"].warm > i { background: radial-gradient(ellipse 12% 6% at 50% 0%, #f59e0b, transparent),
+      linear-gradient(180deg in oklch, #dc2626 0%, #dc2626 calc(8% + var(--kee-d)), color-mix(in oklch, #dc2626 40%, var(--kee-lc)) calc(16% + var(--kee-d)), var(--kee-lc) calc(28% + var(--kee-d))); }
+    [${QBOX}="glow"].hot > i { background: linear-gradient(180deg in oklch, #fbbf24 0%, #fbbf24 calc(7% + var(--kee-d)),
+      color-mix(in oklch, #fbbf24 40%, var(--kee-lc)) calc(16% + var(--kee-d)), var(--kee-lc) calc(29% + var(--kee-d))); }
     [${QBOX}="glow"].warm { animation: keeHeat 2.4s ease-in-out infinite; }
     [${QBOX}="glow"].hot { animation: keePulse 2s ease-in-out infinite; }
-    @keyframes keeSpin { to { --kee-a: 360deg; } }
+    @keyframes keeDrift { 0%, 100% { --kee-d: 0%; } 50% { --kee-d: 9%; } }
     @keyframes keeHeat { 0%, 100% { opacity: .5; } 35% { opacity: .68; } 55% { opacity: .55; } 75% { opacity: .72; } }
     @keyframes keePulse { 0%, 100% { opacity: .55; } 50% { opacity: .85; } }
     [${QBOX}="card"] { position: absolute; left: 50%; top: calc(50% - 94px); transform: translateX(-50%); z-index: 25; pointer-events: auto; }
-    @media (prefers-reduced-motion: reduce) { [${QSLOT}="hot"] > .party-card, [${QBOX}="glow"] { animation: none !important; } }`;
+    @media (prefers-reduced-motion: reduce) { [${QSLOT}], [${QBOX}="glow"] { animation: none !important; } }`;
   // Shadow-root styles: the card label reuses the match rows' Form pill; the stat bar's value is
   // drawn at the bar's own font size (the hex and chevron scale with it).
   const QCSS = RCSS + `
