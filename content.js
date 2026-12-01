@@ -1501,7 +1501,7 @@
   const RCSS = TIER_CSS + `
     :host { display: inline-flex; align-items: center; vertical-align: middle; font-family: inherit; }
     :host([data-kee-row="lv"]) { margin-left: 6px; }
-    :host([data-kee-row="form"]) { margin: 0 6px 0 7px; }
+    :host([data-kee-row="form"]) { margin: 0 0 0 3px; } /* tighter so Form, last-5 and FACEIT fit one line (v3.0.0) */
     .hx { --lc: #8a8b96; position: relative; width: 17px; height: 19px; flex: none; }
     .hx svg { display: block; width: 100%; height: 100%; }
     .hx path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3.5; }
@@ -1630,7 +1630,7 @@
     .lv .bg { fill: #16181e; stroke: #2a2d36; stroke-width: 2.5; }
     .lv .arc { fill: none; stroke: var(--c); stroke-width: 2.5; stroke-linecap: round; }
     .lv text { fill: var(--c); font: 800 11px Oxanium, "Segoe UI", system-ui, sans-serif; }
-    .none { font-size: 13px; font-weight: 700; color: #7a7d88; }
+    .none { display: inline-block; min-width: calc(4.6ch + 22px); text-align: right; font-size: 13px; font-weight: 700; color: #7a7d88; } /* as wide as ring + number (v3.0.0) */
   `;
   function fcBadge(lvl) {
     const ns = "http://www.w3.org/2000/svg";
@@ -1706,7 +1706,13 @@
     const dy = Math.round((a.top + a.height / 2) - (b.top - cur + b.height / 2));
     // Only when the stats sit beside the identity column (wide layout), not when they wrap below it.
     const beside = a.left > b.right - 4 && Math.abs(dy) < 40;
-    const want = beside ? dy : 0;
+    // If the meta row wrapped and the block landed on a line of its own, leave it there
+    // (right-aligned) instead of lifting it onto the last-5 strip (v3.0.0).
+    const rank = li.querySelector(".match-overview__rank")?.getBoundingClientRect();
+    const hb = host.getBoundingClientRect();
+    const wrapped = !!rank && rank.height > 0 && hb.top - cur >= rank.bottom - 2;
+    if (wrapped !== host.hasAttribute("data-wrap")) host.toggleAttribute("data-wrap", wrapped);
+    const want = beside && !wrapped ? dy : 0;
     if (want === cur) return;
     host.dataset.dy = String(want);
     host.style.transform = want ? `translateY(${want}px)` : "";
@@ -1728,9 +1734,25 @@
     st.textContent = ".match-overview__name > .timezone-flag { order: -1; } .match-overview__rank { min-width: 4.4em; }";
     document.head.append(st);
   }
+  // When the last-5 strip is shown (v3.0.0): one fixed-width, right-aligned slot at the end of the
+  // meta row, so short strips (1–4 results) and the Form pill's varying width no longer shift it,
+  // and the FACEIT block sits right after it in one column on every row.
+  const WL_SLOT_CSS = `
+    .match-overview__meta { column-gap: 8px; }
+    .match-overview__meta .match-overview__form { flex: none !important; width: calc(5 * 13px + 4 * 2px) !important; gap: 2px !important; justify-content: flex-end !important; margin-left: auto !important; }
+    .match-overview__meta .match-overview__form > span { width: 13px !important; }
+    .match-overview__meta > [data-kee-row="fc"] { padding-left: 0; }
+    .match-overview__meta:has(.match-overview__form) > [data-kee-row="fc"]:not([data-wrap]) { margin-left: 0; }
+  `;
   function hideRecentResults() {
     let st = document.getElementById("kee-hide-wl");
-    if (!feat("featHideWL")) { st?.remove(); return; }
+    let slot = document.getElementById("kee-wl-slot");
+    if (!feat("featHideWL")) {
+      st?.remove();
+      if (!slot) { slot = document.createElement("style"); slot.id = "kee-wl-slot"; slot.textContent = WL_SLOT_CSS; document.head.append(slot); }
+      return;
+    }
+    slot?.remove();
     if (st) return;
     st = document.createElement("style");
     st.id = "kee-hide-wl";
