@@ -2572,8 +2572,20 @@
     @keyframes keeDrift { 0%, 100% { --kee-d: 0%; } 50% { --kee-d: 9%; } }
     @keyframes keeHeat { 0%, 100% { opacity: .5; } 35% { opacity: .68; } 55% { opacity: .55; } 75% { opacity: .72; } }
     @keyframes keePulse { 0%, 100% { opacity: .55; } 50% { opacity: .85; } }
+    /* Embers lifting off the top edge of Strong form (red-orange) and Overperforming (gold) cards,
+       the same tiny sparks as the profile's Strong form card (v2.7.2). */
+    [${QBOX}="embers"] { position: absolute; left: 10px; right: 10px; top: 0; height: 0; pointer-events: none; z-index: 2; }
+    [${QBOX}="embers"] > i { position: absolute; bottom: -1px; width: var(--s); height: var(--s); border-radius: 50%; opacity: 0;
+      background: radial-gradient(circle, #fff7ed, #fb923c 45%, rgba(239,68,68,0) 75%); box-shadow: 0 0 4px rgba(249,115,22,.8);
+      animation: keeEmber var(--d) ease-out infinite; animation-delay: var(--dl); }
+    [${QBOX}="embers"].hot > i { background: radial-gradient(circle, #fffbeb, #fbbf24 45%, rgba(245,158,11,0) 75%); box-shadow: 0 0 4px rgba(251,191,36,.8); }
+    @keyframes keeEmber {
+      0% { opacity: 0; transform: translate(0, 0) scale(1); }
+      12% { opacity: .9; }
+      50% { transform: translate(var(--sx), -14px) scale(.8); }
+      100% { opacity: 0; transform: translate(calc(var(--sx) * -.5), -28px) scale(.3); } }
     [${QBOX}="card"] { position: absolute; left: 50%; top: calc(50% - 94px); transform: translateX(-50%); z-index: 25; pointer-events: auto; }
-    @media (prefers-reduced-motion: reduce) { [${QSLOT}], [${QBOX}="glow"] { animation: none !important; } }`;
+    @media (prefers-reduced-motion: reduce) { [${QSLOT}], [${QBOX}="glow"] { animation: none !important; } [${QBOX}="embers"] { display: none; } }`;
   // Shadow-root styles: the card label reuses the match rows' Form pill; the stat bar's value is
   // drawn at the bar's own font size (the hex and chevron scale with it).
   const QCSS = RCSS + `
@@ -2670,6 +2682,25 @@
         w.prepend(glow); // painted first, so only the part outside the card shows
       }
       glow.className = tier;
+      // Tiny embers rising off the top edge for Strong form and Overperforming.
+      let emb = w.querySelector(`:scope > [${QBOX}="embers"]`);
+      if (!tier) emb?.remove();
+      else {
+        if (!emb) {
+          emb = document.createElement("div");
+          emb.setAttribute(QBOX, "embers");
+          [[14, 2, 2.6, 0, 4], [27, 1.5, 3.1, 1.4, -5], [41, 2.5, 2.8, 0.7, 3], [56, 1.5, 3.3, 2.0, -4],
+            [68, 2, 2.7, 0.3, 5], [81, 1.5, 3.0, 1.7, -3], [91, 2, 2.9, 1.0, 4]]
+            .forEach(([left, size, d, dl, sx]) => {
+              const f = document.createElement("i");
+              f.style.left = `${left}%`;
+              Object.entries({ "--s": `${size}px`, "--d": `${d}s`, "--dl": `${dl}s`, "--sx": `${sx}px` }).forEach(([k, v]) => f.style.setProperty(k, v));
+              emb.append(f);
+            });
+          w.append(emb);
+        }
+        emb.className = tier;
+      }
       // Brighter the further form is above real Elo: 0.25 at or below it, up to 0.6 at +450.
       if (!tier) glow.style.setProperty("--kee-go", (0.25 + 0.35 * Math.min(1, Math.max(0, f.gap) / HOT_FORM)).toFixed(2));
       else glow.style.removeProperty("--kee-go");
