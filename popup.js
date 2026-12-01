@@ -180,9 +180,9 @@ $("acceptDelay").addEventListener("change", (e) => {
   e.target.value = Math.round(num(e.target.value, 0, 10, 2) * 2) / 2;
   chrome.storage.sync.set({ acceptDelay: Number(e.target.value) });
 });
-// Settings tab: feature switches. All on by default; the page scripts read the same keys.
-// Only these four features can be switched off; everything else is always on.
-const FEATS = { featProfile: true, featSession: true, featMaps: true, featHideWL: true };
+// Settings tab: feature switches; the page scripts read the same keys. FACEIT Elo is off by
+// default, the rest are on. Every other feature is always on.
+const FEATS = { featProfile: true, featSession: true, featMaps: true, featHideWL: true, featFaceit: false };
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
 function applyFeats(v) {
   for (const b of featBoxes) b.checked = v[b.dataset.feat] !== false;

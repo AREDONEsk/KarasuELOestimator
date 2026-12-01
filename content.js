@@ -7,7 +7,7 @@
   // FEATURES can be switched off; every other feature is always on, so an "off" value stored by an
   // older version (featPanel, featRows, featParties, featLeaderboard, featClashes, featOverviewElo,
   // featQueue, or the old master "on" key) is ignored.
-  const FEATURES = { featProfile: true, featMaps: true, featHideWL: true };
+  const FEATURES = { featProfile: true, featMaps: true, featHideWL: true, featFaceit: false };
   let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => !(k in FEATURES) || settings[k] !== false;
   let lastKey = "";
@@ -1005,8 +1005,8 @@
   // The same request also says who queued together: players sharing a party_id came from one
   // matchmaking lobby (a premade), so marking parties costs no extra API call.
   const LINEUP_QUERY = `query ($m: uuid!) { matches_by_pk(id: $m) {
-    lineup_1 { lineup_players { party_id player { name country steam_id } } }
-    lineup_2 { lineup_players { party_id player { name country steam_id } } } } }`;
+    lineup_1 { lineup_players { party_id player { name country steam_id faceit_elo faceit_skill_level faceit_nickname } } }
+    lineup_2 { lineup_players { party_id player { name country steam_id faceit_elo faceit_skill_level faceit_nickname } } } } }`;
   const lineups = new Map(); // match ID -> Map(name -> { country, steam, party }), or null while loading
   // One colour (and letter, for colour-blind eyes) per premade in the match. Kept clear of the
   // win/lose green and red.
@@ -1030,7 +1030,10 @@
       const groups = new Map(); // party ID -> names, in lineup order
       for (const l of [m?.lineup_1, m?.lineup_2]) for (const lp of l?.lineup_players || []) {
         if (!lp.player?.name) continue;
-        map.set(lp.player.name, { country: lp.player.country || null, steam: lp.player.steam_id || null, party: null });
+        const p = lp.player;
+        // FACEIT Elo and level as Karasu stores them for linked accounts (null when not linked).
+        const fc = Number.isFinite(p.faceit_elo) && p.faceit_elo > 0 ? { elo: p.faceit_elo, lvl: p.faceit_skill_level || 0, nick: p.faceit_nickname || "" } : null;
+        map.set(p.name, { country: p.country || null, steam: p.steam_id || null, party: null, faceit: fc });
         if (lp.party_id) groups.set(lp.party_id, [...(groups.get(lp.party_id) || []), lp.player.name]);
       }
       // A party of one is a solo queue; only real premades (2+) get a mark.
@@ -1571,7 +1574,79 @@
       });
     }
     if (missing.length && lbCache) loadForms(missing);
+    decorateFaceit(rows);
   }
+
+  // ---------- FACEIT Elo + level on each match row (Settings switch, off by default) ----------
+  // Karasu itself keeps each player's linked FACEIT account (Elo, level, nickname), so it comes
+  // with the match line-up request: no FACEIT API, no extra request.
+  // FACEIT's own level colours (1 grey, 2–3 green, 4–7 yellow, 8–9 orange, 10 red).
+  const fcColor = (l) => (l >= 10 ? "#fe1f00" : l >= 8 ? "#ff6309" : l >= 4 ? "#ffc800" : l >= 2 ? "#1ce400" : "#eeeeee");
+  const FCCSS = `
+    :host { display: inline-flex; margin-left: auto; padding-left: 8px; align-self: center; font-family: inherit; }
+    .fc { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .tx { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+    .lb { font-size: 8.5px; font-weight: 800; letter-spacing: .12em; color: #8a8b96; }
+    .el { font-size: 13px; font-weight: 800; color: #e5e7eb; }
+    .lv { --c: #eee; position: relative; width: 22px; height: 22px; flex: none; }
+    .lv svg { display: block; width: 100%; height: 100%; }
+    .lv .bg { fill: #16181e; stroke: #2a2d36; stroke-width: 2.5; }
+    .lv .arc { fill: none; stroke: var(--c); stroke-width: 2.5; stroke-linecap: round; }
+    .lv text { fill: var(--c); font: 800 10px Oxanium, "Segoe UI", system-ui, sans-serif; }
+    .none { font-size: 13px; font-weight: 700; color: #7a7d88; }
+  `;
+  function fcBadge(lvl) {
+    const ns = "http://www.w3.org/2000/svg";
+    const el = (t, a) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+    const wrap = h("span", "lv");
+    wrap.style.setProperty("--c", fcColor(lvl));
+    const svg = el("svg", { viewBox: "0 0 22 22" });
+    const r = 9.5, c = 2 * Math.PI * r, part = Math.min(1, Math.max(0.1, lvl / 10));
+    svg.append(el("circle", { class: "bg", cx: 11, cy: 11, r }),
+      el("circle", { class: "arc", cx: 11, cy: 11, r, "stroke-dasharray": `${c * part} ${c}`, transform: "rotate(135 11 11)" }));
+    const t = el("text", { x: 11, y: 11.5, "text-anchor": "middle", "dominant-baseline": "central" });
+    t.textContent = String(lvl);
+    svg.append(t);
+    wrap.append(svg);
+    return wrap;
+  }
+  function decorateFaceit(rows) {
+    rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
+    if (!feat("featFaceit")) { document.querySelectorAll(`[${RBOX}="fc"]`).forEach((x) => x.remove()); return; }
+    for (const li of new Set(rows)) {
+      const meta = li.querySelector(".match-overview__meta");
+      const name = li.querySelector(".match-overview__player-name")?.textContent.trim();
+      const info = name ? lineupInfo(name) : null;
+      // Nothing until the line-up has loaded; a dash once we know there's no FACEIT account.
+      if (!meta || !info) { li.querySelector(`[${RBOX}="fc"]`)?.remove(); continue; }
+      const v = info.faceit;
+      const key = v ? `${v.elo}|${v.lvl}` : "none";
+      let host = meta.querySelector(`:scope > [${RBOX}="fc"]`);
+      if (host && host.dataset.key === key && !host.nextElementSibling) continue;
+      host?.remove();
+      host = document.createElement("span");
+      host.setAttribute(RBOX, "fc");
+      host.dataset.key = key;
+      const root = host.attachShadow({ mode: "open" });
+      const st = document.createElement("style");
+      st.textContent = FCCSS;
+      const fc = h("span", "fc");
+      const tx = h("span", "tx");
+      if (!v) {
+        tx.append(h("span", "lb", "FACEIT"), h("span", "none", "–"));
+        fc.append(tx);
+        fc.title = "No FACEIT account linked on Karasu";
+      } else {
+        tx.append(h("span", "lb", "FACEIT"), h("span", "el", v.elo.toLocaleString()));
+        fc.append(tx);
+        if (v.lvl) fc.append(fcBadge(v.lvl));
+        fc.title = `FACEIT${v.nick ? ` (${v.nick})` : ""}: ${v.elo.toLocaleString()} Elo${v.lvl ? ` · level ${v.lvl}` : ""}`;
+      }
+      root.append(st, fc);
+      meta.append(host);
+    }
+  }
+
 
   // Karasu's last-5 W/L strip next to each player's Elo, hidden by default (Settings: "Hide last-5
   // results") because it mostly fuels blaming. One page-level style rule; removed when switched off.
