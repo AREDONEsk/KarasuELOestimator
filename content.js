@@ -920,9 +920,14 @@
     if (!id) for (const a of document.querySelectorAll('a[href*="/players/"]')) {
       if (/my stats/i.test(a.textContent)) { id = a.getAttribute("href").match(/\/players\/(\d+)/)?.[1]; break; }
     }
-    if (!id && onMyProfile()) id = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    if (id && id !== settings.mySteam) { settings.mySteam = id; save("sync", { mySteam: id }); }
+    // (Until v2.9.9 your own profile's address was a fallback too, but on Karasu's single-page app
+    // the address changes before the old profile is swapped out, so visiting someone's profile could
+    // save THEIR Steam ID as yours. The queue page's own card is used instead, see decorateQueue.)
+    if (id) learnMySteam(id);
     return settings.mySteam || null;
+  }
+  function learnMySteam(id) {
+    if (id && id !== settings.mySteam) { settings.mySteam = id; save("sync", { mySteam: id }); }
   }
   function rememberMySession() {
     const steam = rememberMySteam();
@@ -940,7 +945,8 @@
   // When the sidebar block isn't there (collapsed sidebar on a narrow or zoomed window, e.g. a
   // half-screen browser while streaming), fall back to your saved Steam ID and find it in this
   // match's line-up (v2.8.9), so your own chip still gets picked.
-  const myName = () => meBlock?.querySelector(".truncate")?.textContent.trim() || nameBySteam(settings.mySteam);
+  const sidebarName = () => meBlock?.querySelector(".truncate")?.textContent.trim() || null;
+  const myName = () => sidebarName() || nameBySteam(settings.mySteam);
   function nameBySteam(steam) {
     const lu = steam ? lineups.get(pageMatchId()) : null;
     if (!lu) return null;
@@ -958,13 +964,13 @@
     for (const a of document.querySelectorAll('a[href*="/players/"]')) {
       if (/my stats/i.test(a.textContent)) return a.getAttribute("href").split("/players/")[1].split(/[/?#]/)[0] === m[1];
     }
-    const name = myName();
-    if (!name) return false;
-    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let t = w.nextNode(); t; t = w.nextNode()) {
-      if (t.nodeValue.trim() === name && !meBlock.contains(t) && !t.parentElement.closest(`[${BOX}]`)) return true;
-    }
-    return false;
+    // Last resort: the profile's own name heading must be your sidebar name. (Until v2.9.9 any text
+    // on the page matching your name counted, so another player's profile listing you in a recent
+    // match passed as yours.)
+    const name = sidebarName();
+    const el = document.querySelector(".profile-identity-name");
+    const shown = (el?.getAttribute("title") || el?.textContent || "").trim();
+    return !!name && shown === name;
   }
 
   // Your average HLTV rating over the last 30 games, from your profile's "Last 30 games" box:
@@ -2955,8 +2961,16 @@
       const elo = info ? elosIn(info)[0] : undefined;
       const own = w.classList.contains("party-card-own") || (!!me && name === me);
       const nk = `${name}|${elo ?? ""}`;
-      let steam = own && settings.mySteam ? String(settings.mySteam) : cardSteam(card) || steamByName.get(nk) || null;
-      if (name && !steam) people.push({ name, elo: elo ?? null, key: nk });
+      // Your own card: Karasu's signed-in user first, then the card itself (a Steam ID in it, or its
+      // name + Elo looked up), and only then the saved ID, which may be stale.
+      let steam = cardSteam(card) || steamByName.get(nk) || null;
+      if (own) {
+        const signed = karasuMe();
+        if (signed) steam = signed;
+        else if (steam) learnMySteam(steam);
+        else steam = settings.mySteam ? String(settings.mySteam) : null;
+        if (name && !signed && !steamByName.has(nk)) people.push({ name, elo: elo ?? null, key: nk });
+      } else if (name && !steam) people.push({ name, elo: elo ?? null, key: nk });
       if (steam && !lbFresh(steam)) steams.push(steam);
       const f = name ? queueForm(elo, steam) : null;
       players.push({ w, card, name, own, invited: !!card?.classList.contains("is-invited"), f });
