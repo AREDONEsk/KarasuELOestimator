@@ -10,7 +10,7 @@ const TIP = [112,28];
 function star(cx, cy, r) {
   const pts = [];
   for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; pts.push((cx + Math.cos(a) * rr).toFixed(2) + ' ' + (cy + Math.sin(a) * rr).toFixed(2)); }
-  return `<path d="M${pts.join(' L')} Z" fill="#5fdcf5" stroke="#5fdcf5" stroke-width="1.2" stroke-linejoin="round"/>`;
+  return `<path d="M${pts.join(' L')} Z" fill="#22c5e8" stroke="#22c5e8" stroke-width="1.2" stroke-linejoin="round"/>`;
 }
 function svg({ v, size, small }) {
   const pts = [...PTS, TIP];
@@ -32,6 +32,8 @@ function svg({ v, size, small }) {
   const lineEnd = [bx + Math.cos(ang)*2, by + Math.sin(ang)*2];
   const dd = line.slice(0, -1).map((p, i) => (i ? 'L' : 'M') + p.join(' ')).join(' ') + ` L${lineEnd.join(' ')}`;
   const s = line[0];
+  const starC = small ? [104, 32] : [106, 38], starR = small ? 22 : 17;
+  const ddStar = line.slice(0, -1).map((p, i) => (i ? 'L' : 'M') + p.join(' ')).join(' ') + ` L${starC.join(' ')}`;
   if (v === 'seg') {
     // one colour per tier, split the path into 6 equal-length pieces
     const all = [...line.slice(0, -1), lineEnd];
@@ -49,7 +51,9 @@ function svg({ v, size, small }) {
     const span = v === 'ult' ? 0.72 : 0.92;
     const stops = L.map((c, i) => `<stop offset="${(i / 9) * span}" stop-color="${c}"/>`).join('') + (v === 'ult' ? `<stop offset="0.84" stop-color="#0ea5c9"/><stop offset="1" stop-color="#22c5e8"/>` : `<stop offset="1" stop-color="${L[9]}"/>`);
     defs.push(`<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="${s[0]}" y1="${s[1]}" x2="${tx}" y2="${ty}">${stops}</linearGradient>`);
-    graph = `<path d="${dd}" fill="none" stroke="url(#g)" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/><path d="${head}" fill="url(#g)" stroke="url(#g)" stroke-width="2" stroke-linejoin="round"/>`;
+    graph = v === 'ult'
+      ? `<path d="${ddStar}" fill="none" stroke="url(#g)" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/>${star(starC[0], starC[1], starR)}`
+      : `<path d="${dd}" fill="none" stroke="url(#g)" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/><path d="${head}" fill="url(#g)" stroke="url(#g)" stroke-width="2" stroke-linejoin="round"/>`;
   }
   const artOp = small ? 0 : (v === "seg" ? 0.46 : 0.42);
   const moonSmall = small ? `<circle cx="70" cy="56" r="40" fill="#cfd3de" opacity=".22"/>` : '';
@@ -64,8 +68,8 @@ function svg({ v, size, small }) {
     <rect width="128" height="128" fill="url(#bg)"/>
     ${moonSmall}
     ${small ? '' : `<rect width="128" height="128" fill="#e4e7f0" opacity="${artOp}" mask="url(#m)"/>`}
-    <path d="${dd}" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="${sw+6}" stroke-linejoin="round" stroke-linecap="round"/>
-    <g filter="url(#glow)">${graph}${v === 'ult' ? star(small ? 84 : 92, small ? 22 : 22, small ? 17 : 11) : ''}</g>
+    <path d="${v === 'ult' ? ddStar : dd}" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="${sw+6}" stroke-linejoin="round" stroke-linecap="round"/>
+    <g filter="url(#glow)">${graph}</g>
   </g></svg>`;
 }
 (async () => {
