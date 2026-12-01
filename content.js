@@ -2517,9 +2517,9 @@
     }
   }
 
-  // ---------- queue page (/play): your form and the party's ----------
+  // ---------- queue page (/play): your form and your party's cards ----------
   // Karasu's queue page has a stat bar (Your ELO · Players queued · Elapsed) above up to five party
-  // cards. We add "Your form" (and "Party form" once someone has joined you) to that bar, using
+  // cards. We add "Your form" to that bar, using
   // Karasu's own stat classes so the columns line up exactly, and on every party card the player's
   // form Elo above the avatar plus a border glow in their form level's colour. Strong form (+300)
   // and Overperforming (+450) get a cap in the chevron colour along the top edge (red with a touch of
@@ -2685,25 +2685,14 @@
     if (names.length) loadSteamIds(names);
     if (steams.length && lbCache) loadForms(steams);
 
-    // The stat bar: "Your form", and "Party form" once every accepted player's form is known. It shows
-    // when you're solo too (then it's just your form), so the column is always there (v2.7.0).
+    // The stat bar: "Your form". (A "Party form" column was tried in v2.6.4–2.7.0 and removed in
+    // v2.7.1: Miroslav found it too much text for too little information.)
     const mine = players.find((p) => p.own && p.f)?.f || null;
-    const party = players.filter((p) => p.name && !p.invited);
-    const known = party.filter((p) => p.f);
     const stats = [];
     if (mine) {
       const d = mine.gap;
       stats.push({ kind: "me", label: "Your form", f: mine, title: formWhy(mine),
         sub: [`${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.abs(d).toLocaleString()} vs Elo`, mine.c.r != null ? `HLTV ${mine.c.r.toFixed(2)}` : null], tone: d > 0 ? "#4ade80" : d < 0 ? "#f87171" : "" });
-    }
-    if (party.length >= 1 && known.length === party.length) {
-      const avg = (k) => Math.round(known.reduce((s, p) => s + p.f[k], 0) / known.length);
-      const elo = avg("elo"), fe = avg("fe");
-      const f = { elo, fe, gap: fe - elo, lv: M.level(fe) };
-      stats.push({ kind: "party", label: "Party form", f, sub: [`${elo.toLocaleString()} Elo avg`, known.length === 1 ? "solo" : `${known.length} players`],
-        title: known.length === 1
-          ? `Party form: just you for now, ${fe.toLocaleString()} (${f.lv.label}). It becomes your party's average form Elo once others join and accept.`
-          : `Average form Elo of the ${known.length} players in your party: ${fe.toLocaleString()} (${f.lv.label}); average Elo ${elo.toLocaleString()}` });
     }
     const ours = [...bar.querySelectorAll(`:scope > [${QBOX}]`)];
     const tag = [...bar.querySelector(".queue-stat:not([" + QBOX + "])")?.attributes || []].find((a) => a.name.startsWith("data-v-"))?.name;
