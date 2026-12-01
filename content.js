@@ -1417,7 +1417,8 @@
   const formTier = (gap) => (gap >= HOT_FORM ? "hot" : gap >= WARM_FORM ? "warm" : "");
   // Settings → "Preview form tier": draws Strong form or Overperforming on YOUR OWN queue card,
   // profile card, scoreboard pill and leaderboard row whatever your real form is, so you can see
-  // what they look like. Visual only (numbers stay real), off by default, and labelled as a preview.
+  // what they look like. Visual only (numbers stay real), off by default. Only the tooltips
+  // say it's a preview: the visible "Preview" label pushed the numbers left (removed in v2.6.8).
   const previewTier = (me) => (me && (settings.previewTier === "warm" || settings.previewTier === "hot") ? settings.previewTier : "");
   const tierOf = (gap, me) => previewTier(me) || formTier(gap);
   const TIER_NAME = { warm: "Strong form", hot: "Overperforming" };
@@ -1436,8 +1437,6 @@
       opacity: .55; animation: lbChev 1.5s ease-in-out infinite; }
     .hotv svg path.b { animation-delay: .25s; }
     .hotv.warm svg { height: 7px; } .hotv.warm svg path { stroke: url(#keeWarm); opacity: .7; animation-duration: 2.2s; }
-    .hotv .pv { padding: 0 3px; border-radius: 3px; border: 1px dashed rgba(251,191,36,.6); color: #fbbf24;
-      font: 800 7.5px/1.4 "Segoe UI", Inter, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
     @keyframes lbChev { 0%, 100% { opacity: .55; transform: translateY(1px); } 40% { opacity: 1; transform: translateY(-1px); } }
     @media (prefers-reduced-motion: reduce) { .hotv svg path { animation: none; opacity: 1; } .hotv .spk { animation: none; } }`;
   function tierMark(v, gap, me = false) {
@@ -1458,7 +1457,6 @@
       svg.append(p);
     }
     wrap.append(v, svg);
-    if (previewTier(me)) wrap.append(h("span", "pv", "Preview"));
     if (hot) for (const [top, left, delay] of [["-3px", "8%", 0], ["-2px", "62%", 1.1], ["calc(100% + 1px)", "30%", 0.5], ["calc(100% + 0px)", "85%", 1.7], ["40%", "-5px", 2.2]]) {
       const sp = h("span", "spk");
       Object.assign(sp.style, { top, left, animationDelay: `${delay}s` });
@@ -2031,8 +2029,6 @@
       font-size: 8px; letter-spacing: .09em; color: #fff;
       background: linear-gradient(180deg, #dc2626, #b91c1c); box-shadow: inset 0 0 0 1px rgba(254,202,202,.25); }
     .pl.warm .why b { color: #f87171; }
-    .pl .tag .pvTag { margin-left: 5px; padding: 0 4px; border-radius: 4px; vertical-align: 1px; font-size: 8px; letter-spacing: .09em;
-      color: #fbbf24; border: 1px dashed rgba(251,191,36,.6); cursor: help; }
     @media (prefers-reduced-motion: reduce) { .pl .flames::before { animation: none; } .pl .flames i { display: none; } }
     @media (prefers-reduced-motion: reduce) { .pl.hot, .pl .ring::before, .pl .tag .hotTag, .pl.hot .why b { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .pl .hex svg, .pl .big .lvn, .pl .side .tr { animation: none; } }
@@ -2238,7 +2234,6 @@
     if (preview) {
       const tg = plTag.querySelector(".warmTag, .hotTag");
       if (tg) tg.title = previewNote(tier);
-      plTag.append(Object.assign(h("span", "pvTag", "Preview"), { title: previewNote(tier) }));
     }
     plMid.append(plTag, plBig, plWhy);
     pl.append(hexOf(flv, false), plMid);
