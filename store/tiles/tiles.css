@@ -1,0 +1,14 @@
+/* Shared look of the small promo tile and the marquee (same palette as store/v2). */
+* { box-sizing: border-box; margin: 0; }
+html, body { overflow: hidden; }
+body { color: #e7e7ea; font-family: "Segoe UI", Inter, system-ui, sans-serif; position: relative;
+  background: radial-gradient(60% 90% at 0% 0%, rgba(245,158,11,.12), transparent 60%),
+              radial-gradient(60% 90% at 100% 100%, rgba(168,85,247,.14), transparent 60%), #0d0f13; }
+.logo { display: block; border-radius: 22%; box-shadow: 0 18px 50px rgba(0,0,0,.6); }
+.name { font-weight: 800; letter-spacing: -.01em; line-height: 1.05; }
+.sub { color: #8a8b96; }
+em { font-style: normal; color: #22c5e8; }
+/* the level colours, 1 to 10, as bands like the logo's graph */
+.levels { position: absolute; left: 0; right: 0; bottom: 0; display: flex; }
+.levels i { flex: var(--w); background: var(--c); }
+.note { color: #62636e; }
