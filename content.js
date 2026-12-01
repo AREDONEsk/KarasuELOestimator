@@ -5,7 +5,7 @@
 
   // Feature switches from the popup's Settings tab (all on unless turned off there).
   const FEATURES = { featPanel: true, featRows: true, featParties: true, featLeaderboard: true, featProfile: true, featMaps: true, featHideWL: true, featOverviewElo: true, featClashes: true, featQueue: true };
-  let settings = { on: true, ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null, previewTier: "" };
+  let settings = { on: true, ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => settings.on !== false && settings[k] !== false;
   let lastKey = "";
 
@@ -1415,15 +1415,6 @@
   const WARM_FORM = 300;
   const HOT_FORM = 450;
   const formTier = (gap) => (gap >= HOT_FORM ? "hot" : gap >= WARM_FORM ? "warm" : "");
-  // Settings → "Preview form tier": draws Strong form or Overperforming on YOUR OWN queue card,
-  // profile card, scoreboard pill and leaderboard row whatever your real form is, so you can see
-  // what they look like. Visual only (numbers stay real), off by default. Only the tooltips
-  // say it's a preview: the visible "Preview" label pushed the numbers left (removed in v2.6.8).
-  const previewTier = (me) => (me && (settings.previewTier === "warm" || settings.previewTier === "hot") ? settings.previewTier : "");
-  const tierOf = (gap, me) => previewTier(me) || formTier(gap);
-  const TIER_NAME = { warm: "Strong form", hot: "Overperforming" };
-  const previewNote = (tier) => `Preview: ${TIER_NAME[tier]} is forced on by Settings → Preview form tier; this is not your real form`;
-  const isMe = (steam) => !!steam && !!settings.mySteam && String(steam) === String(settings.mySteam);
   // The tier mark next to a form number (leaderboard and match rows): Overperforming gets a gold
   // double chevron pulsing upward with a few very faint sparks; Strong form a single, slower chevron
   // running red to yellow. Returns the number wrapped with its mark, or the number alone.
@@ -1439,8 +1430,8 @@
     .hotv.warm svg { height: 7px; } .hotv.warm svg path { stroke: url(#keeWarm); opacity: .7; animation-duration: 2.2s; }
     @keyframes lbChev { 0%, 100% { opacity: .55; transform: translateY(1px); } 40% { opacity: 1; transform: translateY(-1px); } }
     @media (prefers-reduced-motion: reduce) { .hotv svg path { animation: none; opacity: 1; } .hotv .spk { animation: none; } }`;
-  function tierMark(v, gap, me = false) {
-    const tier = tierOf(gap, me), hot = tier === "hot";
+  function tierMark(v, gap) {
+    const tier = formTier(gap), hot = tier === "hot";
     if (!tier) return v;
     const wrap = h("span", hot ? "hotv" : "hotv warm");
     const NS = "http://www.w3.org/2000/svg";
@@ -1462,7 +1453,7 @@
       Object.assign(sp.style, { top, left, animationDelay: `${delay}s` });
       wrap.append(sp);
     }
-    wrap.title = previewTier(me) ? previewNote(tier) : `${hot ? "Overperforming" : "Strong form"}: playing ${gap.toLocaleString()} Elo above their real Elo`;
+    wrap.title = `${hot ? "Overperforming" : "Strong form"}: playing ${gap.toLocaleString()} Elo above their real Elo`;
     return wrap;
   }
 
@@ -1556,8 +1547,7 @@
       const steam = name ? lineupInfo(name.textContent.trim())?.steam : null;
       if (steam && !lbFresh(String(steam))) missing.push(String(steam));
       const tr = steam ? trendOf(lbCache?.[steam]) : null;
-      const me = isMe(steam);
-      rowDeco(li, rank, "form", `${fe}|${elo}|${tr ? tr.dir + tr.d.toFixed(2) : ""}|${previewTier(me)}`, () => {
+      rowDeco(li, rank, "form", `${fe}|${elo}|${tr ? tr.dir + tr.d.toFixed(2) : ""}`, () => {
         const f = h("span", "f");
         f.style.setProperty("--lc", M.level(fe).color);
         const x = h("span", "hx");
@@ -1566,7 +1556,7 @@
         x.append(hexSvg(lv, 22));
         const v = h("b", "", fe.toLocaleString());
         v.style.color = M.level(fe).color;
-        f.append(x, h("span", "fl", "Form"), tierMark(v, fe - elo, me));
+        f.append(x, h("span", "fl", "Form"), tierMark(v, fe - elo));
         if (tr) f.append(trendArrow(tr));
         f.title = `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${rating.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.69`
           + (Number.isFinite(games) && games < M.FORM_FULL_GAMES ? `, damped for only ${games} game${games === 1 ? "" : "s"}` : "")
@@ -1740,8 +1730,7 @@
       const c = lbCache[steam];
       if (!lbFresh(steam)) missing.push(steam);
       tr.dataset.keeFe = c && c.r !== null ? Math.max(0, Math.round(M.formElo(elo, c.r, c.n))) : "";
-      const me = isMe(steam);
-      const key = (c ? `${steam}|${elo}|${c.r}|${c.n}|${c.r10}` : `${steam}|${elo}|…`) + `|${previewTier(me)}`;
+      const key = c ? `${steam}|${elo}|${c.r}|${c.n}|${c.r10}` : `${steam}|${elo}|…`;
       if (td && td.dataset.key === key && td.previousElementSibling === cells[after]) continue;
       td?.remove();
       td = cells[after].cloneNode(false);
@@ -1766,14 +1755,14 @@
         const x = h("span", "hx");
         x.style.setProperty("--lc", lv.color);
         x.append(hexSvg(lv, 22));
-        const gap = fe - elo, tier = tierOf(gap, me), hot = tier === "hot";
+        const gap = fe - elo, tier = formTier(gap), hot = tier === "hot";
         const v = h("span", "", fe.toLocaleString());
         v.style.color = lv.color;
-        box.append(x, tierMark(v, gap, me));
+        box.append(x, tierMark(v, gap));
         const tr = trendOf(c);
         if (tr) box.append(trendArrow(tr));
         root.append(style, box);
-        td.title = (previewTier(me) ? `${previewNote(tier)} · ` : tier ? `${hot ? "Overperforming" : "Strong form"}: +${gap.toLocaleString()} above their Elo · ` : "") + `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${c.r.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.69`
+        td.title = (tier ? `${hot ? "Overperforming" : "Strong form"}: +${gap.toLocaleString()} above their Elo · ` : "") + `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${c.r.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.69`
           + (c.n < M.FORM_FULL_GAMES ? `, damped for only ${c.n} game${c.n === 1 ? "" : "s"}` : ` over the last ${c.n} games`)
           + ` · would be ${lv.label}`;
       }
@@ -2087,7 +2076,7 @@
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1] || null;
     if (steam && !playerRanges.has(steam)) loadPlayerRange(steam).then((got) => { if (got && alive()) { profileKey = ""; refreshProfile(); } });
     const usual = steam ? playerRanges.get(steam) || null : null;
-    const key = `${location.pathname}|${p.elo}|${p.wins}|${p.losses}|${p.rating}|${p.gained}|${usual}|${playerTrends.get(steam)?.dir}|${previewTier(onMyProfile())}`;
+    const key = `${location.pathname}|${p.elo}|${p.wins}|${p.losses}|${p.rating}|${p.gained}|${usual}|${playerTrends.get(steam)?.dir}`;
     if (key === profileKey && old.length === 1 && p.standing.contains(old[0])) return;
     old.forEach((b) => b.remove());
     profileKey = key;
@@ -2204,8 +2193,7 @@
       ` ${onMyProfile() ? "your" : "their"} ${real.label} · `, h("b", "", `${diff >= 0 ? "+" : "−"}${Math.abs(diff)}`), ` · HLTV ${p.rating.toFixed(2)}`);
     // Overperforming: form 450+ Elo above their real Elo gets the animated "hot" card;
     // Strong form (300+) gets the red "on fire" one: a heat line and tiny embers on the bottom edge.
-    const preview = previewTier(onMyProfile());
-    const tier = tierOf(diff, onMyProfile()), hot = tier === "hot";
+    const tier = formTier(diff), hot = tier === "hot";
     const plTag = h("div", "tag", "Plays like");
     if (tier === "warm") {
       pl.classList.add("warm");
@@ -2230,10 +2218,6 @@
       ht.title = `Playing ${diff.toLocaleString()} Elo above ${onMyProfile() ? "your" : "their"} real Elo (${HOT_FORM}+)`;
       plTag.append(ht);
       pl.append(h("div", "ring"));
-    }
-    if (preview) {
-      const tg = plTag.querySelector(".warmTag, .hotTag");
-      if (tg) tg.title = previewNote(tier);
     }
     plMid.append(plTag, plBig, plWhy);
     pl.append(hexOf(flv, false), plMid);
@@ -2619,7 +2603,7 @@
   }
   const formWhy = (f) => `Form Elo ${f.fe.toLocaleString()}: ${f.elo.toLocaleString()} Elo adjusted for `
     + (f.c.r != null ? `last-30 HLTV ${f.c.r.toFixed(2)} (${f.c.n} game${f.c.n === 1 ? "" : "s"})` : "no rated games yet") + ` · would be ${f.lv.label}`;
-  function formValue(f, cls, me = false) {
+  function formValue(f, cls) {
     const v = h("span", cls);
     v.style.setProperty("--lc", f.lv.color);
     const x = h("span", "hx");
@@ -2629,7 +2613,7 @@
     b.style.color = f.lv.color;
     v.append(x);
     if (cls === "f") v.append(h("span", "fl", "Form"));
-    v.append(tierMark(b, f.gap, me));
+    v.append(tierMark(b, f.gap));
     return v;
   }
   function shadowHost(tag, kind, key, build) {
@@ -2675,7 +2659,7 @@
         if (w.hasAttribute(QSLOT)) { w.removeAttribute(QSLOT); w.style.removeProperty("--kee-lc"); }
         continue;
       }
-      const pv = previewTier(own), tier = tierOf(f.gap, own);
+      const tier = formTier(f.gap);
       w.setAttribute(QSLOT, tier || "lv");
       w.style.setProperty("--kee-lc", f.lv.color);
       let glow = w.querySelector(`:scope > [${QBOX}="glow"]`);
@@ -2689,12 +2673,12 @@
       // Brighter the further form is above real Elo: 0.25 at or below it, up to 0.6 at +450.
       if (!tier) glow.style.setProperty("--kee-go", (0.25 + 0.35 * Math.min(1, Math.max(0, f.gap) / HOT_FORM)).toFixed(2));
       else glow.style.removeProperty("--kee-go");
-      const key = `${f.fe}|${f.gap}|${f.c.r}|${pv}`;
+      const key = `${f.fe}|${f.gap}|${f.c.r}`;
       const old = w.querySelector(`:scope > [${QBOX}="card"]`);
       if (!old || old.dataset.key !== key) {
         old?.remove();
-        const host = shadowHost("div", "card", key, () => formValue(f, "f", own));
-        host.title = formWhy(f) + (pv ? ` · ${previewNote(tier)}` : tier ? ` · ${TIER_NAME[tier]}` : "");
+        const host = shadowHost("div", "card", key, () => formValue(f, "f"));
+        host.title = formWhy(f) + (tier ? ` · ${tier === "hot" ? "Overperforming" : "Strong form"}` : "");
         w.append(host);
       }
     }
@@ -2720,7 +2704,7 @@
     }
     const ours = [...bar.querySelectorAll(`:scope > [${QBOX}]`)];
     const tag = [...bar.querySelector(".queue-stat:not([" + QBOX + "])")?.attributes || []].find((a) => a.name.startsWith("data-v-"))?.name;
-    const want = stats.map((s) => `${s.kind}|${s.f.fe}|${s.f.elo}|${s.sub.join("|")}|${previewTier(s.kind === "me")}`);
+    const want = stats.map((s) => `${s.kind}|${s.f.fe}|${s.f.elo}|${s.sub.join("|")}`);
     if (ours.length !== stats.length || ours.some((x, i) => x.dataset.key !== want[i])) {
       ours.forEach((x) => x.remove());
       stats.forEach((s, i) => {
@@ -2731,7 +2715,7 @@
         const dt = h("dt", "queue-stat-label", s.label);
         const dv = h("dd", "queue-stat-value");
         const ds = h("dd", "queue-stat-detail");
-        dv.append(shadowHost("span", "val", "", () => formValue(s.f, "sv", s.kind === "me")));
+        dv.append(shadowHost("span", "val", "", () => formValue(s.f, "sv")));
         dv.title = s.title;
         s.sub.filter(Boolean).forEach((t, j) => {
           if (j) ds.append(" · ");
@@ -2767,7 +2751,7 @@
   watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
 
   chrome.storage.local.get({ [SB_KEY]: {}, [LB_KEY]: {}, [LB_SORT]: false }, (v) => { saved = v[SB_KEY] || {}; lbCache = v[LB_KEY] || {}; lbSort = !!v[LB_SORT]; refresh(true); });
-  chrome.storage.sync.get({ on: true, ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null, previewTier: "" }, (v) => { settings = v; refresh(true); });
+  chrome.storage.sync.get({ on: true, ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => { settings = v; refresh(true); });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "sync") return;
     for (const k of Object.keys(c)) settings[k] = c[k].newValue;
