@@ -1,21 +1,23 @@
 <!doctype html>
-<!-- v2 store graphic: the profile Plays like card and Level outlook. Render: node store/v2/render.js -->
+<!-- v2 store graphic: the profile Plays like card, Level outlook and Clashes list. Render: node store/v2/render.js -->
 <html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
   body { background: radial-gradient(60% 80% at 100% 0%, rgba(168,85,247,.16), transparent 60%),
                      radial-gradient(55% 70% at 0% 100%, rgba(74,222,128,.10), transparent 60%), #0d0f13; }
-  .text { position: absolute; left: 72px; top: 0; bottom: 0; width: 470px; display: flex; flex-direction: column; justify-content: center; }
-  ul.pts { margin-top: 34px; }
-  .shot { position: absolute; right: 80px; top: 70px; width: 594px; }
+  .text { position: absolute; left: 64px; top: 0; bottom: 0; width: 340px; display: flex; flex-direction: column; justify-content: center; }
+  h1 { font-size: 38px; }
+  ul.pts { margin-top: 30px; gap: 16px; }
+  ul.pts b { font-size: 17px; } ul.pts span { font-size: 14px; }
+  .shot { position: absolute; right: 48px; top: 50%; transform: translateY(-50%); width: 812px; background: #0b0c10; }
 </style></head><body>
   <div class="text">
     <div class="tag">ON EVERY PROFILE</div>
     <h1>See the level anyone <em>really plays at</em>.</h1>
     <ul class="pts">
-      <li style="--c:#a855f7"><b>Plays like</b><span>Form Elo from their recent HLTV rating, the level it would be, and whether it's increasing.</span></li>
-      <li style="--c:#fbbf24"><b>Strong form, Overperforming <span class="new">NEW</span></b><span>A red heat line at +300 form Elo over their rank, an animated gold card at +450.</span></li>
-      <li style="--c:#4ade80"><b>Level outlook</b><span>Games to the next level from their win rate and HLTV, and where 10 more games take them.</span></li>
-      
+      <li style="--c:#a855f7"><b>Plays like</b><span>Form Elo from recent HLTV rating, the level it would be, and the trend.</span></li>
+      <li style="--c:#fbbf24"><b>Strong form, Overperforming</b><span>Highlighted at +300 and +450 form Elo over their rank.</span></li>
+      <li style="--c:#4ade80"><b>Level outlook</b><span>Games to the next level, and where 10 more games take them.</span></li>
+      <li style="--c:#22d3ee"><b>Clashes <span class="new">NEW</span></b><span>Every match you played with or against them: result, map, both ratings, your Elo.</span></li>
     </ul>
   </div>
-  <div class="shot"><img src="shots/profile.png" alt=""></div>
+  <div class="shot"><img src="shots/profile-clashes.png" alt=""></div>
 </body></html>

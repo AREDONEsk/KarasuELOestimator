@@ -22,6 +22,18 @@ module.exports = {
       P("Driftwood", 1590, 1.16, 1.33, 1.10, 16.1, 52, "WLWWW", "AT", null, "#a855f7"),
     ] },
   ],
+  // Queue page: a full party, own card in the middle. [name, Elo] from the teams above.
+  // Its own made-up party, so it can show both tiers: Saffron Overperforming, Brindle Strong form.
+  queue: [P("Brindle", 1530, 1.55, 1.58, 1.4, 19.2, 58, "WWLWW", "CZ", "q", "#f59e0b"), P("Tern", 1420, 1.08, 1.1, 1.1, 16.0, 52, "WLWLW", "PL", "q", "#0ea5e9"),
+    "Nightjar", P("Saffron", 1390, 1.72, 1.8, 1.7, 22.4, 68, "WWWWW", "SK", "q", "#ef4444"), P("Moth", 1150, 0.95, 0.93, 0.92, 13.4, 45, "LWLLW", "HU", "q", "#64748b")],
+  // Profile clashes (you = Nightjar, them = the profile player): with?, win?, map, us, them, your HLTV, their HLTV, Elo change, days ago.
+  clashes: [
+    [false, true, "de_mirage", 13, 9, 1.21, 1.48, 27, 1], [true, true, "de_ancient", 13, 6, 1.34, 1.71, 22, 3],
+    [true, true, "de_anubis", 13, 11, 1.05, 1.62, 18, 3], [false, false, "de_dust2", 10, 13, 0.98, 1.84, -21, 6],
+    [false, true, "de_inferno", 13, 11, 1.27, 1.31, 25, 9], [true, false, "de_nuke", 11, 13, 1.12, 1.55, -16, 12],
+    [false, false, "de_ancient", 7, 13, 0.86, 1.92, -23, 15], [true, true, "de_mirage", 13, 4, 1.48, 1.66, 19, 21],
+    [false, true, "de_train", 13, 10, 1.19, 1.24, 24, 26],
+  ],
   // Leaderboard page (made-up players): rank, name, Elo, last-30 HLTV, last-10 HLTV, W/L, country.
   board: [
     ["Starling", 4712, 1.12, 1.10, "412 / 301", "SE"], ["Copperhead", 4583, 0.97, 0.93, "388 / 322", "DK"],

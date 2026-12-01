@@ -10,7 +10,7 @@ const ROOT = path.join(__dirname, "..", "..");
 const OUT = path.join(__dirname, "shots");
 fs.mkdirSync(OUT, { recursive: true });
 
-const everyone = [...D.teams.flatMap((t) => t.players), ...D.board.map(([name, elo, r, r10, , , n]) => ({ name, elo, r, r10, games: n || 30 }))];
+const everyone = [...D.teams.flatMap((t) => t.players), ...D.queue.filter((p) => p.name), ...D.board.map(([name, elo, r, r10, , , n]) => ({ name, elo, r, r10, games: n || 30 }))];
 const bySteam = new Map(everyone.map((p) => [F.steamOf(p.name), p]));
 // Profile player (Quillon): 1.46 avg, rising.
 const PROFILE = { steam: "76561198099999999", r: 1.66, r10: 1.78, lo: 1.28, hi: 2.02 };
@@ -57,9 +57,34 @@ function mapSvg(name) {
     <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${hue} 55% 55%)"/><stop offset="1" stop-color="hsl(${(hue + 30) % 360} 45% 22%)"/></linearGradient></defs>
     <rect width="480" height="270" fill="url(#g)"/><circle cx="${(80 + rnd() * 320).toFixed(0)}" cy="70" r="34" fill="hsl(${hue} 80% 80%)" opacity=".5"/>${blocks}</svg>`;
 }
+// Profile clashes: you (Nightjar) and the profile player, newest first.
+const ME = F.steamOf(D.viewer);
+const NOW = Date.parse("2026-12-01T20:30:00Z");
+function clashData() {
+  const m = [], h = [], e = [];
+  D.clashes.forEach(([together, win, map, us, them, rMe, rThem, d, ago], i) => {
+    const id = `c1a5h000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`;
+    const lp = together ? [{ steam_id: ME }, { steam_id: PROFILE.steam }] : [{ steam_id: ME }];
+    m.push({ id, created_at: new Date(NOW - ago * 86400000 - i * 3600000).toISOString(), status: "Finished", winning_lineup_id: win ? "L1" : "L2",
+      lineup_1_id: "L1", lineup_2_id: "L2", lineup_1: { lineup_players: lp },
+      match_maps: [{ map: { name: map, label: null }, lineup_1_score: us, lineup_2_score: them, winning_lineup_id: win ? "L1" : "L2" }] });
+    h.push({ steam_id: ME, match_id: id, hltv_rating: rMe, rounds_played: us + them }, { steam_id: PROFILE.steam, match_id: id, hltv_rating: rThem, rounds_played: us + them });
+    e.push({ match_id: id, elo_change: d });
+  });
+  return { m, h, e };
+}
+// Elo change per player in the finished match shown in the Match overview drawer (team 0 won).
+const DRAWER = [[24, 15, 4, 96.2, 21], [27, 14, 3, 104.8, 26], [12, 17, 6, 61.4, 9], [16, 16, 7, 78.3, 14], [22, 12, 5, 91.7, 19]];
 function api(body) {
   const q = JSON.parse(body || "{}");
   const text = q.query || "";
+  if (text.includes("winning_lineup_id") && text.includes("v_player_elo")) return { data: clashData() };
+  if (/v_player_elo\(where: \{ match_id/.test(text)) return { data: { v_player_elo: D.teams[0].players.map((p, i) => ({ player_steam_id: F.steamOf(p.name), elo_change: DRAWER[i][4] })) } };
+  if (/players\(where: \{ name/.test(text)) {
+    const data = {};
+    for (const [k, n] of Object.entries(q.variables || {})) data[k.replace("n", "p")] = bySteam.has(F.steamOf(n)) && F.steamOf(n) !== "76561198000000000" ? [{ steam_id: F.steamOf(n) }] : [];
+    return { data };
+  }
   if (text.includes("v_player_map_wins")) return { data: { ...mapRecords(), s: VETO } };
   if (text.includes("map_veto_picks")) return { data: { s: VETO } };
   if (text.includes("lineup_1")) {
@@ -84,10 +109,11 @@ function api(body) {
   return { data: {} };
 }
 
-async function open(browser, url, html, sync, local, viewport) {
+async function open(browser, url, html, sync, local, viewport, clock) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 3 });
+  if (clock) await page.clock.setFixedTime(new Date(clock));
   await page.addInitScript(([sync, local]) => {
-    const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {} });
+    const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {}, remove: () => {} });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area(sync), local: area(local), onChanged: { addListener() {} } } };
   }, [sync, local]);
   page.on("pageerror", (e) => console.error("page error:", e.message));
@@ -136,11 +162,37 @@ async function open(browser, url, html, sync, local, viewport) {
   await lb.close();
 
   // Profile: Plays like + Level outlook.
-  const pr = await open(browser, `https://karasu.live/players/${PROFILE.steam}`, F.profile(), { on: true }, {}, { width: 520, height: 900 });
+  const pr = await open(browser, `https://karasu.live/players/${PROFILE.steam}`, F.profile(), { on: true, mySteam: ME }, {}, { width: 920, height: 900 }, NOW);
   await pr.locator("[data-kee-profile]").waitFor();
   await pr.waitForTimeout(1500);
   await pr.locator(".card").screenshot({ path: path.join(OUT, "profile.png") });
   await pr.locator("[data-kee-profile] .pl").screenshot({ path: path.join(OUT, "plays-like.png") });
+  // Open the Clashes list beside the card.
+  await pr.evaluate(() => document.querySelector('[data-kee-clash="btn"]').shadowRoot.querySelector("button").click());
+  await pr.locator('[data-kee-clash="pop"]').waitFor();
+  await pr.waitForTimeout(500);
+  {
+    const a = await pr.locator(".card").boundingBox(), b = await pr.locator('[data-kee-clash="pop"]').boundingBox();
+    const pad = 24;
+    await pr.screenshot({ path: path.join(OUT, "profile-clashes.png"), clip: { x: a.x - pad, y: a.y - pad, width: b.x + b.width - a.x + 2 * pad, height: Math.max(a.height, b.height) + 2 * pad } });
+  }
   await pr.close();
+
+  // Queue page: Your form in the stat bar, form colours and tier caps on the party cards.
+  const qu = await open(browser, "https://karasu.live/play", F.queue(), { on: true, mySteam: ME }, {}, { width: 860, height: 520 });
+  await qu.waitForFunction(() => document.querySelectorAll("[data-kee-qform]").length === 5, null, { timeout: 10000 });
+  await qu.waitForTimeout(1500);
+  // Freeze the drift and embers mid-flight, so the caps and the sparks show.
+  await qu.evaluate(() => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 2000 + (a.effect?.getTiming().delay || 0); }));
+  await qu.waitForTimeout(200);
+  await qu.locator("body").screenshot({ path: path.join(OUT, "queue.png") });
+  await qu.close();
+
+  // Matches page: the Match overview drawer with each player's Elo change.
+  const dr = await open(browser, "https://karasu.live/matches", F.drawer(DRAWER), { on: true }, {}, { width: 600, height: 500 });
+  await dr.waitForFunction(() => document.querySelectorAll("[data-kee-delta]").length === 5, null, { timeout: 8000 });
+  await dr.waitForTimeout(300);
+  await dr.locator(".overview-drawer").screenshot({ path: path.join(OUT, "drawer.png") });
+  await dr.close();
   await browser.close();
 })();

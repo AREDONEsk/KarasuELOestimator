@@ -1,20 +1,28 @@
 <!doctype html>
-<!-- v2 store graphic: Karasu's own match rows and leaderboard, decorated. Render: node store/v2/render.js -->
+<!-- v2 store graphic: Karasu's own pages, decorated: queue page, leaderboard, Match overview drawer. Render: node store/v2/render.js -->
 <html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
-  body { padding: 44px 72px 0;
+  body { padding: 40px 72px 0;
     background: radial-gradient(55% 70% at 0% 100%, rgba(168,85,247,.14), transparent 60%),
                 radial-gradient(55% 70% at 100% 0%, rgba(14,165,201,.12), transparent 60%), #0d0f13; }
-  .row { display: flex; gap: 44px; margin-top: 28px; align-items: flex-start; }
-  .a { width: 560px; } .b { width: 532px; }
-  .cap { margin-top: 14px; font-size: 15px; color: #8a8b96; line-height: 1.4; }
-  .cap b { color: #f4f4f5; }
+  h1 { font-size: 38px; }
+  .grid { display: grid; grid-template-columns: 596px 500px; gap: 24px 40px; margin-top: 24px; }
+  .q { grid-column: 1; } .lb { grid-column: 2; grid-row: 1 / span 2; }
+  .bottom { display: flex; gap: 22px; align-items: flex-start; }
+  .bottom .shot { width: 372px; flex: none; }
+  .cap { margin-top: 10px; font-size: 14px; color: #8a8b96; line-height: 1.4; }
+  .bottom .cap { margin-top: 4px; }
+  .cap b { color: #f4f4f5; display: block; font-size: 16px; margin-bottom: 4px; }
 </style></head><body>
   <div class="tag">ON KARASU'S OWN PAGES</div>
-  <h1>Form, trends and premades, <em>right in the lists</em>.</h1>
-  <div class="row">
-    <div class="a"><div class="shot"><img src="shots/rows.png" alt=""></div>
-      <p class="cap"><b>Match rows:</b> form Elo with level, trend and tier chevrons, premade frames, coloured stats.</p></div>
-    <div class="b"><div class="shot"><img src="shots/leaderboard.png" alt=""></div>
-      <p class="cap"><b>Leaderboard:</b> sort by form for a form podium, trend arrows, and chevrons for strong form and overperformers.</p></div>
+  <h1>Form everywhere you look, <em>even in the queue</em>.</h1>
+  <div class="grid">
+    <div class="q"><div class="shot"><img src="shots/queue.png" alt=""></div></div>
+    <div class="bottom">
+      <div class="shot"><img src="shots/drawer.png" alt=""></div>
+      <p class="cap"><b>Queue page <span class="new">NEW</span></b>Your form, and every party card in its form level colour, with a red or gold cap and embers for players in Strong form or Overperforming.
+        <br><br><b>Match overview <span class="new">NEW</span></b>Each player's Elo change in the Matches page drawer.</p>
+    </div>
+    <div class="lb"><div class="shot"><img src="shots/leaderboard.png" alt=""></div>
+      <p class="cap"><b>Leaderboard</b>Sort by form for a form podium, with trend arrows and tier chevrons.</p></div>
   </div>
 </body></html>
