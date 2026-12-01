@@ -4,7 +4,7 @@
   const RANGE = { bad: 0.6, great: 1.69 };
 
   // Feature switches from the popup's Settings tab (all on unless turned off there).
-  const FEATURES = { featPanel: true, featRows: true, featParties: true, featLeaderboard: true, featProfile: true, featMaps: true, featHideWL: true, featOverviewElo: true, featClashes: true };
+  const FEATURES = { featPanel: true, featRows: true, featParties: true, featLeaderboard: true, featProfile: true, featMaps: true, featHideWL: true, featOverviewElo: true, featClashes: true, featQueue: true };
   let settings = { on: true, ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => settings.on !== false && settings[k] !== false;
   let lastKey = "";
@@ -830,6 +830,7 @@
     rowLayoutCss();
     decorateLeaderboard();
     decorateOverviewDrawer();
+    decorateQueue();
     const dropVeto = () => document.querySelectorAll(`[${VBOX}]`).forEach((x) => x.remove());
     if (!feat("featPanel")) { old.forEach((b) => b.remove()); dropVeto(); lastKey = ""; return; }
     rememberScoreboard();
@@ -1691,7 +1692,7 @@
       // Keep the stored cache small: drop anything older than a day.
       for (const [s, v] of Object.entries(lbCache)) if (now - v.t > 24 * 3600000) delete lbCache[s];
       save("local", { [LB_KEY]: lbCache });
-      if (alive()) { decorateLeaderboard(); decorateRows(); }
+      if (alive()) { decorateLeaderboard(); decorateRows(); decorateQueue(); }
     } catch { lbFailedAt = Date.now(); } finally { want.forEach((s) => lbAsking.delete(s)); }
   }
 
@@ -2516,13 +2517,223 @@
     }
   }
 
+  // ---------- queue page (/play): your form and the party's ----------
+  // Karasu's queue page has a stat bar (Your ELO · Players queued · Elapsed) above up to five party
+  // cards. We add "Your form" (and "Party form" once someone has joined you) to that bar, using
+  // Karasu's own stat classes so the columns line up exactly, and on every party card the player's
+  // form Elo above the avatar plus a border glow in their form level's colour. Strong form (+300)
+  // and Overperforming (+450) cards get the same tiers as everywhere else: a red-to-yellow and a
+  // gold animated border. The numbers themselves never glow.
+  // Party cards carry no profile link, so Steam IDs are looked up once per name through the API.
+  const QBOX = "data-kee-queue";
+  const QSLOT = "data-kee-qform";
+  const steamByName = new Map(); // name -> steam ID, or null while asking / not found
+  let steamAskedAt = 0;
+  async function loadSteamIds(names) {
+    const want = names.filter((n) => n && !steamByName.has(n)).slice(0, 10);
+    if (!want.length || Date.now() - steamAskedAt < 3000) return;
+    steamAskedAt = Date.now();
+    want.forEach((n) => steamByName.set(n, null));
+    const vars = Object.fromEntries(want.map((n, i) => [`n${i}`, n]));
+    const query = `query (${want.map((_, i) => `$n${i}: String!`).join(", ")}) {`
+      + want.map((_, i) => ` p${i}: players(where: { name: { _eq: $n${i} } }, limit: 2) { steam_id }`).join("") + " }";
+    try {
+      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables: vars }) });
+      const data = (await res.json())?.data;
+      if (!data) throw new Error("no data");
+      // Only a unique name counts: two players with one name would mix up their forms.
+      want.forEach((n, i) => { const rows = data[`p${i}`] || []; steamByName.set(n, rows.length === 1 ? String(rows[0].steam_id) : null); });
+      if (alive()) decorateQueue();
+    } catch { want.forEach((n) => steamByName.delete(n)); }
+  }
+
+  const QUEUE_CSS = `
+    @property --kee-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+    [${QSLOT}] > .party-card { background: color-mix(in srgb, var(--kee-lc) 80%, transparent) !important; }
+    [${QSLOT}="warm"] > .party-card { background: linear-gradient(0deg, #ef4444, #f59e0b 55%, #fde047) !important; }
+    [${QSLOT}="hot"] > .party-card { background: conic-gradient(from var(--kee-a), #b45309, #fbbf24 20%, #fef3c7 25%, #fbbf24 30%, #b45309 50%,
+      #fbbf24 70%, #fef3c7 75%, #fbbf24 80%, #b45309) !important; animation: keeSpin 4s linear infinite; }
+    [${QSLOT}="warm"] > .party-card > .party-card-surface, [${QSLOT}="hot"] > .party-card > .party-card-surface { inset: 2px; }
+    [${QBOX}="glow"] { position: absolute; inset: -14px; pointer-events: none; filter: blur(9px); opacity: var(--kee-go, .4); }
+    [${QBOX}="glow"] > i { position: absolute; inset: 14px; background: var(--kee-lc);
+      clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px); }
+    [${QBOX}="glow"].warm > i { background: linear-gradient(0deg, #ef4444, #f97316 60%, #facc15); }
+    [${QBOX}="glow"].warm { animation: keeHeat 2.4s ease-in-out infinite; }
+    [${QBOX}="glow"].hot > i { background: #fbbf24; }
+    [${QBOX}="glow"].hot { animation: keePulse 2s ease-in-out infinite; }
+    @keyframes keeSpin { to { --kee-a: 360deg; } }
+    @keyframes keeHeat { 0%, 100% { opacity: .5; } 35% { opacity: .68; } 55% { opacity: .55; } 75% { opacity: .72; } }
+    @keyframes keePulse { 0%, 100% { opacity: .55; } 50% { opacity: .85; } }
+    [${QBOX}="card"] { position: absolute; left: 50%; top: calc(50% - 94px); transform: translateX(-50%); z-index: 25; pointer-events: auto; }
+    @media (prefers-reduced-motion: reduce) { [${QSLOT}="hot"] > .party-card, [${QBOX}="glow"] { animation: none !important; } }`;
+  // Shadow-root styles: the card label reuses the match rows' Form pill; the stat bar's value is
+  // drawn at the bar's own font size (the hex and chevron scale with it).
+  const QCSS = RCSS + `
+    :host([${QBOX}="card"]) { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
+    :host([${QBOX}="card"]) .f { background: rgba(10, 11, 15, .72); border-color: rgba(255,255,255,.08); padding: 3px 9px 3px 7px; }
+    :host([${QBOX}="val"]) { display: inline-flex; font: inherit; }
+    .sv { --lc: #8a8b96; display: inline-flex; align-items: center; gap: .22em; font: inherit; line-height: inherit; }
+    .sv .hx { width: .62em; height: .68em; margin-right: .06em; }
+    .sv b { font: inherit; font-weight: 700; }
+    .sv .hotv { gap: .14em; }
+    .sv .hotv svg { width: .26em; height: .32em; } .sv .hotv.warm svg { height: .2em; }`;
+  function queueCss(on) {
+    let st = document.getElementById("kee-queue-css");
+    if (!on) { st?.remove(); return; }
+    if (st) return;
+    st = document.createElement("style");
+    st.id = "kee-queue-css";
+    st.textContent = QUEUE_CSS;
+    document.head.append(st);
+  }
+  // One player's form from the shared batched cache (loadForms): { elo, fe, gap, lv, c }.
+  function queueForm(elo, steam) {
+    const c = steam ? lbCache?.[steam] : null;
+    if (!c || !Number.isFinite(elo)) return null;
+    const fe = Math.max(0, Math.round(M.formElo(elo, c.r ?? NaN, c.n)));
+    return { elo, fe, gap: fe - elo, lv: M.level(fe), c };
+  }
+  const formWhy = (f) => `Form Elo ${f.fe.toLocaleString()}: ${f.elo.toLocaleString()} Elo adjusted for `
+    + (f.c.r != null ? `last-30 HLTV ${f.c.r.toFixed(2)} (${f.c.n} game${f.c.n === 1 ? "" : "s"})` : "no rated games yet") + ` · would be ${f.lv.label}`;
+  function formValue(f, cls) {
+    const v = h("span", cls);
+    v.style.setProperty("--lc", f.lv.color);
+    const x = h("span", "hx");
+    x.style.setProperty("--lc", f.lv.color);
+    x.append(hexSvg(f.lv, 22));
+    const b = h("b", "", f.fe.toLocaleString());
+    b.style.color = f.lv.color;
+    v.append(x);
+    if (cls === "f") v.append(h("span", "fl", "Form"));
+    v.append(tierMark(b, f.gap));
+    return v;
+  }
+  function shadowHost(tag, kind, key, build) {
+    const host = document.createElement(tag);
+    host.setAttribute(QBOX, kind);
+    host.dataset.key = key;
+    const root = host.attachShadow({ mode: "open" });
+    const style = document.createElement("style");
+    style.textContent = QCSS;
+    root.append(style, build());
+    return host;
+  }
+
+  function decorateQueue() {
+    const bar = document.querySelector("dl.queue-stats");
+    const slots = [...document.querySelectorAll(".party-slots > div")];
+    const off = !feat("featQueue") || !bar;
+    if (off) {
+      document.querySelectorAll(`[${QBOX}]`).forEach((x) => x.remove());
+      document.querySelectorAll(`[${QSLOT}]`).forEach((w) => { w.removeAttribute(QSLOT); w.style.removeProperty("--kee-lc"); });
+      if (bar) { bar.style.removeProperty("grid-template-columns"); bar.style.removeProperty("max-width"); }
+      queueCss(false);
+      return;
+    }
+    queueCss(true);
+    const me = myName();
+    const players = [];
+    const names = [], steams = [];
+    for (const w of slots) {
+      const card = w.querySelector(":scope > .party-card");
+      const info = card?.querySelector(".bottom-0.text-center");
+      const name = info?.firstElementChild?.textContent.trim() || "";
+      const elo = info ? elosIn(info)[0] : undefined;
+      const own = w.classList.contains("party-card-own") || (!!me && name === me);
+      let steam = own && settings.mySteam ? String(settings.mySteam) : steamByName.get(name) || null;
+      if (name && !steam && !(own && settings.mySteam)) names.push(name);
+      if (steam && !lbFresh(steam)) steams.push(steam);
+      const f = name ? queueForm(elo, steam) : null;
+      players.push({ w, card, name, own, invited: !!card?.classList.contains("is-invited"), f });
+      // The card: glow behind it, border in the form level's colour, form label above the avatar.
+      if (!f) {
+        w.querySelectorAll(`:scope > [${QBOX}]`).forEach((x) => x.remove());
+        if (w.hasAttribute(QSLOT)) { w.removeAttribute(QSLOT); w.style.removeProperty("--kee-lc"); }
+        continue;
+      }
+      const tier = formTier(f.gap);
+      w.setAttribute(QSLOT, tier || "lv");
+      w.style.setProperty("--kee-lc", f.lv.color);
+      let glow = w.querySelector(`:scope > [${QBOX}="glow"]`);
+      if (!glow) {
+        glow = document.createElement("div");
+        glow.setAttribute(QBOX, "glow");
+        glow.append(document.createElement("i"));
+        w.prepend(glow); // painted first, so only the part outside the card shows
+      }
+      glow.className = tier;
+      // Brighter the further form is above real Elo: 0.25 at or below it, up to 0.6 at +450.
+      if (!tier) glow.style.setProperty("--kee-go", (0.25 + 0.35 * Math.min(1, Math.max(0, f.gap) / HOT_FORM)).toFixed(2));
+      else glow.style.removeProperty("--kee-go");
+      const key = `${f.fe}|${f.gap}|${f.c.r}`;
+      const old = w.querySelector(`:scope > [${QBOX}="card"]`);
+      if (!old || old.dataset.key !== key) {
+        old?.remove();
+        const host = shadowHost("div", "card", key, () => formValue(f, "f"));
+        host.title = formWhy(f) + (tier ? ` · ${tier === "hot" ? "Overperforming" : "Strong form"}` : "");
+        w.append(host);
+      }
+    }
+    if (names.length) loadSteamIds(names);
+    if (steams.length && lbCache) loadForms(steams);
+
+    // The stat bar: "Your form", and "Party form" with 2+ accepted players whose form is known.
+    const mine = players.find((p) => p.own && p.f)?.f || null;
+    const party = players.filter((p) => p.name && !p.invited);
+    const known = party.filter((p) => p.f);
+    const stats = [];
+    if (mine) {
+      const d = mine.gap;
+      stats.push({ kind: "me", label: "Your form", f: mine, title: formWhy(mine),
+        sub: [`${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.abs(d).toLocaleString()} vs Elo`, mine.c.r != null ? `HLTV ${mine.c.r.toFixed(2)}` : null], tone: d > 0 ? "#4ade80" : d < 0 ? "#f87171" : "" });
+    }
+    if (party.length >= 2 && known.length === party.length) {
+      const avg = (k) => Math.round(known.reduce((s, p) => s + p.f[k], 0) / known.length);
+      const elo = avg("elo"), fe = avg("fe");
+      const f = { elo, fe, gap: fe - elo, lv: M.level(fe) };
+      stats.push({ kind: "party", label: "Party form", f, sub: [`${elo.toLocaleString()} Elo avg`, `${known.length} players`],
+        title: `Average form Elo of the ${known.length} players in your party: ${fe.toLocaleString()} (${f.lv.label}); average Elo ${elo.toLocaleString()}` });
+    }
+    const ours = [...bar.querySelectorAll(`:scope > [${QBOX}]`)];
+    const tag = [...bar.querySelector(".queue-stat:not([" + QBOX + "])")?.attributes || []].find((a) => a.name.startsWith("data-v-"))?.name;
+    const want = stats.map((s) => `${s.kind}|${s.f.fe}|${s.f.elo}|${s.sub.join("|")}`);
+    if (ours.length !== stats.length || ours.some((x, i) => x.dataset.key !== want[i])) {
+      ours.forEach((x) => x.remove());
+      stats.forEach((s, i) => {
+        const col = document.createElement("div");
+        col.className = "queue-stat";
+        col.setAttribute(QBOX, s.kind);
+        col.dataset.key = want[i];
+        const dt = h("dt", "queue-stat-label", s.label);
+        const dv = h("dd", "queue-stat-value");
+        const ds = h("dd", "queue-stat-detail");
+        dv.append(shadowHost("span", "val", "", () => formValue(s.f, "sv")));
+        dv.title = s.title;
+        s.sub.filter(Boolean).forEach((t, j) => {
+          if (j) ds.append(" · ");
+          const sp = h("span", "", t);
+          if (j === 0 && s.tone) sp.style.color = s.tone;
+          ds.append(sp);
+        });
+        if (tag) for (const el of [col, dt, dv, ds]) el.setAttribute(tag, "");
+        col.append(dt, dv, ds);
+        bar.append(col);
+      });
+    }
+    const n = bar.querySelectorAll(":scope > .queue-stat").length;
+    if (stats.length) {
+      bar.style.setProperty("grid-template-columns", `repeat(${n}, minmax(0, 1fr))`);
+      bar.style.setProperty("max-width", `${Math.min(1200, Math.round((880 / 3) * n))}px`);
+    } else { bar.style.removeProperty("grid-template-columns"); bar.style.removeProperty("max-width"); }
+  }
+
   // Karasu is a single-page app: re-check when the page changes, at most ~4 times a second.
   // Stop quietly once this copy has been orphaned (see alive() at the top); the fresh copy takes over when the tab is reloaded.
   let pending = false;
   const watcher = new MutationObserver((records) => {
     if (!alive()) { watcher.disconnect(); return; }
     // Ignore changes inside our own boxes and the row decorations being added or removed.
-    const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX) || n.hasAttribute(PFBOX) || n.hasAttribute(DBOX));
+    const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX) || n.hasAttribute(PFBOX) || n.hasAttribute(DBOX) || n.hasAttribute(QBOX));
     if (records.every((r) => (r.target.closest && r.target.closest(`[${BOX}]`))
       || ((r.addedNodes.length || r.removedNodes.length) && [...r.addedNodes, ...r.removedNodes].every(ours)))) return;
     if (pending) return;
