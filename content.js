@@ -1792,6 +1792,33 @@
     } catch { lbFailedAt = Date.now(); } finally { want.forEach((s) => lbAsking.delete(s)); }
   }
 
+  // Form / FACEIT headers look like sort buttons (v2.8.7): a pill with a sort icon, lit up when that
+  // sort is on, so people can tell they're clickable. One page-level style rule.
+  const SORT_ICON = '<svg viewBox="0 0 12 12" aria-hidden="true"><path class="u" d="M3.5 5 6 2.5 8.5 5"/><path class="d" d="M3.5 7 6 9.5 8.5 7"/></svg>';
+  function sortHead(th, label, on) {
+    if (!document.getElementById("kee-sort-css")) {
+      const st = document.createElement("style");
+      st.id = "kee-sort-css";
+      st.textContent = `.kee-sb { display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px 3px 9px; border-radius: 6px;
+          border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); transition: background .15s, border-color .15s, color .15s; }
+        .kee-sb svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+        .kee-sb svg path { opacity: .45; }
+        th:hover > .kee-sb { border-color: rgba(255,255,255,.32); background: rgba(255,255,255,.09); color: #fff; }
+        .kee-sb.on { color: #fbbf24; border-color: rgba(251,191,36,.55); background: rgba(251,191,36,.10); }
+        .kee-sb.on svg path.d { opacity: 1; } .kee-sb.on svg path.u { opacity: .2; }`;
+      document.head.append(st);
+    }
+    const key = `${label}|${on}`;
+    if (th.dataset.keeSb === key) return;
+    th.dataset.keeSb = key;
+    th.textContent = "";
+    const b = document.createElement("span");
+    b.className = "kee-sb" + (on ? " on" : "");
+    b.append(label);
+    b.insertAdjacentHTML("beforeend", SORT_ICON);
+    th.append(b);
+  }
+
   function decorateLeaderboard() {
     const table = document.querySelector("table.leaderboard-table");
     const ours = table ? table.querySelectorAll(`[${RBOX}="lbh"], [${RBOX}="lb"], [${RBOX}="lbfh"], [${RBOX}="lbfc"]`) : [];
@@ -1812,8 +1839,7 @@
       th.addEventListener("click", () => { lbSort = !lbSort; if (lbSort) lbSortFc = false; save("local", { [LB_SORT]: lbSort, [LB_SORT_FC]: lbSortFc }); decorateLeaderboard(); });
       ths[after].after(th);
     }
-    const label = lbSort ? "Form ▼" : "Form";
-    if (th.textContent !== label) th.textContent = label;
+    sortHead(th, "Form", lbSort);
     th.title = "Form Elo: Elo + 700 × (last-30 HLTV − 1.10), +400 × the part above 1.30, +900 × the part above 1.69, badged by the level it would be (Karasu ELO Estimator). "
       + (lbSort ? "Sorted by form on this page; click to go back to Karasu's order." : "Click to sort this page by form.");
     const missing = [];
@@ -1924,8 +1950,7 @@
       th.addEventListener("click", () => { lbSortFc = !lbSortFc; if (lbSortFc) lbSort = false; save("local", { [LB_SORT]: lbSort, [LB_SORT_FC]: lbSortFc }); decorateLeaderboard(); });
       formTh.after(th);
     }
-    const fcLabel = lbSortFc ? "FACEIT ▼" : "FACEIT";
-    if (th.textContent !== fcLabel) th.textContent = fcLabel;
+    sortHead(th, "FACEIT", lbSortFc);
     th.title = "FACEIT Elo and level of the account linked on Karasu (Karasu ELO Estimator). "
       + (lbSortFc ? "Sorted by FACEIT Elo on this page; click to go back to Karasu's order." : "Click to sort this page by FACEIT Elo.");
     const missing = [];
