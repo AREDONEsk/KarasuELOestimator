@@ -1,6 +1,6 @@
 // Renders test/queue.html (a copy of Karasu's queue page markup) with the API mocked: party names
 // resolve to Steam IDs and each player gets a last-30 HLTV average. Saves test/queue.png.
-// Usage: node test/render-queue.js   (PREVIEW=warm|hot forces that tier on your own card)
+// Usage: node test/render-queue.js
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
@@ -9,10 +9,10 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1480, height: 560 }, deviceScaleFactor: 2 });
-  await page.addInitScript((previewTier) => {
+  await page.addInitScript(() => {
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...data }), set: () => {} });
-    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844", previewTier }), local: area({}), onChanged: { addListener() {} } } };
-  }, process.env.PREVIEW || "");
+    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844" }), local: area({}), onChanged: { addListener() {} } } };
+  });
   await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: fs.readFileSync(path.join(__dirname, "queue.html")) }));
   await page.route("https://api.karasu.live/**", (r) => {
     const body = JSON.parse(r.request().postData() || "{}");
@@ -31,6 +31,6 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
   await page.waitForTimeout(5000);
   console.log(await page.evaluate(() => ({ stats: [...document.querySelectorAll("[data-kee-queue=me],[data-kee-queue=party]")].map((x) => x.innerText.replace(/\n/g, " / ")),
     cards: [...document.querySelectorAll("[data-kee-qform]")].map((w) => w.getAttribute("data-kee-qform")) })));
-  await page.screenshot({ path: path.join(__dirname, process.env.PREVIEW ? `queue-preview-${process.env.PREVIEW}.png` : "queue.png") });
+  await page.screenshot({ path: path.join(__dirname, "queue.png") });
   await browser.close();
 })();
