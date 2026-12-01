@@ -195,6 +195,21 @@ for (const b of featBoxes) {
   });
 }
 
+// Settings tab: "Preview form tier" forces Strong form or Overperforming onto your own card, badge,
+// pill and row (content.js previewTier). Visual only; off by default.
+const pvBtns = [...document.querySelectorAll(".seg [data-tier]")];
+function showPreview(t) {
+  t = t === "warm" || t === "hot" ? t : "";
+  for (const b of pvBtns) b.setAttribute("aria-pressed", String(b.dataset.tier === t));
+  const note = $("pvNote");
+  note.classList.toggle("on", !!t);
+  note.textContent = t
+    ? `Previewing ${t === "hot" ? "Overperforming" : "Strong form"} on your own queue card, profile, scoreboard pill and leaderboard row. Not your real form; set Off when done.`
+    : "Shows a tier's look on your own queue card, profile, scoreboard pill and leaderboard row. Visual only.";
+}
+chrome.storage.sync.get({ previewTier: "" }, (v) => showPreview(v.previewTier));
+for (const b of pvBtns) b.addEventListener("click", () => { chrome.storage.sync.set({ previewTier: b.dataset.tier }); showPreview(b.dataset.tier); });
+
 // Overview / Settings tabs; the last one you opened is remembered.
 function openTab(name) {
   for (const [id, panel] of [["tabBtnMain", "tabMain"], ["tabBtnSettings", "tabSettings"]]) {
