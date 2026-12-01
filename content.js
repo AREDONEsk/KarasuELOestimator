@@ -4,7 +4,7 @@
   const RANGE = { bad: 0.6, great: 1.69 };
 
   // Feature switches from the popup's Settings tab (all on unless turned off there).
-  const FEATURES = { featPanel: true, featRows: true, featParties: true, featLeaderboard: true, featProfile: true, featMaps: true, featHideWL: true };
+  const FEATURES = { featPanel: true, featRows: true, featParties: true, featLeaderboard: true, featProfile: true, featMaps: true, featHideWL: true, featOverviewElo: true };
   let settings = { on: true, ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => settings.on !== false && settings[k] !== false;
   let lastKey = "";
@@ -828,6 +828,7 @@
     hideRecentResults();
     rowLayoutCss();
     decorateLeaderboard();
+    decorateOverviewDrawer();
     const dropVeto = () => document.querySelectorAll(`[${VBOX}]`).forEach((x) => x.remove());
     if (!feat("featPanel")) { old.forEach((b) => b.remove()); dropVeto(); lastKey = ""; return; }
     rememberScoreboard();
@@ -2233,13 +2234,81 @@
     p.standing.append(host);
   }
 
+  // ---------- Elo change in the Match overview drawer ----------
+  // The Matches page opens a quick "Match overview" drawer (div.overview-drawer) with a scoreboard
+  // per team, but no Elo change. For a finished match, ask the public API for each player's change
+  // (v_player_elo, one small request per match) and put a +/- badge in each player cell. Rows are
+  // matched by the player's profile link (/players/<Steam ID>), so names don't matter.
+  const DBOX = "data-kee-delta";
+  const DELTA_QUERY = `query ($m: uuid!) { v_player_elo(where: { match_id: { _eq: $m } }) { player_steam_id elo_change } }`;
+  const DELTA_CSS = `
+    :host { display: inline-flex; flex: none; margin-left: 8px; vertical-align: middle; }
+    .d { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 34px; padding: 1px 6px; border-radius: 4px; border: 1px solid;
+      font: 700 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .u { color: #4ade80; border-color: rgba(74,222,128,.55); background: rgba(74,222,128,.10); }
+    .n { color: #f87171; border-color: rgba(248,113,113,.55); background: rgba(248,113,113,.10); }
+    .z { color: #a1a1aa; border-color: rgba(161,161,170,.45); background: rgba(161,161,170,.08); }
+    .d i { font-style: normal; font-size: 8px; }
+  `;
+  const eloDeltas = new Map(); // match ID -> { map: Map(steam -> change) | null while loading, t }
+  async function loadDeltas(id) {
+    eloDeltas.set(id, { map: null, t: Date.now() });
+    try {
+      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ query: DELTA_QUERY, variables: { m: id } }) });
+      const map = new Map();
+      for (const r of (await res.json())?.data?.v_player_elo || []) {
+        if (r.player_steam_id != null && Number.isFinite(r.elo_change)) map.set(String(r.player_steam_id), r.elo_change);
+      }
+      eloDeltas.set(id, { map, t: Date.now() });
+      if (map.size && alive()) decorateOverviewDrawer();
+    } catch { eloDeltas.set(id, { map: new Map(), t: Date.now() }); }
+  }
+  function decorateOverviewDrawer() {
+    const drawers = document.querySelectorAll(".overview-drawer");
+    if (!feat("featOverviewElo")) { document.querySelectorAll(`[${DBOX}]`).forEach((x) => x.remove()); return; }
+    for (const dr of drawers) {
+      // Concluded matches only: Karasu writes a player's Elo change once the match has ended, so
+      // live or cancelled matches simply get no rows back and no badges.
+      const id = dr.querySelector('a[href*="/matches/"]')?.getAttribute("href")
+        .match(/\/matches\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i)?.[1];
+      if (!id) { dr.querySelectorAll(`[${DBOX}]`).forEach((x) => x.remove()); continue; }
+      const got = eloDeltas.get(id);
+      // Karasu may need a moment to record the Elo of a match that just ended: retry every 30 s.
+      if (!got || (got.map && !got.map.size && Date.now() - got.t > 30000)) { loadDeltas(id); continue; }
+      if (!got.map || !got.map.size) continue;
+      for (const tr of dr.querySelectorAll("table tbody tr")) {
+        const link = tr.querySelector('a[href*="/players/"]');
+        const steam = link?.getAttribute("href").match(/\/players\/(\d+)/)?.[1];
+        const d = steam != null ? got.map.get(steam) : undefined;
+        let host = tr.querySelector(`[${DBOX}]`);
+        if (d === undefined) { host?.remove(); continue; }
+        const key = `${id}|${d}`;
+        if (host && host.dataset.key === key && host.previousElementSibling === link) continue;
+        host?.remove();
+        host = document.createElement("span");
+        host.setAttribute(DBOX, "");
+        host.dataset.key = key;
+        const root = host.attachShadow({ mode: "open" });
+        const style = document.createElement("style");
+        style.textContent = DELTA_CSS;
+        const b = h("span", `d ${d > 0 ? "u" : d < 0 ? "n" : "z"}`);
+        if (d) b.append(h("i", "", d > 0 ? "▲" : "▼"));
+        b.append(d > 0 ? `+${d}` : d < 0 ? `−${-d}` : "±0");
+        b.title = `Elo ${d > 0 ? "gained" : d < 0 ? "lost" : "change"} in this match (Karasu Elo Estimator)`;
+        root.append(style, b);
+        link.after(host);
+      }
+    }
+  }
+
   // Karasu is a single-page app: re-check when the page changes, at most ~4 times a second.
   // Stop quietly once this copy has been orphaned (see alive() at the top); the fresh copy takes over when the tab is reloaded.
   let pending = false;
   const watcher = new MutationObserver((records) => {
     if (!alive()) { watcher.disconnect(); return; }
     // Ignore changes inside our own boxes and the row decorations being added or removed.
-    const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX) || n.hasAttribute(PFBOX));
+    const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX) || n.hasAttribute(PFBOX) || n.hasAttribute(DBOX));
     if (records.every((r) => (r.target.closest && r.target.closest(`[${BOX}]`))
       || ((r.addedNodes.length || r.removedNodes.length) && [...r.addedNodes, ...r.removedNodes].every(ours)))) return;
     if (pending) return;
