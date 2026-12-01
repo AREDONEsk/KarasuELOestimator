@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img src="store/match-1280x800.png" width="800" alt="Extension popup">
+  <img src="store/v2/profile-1280x800.pngstore/match-1280x800.png" width="800" alt="Extension popup">
 </p>
 
 # Karasu ELO Estimator
