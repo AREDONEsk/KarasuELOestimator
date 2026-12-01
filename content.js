@@ -1636,7 +1636,7 @@
       const v = info.faceit;
       const key = v ? `${v.elo}|${v.lvl}` : "none";
       let host = meta.querySelector(`:scope > [${RBOX}="fc"]`);
-      if (host && host.dataset.key === key && !host.nextElementSibling) continue;
+      if (host && host.dataset.key === key && !host.nextElementSibling) { fcAlign(li, host); continue; }
       host?.remove();
       host = document.createElement("span");
       host.setAttribute(RBOX, "fc");
@@ -1657,7 +1657,26 @@
       }
       root.append(st, fc);
       meta.append(host);
+      fcAlign(li, host);
     }
+  }
+  // Line the FACEIT number up with Karasu's stat numbers (Rating, K/D, ...) on the same row
+  // (v2.8.8): shift the block vertically so the number's middle matches the Rating value's middle.
+  function fcAlign(li, host) {
+    const dd = li.querySelector(".match-overview__rating dd") || li.querySelector(".match-overview__history dd");
+    const num = host.shadowRoot?.querySelector(".el, .none");
+    if (!dd || !num) return;
+    const cur = Number(host.dataset.dy || 0);
+    const a = dd.getBoundingClientRect(), b = num.getBoundingClientRect();
+    if (!a.height || !b.height) return;
+    // b is measured with the current shift applied; work out the shift from the unshifted position.
+    const dy = Math.round((a.top + a.height / 2) - (b.top - cur + b.height / 2));
+    // Only when the stats sit beside the identity column (wide layout), not when they wrap below it.
+    const beside = a.left > b.right - 4 && Math.abs(dy) < 40;
+    const want = beside ? dy : 0;
+    if (want === cur) return;
+    host.dataset.dy = String(want);
+    host.style.transform = want ? `translateY(${want}px)` : "";
   }
 
 
@@ -2662,6 +2681,7 @@
   document.addEventListener("click", (e) => { if (!e.composedPath().some((n) => n.hasAttribute?.(CBOX))) closeClashes(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeClashes(); });
   addEventListener("resize", () => { if (clashOpen) { clashKey = ""; decorateClashes(); } });
+  addEventListener("resize", () => { if (alive() && feat("featFaceit")) decorateFaceit(); });
 
   // ---------- Elo change in the Match overview drawer ----------
   // The Matches page opens a quick "Match overview" drawer (div.overview-drawer) with a scoreboard
