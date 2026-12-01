@@ -2301,7 +2301,7 @@
     .btn .n { min-width: 16px; padding: 2px 4px; border-radius: 4px; background: rgba(34,211,238,.16); color: #67e8f9; font-size: 10px; text-align: center;
       font-variant-numeric: tabular-nums; }
     .btn.none .n { background: rgba(255,255,255,.07); color: #71717a; }
-    .pop { position: absolute; top: 36px; right: -36px; width: 320px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 12px;
+    .pop { box-sizing: border-box; width: 100%; padding: 12px;
       border-radius: 10px; border: 1px solid rgba(255,255,255,.1); background: #121215; box-shadow: 0 16px 40px rgba(0,0,0,.6);
       font-size: 12px; line-height: 1.35; cursor: default; }
     .ttl { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
@@ -2313,7 +2313,7 @@
     .tile .v { font-size: 14px; font-weight: 700; color: #f4f4f5; font-variant-numeric: tabular-nums; }
     .tile .v small { font-size: 11px; font-weight: 600; margin-left: 4px; color: #a1a1aa; }
     .tile.with { border-color: rgba(96,165,250,.3); } .tile.vs { border-color: rgba(251,146,60,.3); }
-    .list { display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+    .list { display: flex; flex-direction: column; gap: 4px; max-height: 420px; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
     a.row { display: grid; grid-template-columns: 42px 20px 1fr auto; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 6px;
       background: rgba(255,255,255,.03); color: inherit; text-decoration: none; }
     a.row:hover { background: rgba(255,255,255,.07); }
@@ -2343,12 +2343,13 @@
     if (!got || (got.list && Date.now() - got.t > 5 * 60000)) loadClashes(me, them);
     const list = got?.list || null;
     const key = `${k}|${list ? list.map((m) => `${m.id}${m.win}${m.d}`).join(",") : "…"}|${clashOpen}`;
-    if (key === clashKey && old.length === 1 && old[0].nextElementSibling === menu) return;
+    const btnHost = [...old].find((x) => x.getAttribute(CBOX) === "btn");
+    if (key === clashKey && old.length === (clashOpen ? 2 : 1) && btnHost?.nextElementSibling === menu) return;
     old.forEach((x) => x.remove());
     clashKey = key;
 
     const host = document.createElement("span");
-    host.setAttribute(CBOX, "");
+    host.setAttribute(CBOX, "btn");
     const root = host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent = CLASH_CSS;
@@ -2407,7 +2408,37 @@
         }
         pop.append(sum, rows);
       }
-      root.append(pop);
+      // The list opens beside the profile card, over the "Last 30 games" stats on its right. The
+      // card clips its overflow, so the list lives in the header around it (which doesn't), placed
+      // from the card's edge. Without room on the right (narrow window), it drops below the button.
+      const card = menu.closest(".profile-identity-card") || menu.closest(".profile-identity");
+      const anchor = card?.parentElement;
+      if (anchor) {
+        const ph = document.createElement("div");
+        ph.setAttribute(CBOX, "pop");
+        const pr = ph.attachShadow({ mode: "open" });
+        const ps = document.createElement("style");
+        ps.textContent = CLASH_CSS;
+        pr.append(ps, pop);
+        if (getComputedStyle(anchor).position === "static") anchor.style.position = "relative";
+        const a = anchor.getBoundingClientRect(), c = card.getBoundingClientRect(), b = menu.getBoundingClientRect();
+        let scroller = anchor.parentElement;
+        while (scroller && scroller !== document.body && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+        const edge = scroller && scroller !== document.body ? scroller.getBoundingClientRect().right : innerWidth;
+        const room = edge - c.right - 28;
+        Object.assign(ph.style, { position: "absolute", zIndex: "60", display: "block", height: "auto" });
+        if (room >= 300) {
+          ph.style.left = `${c.right - a.left + 16}px`;
+          ph.style.top = `${c.top - a.top}px`;
+          ph.style.width = `${Math.min(440, room)}px`;
+        } else {
+          const w = Math.min(340, c.width - 16);
+          ph.style.left = `${b.right - a.left - w}px`;
+          ph.style.top = `${b.bottom - a.top + 8}px`;
+          ph.style.width = `${w}px`;
+        }
+        anchor.append(ph);
+      }
     }
     menu.before(host);
   }
@@ -2415,6 +2446,7 @@
   const closeClashes = () => { if (!clashOpen) return; clashOpen = false; clashKey = ""; decorateClashes(); };
   document.addEventListener("click", (e) => { if (!e.composedPath().some((n) => n.hasAttribute?.(CBOX))) closeClashes(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeClashes(); });
+  addEventListener("resize", () => { if (clashOpen) { clashKey = ""; decorateClashes(); } });
 
   // ---------- Elo change in the Match overview drawer ----------
   // The Matches page opens a quick "Match overview" drawer (div.overview-drawer) with a scoreboard
