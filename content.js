@@ -1614,6 +1614,16 @@
     wrap.append(svg);
     return wrap;
   }
+  // Level ring right in front of the tinted number (v2.7.9); shared by match rows and the leaderboard.
+  function fcValue(v) {
+    const vr = h("span", "vr");
+    if (v.lvl) vr.append(fcBadge(v.lvl));
+    const el = h("span", "el", v.elo.toLocaleString());
+    el.style.color = fcEloTint(v.elo);
+    vr.append(el);
+    return vr;
+  }
+  const fcTitle = (v) => `FACEIT${v.nick ? ` (${v.nick})` : ""}: ${v.elo.toLocaleString()} Elo${v.lvl ? ` · level ${v.lvl}` : ""}`;
   function decorateFaceit(rows) {
     rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
     if (!feat("featFaceit")) { document.querySelectorAll(`[${RBOX}="fc"]`).forEach((x) => x.remove()); return; }
@@ -1641,15 +1651,9 @@
         fc.append(tx);
         fc.title = "No FACEIT account linked on Karasu";
       } else {
-        // Level ring right in front of the number, under the FACEIT label (v2.7.9).
-        const vr = h("span", "vr");
-        if (v.lvl) vr.append(fcBadge(v.lvl));
-        const el = h("span", "el", v.elo.toLocaleString());
-        el.style.color = fcEloTint(v.elo);
-        vr.append(el);
-        tx.append(h("span", "lb", "FACEIT"), vr);
+        tx.append(h("span", "lb", "FACEIT"), fcValue(v));
         fc.append(tx);
-        fc.title = `FACEIT${v.nick ? ` (${v.nick})` : ""}: ${v.elo.toLocaleString()} Elo${v.lvl ? ` · level ${v.lvl}` : ""}`;
+        fc.title = fcTitle(v);
       }
       root.append(st, fc);
       meta.append(host);
@@ -1788,7 +1792,7 @@
 
   function decorateLeaderboard() {
     const table = document.querySelector("table.leaderboard-table");
-    const ours = table ? table.querySelectorAll(`[${RBOX}="lbh"], [${RBOX}="lb"]`) : [];
+    const ours = table ? table.querySelectorAll(`[${RBOX}="lbh"], [${RBOX}="lb"], [${RBOX}="lbfh"], [${RBOX}="lbfc"]`) : [];
     if (!table || !feat("featLeaderboard") || !/^\/leaderboard/.test(location.pathname)) { ours.forEach((x) => x.remove()); formPodium(null); return; }
     if (!lbCache) return; // still reading the stored cache
     const head = table.tHead?.rows[0];
@@ -1868,9 +1872,84 @@
       td.append(host);
       cells[after].after(td);
     }
+    lbFaceitColumn(table);
     sortLeaderboard(table);
     formPodium(table, eloCol);
     if (missing.length) loadForms(missing);
+  }
+
+  // FACEIT column on the leaderboard (v2.8.4), right after Form, only while the "FACEIT Elo" switch
+  // is on. Karasu stores each player's linked FACEIT Elo/level, so the whole page is ONE request
+  // (players by Steam ID), cached 30 min in local storage like the form cache.
+  const LBF_KEY = "lbFaceit";
+  let lbfCache = null; // steam ID -> { elo, lvl, nick } | { none: true }, plus t: fetched at
+  const lbfAsking = new Set();
+  let lbfFailedAt = 0;
+  const lbfFresh = (s) => lbfCache?.[s] && Date.now() - lbfCache[s].t < LB_TTL;
+  async function loadLbFaceit(ids) {
+    if (!lbfCache) {
+      lbfCache = await new Promise((res) => chrome.storage.local.get({ [LBF_KEY]: {} }, (v) => res(v[LBF_KEY] || {})));
+      if (alive()) decorateLeaderboard(); // draws what the stored cache already has, then asks for the rest
+      return;
+    }
+    const want = ids.filter((s) => /^\d{5,20}$/.test(s) && !lbfFresh(s) && !lbfAsking.has(s)).slice(0, 100);
+    if (!want.length) return;
+    if (Date.now() - lbfFailedAt < 60000) return;
+    want.forEach((s) => lbfAsking.add(s));
+    try {
+      const d = await gql(`query ($s: [bigint!]) { players(where: { steam_id: { _in: $s } }) { steam_id faceit_elo faceit_skill_level faceit_nickname } }`, { s: want });
+      if (!d?.players) throw new Error("no data");
+      const now = Date.now();
+      for (const s of want) lbfCache[s] = { none: true, t: now };
+      for (const p of d.players) {
+        lbfCache[String(p.steam_id)] = Number.isFinite(p.faceit_elo) && p.faceit_elo > 0
+          ? { elo: p.faceit_elo, lvl: p.faceit_skill_level || 0, nick: p.faceit_nickname || "", t: now } : { none: true, t: now };
+      }
+      for (const [s, v] of Object.entries(lbfCache)) if (now - v.t > 24 * 3600000) delete lbfCache[s];
+      save("local", { [LBF_KEY]: lbfCache });
+      if (alive()) decorateLeaderboard();
+    } catch { lbfFailedAt = Date.now(); } finally { want.forEach((s) => lbfAsking.delete(s)); }
+  }
+  function lbFaceitColumn(table) {
+    const head = table.tHead?.rows[0];
+    const formTh = head?.querySelector(`[${RBOX}="lbh"]`);
+    if (!feat("featFaceit") || !formTh) { table.querySelectorAll(`[${RBOX}="lbfh"], [${RBOX}="lbfc"]`).forEach((x) => x.remove()); return; }
+    let th = head.querySelector(`[${RBOX}="lbfh"]`);
+    if (!th || th.previousElementSibling !== formTh) {
+      th?.remove();
+      th = formTh.cloneNode(false);
+      th.setAttribute(RBOX, "lbfh");
+      th.style.cursor = "";
+      th.textContent = "FACEIT";
+      th.title = "FACEIT Elo and level of the account linked on Karasu (Karasu ELO Estimator)";
+      formTh.after(th);
+    }
+    const missing = [];
+    for (const tr of table.querySelectorAll("tr.leaderboard-row")) {
+      const steam = tr.querySelector('a[href*="/players/"]')?.getAttribute("href").match(/\/players\/(\d+)/)?.[1];
+      const formTd = tr.querySelector(`[${RBOX}="lb"]`);
+      let td = tr.querySelector(`[${RBOX}="lbfc"]`);
+      if (!steam || !formTd) { td?.remove(); continue; }
+      const v = lbfCache?.[steam];
+      if (!lbfFresh(steam)) missing.push(steam);
+      const key = !v ? "…" : v.none ? "none" : `${v.elo}|${v.lvl}`;
+      if (td && td.dataset.key === key && td.previousElementSibling === formTd) continue;
+      td?.remove();
+      td = formTd.cloneNode(false);
+      td.setAttribute(RBOX, "lbfc");
+      td.dataset.key = key;
+      td.removeAttribute("title");
+      const host = h("span");
+      const root = host.attachShadow({ mode: "open" });
+      const st = h("style");
+      st.textContent = FCCSS + `:host { margin-left: 0; padding-left: 0; } .vr { min-width: 70px; } .wait { color: #4b4c55; font-weight: 600; font-size: 13px; }`;
+      if (!v) root.append(st, h("span", "wait", "…"));
+      else if (v.none) { root.append(st, h("span", "none", "–")); td.title = "No FACEIT account linked on Karasu"; }
+      else { root.append(st, fcValue(v)); td.title = fcTitle(v); }
+      td.append(host);
+      formTd.after(td);
+    }
+    if (missing.length) loadLbFaceit(missing);
   }
 
   // While the page is sorted by form, Karasu's top-3 podium is hidden and a copy of it shows the
