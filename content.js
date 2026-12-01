@@ -3,10 +3,13 @@
   const BOX = "data-kee-box";
   const RANGE = { bad: 0.6, great: 1.69 };
 
-  // Feature switches from the popup's Settings tab (all on unless turned off there).
-  const FEATURES = { featPanel: true, featRows: true, featParties: true, featLeaderboard: true, featProfile: true, featMaps: true, featHideWL: true, featOverviewElo: true, featClashes: true, featQueue: true };
-  let settings = { on: true, ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
-  const feat = (k) => settings.on !== false && settings[k] !== false;
+  // Feature switches from the popup's Settings tab (on unless turned off there). Only the keys in
+  // FEATURES can be switched off; every other feature is always on, so an "off" value stored by an
+  // older version (featPanel, featRows, featParties, featLeaderboard, featClashes, featOverviewElo,
+  // featQueue, or the old master "on" key) is ignored.
+  const FEATURES = { featProfile: true, featMaps: true, featHideWL: true };
+  let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
+  const feat = (k) => !(k in FEATURES) || settings[k] !== false;
   let lastKey = "";
 
   // After the extension is reloaded or updated, this copy of the script keeps running in tabs that
@@ -1624,7 +1627,7 @@
         else if (party) runs.push({ party, rows: [li] });
       }
       const show = runs.filter((r) => r.rows.length > 1);
-      if (!settings.on || !show.length) { host?.remove(); continue; }
+      if (!show.length) { host?.remove(); continue; }
       if (getComputedStyle(team).position === "static") team.style.position = "relative";
       const base = team.getBoundingClientRect();
       const boxes = show.map((r) => {
@@ -2804,7 +2807,7 @@
   watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
 
   chrome.storage.local.get({ [SB_KEY]: {}, [LB_KEY]: {}, [LB_SORT]: false }, (v) => { saved = v[SB_KEY] || {}; lbCache = v[LB_KEY] || {}; lbSort = !!v[LB_SORT]; refresh(true); });
-  chrome.storage.sync.get({ on: true, ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => { settings = v; refresh(true); });
+  chrome.storage.sync.get({ ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => { settings = v; refresh(true); });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "sync") return;
     for (const k of Object.keys(c)) settings[k] = c[k].newValue;

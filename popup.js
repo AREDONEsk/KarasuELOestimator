@@ -181,7 +181,8 @@ $("acceptDelay").addEventListener("change", (e) => {
   chrome.storage.sync.set({ acceptDelay: Number(e.target.value) });
 });
 // Settings tab: feature switches. All on by default; the page scripts read the same keys.
-const FEATS = { featPanel: true, featRows: true, featParties: true, featLeaderboard: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featOverviewElo: true, featClashes: true, featQueue: true };
+// Only these four features can be switched off; everything else is always on.
+const FEATS = { featProfile: true, featSession: true, featMaps: true, featHideWL: true };
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
 function applyFeats(v) {
   for (const b of featBoxes) b.checked = v[b.dataset.feat] !== false;
@@ -197,6 +198,9 @@ for (const b of featBoxes) {
 
 // v2.6.7–2.6.8 had a "Preview form tier" setting (sync key previewTier); clear any value it left behind.
 chrome.storage.sync.remove("previewTier");
+// Before v2.7.5 these features had switches too (and v1.x had a master "on" switch); clear any
+// "off" value left behind. content.js ignores these keys anyway, so this is only tidying up.
+chrome.storage.sync.remove(["on", "featPanel", "featRows", "featParties", "featLeaderboard", "featClashes", "featOverviewElo", "featQueue"]);
 
 // Overview / Settings tabs; the last one you opened is remembered.
 function openTab(name) {
