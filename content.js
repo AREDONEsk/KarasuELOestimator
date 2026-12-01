@@ -1582,6 +1582,8 @@
   // with the match line-up request: no FACEIT API, no extra request.
   // FACEIT's own level colours (1 grey, 2–3 green, 4–7 yellow, 8–9 orange, 10 red).
   const fcColor = (l) => (l >= 10 ? "#fe1f00" : l >= 8 ? "#ff6309" : l >= 4 ? "#ffc800" : l >= 2 ? "#1ce400" : "#eeeeee");
+  // Elo number tint (v2.8.0, Miroslav's bands): up to 1,600 soft yellow, 1,601–2,199 white, 2,200+ soft green.
+  const fcEloTint = (e) => (e <= 1600 ? "#fde68a" : e < 2200 ? "#ffffff" : "#9ff0b8");
   const FCCSS = `
     :host { display: inline-flex; margin-left: auto; padding-left: 8px; align-self: center; font-family: inherit; }
     .fc { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -1641,7 +1643,9 @@
         // Level ring right in front of the number, under the FACEIT label (v2.7.9).
         const vr = h("span", "vr");
         if (v.lvl) vr.append(fcBadge(v.lvl));
-        vr.append(h("span", "el", v.elo.toLocaleString()));
+        const el = h("span", "el", v.elo.toLocaleString());
+        el.style.color = fcEloTint(v.elo);
+        vr.append(el);
         tx.append(h("span", "lb", "FACEIT"), vr);
         fc.append(tx);
         fc.title = `FACEIT${v.nick ? ` (${v.nick})` : ""}: ${v.elo.toLocaleString()} Elo${v.lvl ? ` · level ${v.lvl}` : ""}`;
