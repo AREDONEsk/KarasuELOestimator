@@ -23,6 +23,16 @@ globalThis.KarasuEloModel = (() => {
   const FLAME_AS = 2.0;     // a flame game's win is worked out as if the rating were this
 
   const winChance = (ownAvg, enemyAvg) => 1 / (1 + 10 ** ((enemyAvg - ownAvg) / 400));
+  // The win chance we SHOW (v2.7.4). Karasu's expected score (winChance above) is what it uses for
+  // the Elo change, so estimate() keeps it. But as a prediction a plain Elo gap is a bit too sure of
+  // itself once HLTV form is in: on 4,714 finished Competitive matches (Nov 16-30, 2026) the best
+  // fit counts the Elo gap at ~0.85 and the form gap at ~1.0. Elo x 0.85 beat the old formula on
+  // both weeks (log-loss 0.6349 -> 0.6340 and 0.6287 -> 0.6283); a 76% favourite becomes 73%.
+  // Scaling the whole chance (form too) by 0.8 was worse, so only the Elo part is scaled.
+  // Pass form Elo averages when there are any; without them it is the scaled plain-Elo chance.
+  const ELO_SCALE = 0.85;
+  const shownChance = (ownElo, enemyElo, ownForm = ownElo, enemyForm = enemyElo) =>
+    winChance(ownForm - (1 - ELO_SCALE) * ownElo, enemyForm - (1 - ELO_SCALE) * enemyElo);
   const MIN_CHANGE = 3;
   const atLeastMin = (x) => Math.max(MIN_CHANGE, Math.round(x));
 
@@ -118,5 +128,5 @@ globalThis.KarasuEloModel = (() => {
     return { dir: d >= TREND_STEP ? "up" : d <= -TREND_STEP ? "down" : "flat", d, last10, last30 };
   }
 
-  return { estimate, winChance, preMatchAvg, level, levels: LEVELS, FLAME_RATING, FORM_FULL_GAMES, FORM_CENTER, formRating, formElo, formTrend };
+  return { estimate, winChance, shownChance, ELO_SCALE, preMatchAvg, level, levels: LEVELS, FLAME_RATING, FORM_FULL_GAMES, FORM_CENTER, formRating, formElo, formTrend };
 })();
