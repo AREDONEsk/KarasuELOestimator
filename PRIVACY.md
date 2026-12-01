@@ -27,6 +27,7 @@ The extension's only network requests are read-only queries to karasu.live's pub
 - **Your play session** (for the popup's session tracker: net Elo, wins and losses, average HLTV rating and an Elo graph). Your last 30 games' Elo changes and HLTV ratings, using your public Steam ID. At most once every 2 minutes, and right after your Elo changes.
 - **Match line-ups.** When you open a match page, the match's players with their public country, Steam ID, party (who queued together) and the FACEIT Elo, level and nickname karasu.live shows for linked FACEIT accounts, using the match ID from the page address. Once per match while the page is open. This is used for country flags, to mark premade parties and, if you turn on "FACEIT Elo" in Settings, to show each player's FACEIT Elo and level. The extension never contacts FACEIT itself.
 - **Other players' form and HLTV range.** On match pages, player profiles and the leaderboard, the public HLTV ratings of the players shown (their last 30 and last 10 games), using their public Steam IDs. This is used for the form chips, form trend arrows, level estimates and the leaderboard form column. Leaderboard and match form results are cached for 30 minutes, so each page usually costs at most one request.
+- **FACEIT Elo on the leaderboard.** Only if you turn on "FACEIT Elo" in Settings: the FACEIT Elo, level and nickname karasu.live stores for the players on the leaderboard page you are viewing, using their public Steam IDs. One request per page, cached for 30 minutes. The extension never contacts FACEIT itself.
 - **Map records.** On match pages, the match's map and veto, plus each player's public past wins, losses and HLTV ratings per map, using their public Steam IDs. Once per match while the page is open; while the map is still being vetoed, the map and veto alone are checked again at most every 20 seconds. Nothing from this is saved.
 
 The map tiles also show karasu.live's own map pictures, loaded from karasu.live the same way its pages load them. No data is sent with them.
@@ -39,7 +40,7 @@ The extension saves a small amount of data using Chrome's built-in extension sto
 - your own current Elo, your public Steam ID, your usual HLTV rating and HLTV range, used for the estimates, and when they were last updated
 - a copy of your last 30 games (time, result, Elo before and after, Elo change and HLTV rating), for the session tracker
 - for up to the 50 most recent finished matches you opened, the scoreboard rows shown there (player names and each player's Elo before that match), so the estimate stays correct when you return to the match overview
-- a short-lived cache of other players' public form (their Steam ID and average HLTV rating over their last 30 and 10 games), deleted after a day
+- a short-lived cache of other players' public form (their Steam ID and average HLTV rating over their last 30 and 10 games) and, with "FACEIT Elo" on, their FACEIT Elo and level, deleted after a day
 
 This data stays in your Chrome profile. If you are signed in to Chrome with sync turned on, Chrome may sync your settings (except the leaderboard sort and last popup tab), your Elo, Steam ID and HLTV range between your own devices, as it does for any extension setting. The saved scoreboards, games and form cache are not synced. The developer cannot see any of it.
 
