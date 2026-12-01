@@ -1,12 +1,17 @@
 ## Screenshots
 
 <p align="center">
-  <img src="store/popup-1280x800.png" width="800" alt="Win chances and Elo gain/loss on the team cards">
+  <img src="store/v2/match-1280x800.png" width="800" alt="Win chances and Elo gain/loss on the team cards">
 </p>
 
 <p align="center">
-  <img src="store/v2/profile-1280x800.pngstore/match-1280x800.png" width="800" alt="Extension popup">
+  <img src="store/v2/profile-1280x800.png" width="800" alt="Profile">
 </p>
+
+<p align="center">
+  <img src="store/v2/pages-1280x800.png" width="800" alt="Pages">
+</p>
+
 
 # Karasu ELO Estimator
 
