@@ -1589,7 +1589,7 @@
     .fc { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .tx { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
     .lb { font-size: 8.5px; font-weight: 800; letter-spacing: .12em; color: #8a8b96; }
-    .el { font-size: 13px; font-weight: 800; color: #e5e7eb; }
+    .el { display: inline-block; min-width: 4.6ch; text-align: right; font-size: 13px; font-weight: 800; color: #e5e7eb; } /* fixed width so the rings line up (v2.8.1) */
     .lv { --c: #eee; position: relative; width: 18px; height: 18px; flex: none; }
     .vr { display: inline-flex; align-items: center; gap: 4px; }
     .lv svg { display: block; width: 100%; height: 100%; }
