@@ -74,10 +74,15 @@ function svg({ v, size, small }) {
       : `<path d="${dd}" fill="none" stroke="url(#g)" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/><path d="${head}" fill="url(#g)" stroke="url(#g)" stroke-width="2" stroke-linejoin="round"/>`;
   }
   const artOp = small ? 0 : (v === "seg" ? 0.46 : 0.42);
-  const moonSmall = small ? `<circle cx="70" cy="56" r="40" fill="#cfd3de" opacity=".22"/>` : '';
+  const SA = process.env.SA ?? 'full'; // small sizes: 'full' = artwork zoomed in a bit (shipped), '' = plain moon disc, 'sil' = crow silhouette, 'zoom' = crow close-up
+  const moonSmall = small && !SA ? `<circle cx="70" cy="56" r="40" fill="#cfd3de" opacity=".22"/>` : '';
+  const crowSil = `<circle cx="68" cy="54" r="44" fill="#cfd3de" opacity=".34"/><path d="M24 47 L46 39 C54 30 70 29 82 35 C94 40 104 52 112 70 L96 66 C88 74 74 78 62 74 C56 66 52 58 46 53 Z" fill="#0b0c11"/><circle cx="56" cy="42" r="3.6" fill="#cfd3de"/>`;
+  const smallArt = SA === 'sil' ? crowSil : SA === 'full' ? `<rect width="128" height="128" fill="#e4e7f0" opacity=".6" mask="url(#mf)"/>` : SA === 'zoom' ? `<rect width="128" height="128" fill="#e4e7f0" opacity=".62" mask="url(#mz)"/>` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 128 128">
   <defs>${defs.join('')}
     <radialGradient id="bg" cx="62%" cy="30%" r="80%"><stop offset="0" stop-color="#22232e"/><stop offset="1" stop-color="#0b0c11"/></radialGradient>
+    <mask id="mf" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128"><image href="${art}" x="-14" y="-16" width="152" height="152" style="filter:grayscale(1)"/></mask>
+    <mask id="mz" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128"><image href="${art}" x="-62" y="-14" width="200" height="200" style="filter:grayscale(1) contrast(1.4)"/></mask>
     <mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128"><image href="${art}" x="${small?0:2}" y="${small?0:-2}" width="124" height="124" style="filter:grayscale(1)"/></mask>
     <filter id="sg" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="${small?1.5:3}"/></filter>
     <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${small?0:2.2}" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
@@ -86,7 +91,7 @@ function svg({ v, size, small }) {
   <g clip-path="url(#c)">
     <rect width="128" height="128" fill="url(#bg)"/>
     ${moonSmall}
-    ${small ? '' : `<rect width="128" height="128" fill="#e4e7f0" opacity="${artOp}" mask="url(#m)"/>`}
+    ${small ? smallArt : `<rect width="128" height="128" fill="#e4e7f0" opacity="${artOp}" mask="url(#m)"/>`}
     <path d="${v === 'ult' ? ddStar : dd}" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="${sw+6}" stroke-linejoin="round" stroke-linecap="round"/>
     <g filter="url(#glow)">${graph}</g>
   </g></svg>`;
@@ -100,7 +105,7 @@ function svg({ v, size, small }) {
       await p.setViewportSize({ width: size, height: size });
       await p.setContent(`<html><body style="margin:0;background:transparent">${svg({ v, size, small })}</body></html>`);
       await p.waitForTimeout(50);
-      await p.screenshot({ path: `${out}/${v}-${size}.png`, omitBackground: true });
+      await p.screenshot({ path: `${out}/${v}${process.env.SA ? '-' + process.env.SA : ''}-${size}.png`, omitBackground: true });
     }
   }
   await b.close();
