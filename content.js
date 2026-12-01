@@ -3,10 +3,13 @@
   const BOX = "data-kee-box";
   const RANGE = { bad: 0.6, great: 1.69 };
 
-  // Feature switches from the popup's Settings tab (all on unless turned off there).
-  const FEATURES = { featPanel: true, featRows: true, featParties: true, featLeaderboard: true, featProfile: true, featMaps: true, featHideWL: true, featOverviewElo: true, featClashes: true, featQueue: true };
-  let settings = { on: true, ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
-  const feat = (k) => settings.on !== false && settings[k] !== false;
+  // Feature switches from the popup's Settings tab (on unless turned off there). Only the keys in
+  // FEATURES can be switched off; every other feature is always on, so an "off" value stored by an
+  // older version (featPanel, featRows, featParties, featLeaderboard, featClashes, featOverviewElo,
+  // featQueue, or the old master "on" key) is ignored.
+  const FEATURES = { featProfile: true, featMaps: true, featHideWL: true };
+  let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
+  const feat = (k) => !(k in FEATURES) || settings[k] !== false;
   let lastKey = "";
 
   // After the extension is reloaded or updated, this copy of the script keeps running in tabs that
@@ -631,8 +634,9 @@
     const now = M.estimate(ownAvg, enemyAvg, settings.rating);
     // The big win chance uses HLTV form when Karasu shows ratings; the win/lose tiles stay on plain
     // Elo, because Karasu works out the Elo change from plain Elo averages.
-    const eloPct = Math.round(now.chance * 100);
-    const pct = form ? Math.round(M.winChance(form.own, form.enemy) * 100) : eloPct;
+    // Both shown chances count the Elo gap at 0.85 (M.shownChance, v2.7.4), so the +/- is form only.
+    const eloPct = Math.round(M.shownChance(ownAvg, enemyAvg) * 100);
+    const pct = form ? Math.round(M.shownChance(ownAvg, enemyAvg, form.own, form.enemy) * 100) : eloPct;
     if (pct < 50) card.classList.add("bad");
 
     const left = h("div");
@@ -1149,7 +1153,7 @@
       return ps.reduce((sum, p) => sum + (p.pre ?? p.elo) + M.formElo(0, mapRating(p.name, map, M.formRating(p.rating, p.games))), 0) / ps.length;
     });
     const t = who.team;
-    const chance = M.winChance(own[t], own[1 - t]) * 100;
+    const chance = M.shownChance(avg[t], avg[1 - t], own[t], own[1 - t]) * 100;
     return { chance, recs: [mapRec(ctx.names[t], map), mapRec(ctx.names[1 - t], map)] };
   }
 
@@ -1192,7 +1196,7 @@
       if (!p) return null;
       who = { name: p.name, team, base: M.formRating(p.rating, p.games), label: p.name };
     }
-    const baseChance = forms?.[team] ? M.winChance(forms[team].own, forms[team].enemy) * 100 : M.winChance(avg[team], avg[1 - team]) * 100;
+    const baseChance = M.shownChance(avg[team], avg[1 - team], forms?.[team]?.own, forms?.[team]?.enemy) * 100;
     return { teams, avg, forms, names, who, team, base: baseChance, teamName: teams[team].name };
   }
 
@@ -1623,7 +1627,7 @@
         else if (party) runs.push({ party, rows: [li] });
       }
       const show = runs.filter((r) => r.rows.length > 1);
-      if (!settings.on || !show.length) { host?.remove(); continue; }
+      if (!show.length) { host?.remove(); continue; }
       if (getComputedStyle(team).position === "static") team.style.position = "relative";
       const base = team.getBoundingClientRect();
       const boxes = show.map((r) => {
@@ -2526,27 +2530,55 @@
   // amber in the middle, or gold) that fades into the form level colour, blended in OKLCH so it never
   // goes muddy, and slowly drifts a little further down and back (v2.6.6, Miroslav's picks).
   // The numbers themselves never glow.
-  // Party cards carry no profile link, so Steam IDs are looked up once per name through the API.
+  // Party cards carry no profile link, so the Steam ID comes from the card itself when Karasu puts
+  // one in its markup (a link, image or data attribute), and otherwise from the API by name. A name
+  // can belong to several players, so then each one's latest Elo is checked against the Elo on the
+  // card and the one that matches wins (v2.7.3: duplicate names used to get no form at all).
   const QBOX = "data-kee-queue";
   const QSLOT = "data-kee-qform";
-  const steamByName = new Map(); // name -> steam ID, or null while asking / not found
+  const steamByName = new Map(); // "name|elo" -> steam ID, or null while asking / not found
   let steamAskedAt = 0;
-  async function loadSteamIds(names) {
-    const want = names.filter((n) => n && !steamByName.has(n)).slice(0, 10);
+  const STEAM_RE = /\b(7656119\d{10})\b/;
+  function cardSteam(card) {
+    if (!card) return null;
+    for (const el of [card, ...card.querySelectorAll("*")]) {
+      for (const a of el.attributes) { const m = a.value.match(STEAM_RE); if (m) return m[1]; }
+    }
+    return null;
+  }
+  const api = async (query, variables) => {
+    const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }) });
+    const data = (await res.json())?.data;
+    if (!data) throw new Error("no data");
+    return data;
+  };
+  async function loadSteamIds(people) {
+    const want = people.filter((p) => p.name && !steamByName.has(p.key)).slice(0, 10);
     if (!want.length || Date.now() - steamAskedAt < 3000) return;
     steamAskedAt = Date.now();
-    want.forEach((n) => steamByName.set(n, null));
-    const vars = Object.fromEntries(want.map((n, i) => [`n${i}`, n]));
-    const query = `query (${want.map((_, i) => `$n${i}: String!`).join(", ")}) {`
-      + want.map((_, i) => ` p${i}: players(where: { name: { _eq: $n${i} } }, limit: 2) { steam_id }`).join("") + " }";
+    want.forEach((p) => steamByName.set(p.key, null));
     try {
-      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables: vars }) });
-      const data = (await res.json())?.data;
-      if (!data) throw new Error("no data");
-      // Only a unique name counts: two players with one name would mix up their forms.
-      want.forEach((n, i) => { const rows = data[`p${i}`] || []; steamByName.set(n, rows.length === 1 ? String(rows[0].steam_id) : null); });
+      const vars = Object.fromEntries(want.map((p, i) => [`n${i}`, p.name]));
+      const data = await api(`query (${want.map((_, i) => `$n${i}: String!`).join(", ")}) {`
+        + want.map((_, i) => ` p${i}: players(where: { name: { _eq: $n${i} } }, limit: 8) { steam_id }`).join("") + " }", vars);
+      const ask = []; // [person, candidate steam IDs] for names shared by several players
+      want.forEach((p, i) => {
+        const ids = [...new Set((data[`p${i}`] || []).map((r) => String(r.steam_id)))];
+        if (ids.length === 1) steamByName.set(p.key, ids[0]);
+        else if (ids.length > 1 && p.elo != null) ask.push([p, ids]);
+      });
+      if (ask.length) {
+        const ids = [...new Set(ask.flatMap(([, c]) => c))].slice(0, 24);
+        const elo = await api(`query {${ids.map((s, i) => ` e${i}: v_player_elo(where: { player_steam_id: { _eq: "${s}" } },`
+          + ` order_by: { match_created_at: desc }, limit: 1) { updated_elo }`).join("")} }`);
+        const now = new Map(ids.map((s, i) => [s, elo[`e${i}`]?.[0]?.updated_elo]));
+        for (const [p, cands] of ask) {
+          const hit = cands.filter((s) => now.get(s) != null && Math.round(now.get(s)) === p.elo);
+          if (hit.length === 1) steamByName.set(p.key, hit[0]);
+        }
+      }
       if (alive()) decorateQueue();
-    } catch { want.forEach((n) => steamByName.delete(n)); }
+    } catch { want.forEach((p) => steamByName.delete(p.key)); }
   }
 
   const QUEUE_CSS = `
@@ -2653,15 +2685,16 @@
     queueCss(true);
     const me = myName();
     const players = [];
-    const names = [], steams = [];
+    const people = [], steams = [];
     for (const w of slots) {
       const card = w.querySelector(":scope > .party-card");
       const info = card?.querySelector(".bottom-0.text-center");
       const name = info?.firstElementChild?.textContent.trim() || "";
       const elo = info ? elosIn(info)[0] : undefined;
       const own = w.classList.contains("party-card-own") || (!!me && name === me);
-      let steam = own && settings.mySteam ? String(settings.mySteam) : steamByName.get(name) || null;
-      if (name && !steam && !(own && settings.mySteam)) names.push(name);
+      const nk = `${name}|${elo ?? ""}`;
+      let steam = own && settings.mySteam ? String(settings.mySteam) : cardSteam(card) || steamByName.get(nk) || null;
+      if (name && !steam) people.push({ name, elo: elo ?? null, key: nk });
       if (steam && !lbFresh(steam)) steams.push(steam);
       const f = name ? queueForm(elo, steam) : null;
       players.push({ w, card, name, own, invited: !!card?.classList.contains("is-invited"), f });
@@ -2713,7 +2746,7 @@
         w.append(host);
       }
     }
-    if (names.length) loadSteamIds(names);
+    if (people.length) loadSteamIds(people);
     if (steams.length && lbCache) loadForms(steams);
 
     // The stat bar: "Your form". (A "Party form" column was tried in v2.6.4–2.7.0 and removed in
@@ -2774,7 +2807,7 @@
   watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
 
   chrome.storage.local.get({ [SB_KEY]: {}, [LB_KEY]: {}, [LB_SORT]: false }, (v) => { saved = v[SB_KEY] || {}; lbCache = v[LB_KEY] || {}; lbSort = !!v[LB_SORT]; refresh(true); });
-  chrome.storage.sync.get({ on: true, ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => { settings = v; refresh(true); });
+  chrome.storage.sync.get({ ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => { settings = v; refresh(true); });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "sync") return;
     for (const k of Object.keys(c)) settings[k] = c[k].newValue;

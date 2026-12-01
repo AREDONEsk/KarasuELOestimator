@@ -17,7 +17,12 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
   await page.route("https://api.karasu.live/**", (r) => {
     const body = JSON.parse(r.request().postData() || "{}");
     const data = {};
-    if (/players\(/.test(body.query)) for (const [k, n] of Object.entries(body.variables || {})) data[k.replace("n", "p")] = P[n] ? [{ steam_id: P[n][0] }] : [];
+    // "mls" is a shared name: two players, told apart by their latest Elo (940 is on the card).
+    // "vex" is never found by name: its card carries the Steam ID in an attribute instead.
+    if (/players\(/.test(body.query)) for (const [k, n] of Object.entries(body.variables || {}))
+      data[k.replace("n", "p")] = n === "vex" ? [] : n === "mls" ? [{ steam_id: "76561198000000009" }, { steam_id: P.mls[0] }] : P[n] ? [{ steam_id: P[n][0] }] : [];
+    else if (/v_player_elo/.test(body.query)) for (const m of body.query.matchAll(/(e\d+): v_player_elo\(where: \{ player_steam_id: \{ _eq: "(\d+)"/g))
+      data[m[1]] = [{ updated_elo: m[2] === P.mls[0] ? 940 : 1415 }];
     else for (const m of body.query.matchAll(/([pq])(\d+): v_player_match_map_hltv_aggregate\(where: \{ steam_id: \{ _eq: "(\d+)"/g)) {
       const row = Object.values(P).find((x) => x[0] === m[3]);
       data[m[1] + m[2]] = { aggregate: { count: 30, avg: { hltv_rating: m[1] === "p" ? row[1] : row[2] } } };
@@ -26,6 +31,7 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
   });
   page.on("pageerror", (e) => console.error("page error:", e.message));
   await page.goto("https://karasu.live/play");
+  await page.evaluate(() => { const c = [...document.querySelectorAll(".party-card")].find((x) => /vex/.test(x.textContent)); c?.querySelector("span.avatar")?.setAttribute("data-steam", "76561198000000002"); });
   await page.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
   await page.waitForTimeout(5000);
