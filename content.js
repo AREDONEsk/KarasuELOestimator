@@ -1530,6 +1530,7 @@
       const elo = elosIn(li)[0];
       if (elo === undefined) continue;
       const { rating, games } = rowStats(li);
+      // No rated games yet (v2.7.7): their form is just their Elo, with their real level and no tier.
       const hasForm = Number.isFinite(rating);
       const fe = hasForm ? Math.max(0, Math.round(M.formElo(elo, rating, games))) : elo;
       // The badge is the level their form Elo would be (their real level if there's no rating).
@@ -1537,7 +1538,7 @@
       const name = li.querySelector(".match-overview__player-name");
       const rank = li.querySelector(".match-overview__rank");
       // With a form pill the badge sits inside it, in front of "FORM"; otherwise after the name.
-      const inPill = hasForm && !!rank;
+      const inPill = !!rank;
       if (inPill) li.querySelector(`[${RBOX}="lv"]`)?.remove();
       else if (name) rowDeco(li, name, "lv", lv.label, () => {
         const x = h("span", "hx");
@@ -1546,12 +1547,12 @@
         x.append(hexSvg(lv, 22));
         return x;
       });
-      if (!rank || !hasForm) { li.querySelector(`[${RBOX}="form"]`)?.remove(); continue; }
+      if (!rank) { li.querySelector(`[${RBOX}="form"]`)?.remove(); continue; }
       // Trend from the shared batched cache (one request for the whole match, see loadForms).
       const steam = name ? lineupInfo(name.textContent.trim())?.steam : null;
       if (steam && !lbFresh(String(steam))) missing.push(String(steam));
-      const tr = steam ? trendOf(lbCache?.[steam]) : null;
-      rowDeco(li, rank, "form", `${fe}|${elo}|${tr ? tr.dir + tr.d.toFixed(2) : ""}`, () => {
+      const tr = steam && hasForm ? trendOf(lbCache?.[steam]) : null;
+      rowDeco(li, rank, "form", `${fe}|${elo}|${hasForm}|${tr ? tr.dir + tr.d.toFixed(2) : ""}`, () => {
         const f = h("span", "f");
         f.style.setProperty("--lc", M.level(fe).color);
         const x = h("span", "hx");
@@ -1560,8 +1561,9 @@
         x.append(hexSvg(lv, 22));
         const v = h("b", "", fe.toLocaleString());
         v.style.color = M.level(fe).color;
-        f.append(x, h("span", "fl", "Form"), tierMark(v, fe - elo));
+        f.append(x, h("span", "fl", "Form"), hasForm ? tierMark(v, fe - elo) : v);
         if (tr) f.append(trendArrow(tr));
+        if (!hasForm) { f.title = `No rated games yet, so form = their Elo (${elo.toLocaleString()}) · ${lv.label}`; return f; }
         f.title = `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${rating.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.69`
           + (Number.isFinite(games) && games < M.FORM_FULL_GAMES ? `, damped for only ${games} game${games === 1 ? "" : "s"}` : "")
           + ` · would be ${M.level(fe).label}`;
@@ -1733,7 +1735,7 @@
       if (!steam || !Number.isFinite(elo) || !cells[after]) { td?.remove(); continue; }
       const c = lbCache[steam];
       if (!lbFresh(steam)) missing.push(steam);
-      tr.dataset.keeFe = c && c.r !== null ? Math.max(0, Math.round(M.formElo(elo, c.r, c.n))) : "";
+      tr.dataset.keeFe = !c ? "" : c.r !== null ? Math.max(0, Math.round(M.formElo(elo, c.r, c.n))) : elo;
       const key = c ? `${steam}|${elo}|${c.r}|${c.n}|${c.r10}` : `${steam}|${elo}|…`;
       if (td && td.dataset.key === key && td.previousElementSibling === cells[after]) continue;
       td?.remove();
@@ -1750,8 +1752,17 @@
       if (!c) {
         root.append(style, h("span", "lbf wait", "…"));
       } else if (c.r === null) {
-        root.append(style, h("span", "lbf wait", "—"));
-        td.title = "No rated games yet";
+        // No rated games yet (v2.7.7): form = their Elo, with their real level and no tier or trend.
+        const lv = M.level(elo);
+        const box = h("span", "lbf");
+        const x = h("span", "hx");
+        x.style.setProperty("--lc", lv.color);
+        x.append(hexSvg(lv, 22));
+        const v = h("span", "", elo.toLocaleString());
+        v.style.color = lv.color;
+        box.append(x, v);
+        root.append(style, box);
+        td.title = `No rated games yet, so form = their Elo · ${lv.label}`;
       } else {
         const fe = Math.max(0, Math.round(M.formElo(elo, c.r, c.n)));
         const lv = M.level(fe);
