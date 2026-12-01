@@ -34,6 +34,9 @@ module.exports = {
     [false, false, "de_ancient", 7, 13, 0.86, 1.92, -23, 15], [true, true, "de_mirage", 13, 4, 1.48, 1.66, 19, 21],
     [false, true, "de_train", 13, 10, 1.19, 1.24, 24, 26],
   ],
+  // FACEIT Elo karasu.live stores for linked accounts (v2.7.8+, "FACEIT Elo" switch). Missing = no linked account.
+  faceit: { Nightjar: 1712, PixelFox: 1984, Ember: 1541, Halcyon: 2236, Kestrel: 2410, Vortex: 1876, Glacier: 2088, Mantis: 1395, Driftwood: 1763,
+    Starling: 2954, Copperhead: 2611, Wren: 3187, Basilisk: 2402, Juniper: 3342, Tamarack: 2290, Ospreys: 2738, Lumen: 3065, Fennec: 1925, Cobalt: 2847 },
   // Leaderboard page (made-up players): rank, name, Elo, last-30 HLTV, last-10 HLTV, W/L, country.
   board: [
     ["Starling", 4712, 1.12, 1.10, "412 / 301", "SE"], ["Copperhead", 4583, 0.97, 0.93, "388 / 322", "DK"],

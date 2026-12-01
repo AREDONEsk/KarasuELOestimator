@@ -75,6 +75,10 @@ function clashData() {
 }
 // Elo change per player in the finished match shown in the Match overview drawer (team 0 won).
 const DRAWER = [[24, 15, 4, 96.2, 21], [27, 14, 3, 104.8, 26], [12, 17, 6, 61.4, 9], [16, 16, 7, 78.3, 14], [22, 12, 5, 91.7, 19]];
+// FACEIT level from Elo (FACEIT's CS2 bands).
+const fcLevel = (e) => [500, 750, 900, 1050, 1200, 1350, 1530, 1750, 2000].filter((x) => e > x).length + 1;
+const fcOf = (name) => { const e = D.faceit[name]; return e ? { faceit_elo: e, faceit_skill_level: fcLevel(e), faceit_nickname: name.toLowerCase() + "_fc" } : { faceit_elo: null, faceit_skill_level: null, faceit_nickname: null }; };
+const nameBySteam = new Map(everyone.map((p) => [F.steamOf(p.name), p.name]));
 function api(body) {
   const q = JSON.parse(body || "{}");
   const text = q.query || "";
@@ -85,11 +89,12 @@ function api(body) {
     for (const [k, n] of Object.entries(q.variables || {})) data[k.replace("n", "p")] = bySteam.has(F.steamOf(n)) && F.steamOf(n) !== "76561198000000000" ? [{ steam_id: F.steamOf(n) }] : [];
     return { data };
   }
+  if (/players\(where: \{ steam_id: \{ _in/.test(text)) return { data: { players: (q.variables?.s || []).map((s) => ({ steam_id: s, ...fcOf(nameBySteam.get(String(s))) })) } };
   if (text.includes("v_player_map_wins")) return { data: { ...mapRecords(), s: VETO } };
   if (text.includes("map_veto_picks")) return { data: { s: VETO } };
   if (text.includes("lineup_1")) {
     const team = (t) => ({ lineup_players: t.players.map((p) => ({ party_id: p.party ? "party-" + p.party : "solo-" + p.name,
-      player: { name: p.name, country: p.cc, steam_id: F.steamOf(p.name) } })) });
+      player: { name: p.name, country: p.cc, steam_id: F.steamOf(p.name), ...fcOf(p.name) } })) });
     return { data: { matches_by_pk: { lineup_1: team(D.teams[0]), lineup_2: team(D.teams[1]) } } };
   }
   if (text.includes("_aggregate")) {
@@ -132,7 +137,7 @@ async function open(browser, url, html, sync, local, viewport, clock) {
 
 (async () => {
   const browser = await chromium.launch();
-  const me = { on: true, rating: 1.14, ratingAuto: true, myElo: 1646, ratingLow: 0.86, ratingHigh: 1.74 };
+  const me = { on: true, featFaceit: true, rating: 1.14, ratingAuto: true, myElo: 1646, ratingLow: 0.86, ratingHigh: 1.74 };
 
   // Match room: the team cards and Karasu's own rows.
   const m = await open(browser, `https://karasu.live/matches/${D.matchId}`, F.match(), me, {}, { width: 1140, height: 1400 });
@@ -145,6 +150,11 @@ async function open(browser, url, html, sync, local, viewport, clock) {
   }
   await m.locator("[data-kee-box]").screenshot({ path: path.join(OUT, "cards.png") });
   await m.locator("article.match-overview__team").first().screenshot({ path: path.join(OUT, "rows.png") });
+  // Karasu's rows with the FACEIT Elo switch on: the duo and a player with no linked FACEIT account.
+  {
+    const a = await m.locator("article.match-overview__team").first().boundingBox(), b = await m.locator("article.match-overview__team").first().locator("li.match-overview__player").nth(2).boundingBox();
+    await m.screenshot({ path: path.join(OUT, "rows-faceit.png"), clip: { x: a.x, y: a.y, width: a.width, height: b.y + b.height - 6 - a.y } });
+  }
   await m.locator("[data-kee-box] .card").last().screenshot({ path: path.join(OUT, "team-card.png") });
   // Click an enemy chip: their card switches to that player's win/lose range.
   await m.evaluate(() => {
@@ -155,9 +165,9 @@ async function open(browser, url, html, sync, local, viewport, clock) {
   await m.locator("[data-kee-box]").screenshot({ path: path.join(OUT, "cards-picked.png") });
   await m.close();
 
-  // Leaderboard, sorted by form.
-  const lb = await open(browser, "https://karasu.live/leaderboard", F.leaderboard(), { on: true }, { lbSortForm: true }, { width: 680, height: 800 });
-  await lb.waitForTimeout(1500);
+  // Leaderboard with the FACEIT column, sorted by FACEIT Elo (Form and FACEIT sort pills in the header).
+  const lb = await open(browser, "https://karasu.live/leaderboard", F.leaderboard(), { on: true, featFaceit: true }, { lbSortFaceit: true }, { width: 680, height: 800 });
+  await lb.waitForTimeout(2500);
   await lb.locator("body").screenshot({ path: path.join(OUT, "leaderboard.png") });
   await lb.close();
 
