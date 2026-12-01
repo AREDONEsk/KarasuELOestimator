@@ -12,6 +12,17 @@ function star(cx, cy, r) {
   for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; pts.push((cx + Math.cos(a) * rr).toFixed(2) + ' ' + (cy + Math.sin(a) * rr).toFixed(2)); }
   return `<path d="M${pts.join(' L')} Z" fill="#22c5e8" stroke="#22c5e8" stroke-width="1.2" stroke-linejoin="round"/>`;
 }
+function starPath(cx, cy, r) {
+  const pts = [];
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; pts.push((cx + Math.cos(a) * rr).toFixed(2) + ' ' + (cy + Math.sin(a) * rr).toFixed(2)); }
+  return `M${pts.join(' L')} Z`;
+}
+// Ultimate star: cyan inside, glowing in the Level 10 gold
+function glowStar(cx, cy, r, small) {
+  const d = starPath(cx, cy, r);
+  return `<path d="${d}" fill="#f59e0b" stroke="#f59e0b" stroke-width="${small ? 3 : 4}" stroke-linejoin="round" filter="url(#sg)" opacity=".95"/>`
+    + `<path d="${d}" fill="#22c5e8" stroke="#f59e0b" stroke-width="${small ? 2.6 : 1.8}" stroke-linejoin="round" paint-order="stroke"/>`;
+}
 function svg({ v, size, small }) {
   const pts = [...PTS, TIP];
   const sw = small ? 15 : 9;
@@ -32,7 +43,8 @@ function svg({ v, size, small }) {
   const lineEnd = [bx + Math.cos(ang)*2, by + Math.sin(ang)*2];
   const dd = line.slice(0, -1).map((p, i) => (i ? 'L' : 'M') + p.join(' ')).join(' ') + ` L${lineEnd.join(' ')}`;
   const s = line[0];
-  const starC = small ? [110, 20] : [111, 28], starR = small ? 14 : 10;
+  const starR = small ? 15 : 11;
+  const starC = v === 'star' ? [tx + Math.cos(ang) * starR * 0.62, ty + Math.sin(ang) * starR * 0.62] : (small ? [110, 20] : [111, 28]);
   const ddStar = line.slice(0, -1).map((p, i) => (i ? 'L' : 'M') + p.join(' ')).join(' ') + ` L${starC.join(' ')}`;
   if (v === 'seg') {
     // one colour per tier, split the path into 6 equal-length pieces
@@ -49,12 +61,16 @@ function svg({ v, size, small }) {
     graph = `<g fill="none" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="${small?'butt':'round'}">${graph}</g><path d="${head}" fill="${TIERS[5]}" stroke="${TIERS[5]}" stroke-width="2" stroke-linejoin="round"/>`;
   } else {
     const span = v === 'ult' ? 0.72 : 0.92;
-    const stops = L.map((c, i) => `<stop offset="${(i / 9) * span}" stop-color="${c}"/>`).join('') + (v === 'ult' ? `<stop offset="0.84" stop-color="#0ea5c9"/><stop offset="1" stop-color="#22c5e8"/>` : `<stop offset="1" stop-color="${L[9]}"/>`);
+    // 'star': solid bands per colour with short blends; band widths follow the levels (2,2,2,2,1,1 of 10)
+    const bands = [['#b1c3d9',0.18],['#22c55e',0.36],['#a855f7',0.54],['#f97316',0.69],['#ef4444',0.81],['#f59e0b',1]];
+    const bw = 0.025;
+    const bandStops = bands.map(([c, end], i) => { const st = i ? bands[i-1][1] + bw : 0; const en = i < bands.length - 1 ? end - bw : 1; return `<stop offset="${st}" stop-color="${c}"/><stop offset="${en}" stop-color="${c}"/>`; }).join('');
+    const stops = v === 'star' ? bandStops : L.map((c, i) => `<stop offset="${(i / 9) * span}" stop-color="${c}"/>`).join('') + (v === 'ult' ? `<stop offset="0.84" stop-color="#0ea5c9"/><stop offset="1" stop-color="#22c5e8"/>` : `<stop offset="1" stop-color="${L[9]}"/>`);
     defs.push(`<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="${s[0]}" y1="${s[1]}" x2="${tx}" y2="${ty}">${stops}</linearGradient>`);
     graph = v === 'ult'
       ? `<path d="${ddStar}" fill="none" stroke="url(#g)" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/>${star(starC[0], starC[1], starR)}`
       : v === 'star'
-      ? `<path d="${dd}" fill="none" stroke="url(#g)" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/><path d="${head}" fill="url(#g)" stroke="url(#g)" stroke-width="2" stroke-linejoin="round"/>${star(starC[0], starC[1], starR)}`
+      ? `<path d="${dd}" fill="none" stroke="url(#g)" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/><path d="${head}" fill="#f59e0b" stroke="#f59e0b" stroke-width="2" stroke-linejoin="round"/>${glowStar(starC[0], starC[1], starR, small)}`
       : `<path d="${dd}" fill="none" stroke="url(#g)" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/><path d="${head}" fill="url(#g)" stroke="url(#g)" stroke-width="2" stroke-linejoin="round"/>`;
   }
   const artOp = small ? 0 : (v === "seg" ? 0.46 : 0.42);
@@ -63,6 +79,7 @@ function svg({ v, size, small }) {
   <defs>${defs.join('')}
     <radialGradient id="bg" cx="62%" cy="30%" r="80%"><stop offset="0" stop-color="#22232e"/><stop offset="1" stop-color="#0b0c11"/></radialGradient>
     <mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128"><image href="${art}" x="${small?0:2}" y="${small?0:-2}" width="124" height="124" style="filter:grayscale(1)"/></mask>
+    <filter id="sg" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="${small?1.5:3}"/></filter>
     <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${small?0:2.2}" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     <clipPath id="c"><rect x="${small?0:4}" y="${small?0:4}" width="${small?128:120}" height="${small?128:120}" rx="${small?26:26}"/></clipPath>
   </defs>
