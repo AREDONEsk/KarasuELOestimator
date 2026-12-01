@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- Small promo tile, 440x280. Render: node store/tiles/render.js -->
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="tiles.css"><style>
+  html, body { width: 440px; height: 280px; }
+  .wrap { position: absolute; inset: 0 0 6px 0; display: flex; align-items: center; gap: 22px; padding: 0 30px; }
+  .logo { width: 132px; height: 132px; flex: none; }
+  .name { font-size: 30px; }
+  .sub { margin-top: 10px; font-size: 15px; line-height: 1.35; color: #c4c4cc; }
+  .note { margin-top: 10px; font-size: 11px; }
+  .levels { height: 6px; }
+</style></head><body>
+  <div class="wrap">
+    <img class="logo" src="logo-512.png" alt="">
+    <div>
+      <div class="name">Karasu<br>ELO Estimator</div>
+      <div class="sub">Your <em>win chance</em> and<br>Elo at stake, before the match.</div>
+      <div class="note">Unofficial · for karasu.live</div>
+    </div>
+  </div>
+  <div class="levels"><i style="--c:#b1c3d9;--w:2"></i><i style="--c:#22c55e;--w:2"></i><i style="--c:#a855f7;--w:2"></i><i style="--c:#f97316;--w:2"></i><i style="--c:#ef4444;--w:1"></i><i style="--c:#f59e0b;--w:1"></i><i style="--c:#22c5e8;--w:.6"></i></div>
+</body></html>
