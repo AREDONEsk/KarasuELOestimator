@@ -2522,8 +2522,9 @@
   // cards. We add "Your form" (and "Party form" once someone has joined you) to that bar, using
   // Karasu's own stat classes so the columns line up exactly, and on every party card the player's
   // form Elo above the avatar plus a border glow in their form level's colour. Strong form (+300)
-  // and Overperforming (+450) cards get the same tiers as everywhere else: a red-to-yellow and a
-  // gold animated border. The numbers themselves never glow.
+  // and Overperforming (+450) keep that colour (v2.6.5, Miroslav) and add motion only: a thicker
+  // border with a flickering glow, or a light sweeping around the border with a pulsing glow.
+  // The numbers themselves never glow.
   // Party cards carry no profile link, so Steam IDs are looked up once per name through the API.
   const QBOX = "data-kee-queue";
   const QSLOT = "data-kee-qform";
@@ -2550,16 +2551,13 @@
   const QUEUE_CSS = `
     @property --kee-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
     [${QSLOT}] > .party-card { background: color-mix(in srgb, var(--kee-lc) 80%, transparent) !important; }
-    [${QSLOT}="warm"] > .party-card { background: linear-gradient(0deg, #ef4444, #f59e0b 55%, #fde047) !important; }
-    [${QSLOT}="hot"] > .party-card { background: conic-gradient(from var(--kee-a), #b45309, #fbbf24 20%, #fef3c7 25%, #fbbf24 30%, #b45309 50%,
-      #fbbf24 70%, #fef3c7 75%, #fbbf24 80%, #b45309) !important; animation: keeSpin 4s linear infinite; }
+    [${QSLOT}="hot"] > .party-card { background: conic-gradient(from var(--kee-a), var(--kee-lc), color-mix(in srgb, var(--kee-lc) 45%, #fff) 25%, var(--kee-lc) 50%,
+      color-mix(in srgb, var(--kee-lc) 45%, #fff) 75%, var(--kee-lc)) !important; animation: keeSpin 4s linear infinite; }
     [${QSLOT}="warm"] > .party-card > .party-card-surface, [${QSLOT}="hot"] > .party-card > .party-card-surface { inset: 2px; }
     [${QBOX}="glow"] { position: absolute; inset: -14px; pointer-events: none; filter: blur(9px); opacity: var(--kee-go, .4); }
     [${QBOX}="glow"] > i { position: absolute; inset: 14px; background: var(--kee-lc);
       clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px); }
-    [${QBOX}="glow"].warm > i { background: linear-gradient(0deg, #ef4444, #f97316 60%, #facc15); }
     [${QBOX}="glow"].warm { animation: keeHeat 2.4s ease-in-out infinite; }
-    [${QBOX}="glow"].hot > i { background: #fbbf24; }
     [${QBOX}="glow"].hot { animation: keePulse 2s ease-in-out infinite; }
     @keyframes keeSpin { to { --kee-a: 360deg; } }
     @keyframes keeHeat { 0%, 100% { opacity: .5; } 35% { opacity: .68; } 55% { opacity: .55; } 75% { opacity: .72; } }
