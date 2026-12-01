@@ -932,7 +932,16 @@
   }
 
   // Your name, from the sidebar block: <div class="truncate min-w-0"><span>AREDONE</span></div>.
-  const myName = () => meBlock?.querySelector(".truncate")?.textContent.trim() || null;
+  // When the sidebar block isn't there (collapsed sidebar on a narrow or zoomed window, e.g. a
+  // half-screen browser while streaming), fall back to your saved Steam ID and find it in this
+  // match's line-up (v2.8.9), so your own chip still gets picked.
+  const myName = () => meBlock?.querySelector(".truncate")?.textContent.trim() || nameBySteam(settings.mySteam);
+  function nameBySteam(steam) {
+    const lu = steam ? lineups.get(pageMatchId()) : null;
+    if (!lu) return null;
+    for (const [name, v] of lu) if (String(v.steam) === String(steam)) return name;
+    return null;
+  }
 
   // True only on your own profile (/players/<your Steam ID>). The sidebar's "My Stats" link points
   // there if Karasu gives it an address; otherwise the profile must show your sidebar name.
