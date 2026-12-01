@@ -20,7 +20,7 @@ function starPath(cx, cy, r) {
 // Ultimate star: cyan inside, glowing in the Level 10 gold
 function glowStar(cx, cy, r, small) {
   const d = starPath(cx, cy, r);
-  return `<path d="${d}" fill="#f59e0b" stroke="#f59e0b" stroke-width="${small ? 3 : 4}" stroke-linejoin="round" filter="url(#sg)" opacity=".95"/>`
+  return `<path d="${d}" fill="#f59e0b" stroke="#f59e0b" stroke-width="${small ? 3 : 4}" stroke-linejoin="round" filter="url(#sg)" opacity=".3"/>`
     + `<path d="${d}" fill="#22c5e8" stroke="#f59e0b" stroke-width="${small ? 2.6 : 1.8}" stroke-linejoin="round" paint-order="stroke"/>`;
 }
 function svg({ v, size, small }) {
