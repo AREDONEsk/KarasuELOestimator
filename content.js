@@ -906,13 +906,18 @@
     save("local", { myEloSeen: now });
   }
 
-  // Your Steam ID, from the sidebar's "My stats" link (or the address of your own profile), saved
-  // so the popup's session tracker knows whose games to show. The session cache is refreshed here
-  // at most every 2 minutes, and right away when your Elo changes (a game just ended).
+  // Your Steam ID, saved so the popup's session tracker and the profile Clashes button know who you
+  // are. Karasu keeps the signed-in user in localStorage ("karasu:me", cleared on logout); the
+  // sidebar's old "My stats" link (gone from Karasu by v2.9.7) and your own profile's address are
+  // fallbacks. The session cache is refreshed here at most every 2 minutes, and right away when your
+  // Elo changes (a game just ended).
   let sessionAt = 0, sessionDirty = false;
+  function karasuMe() {
+    try { const id = JSON.parse(localStorage.getItem("karasu:me") || "null")?.steam_id; return id ? String(id) : null; } catch { return null; }
+  }
   function rememberMySteam() {
-    let id = null;
-    for (const a of document.querySelectorAll('a[href*="/players/"]')) {
+    let id = karasuMe();
+    if (!id) for (const a of document.querySelectorAll('a[href*="/players/"]')) {
       if (/my stats/i.test(a.textContent)) { id = a.getAttribute("href").match(/\/players\/(\d+)/)?.[1]; break; }
     }
     if (!id && onMyProfile()) id = location.pathname.match(/^\/players\/(\d+)/)?.[1];
@@ -948,6 +953,8 @@
   function onMyProfile() {
     const m = location.pathname.match(/^\/players\/([^/?#]+)/);
     if (!m) return false;
+    const me = karasuMe();
+    if (me) return me === m[1];
     for (const a of document.querySelectorAll('a[href*="/players/"]')) {
       if (/my stats/i.test(a.textContent)) return a.getAttribute("href").split("/players/")[1].split(/[/?#]/)[0] === m[1];
     }
