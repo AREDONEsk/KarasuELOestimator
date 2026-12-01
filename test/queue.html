@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- A copy of Karasu's queue page (/play) markup: the stat bar and the party cards, with Karasu's
+     scoped CSS (data-v-07141458) and the few Tailwind utilities they use. Used by render-queue.js. -->
+<html><head><meta charset="utf-8"><title>Karasu queue</title>
+<style>
+  :root { --foreground: 0 0% 98%; --muted-foreground: 240 5% 65%; --tac-amber: 192 85% 52%; --background: 0 0% 0%; }
+  body { margin: 0; background: #000; color: #fafafa; font-family: Oxanium, "Segoe UI", system-ui, sans-serif; }
+  .relative { position: relative; } .absolute { position: absolute; } .inset-0 { inset: 0; } .overflow-hidden { overflow: hidden; }
+  .aspect-\[3\/4\] { aspect-ratio: 3/4; } .min-w-0 { min-width: 0; } .grid { display: grid; } .items-end { align-items: end; } .justify-center { justify-content: center; }
+  .gap-6 { gap: 24px; } .inset-x-0 { left: 0; right: 0; } .top-1\/2 { top: 50%; } .flex { display: flex; } .-translate-y-1\/2 { transform: translateY(-50%); }
+  .bottom-0 { bottom: 0; } .z-20 { z-index: 20; } .px-3 { padding-left: 12px; padding-right: 12px; } .pb-3 { padding-bottom: 12px; } .text-center { text-align: center; }
+  .block { display: block; } .w-full { width: 100%; } .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .text-sm { font-size: 14px; } .font-bold { font-weight: 700; }
+  .mt-0\.5 { margin-top: 2px; } .font-mono { font-family: ui-monospace, monospace; } .text-\[10px\] { font-size: 10px; } .uppercase { text-transform: uppercase; } .tracking-\[0\.14em\] { letter-spacing: .14em; } .text-white\/60 { color: rgba(255,255,255,.6); }
+  .avatar { width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(255,255,255,.15); display: grid; place-items: center; font-weight: 700; background: #333; }
+  .plus { display: grid; place-items: center; height: 100%; color: #777; font-size: 40px; font-weight: 200; }
+  .shade { position: absolute; inset: 0; background: linear-gradient(180deg,rgba(0,0,0,.05) 0%,rgba(0,0,0,.16) 38%,rgba(0,0,0,.78) 76%,rgba(0,0,0,.96) 100%); }
+  .banner { position: absolute; inset: 0; background: linear-gradient(160deg, #23324a, #121318 60%); }
+  .queue-stats[data-v-07141458]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 auto;max-width:880px;padding:24px 0 20px;width:100%}
+  .queue-stats[data-v-07141458]{padding-bottom:8px;padding-top:4px}
+  .queue-stat[data-v-07141458]{min-width:0;padding:0 12px;position:relative;text-align:center}
+  .queue-stat+.queue-stat[data-v-07141458]:before{background:linear-gradient(transparent,hsl(var(--foreground)/.16),transparent);bottom:16px;content:"";left:0;position:absolute;top:16px;width:1px}
+  .queue-stat-label[data-v-07141458]{color:hsl(var(--muted-foreground));font-size:10px;font-weight:600;letter-spacing:.16em;text-transform:uppercase}
+  .queue-stat-value[data-v-07141458]{font-family:Quantico,sans-serif;font-size:clamp(24px,3vw,36px);font-variant-numeric:tabular-nums;font-weight:700;line-height:1.15;margin:8px 0 4px}
+  .queue-stat:first-child .queue-stat-value[data-v-07141458]{color:hsl(var(--tac-amber))}
+  .queue-stat-detail[data-v-07141458]{color:hsl(var(--muted-foreground));font-size:12px;margin:0}
+  .party-card[data-v-07141458]{background:hsl(var(--foreground)/.12);clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 14px,100% calc(100% - 14px),calc(100% - 14px) 100%,14px 100%,0 calc(100% - 14px),0 14px)}
+  .party-card-surface[data-v-07141458]{background:linear-gradient(hsl(var(--foreground)/.025),hsl(var(--foreground)/.025)),hsl(var(--background));clip-path:polygon(13.5px 0,calc(100% - 13.5px) 0,100% 13.5px,100% calc(100% - 13.5px),calc(100% - 13.5px) 100%,13.5px 100%,0 calc(100% - 13.5px),0 13.5px);inset:1px;overflow:hidden;position:absolute}
+  .party-slots[data-v-07141458]{padding-bottom:52px;padding-top:72px}
+  .party-card-own[data-v-07141458]{transform:scale(1.08);transform-origin:bottom center;z-index:1}
+  .sidebar { position: fixed; left: 10px; bottom: 20px; }
+</style></head><body>
+<div class="sidebar"><div class="min-w-0"><div class="truncate min-w-0"><span>AREDONE</span></div><button aria-label="ELO, primary Level 2 785"><span>785</span></button></div></div>
+<div style="padding: 20px 0 0 240px">
+<dl class="queue-stats" data-v-07141458>
+  <div class="queue-stat" data-v-07141458><dt class="queue-stat-label" data-v-07141458>Your ELO</dt><dd class="queue-stat-value" data-v-07141458><span>785</span></dd><dd class="queue-stat-detail" data-v-07141458>5v5</dd></div>
+  <div class="queue-stat" data-v-07141458><dt class="queue-stat-label" data-v-07141458>Players queued</dt><dd class="queue-stat-value" data-v-07141458>10</dd><dd class="queue-stat-detail" data-v-07141458>2 matches live</dd></div>
+  <div class="queue-stat" data-v-07141458><dt class="queue-stat-label" data-v-07141458>Elapsed</dt><dd class="queue-stat-value" data-v-07141458>--:--</dd><dd class="queue-stat-detail" data-v-07141458>5v5</dd></div>
+</dl>
+<div class="queue-party" data-v-07141458><div class="party-strip" data-v-07141458>
+<div class="party-slots grid items-end justify-center gap-6" data-v-07141458 id="slots" style="grid-template-columns: repeat(5, minmax(0, 156px)); --party-slot-count: 5"></div>
+</div></div></div>
+<script>
+  const P = [["Kowal", 1180], ["vex", 1320], ["AREDONE", 785, true], ["mls", 940], null];
+  document.getElementById("slots").innerHTML = P.map((p) => !p
+    ? `<div class="relative aspect-[3/4] min-w-0" data-v-07141458><div class="party-card absolute inset-0 overflow-hidden" data-v-07141458><div class="party-card-surface" data-v-07141458><div class="plus">+</div></div></div></div>`
+    : `<div class="relative aspect-[3/4] min-w-0${p[2] ? " party-card-own" : ""}" data-v-07141458><div class="party-card absolute inset-0 overflow-hidden" data-v-07141458><div class="party-card-surface" data-v-07141458>
+        <div class="banner"></div><span class="shade"></span>
+        <div class="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center"><div class="relative"><span class="avatar">${p[0].slice(0, 2).toUpperCase()}</span></div></div>
+        <div class="absolute inset-x-0 bottom-0 z-20 px-3 pb-3 text-center"><span class="block w-full truncate text-sm font-bold"><span>${p[0]}</span></span><div class="mt-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-white/60">${p[1]} ELO </div></div>
+      </div></div></div>`).join("");
+</script>
+</body></html>
