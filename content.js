@@ -631,8 +631,9 @@
     const now = M.estimate(ownAvg, enemyAvg, settings.rating);
     // The big win chance uses HLTV form when Karasu shows ratings; the win/lose tiles stay on plain
     // Elo, because Karasu works out the Elo change from plain Elo averages.
-    const eloPct = Math.round(now.chance * 100);
-    const pct = form ? Math.round(M.winChance(form.own, form.enemy) * 100) : eloPct;
+    // Both shown chances count the Elo gap at 0.85 (M.shownChance, v2.7.4), so the +/- is form only.
+    const eloPct = Math.round(M.shownChance(ownAvg, enemyAvg) * 100);
+    const pct = form ? Math.round(M.shownChance(ownAvg, enemyAvg, form.own, form.enemy) * 100) : eloPct;
     if (pct < 50) card.classList.add("bad");
 
     const left = h("div");
@@ -1149,7 +1150,7 @@
       return ps.reduce((sum, p) => sum + (p.pre ?? p.elo) + M.formElo(0, mapRating(p.name, map, M.formRating(p.rating, p.games))), 0) / ps.length;
     });
     const t = who.team;
-    const chance = M.winChance(own[t], own[1 - t]) * 100;
+    const chance = M.shownChance(avg[t], avg[1 - t], own[t], own[1 - t]) * 100;
     return { chance, recs: [mapRec(ctx.names[t], map), mapRec(ctx.names[1 - t], map)] };
   }
 
@@ -1192,7 +1193,7 @@
       if (!p) return null;
       who = { name: p.name, team, base: M.formRating(p.rating, p.games), label: p.name };
     }
-    const baseChance = forms?.[team] ? M.winChance(forms[team].own, forms[team].enemy) * 100 : M.winChance(avg[team], avg[1 - team]) * 100;
+    const baseChance = M.shownChance(avg[team], avg[1 - team], forms?.[team]?.own, forms?.[team]?.enemy) * 100;
     return { teams, avg, forms, names, who, team, base: baseChance, teamName: teams[team].name };
   }
 
