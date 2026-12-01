@@ -1588,11 +1588,12 @@
     .tx { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
     .lb { font-size: 8.5px; font-weight: 800; letter-spacing: .12em; color: #8a8b96; }
     .el { font-size: 13px; font-weight: 800; color: #e5e7eb; }
-    .lv { --c: #eee; position: relative; width: 22px; height: 22px; flex: none; }
+    .lv { --c: #eee; position: relative; width: 18px; height: 18px; flex: none; }
+    .vr { display: inline-flex; align-items: center; gap: 4px; }
     .lv svg { display: block; width: 100%; height: 100%; }
     .lv .bg { fill: #16181e; stroke: #2a2d36; stroke-width: 2.5; }
     .lv .arc { fill: none; stroke: var(--c); stroke-width: 2.5; stroke-linecap: round; }
-    .lv text { fill: var(--c); font: 800 10px Oxanium, "Segoe UI", system-ui, sans-serif; }
+    .lv text { fill: var(--c); font: 800 11px Oxanium, "Segoe UI", system-ui, sans-serif; }
     .none { font-size: 13px; font-weight: 700; color: #7a7d88; }
   `;
   function fcBadge(lvl) {
@@ -1637,9 +1638,12 @@
         fc.append(tx);
         fc.title = "No FACEIT account linked on Karasu";
       } else {
-        tx.append(h("span", "lb", "FACEIT"), h("span", "el", v.elo.toLocaleString()));
+        // Level ring right in front of the number, under the FACEIT label (v2.7.9).
+        const vr = h("span", "vr");
+        if (v.lvl) vr.append(fcBadge(v.lvl));
+        vr.append(h("span", "el", v.elo.toLocaleString()));
+        tx.append(h("span", "lb", "FACEIT"), vr);
         fc.append(tx);
-        if (v.lvl) fc.append(fcBadge(v.lvl));
         fc.title = `FACEIT${v.nick ? ` (${v.nick})` : ""}: ${v.elo.toLocaleString()} Elo${v.lvl ? ` · level ${v.lvl}` : ""}`;
       }
       root.append(st, fc);
