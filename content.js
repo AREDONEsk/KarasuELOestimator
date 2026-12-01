@@ -1758,6 +1758,8 @@
   const LB_BATCH = 50; // Karasu shows 50 rows a page
   const LB_SORT = "lbSortForm";
   let lbSort = false; // sort the page's rows by form (remembered)
+  const LB_SORT_FC = "lbSortFaceit";
+  let lbSortFc = false; // or by FACEIT Elo (v2.8.5, only while the FACEIT Elo switch is on); never both
   let lbCache = null; // steam ID -> { r: last-30 avg HLTV or null, n: games, r10: last-10 avg or null, t: fetched at }
   const lbAsking = new Set();
   let lbFailedAt = 0;
@@ -1807,7 +1809,7 @@
       th.setAttribute(RBOX, "lbh");
       th.style.cursor = "pointer";
       th.style.userSelect = "none";
-      th.addEventListener("click", () => { lbSort = !lbSort; save("local", { [LB_SORT]: lbSort }); decorateLeaderboard(); });
+      th.addEventListener("click", () => { lbSort = !lbSort; if (lbSort) lbSortFc = false; save("local", { [LB_SORT]: lbSort, [LB_SORT_FC]: lbSortFc }); decorateLeaderboard(); });
       ths[after].after(th);
     }
     const label = lbSort ? "Form ▼" : "Form";
@@ -1919,11 +1921,13 @@
       th?.remove();
       th = formTh.cloneNode(false);
       th.setAttribute(RBOX, "lbfh");
-      th.style.cursor = "";
-      th.textContent = "FACEIT";
-      th.title = "FACEIT Elo and level of the account linked on Karasu (Karasu ELO Estimator)";
+      th.addEventListener("click", () => { lbSortFc = !lbSortFc; if (lbSortFc) lbSort = false; save("local", { [LB_SORT]: lbSort, [LB_SORT_FC]: lbSortFc }); decorateLeaderboard(); });
       formTh.after(th);
     }
+    const fcLabel = lbSortFc ? "FACEIT ▼" : "FACEIT";
+    if (th.textContent !== fcLabel) th.textContent = fcLabel;
+    th.title = "FACEIT Elo and level of the account linked on Karasu (Karasu ELO Estimator). "
+      + (lbSortFc ? "Sorted by FACEIT Elo on this page; click to go back to Karasu's order." : "Click to sort this page by FACEIT Elo.");
     const missing = [];
     for (const tr of table.querySelectorAll("tr.leaderboard-row")) {
       const steam = tr.querySelector('a[href*="/players/"]')?.getAttribute("href").match(/\/players\/(\d+)/)?.[1];
@@ -1931,6 +1935,7 @@
       let td = tr.querySelector(`[${RBOX}="lbfc"]`);
       if (!steam || !formTd) { td?.remove(); continue; }
       const v = lbfCache?.[steam];
+      tr.dataset.keeFc = v && !v.none ? v.elo : "";
       if (!lbfFresh(steam)) missing.push(steam);
       const key = !v ? "…" : v.none ? "none" : `${v.elo}|${v.lvl}`;
       if (td && td.dataset.key === key && td.previousElementSibling === formTd) continue;
@@ -2053,16 +2058,18 @@
   // restores Karasu's ranks.
   function sortLeaderboard(table) {
     const rows = [...table.querySelectorAll("tr.leaderboard-row")];
-    if (!rows.length || (!lbSort && !table.dataset.keeSorted)) return;
-    const fe = (tr) => (tr.dataset.keeFe ? Number(tr.dataset.keeFe) : -1);
-    const keyed = rows.map((tr, i) => ({ tr, rank: origRank(tr, i), fe: fe(tr) }));
-    keyed.sort((a, b) => (lbSort ? b.fe - a.fe : 0) || a.rank - b.rank);
+    const byFc = lbSortFc && feat("featFaceit");
+    const on = lbSort || byFc;
+    if (!rows.length || (!on && !table.dataset.keeSorted)) return;
+    const val = (x) => (x ? Number(x) : -1);
+    const keyed = rows.map((tr, i) => ({ tr, rank: origRank(tr, i), fe: val(byFc ? tr.dataset.keeFc : tr.dataset.keeFe) }));
+    keyed.sort((a, b) => (on ? b.fe - a.fe : 0) || a.rank - b.rank);
     const first = Math.min(...keyed.map((k) => k.rank).filter((r) => r < 1e6));
     keyed.forEach((k, i) => {
-      if (lbSort) showRank(k.tr, (Number.isFinite(first) ? first : 1) + i);
+      if (on) showRank(k.tr, (Number.isFinite(first) ? first : 1) + i);
       else if (k.rank < 1e6) showRank(k.tr, k.rank);
     });
-    if (lbSort) table.dataset.keeSorted = "1"; else delete table.dataset.keeSorted;
+    if (on) table.dataset.keeSorted = "1"; else delete table.dataset.keeSorted;
     if (keyed.every((k, i) => k.tr === rows[i])) return;
     const body = rows[0].parentElement;
     for (const k of keyed) if (k.tr.parentElement === body) body.append(k.tr);
@@ -2980,7 +2987,7 @@
   });
   watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
 
-  chrome.storage.local.get({ [SB_KEY]: {}, [LB_KEY]: {}, [LB_SORT]: false }, (v) => { saved = v[SB_KEY] || {}; lbCache = v[LB_KEY] || {}; lbSort = !!v[LB_SORT]; refresh(true); });
+  chrome.storage.local.get({ [SB_KEY]: {}, [LB_KEY]: {}, [LB_SORT]: false, [LB_SORT_FC]: false }, (v) => { saved = v[SB_KEY] || {}; lbCache = v[LB_KEY] || {}; lbSort = !!v[LB_SORT]; lbSortFc = !lbSort && !!v[LB_SORT_FC]; refresh(true); });
   chrome.storage.sync.get({ ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => { settings = v; refresh(true); });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "sync") return;
