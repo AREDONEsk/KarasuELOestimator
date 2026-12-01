@@ -4,7 +4,7 @@ const D = require("./demo");
 require("../../model.js");
 const M = globalThis.KarasuEloModel; // level colours, as Karasu shows them
 const steamOf = (name) => {
-  const all = [...D.teams.flatMap((t) => t.players.map((p) => p.name)), ...D.board.map((b) => b[0])];
+  const all = [...D.teams.flatMap((t) => t.players.map((p) => p.name)), ...D.board.map((b) => b[0]), ...D.queue.filter((p) => p.name).map((p) => p.name)];
   return String(76561198000000000n + BigInt(all.indexOf(name) + 1) * 7919n);
 };
 const fmt = (n) => n.toLocaleString("en-US");
@@ -109,13 +109,17 @@ ${D.board.map(([n, elo, , , wl], i) => `<tr class="leaderboard-row"><td class="r
   <td>${fmt(elo)}</td><td class="lv"><span style="--lc:${M.level(elo).color}">${elo >= 4500 ? "U" : "10"}</span></td><td class="wl">${pct(wl)}</td></tr>`).join("")}
 </tbody></table></body></html>`;
 
-// A profile with a strong recent run: Level 4 by Elo, plays like Level 5.
+// A profile with a strong recent run: Level 4 by Elo, plays like Level 6. The ⋮ menu is where the
+// Clashes button goes; the clashes list opens to the right of the card.
 exports.profile = () => `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700;800&display=swap"><style>${BASE}
-  body { width: 480px; }
-  .card { background: #101218; border: 1px solid #1d2029; border-radius: 12px; padding: 16px; }
-  .top { display: flex; gap: 12px; align-items: center; }
-  .top .av { width: 56px; height: 56px; border-radius: 10px; display: grid; place-items: center; font: 800 24px Inter; color: #fff; background: linear-gradient(135deg, #0ea5e9, #111); }
-  .top h1 { margin: 0; font-size: 20px; } .top p { margin: 2px 0 0; color: #6b7280; }
+  body { width: 880px; }
+  .profile-identity { position: relative; width: 480px; }
+  .card { background: #101218; border: 1px solid #1d2029; border-radius: 12px; padding: 16px; overflow: hidden; }
+  .profile-identity-top { display: flex; gap: 12px; align-items: center; }
+  .profile-identity-top .av { width: 56px; height: 56px; border-radius: 10px; display: grid; place-items: center; font: 800 24px Inter; color: #fff; background: linear-gradient(135deg, #0ea5e9, #111); flex: none; }
+  .profile-identity-top .who { flex: 1; min-width: 0; }
+  .profile-identity-top h1 { margin: 0; font-size: 20px; } .profile-identity-top p { margin: 2px 0 0; color: #6b7280; }
+  .profile-identity-menu { width: 28px; height: 28px; border-radius: 6px; border: 1px solid #23262f; display: grid; place-items: center; color: #9ca3af; font-size: 16px; align-self: flex-start; }
   .profile-identity-standing { margin-top: 14px; }
   .profile-identity-elo { font-size: 22px; font-weight: 800; } .profile-identity-elo small { font-size: 12px; color: #6b7280; margin-left: 4px; }
   .lvl { display: flex; justify-content: space-between; color: #9ca3af; margin-top: 4px; }
@@ -125,8 +129,9 @@ exports.profile = () => `<!doctype html><html><head><meta charset="utf-8"><link 
   .profile-form-tile { background: #0c0e13; border: 1px solid #1a1d25; border-radius: 8px; padding: 8px 10px; }
   .profile-form-tile dt { color: #6b7280; font-size: 10px; } .profile-form-tile dd { margin: 2px 0 0; font-weight: 800; font-size: 15px; }
   .profile-form-tile dd span { font-size: 10px; color: #6b7280; font-weight: 600; margin-left: 3px; }
-</style></head><body><div class="card">
-  <div class="top"><div class="av">Q</div><div><h1>Quillon</h1><p>🇸🇰 Slovakia · Member since 2025</p></div></div>
+</style></head><body><div class="profile-identity"><div class="card profile-identity-card">
+  <div class="profile-identity-top"><div class="av">Q</div><div class="who"><h1 class="profile-identity-name" title="Quillon">Quillon</h1><p>🇸🇰 Slovakia · Member since 2025</p></div>
+    <button class="profile-identity-menu" aria-label="More actions">⋮</button></div>
   <div class="profile-identity-standing">
     <div class="profile-identity-elo">1,548<small>Elo</small></div>
     <div class="lvl"><span>Level 4</span><span>52 to next</span></div><div class="bar"><i></i></div>
@@ -136,5 +141,78 @@ exports.profile = () => `<!doctype html><html><head><meta charset="utf-8"><link 
     <div class="profile-form-tile"><dt>ELO gained</dt><dd>+352</dd></div>
     <div class="profile-form-tile"><dt>Rating</dt><dd>1.66 <span>Average</span></dd></div>
   </dl></div>
-</div></body></html>`;
+</div></div>${meBlock(1646)}</body></html>`;
+
+// Karasu's queue page (/play): the stat bar and a full party, own card in the middle. Markup and
+// scoped classes as on karasu.live (data-v-07141458); see test/queue.html.
+const QV = "data-v-07141458";
+exports.queue = () => {
+  const all = D.teams.flatMap((t) => t.players);
+  const cards = D.queue.map((q) => {
+    const p = q.name ? q : all.find((x) => x.name === q), own = p.name === D.viewer;
+    return `<div class="relative aspect-[3/4] min-w-0${own ? " party-card-own" : ""}" ${QV}><div class="party-card absolute inset-0 overflow-hidden" ${QV}><div class="party-card-surface" ${QV}>
+      <div class="banner" style="background:linear-gradient(160deg, color-mix(in srgb, ${p.av} 45%, #1b2230), #0c0d11 62%)"></div><span class="shade"></span>
+      <div class="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center"><div class="relative"><span class="avatar" style="background:linear-gradient(135deg, ${p.av}, #111)">${p.name[0]}</span></div></div>
+      <div class="absolute inset-x-0 bottom-0 z-20 px-3 pb-3 text-center"><span class="block w-full truncate text-sm font-bold"><span>${p.name}</span></span><div class="mt-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-white/60">${p.elo} ELO </div></div>
+    </div></div></div>`;
+  }).join("");
+  return `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700;800&family=Quantico:wght@700&display=swap"><style>
+  :root { --foreground: 0 0% 98%; --muted-foreground: 240 5% 65%; --tac-amber: 192 85% 52%; --background: 0 0% 0%; }
+  body { margin: 0; background: #07080b; color: #fafafa; font-family: Oxanium, "Segoe UI", system-ui, sans-serif; width: 860px; }
+  .relative { position: relative; } .absolute { position: absolute; } .inset-0 { inset: 0; } .overflow-hidden { overflow: hidden; }
+  .aspect-\\[3\\/4\\] { aspect-ratio: 3/4; } .min-w-0 { min-width: 0; } .grid { display: grid; } .items-end { align-items: end; } .justify-center { justify-content: center; }
+  .gap-6 { gap: 22px; } .inset-x-0 { left: 0; right: 0; } .top-1\\/2 { top: 50%; } .flex { display: flex; } .-translate-y-1\\/2 { transform: translateY(-50%); }
+  .bottom-0 { bottom: 0; } .z-20 { z-index: 20; } .px-3 { padding-left: 12px; padding-right: 12px; } .pb-3 { padding-bottom: 12px; } .text-center { text-align: center; }
+  .block { display: block; } .w-full { width: 100%; } .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .text-sm { font-size: 14px; } .font-bold { font-weight: 700; }
+  .mt-0\\.5 { margin-top: 2px; } .font-mono { font-family: ui-monospace, monospace; } .text-\\[10px\\] { font-size: 10px; } .uppercase { text-transform: uppercase; } .tracking-\\[0\\.14em\\] { letter-spacing: .14em; } .text-white\\/60 { color: rgba(255,255,255,.6); }
+  .avatar { width: 60px; height: 60px; border-radius: 50%; border: 2px solid rgba(255,255,255,.15); display: grid; place-items: center; font: 800 24px Inter, sans-serif; color: #fff; }
+  .shade { position: absolute; inset: 0; background: linear-gradient(180deg,rgba(0,0,0,.05) 0%,rgba(0,0,0,.16) 38%,rgba(0,0,0,.78) 76%,rgba(0,0,0,.96) 100%); }
+  .banner { position: absolute; inset: 0; }
+  .queue-stats[${QV}]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 auto;max-width:880px;padding:4px 0 8px;width:100%}
+  .queue-stat[${QV}]{min-width:0;padding:0 12px;position:relative;text-align:center}
+  .queue-stat+.queue-stat[${QV}]:before{background:linear-gradient(transparent,hsl(var(--foreground)/.16),transparent);bottom:16px;content:"";left:0;position:absolute;top:16px;width:1px}
+  .queue-stat-label[${QV}]{color:hsl(var(--muted-foreground));font-size:10px;font-weight:600;letter-spacing:.16em;text-transform:uppercase}
+  .queue-stat-value[${QV}]{font-family:Quantico,sans-serif;font-size:32px;font-variant-numeric:tabular-nums;font-weight:700;line-height:1.15;margin:8px 0 4px}
+  .queue-stat:first-child .queue-stat-value[${QV}]{color:hsl(var(--tac-amber))}
+  .queue-stat-detail[${QV}]{color:hsl(var(--muted-foreground));font-size:12px;margin:0}
+  .party-card[${QV}]{background:hsl(var(--foreground)/.12);clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 14px,100% calc(100% - 14px),calc(100% - 14px) 100%,14px 100%,0 calc(100% - 14px),0 14px)}
+  .party-card-surface[${QV}]{background:linear-gradient(hsl(var(--foreground)/.025),hsl(var(--foreground)/.025)),hsl(var(--background));clip-path:polygon(13.5px 0,calc(100% - 13.5px) 0,100% 13.5px,100% calc(100% - 13.5px),calc(100% - 13.5px) 100%,13.5px 100%,0 calc(100% - 13.5px),0 13.5px);inset:1px;overflow:hidden;position:absolute}
+  .party-slots[${QV}]{padding-bottom:36px;padding-top:64px}
+  .party-card-own[${QV}]{transform:scale(1.08);transform-origin:bottom center;z-index:1}
+  .sidebar { position: fixed; left: 0; bottom: 0; opacity: .01; }
+</style></head><body>
+<div class="sidebar"><div class="min-w-0"><div class="truncate min-w-0"><span>${D.viewer}</span></div><button aria-label="ELO, primary 1646"><span>1,646</span></button></div></div>
+<div style="padding: 20px 30px 0">
+<dl class="queue-stats" ${QV}>
+  <div class="queue-stat" ${QV}><dt class="queue-stat-label" ${QV}>Your ELO</dt><dd class="queue-stat-value" ${QV}><span>1,646</span></dd><dd class="queue-stat-detail" ${QV}>5v5</dd></div>
+  <div class="queue-stat" ${QV}><dt class="queue-stat-label" ${QV}>Players queued</dt><dd class="queue-stat-value" ${QV}>38</dd><dd class="queue-stat-detail" ${QV}>4 matches live</dd></div>
+  <div class="queue-stat" ${QV}><dt class="queue-stat-label" ${QV}>Elapsed</dt><dd class="queue-stat-value" ${QV}>00:42</dd><dd class="queue-stat-detail" ${QV}>5v5</dd></div>
+</dl>
+<div class="queue-party" ${QV}><div class="party-strip" ${QV}>
+<div class="party-slots grid items-end justify-center gap-6" ${QV} style="grid-template-columns: repeat(5, minmax(0, 138px)); --party-slot-count: 5">${cards}</div>
+</div></div></div></body></html>`;
+};
+
+// The Matches page "Match overview" drawer of a finished match (see test/overview-drawer.html).
+exports.drawer = (stats) => `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700;800&display=swap"><style>
+body{margin:0;background:#07080b;color:#e5e7eb;font-family:"Oxanium",system-ui,sans-serif;width:600px}
+.overview-drawer{margin:0;border:1px solid #1f2328;border-radius:12px;background:#0a0b0d}
+.hdr{display:flex;justify-content:space-between;align-items:flex-start;padding:14px 18px;border-bottom:1px solid #1f2328} .hdr h2{font:600 13px ui-monospace,monospace;letter-spacing:.14em;margin:0}
+.hdr .meta{font-size:11px;color:#9ca3af;margin-top:6px} .hdr .st{border:1px solid #333;border-radius:4px;padding:1px 6px;font:10px ui-monospace,monospace;margin-left:8px}
+.hdr a{color:#9ca3af;font:10px ui-monospace,monospace;border:1px solid #1f2328;border-radius:6px;padding:8px 12px;text-decoration:none}
+.body{padding:14px 18px}
+.team{border:1px solid #1f2328;border-radius:8px;overflow:hidden;background:#0d0f12} .team header{display:flex;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #1f2328}
+.team h3{margin:0;font-size:15px} .sc{font:700 17px ui-monospace,monospace;color:#4ade80}
+table{width:100%;font-size:12px;border-collapse:collapse} th{font:10px ui-monospace,monospace;color:#9ca3af;padding:8px 8px;text-align:right;font-weight:400} th.l{text-align:left;padding-left:14px}
+td{padding:8px 8px;text-align:right;border-top:1px solid #15181c;font-family:ui-monospace,monospace} td.cell{text-align:left;position:relative;min-width:190px}
+.flex{display:flex} .items-center{align-items:center} .gap-2{gap:8px} .pl-2{padding-left:8px} .min-w-0{min-width:0} .flex-1{flex:1}
+.pd{font-family:Oxanium,system-ui,sans-serif;display:grid;grid-template-columns:44px 1fr;align-items:center;color:#e5e7eb;text-decoration:none} .av{width:36px;height:36px;border-radius:6px;display:grid;place-items:center;font:800 15px Inter,sans-serif;color:#fff}
+.nm{display:block;font-size:14px} .elo{display:block;font-weight:700;color:#9ca3af;font-size:11px;margin-top:2px}
+.b{font-weight:700} .m{color:#9ca3af}
+</style></head><body><div class="overview-drawer"><div class="hdr"><div><h2>☰ MATCH OVERVIEW</h2><div class="meta">COMPETITIVE · MIRAGE · 2 hours ago <span class="st">FINISHED</span></div></div><div><a href="/matches/${D.matchId}">FULL PAGE</a></div></div>
+<div class="body"><section class="team"><header><h3>${D.teams[0].name}</h3><span class="sc">13</span></header><table class="overview-table"><thead><tr><th class="l">Player</th><th>K</th><th>D</th><th>A</th><th>K/D</th><th>ADR</th></tr></thead><tbody>
+${D.teams[0].players.map((p, i) => { const [k, d, a, adr] = stats[i]; const kd = k / d;
+  return `<tr><td class="cell"><div class="flex items-center gap-2 pl-2"><a href="/players/${steamOf(p.name)}" class="pd min-w-0 flex-1"><span class="av" style="background:linear-gradient(135deg, ${p.av}, #111)">${p.name[0]}</span><span><span class="nm">${p.name}</span><span class="elo">${fmt(p.elo)}</span></span></a></div></td>
+  <td class="b">${k}</td><td class="m">${d}</td><td>${a}</td><td class="b" style="color:${kd >= 1.2 ? "#22c55e" : kd >= 0.9 ? "#f97316" : "#ef4444"}">${kd.toFixed(2)}</td><td>${adr.toFixed(1)}</td></tr>`; }).join("")}
+</tbody></table></section></div></div></body></html>`;
 exports.steamOf = steamOf;

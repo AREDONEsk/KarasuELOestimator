@@ -23,7 +23,7 @@ const NIGHT = [[true, 24, 1.31], [false, -17, 0.92], [true, 28, 1.46], [true, 21
     }).reverse();
     const sync = { myElo: 1646, rating: 1.14, ratingAuto: true, ratingLow: 0.86, ratingHigh: 1.74, autoAccept: true, acceptDelay: 2, mySteam: "76561198000000001" };
     const local = { myEloSeen: now - 60000, ratingSeen: now - 60000, sessionCache: { steam: "76561198000000001", t: now, games } };
-    const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {} });
+    const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {}, remove: () => {} });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area(sync), local: area(local), onChanged: { addListener() {} } } };
   }, NIGHT);
   await page.route("https://api.karasu.live/**", (r) => r.abort());
