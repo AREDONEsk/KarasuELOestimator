@@ -21,7 +21,7 @@ const NIGHT = [[true, 24, 1.31], [false, -17, 0.92], [true, 28, 1.46], [true, 21
       elo += d;
       return g;
     }).reverse();
-    const sync = { myElo: 1646, rating: 1.14, ratingAuto: true, ratingLow: 0.86, ratingHigh: 1.74, autoAccept: true, acceptDelay: 2, mySteam: "76561198000000001" };
+    const sync = { myElo: 1646, rating: 1.14, ratingAuto: true, ratingLow: 0.86, ratingHigh: 1.74, autoAccept: true, acceptDelay: 2, featFaceit: true, mySteam: "76561198000000001" };
     const local = { myEloSeen: now - 60000, ratingSeen: now - 60000, sessionCache: { steam: "76561198000000001", t: now, games } };
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {}, remove: () => {} });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area(sync), local: area(local), onChanged: { addListener() {} } } };
@@ -33,6 +33,9 @@ const NIGHT = [[true, 24, 1.31], [false, -17, 0.92], [true, 28, 1.46], [true, 21
   await page.screenshot({ path: path.join(OUT, "popup-session.png"), fullPage: true });
   await page.click("#tabBtnSettings");
   await page.waitForTimeout(300);
-  await page.screenshot({ path: path.join(OUT, "popup-settings.png"), fullPage: true });
+  // Down to the last Settings card (Misc, with the FACEIT Elo switch), without the footer note.
+  await page.setViewportSize({ width: 300, height: 1000 });
+  const last = await page.locator("#tabSettings .card").last().boundingBox();
+  await page.screenshot({ path: path.join(OUT, "popup-settings.png"), clip: { x: 0, y: 0, width: 300, height: Math.ceil(last.y + last.height + 12) } });
   await browser.close();
 })();
