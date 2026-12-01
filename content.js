@@ -1582,8 +1582,9 @@
   // with the match line-up request: no FACEIT API, no extra request.
   // FACEIT's own level colours (1 grey, 2–3 green, 4–7 yellow, 8–9 orange, 10 red).
   const fcColor = (l) => (l >= 10 ? "#fe1f00" : l >= 8 ? "#ff6309" : l >= 4 ? "#ffc800" : l >= 2 ? "#1ce400" : "#eeeeee");
-  // Elo number tint (v2.8.0, Miroslav's bands): up to 1,600 soft yellow, 1,601–2,199 white, 2,200+ soft green.
-  const fcEloTint = (e) => (e <= 1600 ? "#fde68a" : e < 2200 ? "#ffffff" : "#9ff0b8");
+  // Elo number tint (Miroslav's bands): under 1,100 soft red (v2.8.2), up to 1,600 soft yellow,
+  // 1,601–2,199 white, 2,200+ soft green.
+  const fcEloTint = (e) => (e < 1100 ? "#fca5a5" : e <= 1600 ? "#fde68a" : e < 2200 ? "#ffffff" : "#9ff0b8");
   const FCCSS = `
     :host { display: inline-flex; margin-left: auto; padding-left: 8px; align-self: center; font-family: inherit; }
     .fc { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
