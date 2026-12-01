@@ -30,7 +30,7 @@
 - **Map estimates**: during the veto, each map still in play on Karasu's own veto cards shows your team's win chance on that map and the map win rates, yours vs the enemy's; the best and worst map left get a green and red frame. Once the map is picked, the team cards switch to map form: each player's chip shows their HLTV on that map (blended with their last-30 form, as if the usual form were 10 extra games), and the win chance and win/lose tiles use it. In a test on 1,998 Karasu matches map records only weakly predicted results, so this is a rough guide.
 - **Optional auto-accept** with an adjustable delay. It is off until you turn it on.
 - **Last-5 W/L strip hidden** on Karasu's player rows by default, since it mostly fuels blaming (switch it back on in Settings).
-- **FACEIT Elo** (off by default, switch it on in Settings): each player's FACEIT Elo and level on Karasu's match rows, right-aligned between Form and Rating, taken from the FACEIT account Karasu has linked (a dash when there's none). The same switch adds a FACEIT column to the leaderboard, after Form.
+- **FACEIT Elo** (off by default, switch it on in Settings): each player's FACEIT Elo and level on Karasu's match rows, right-aligned between Form and Rating, taken from the FACEIT account Karasu has linked (a dash when there's none). The same switch adds a FACEIT column to the leaderboard, after Form; click its header to sort the page by FACEIT Elo.
 - **Settings tab in the popup**: six switches: auto-accept, hide last-5 results, map estimates, FACEIT Elo, profile level outlook and session tracker. Everything else is always on.
 
 ## How the estimate works
