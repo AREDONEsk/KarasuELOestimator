@@ -1,11 +1,11 @@
-// Renders the extension icon variants (ult = shipped). Run: node icons/src/render.js <outdir> ult, then copy ult-{16,32,48,128}.png into icons/.
+// Renders the extension icon variants (star = shipped). Run: node icons/src/render.js <outdir> star, then copy star-{16,32,48,128}.png into icons/.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const art = 'data:image/png;base64,' + fs.readFileSync(__dirname + '/crow-moon.png').toString('base64');
 // Level 1..10 colours from model.js LEVELS (Karasu's palette)
 const L = ['#b1c3d9','#b1c3d9','#22c55e','#22c55e','#a855f7','#a855f7','#f97316','#f97316','#ef4444','#f59e0b'];
 const TIERS = ['#b1c3d9','#22c55e','#a855f7','#f97316','#ef4444','#f59e0b'];
-const PTS = [[14,110],[32,94],[46,102],[64,84],[78,90],[96,68]];
+const PTS = [[12,112],[29,96],[42,104],[59,86],[72,93],[88,72]];
 const TIP = [112,28];
 function star(cx, cy, r) {
   const pts = [];
@@ -17,13 +17,13 @@ function svg({ v, size, small }) {
   const sw = small ? 15 : 9;
   let graph = '';
   const defs = [];
-  const line = small ? [[12,114],[40,90],[58,100],[100,58]] : pts;
+  const line = small ? [[10,116],[36,93],[52,103],[86,66]] : pts;
   const d = line.map((p, i) => (i ? 'L' : 'M') + p.join(' ')).join(' ');
   const last = line[line.length - 1], prev = line[line.length - 2];
   const ang = Math.atan2(last[1] - prev[1], last[0] - prev[0]);
-  const big = v === 'ult' ? 1.3 : 1;
+  const big = 1;
   const ah = (small ? 30 : 24) * big, aw = (small ? 27 : 22) * big;
-  const tipEnd = small ? [114,34] : [114,38];
+  const tipEnd = small ? [100,46] : [104,48];
   // arrowhead triangle at end, pointing along last segment direction
   const tx = tipEnd[0], ty = tipEnd[1];
   const bx = tx - Math.cos(ang) * ah, by = ty - Math.sin(ang) * ah;
@@ -32,7 +32,7 @@ function svg({ v, size, small }) {
   const lineEnd = [bx + Math.cos(ang)*2, by + Math.sin(ang)*2];
   const dd = line.slice(0, -1).map((p, i) => (i ? 'L' : 'M') + p.join(' ')).join(' ') + ` L${lineEnd.join(' ')}`;
   const s = line[0];
-  const starC = small ? [104, 32] : [106, 38], starR = small ? 22 : 17;
+  const starC = small ? [110, 20] : [111, 28], starR = small ? 14 : 10;
   const ddStar = line.slice(0, -1).map((p, i) => (i ? 'L' : 'M') + p.join(' ')).join(' ') + ` L${starC.join(' ')}`;
   if (v === 'seg') {
     // one colour per tier, split the path into 6 equal-length pieces
@@ -53,6 +53,8 @@ function svg({ v, size, small }) {
     defs.push(`<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="${s[0]}" y1="${s[1]}" x2="${tx}" y2="${ty}">${stops}</linearGradient>`);
     graph = v === 'ult'
       ? `<path d="${ddStar}" fill="none" stroke="url(#g)" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/>${star(starC[0], starC[1], starR)}`
+      : v === 'star'
+      ? `<path d="${dd}" fill="none" stroke="url(#g)" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/><path d="${head}" fill="url(#g)" stroke="url(#g)" stroke-width="2" stroke-linejoin="round"/>${star(starC[0], starC[1], starR)}`
       : `<path d="${dd}" fill="none" stroke="url(#g)" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/><path d="${head}" fill="url(#g)" stroke="url(#g)" stroke-width="2" stroke-linejoin="round"/>`;
   }
   const artOp = small ? 0 : (v === "seg" ? 0.46 : 0.42);
