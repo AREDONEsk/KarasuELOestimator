@@ -2236,7 +2236,8 @@
   }
 
   // ---------- Clashes: have you played with or against this player? ----------
-  // On someone else's profile, a small "Clashes" button sits next to Karasu's ⋮ menu. It asks the
+  // On someone else's profile, a small "Clashes" button floats next to Karasu's ⋮ menu (its host is
+  // zero-width, so it never takes width from the name). It asks the
   // public API (one request per profile) for every match that had both you and them in a lineup,
   // and opens a list: with or against, the result for you, map and score, your Elo change and
   // both HLTV ratings. Your Steam ID comes from the sidebar's "My stats" link (rememberMySteam).
@@ -2289,9 +2290,9 @@
   }
 
   const CLASH_CSS = `
-    :host { position: relative; display: inline-flex; align-self: flex-start; flex: none; margin-right: 2px; z-index: 30;
+    :host { position: relative; display: block; align-self: flex-start; flex: none; width: 0; height: 0; z-index: 30;
       font-family: inherit; color: #e4e4e7; }
-    .btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 5px; height: 28px; margin-top: 2px; padding: 0 8px;
+    .btn { all: unset; box-sizing: border-box; position: absolute; top: 2px; right: 4px; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px;
       border-radius: 6px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); color: #a1a1aa; cursor: pointer;
       font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .04em; white-space: nowrap; transition: color .15s, border-color .15s, background .15s; }
     .btn:hover, .btn.open { color: #f4f4f5; border-color: rgba(34,211,238,.55); background: rgba(34,211,238,.08); }
