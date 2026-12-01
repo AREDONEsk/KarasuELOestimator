@@ -1966,22 +1966,25 @@
     const orig = document.querySelector(".leaderboard-podium:not([data-kee-podium])");
     let copy = document.querySelector("[data-kee-podium]");
     const off = () => { copy?.remove(); if (orig && orig.style.display === "none") orig.style.display = ""; };
-    if (!table || !lbSort || !orig) return off();
+    // Form sort: top 3 by form Elo. FACEIT sort (v2.8.6): top 3 by FACEIT Elo, tinted like the column.
+    const byFc = !lbSort && lbSortFc && feat("featFaceit");
+    if (!table || !(lbSort || byFc) || !orig) return off();
+    const attr = byFc ? "keeFc" : "keeFe";
     const head = [...table.tHead.rows[0].cells].filter((c) => !c.hasAttribute(RBOX));
     const wlCol = head.findIndex((c) => /w\/l\s*%/i.test(c.textContent));
     const top = [...table.querySelectorAll("tr.leaderboard-row")]
-      .filter((tr) => tr.dataset.keeFe !== "" && tr.dataset.keeFe !== undefined)
-      .sort((a, b) => Number(b.dataset.keeFe) - Number(a.dataset.keeFe)).slice(0, 3)
+      .filter((tr) => tr.dataset[attr] !== "" && tr.dataset[attr] !== undefined)
+      .sort((a, b) => Number(b.dataset[attr]) - Number(a.dataset[attr])).slice(0, 3)
       .map((tr) => {
         const cells = [...tr.cells].filter((c) => !c.hasAttribute(RBOX));
         const link = tr.querySelector('a[href*="/players/"]');
         const img = tr.querySelector("img[role=img]") || tr.querySelector("img");
         return { tr, link, href: link?.getAttribute("href") || "", avatar: img?.src || "", name: img?.alt || link?.textContent.trim() || "",
-          flag: tr.querySelector(".timezone-flag"), elo: toInt(cells[eloCol]?.textContent || ""), fe: Number(tr.dataset.keeFe),
+          flag: tr.querySelector(".timezone-flag"), elo: toInt(cells[eloCol]?.textContent || ""), fe: Number(tr.dataset[attr]),
           wl: wlCol >= 0 ? (cells[wlCol]?.textContent.trim() || "") : "" };
       });
     if (top.length < 3) return off();
-    const key = top.map((t) => `${t.href}|${t.fe}|${t.elo}|${t.wl}`).join(",");
+    const key = attr + ":" + top.map((t) => `${t.href}|${t.fe}|${t.elo}|${t.wl}`).join(",");
     if (copy && copy.dataset.keePodium === key && copy.previousElementSibling === orig) { orig.style.display = "none"; return; }
     copy?.remove();
     copy = orig.cloneNode(true);
@@ -1990,7 +1993,8 @@
     copy.style.display = ""; // the original is usually hidden by now, and the clone would inherit that
     copy.style.opacity = "1";
     copy.style.transform = "none";
-    copy.title = "Top 3 of this page by form (Karasu ELO Estimator). Click the Form header to go back to Karasu's podium.";
+    copy.title = byFc ? "Top 3 of this page by FACEIT Elo (Karasu ELO Estimator). Click the FACEIT header to go back to Karasu's podium."
+      : "Top 3 of this page by form (Karasu ELO Estimator). Click the Form header to go back to Karasu's podium.";
     for (const card of copy.querySelectorAll("a.podium-card")) {
       const place = toInt(card.querySelector(".podium-placement")?.textContent || "");
       const t = top[place - 1];
@@ -2014,10 +2018,10 @@
       const score = card.querySelector(".podium-score");
       if (score) {
         const strong = score.querySelector("strong"), unit = score.querySelector("span");
-        if (strong) { strong.textContent = t.fe.toLocaleString(); strong.style.color = lv.color; }
-        if (unit) unit.textContent = "FORM";
+        if (strong) { strong.textContent = t.fe.toLocaleString(); strong.style.color = byFc ? fcEloTint(t.fe) : lv.color; }
+        if (unit) unit.textContent = byFc ? "FACEIT" : "FORM";
       }
-      card.title = `${t.name}: form ${t.fe.toLocaleString()} (${t.fe - t.elo >= 0 ? "+" : "−"}${Math.abs(t.fe - t.elo).toLocaleString()} on their ${t.elo.toLocaleString()} Elo)`;
+      card.title = byFc ? `${t.name}: FACEIT ${t.fe.toLocaleString()} Elo (Karasu ${t.elo.toLocaleString()} Elo)` : `${t.name}: form ${t.fe.toLocaleString()} (${t.fe - t.elo >= 0 ? "+" : "−"}${Math.abs(t.fe - t.elo).toLocaleString()} on their ${t.elo.toLocaleString()} Elo)`;
     }
     orig.style.display = "none";
     orig.after(copy);
