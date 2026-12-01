@@ -4,7 +4,7 @@
   const RANGE = { bad: 0.6, great: 1.69 };
 
   // Feature switches from the popup's Settings tab (all on unless turned off there).
-  const FEATURES = { featPanel: true, featRows: true, featParties: true, featLeaderboard: true, featProfile: true, featMaps: true, featHideWL: true, featOverviewElo: true };
+  const FEATURES = { featPanel: true, featRows: true, featParties: true, featLeaderboard: true, featProfile: true, featMaps: true, featHideWL: true, featOverviewElo: true, featClashes: true };
   let settings = { on: true, ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => settings.on !== false && settings[k] !== false;
   let lastKey = "";
@@ -823,6 +823,7 @@
     rememberMyRange();
     rememberMySession();
     refreshProfile();
+    decorateClashes();
     decorateRows();
     decoratePartyFrames();
     hideRecentResults();
@@ -2233,6 +2234,186 @@
     root.append(style, pl, box);
     p.standing.append(host);
   }
+
+  // ---------- Clashes: have you played with or against this player? ----------
+  // On someone else's profile, a small "Clashes" button sits next to Karasu's ⋮ menu. It asks the
+  // public API (one request per profile) for every match that had both you and them in a lineup,
+  // and opens a list: with or against, the result for you, map and score, your Elo change and
+  // both HLTV ratings. Your Steam ID comes from the sidebar's "My stats" link (rememberMySteam).
+  const CBOX = "data-kee-clash";
+  const CLASH_HAS = (v) => `{ _or: [{ lineup_1: { lineup_players: { steam_id: { _eq: ${v} } } } }, { lineup_2: { lineup_players: { steam_id: { _eq: ${v} } } } }] }`;
+  const CLASH_BOTH = `{ _and: [${CLASH_HAS("$a")}, ${CLASH_HAS("$b")}] }`;
+  const CLASH_LIMIT = 50;
+  const CLASH_QUERY = `query ($a: bigint!, $b: bigint!) {
+    m: matches(where: ${CLASH_BOTH}, order_by: { created_at: desc }, limit: ${CLASH_LIMIT}) {
+      id created_at status winning_lineup_id lineup_1_id lineup_2_id
+      lineup_1 { lineup_players(where: { steam_id: { _in: [$a, $b] } }) { steam_id } }
+      match_maps(order_by: { order: asc }) { map { name label } lineup_1_score lineup_2_score winning_lineup_id } }
+    h: v_player_match_map_hltv(where: { steam_id: { _in: [$a, $b] }, match: ${CLASH_BOTH} }) { steam_id match_id hltv_rating rounds_played }
+    e: v_player_elo(where: { player_steam_id: { _eq: $a }, match: ${CLASH_BOTH} }) { match_id elo_change } }`;
+  const clashes = new Map(); // "me|them" -> { list: [...] | null while loading, t }
+  let clashOpen = false, clashKey = "";
+  const mapName = (m) => m?.label || (m?.name || "").replace(/^(de|cs|ar|aim)_/, "").replace(/^./, (c) => c.toUpperCase());
+
+  async function loadClashes(me, them) {
+    const k = `${me}|${them}`;
+    clashes.set(k, { list: null, t: Date.now() });
+    try {
+      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ query: CLASH_QUERY, variables: { a: me, b: them } }) });
+      const data = (await res.json())?.data;
+      if (!data?.m) throw new Error("no data");
+      // HLTV per player per match, weighted by rounds when a match has several maps.
+      const hl = new Map();
+      for (const r of data.h || []) {
+        const x = Number(r.hltv_rating), n = Number(r.rounds_played) || 1;
+        if (!Number.isFinite(x)) continue;
+        const key = `${r.steam_id}|${r.match_id}`, a = hl.get(key) || [0, 0];
+        a[0] += x * n; a[1] += n; hl.set(key, a);
+      }
+      const rating = (s, id) => { const a = hl.get(`${s}|${id}`); return a ? a[0] / a[1] : null; };
+      const elo = new Map((data.e || []).map((r) => [r.match_id, r.elo_change]));
+      const list = data.m.map((m) => {
+        const in1 = new Set((m.lineup_1?.lineup_players || []).map((p) => String(p.steam_id)));
+        const mine = in1.has(me) ? m.lineup_1_id : m.lineup_2_id, first = in1.has(me);
+        const maps = (m.match_maps || []).map((mm) => ({ name: mapName(mm.map),
+          us: first ? mm.lineup_1_score : mm.lineup_2_score, them: first ? mm.lineup_2_score : mm.lineup_1_score, win: mm.winning_lineup_id ? mm.winning_lineup_id === mine : null }));
+        return { id: m.id, t: Date.parse(m.created_at), status: m.status || "",
+          with: in1.has(me) === in1.has(them),
+          win: m.winning_lineup_id ? m.winning_lineup_id === mine : null,
+          maps, me: rating(me, m.id), them: rating(them, m.id), d: elo.has(m.id) ? elo.get(m.id) : null };
+      }).filter((m) => m.win !== null || /live|progress|veto|warmup|knife/i.test(m.status));
+      clashes.set(k, { list, t: Date.now() });
+    } catch { clashes.set(k, { list: [], t: Date.now(), failed: true }); }
+    if (alive()) decorateClashes();
+  }
+
+  const CLASH_CSS = `
+    :host { position: relative; display: inline-flex; align-self: flex-start; flex: none; margin-right: 2px; z-index: 30;
+      font-family: inherit; color: #e4e4e7; }
+    .btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 5px; height: 28px; margin-top: 2px; padding: 0 8px;
+      border-radius: 6px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); color: #a1a1aa; cursor: pointer;
+      font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .04em; white-space: nowrap; transition: color .15s, border-color .15s, background .15s; }
+    .btn:hover, .btn.open { color: #f4f4f5; border-color: rgba(34,211,238,.55); background: rgba(34,211,238,.08); }
+    .btn:focus-visible { outline: 2px solid #22d3ee; outline-offset: 1px; }
+    .btn svg { width: 13px; height: 13px; flex: none; }
+    .btn .n { min-width: 16px; padding: 2px 4px; border-radius: 4px; background: rgba(34,211,238,.16); color: #67e8f9; font-size: 10px; text-align: center;
+      font-variant-numeric: tabular-nums; }
+    .btn.none .n { background: rgba(255,255,255,.07); color: #71717a; }
+    .pop { position: absolute; top: 36px; right: -36px; width: 320px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 12px;
+      border-radius: 10px; border: 1px solid rgba(255,255,255,.1); background: #121215; box-shadow: 0 16px 40px rgba(0,0,0,.6);
+      font-size: 12px; line-height: 1.35; cursor: default; }
+    .ttl { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+    .ttl b { font-size: 13px; color: #f4f4f5; }
+    .ttl small { color: #71717a; font-size: 10.5px; }
+    .sum { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+    .tile { padding: 7px 9px; border-radius: 7px; border: 1px solid rgba(255,255,255,.07); background: rgba(255,255,255,.03); }
+    .tile .k { display: block; font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: #71717a; margin-bottom: 3px; }
+    .tile .v { font-size: 14px; font-weight: 700; color: #f4f4f5; font-variant-numeric: tabular-nums; }
+    .tile .v small { font-size: 11px; font-weight: 600; margin-left: 4px; color: #a1a1aa; }
+    .tile.with { border-color: rgba(96,165,250,.3); } .tile.vs { border-color: rgba(251,146,60,.3); }
+    .list { display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+    a.row { display: grid; grid-template-columns: 42px 20px 1fr auto; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 6px;
+      background: rgba(255,255,255,.03); color: inherit; text-decoration: none; }
+    a.row:hover { background: rgba(255,255,255,.07); }
+    .tag { font-size: 9px; font-weight: 700; letter-spacing: .1em; text-align: center; padding: 2px 0; border-radius: 4px; }
+    .tag.with { color: #93c5fd; background: rgba(96,165,250,.14); } .tag.vs { color: #fdba74; background: rgba(251,146,60,.14); }
+    .res { font-weight: 800; text-align: center; } .res.w { color: #4ade80; } .res.l { color: #f87171; } .res.live { color: #facc15; font-size: 9px; }
+    .mid { min-width: 0; } .mid .m { color: #f4f4f5; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mid .m span { color: #a1a1aa; font-weight: 500; font-variant-numeric: tabular-nums; margin-left: 4px; }
+    .mid .s { color: #71717a; font-size: 10.5px; font-variant-numeric: tabular-nums; }
+    .mid .s b { font-weight: 600; } .good { color: #4ade80; } .bad { color: #f87171; } .gold { color: #facc15; }
+    .d { font-weight: 700; font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; }
+    .d.u { color: #4ade80; } .d.n { color: #f87171; } .d.z { color: #71717a; }
+    .empty { color: #a1a1aa; padding: 10px 2px 4px; }
+  `;
+  const SWORDS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4"/><path d="m7 17-3 3"/><path d="m3 19 2 2"/></svg>`;
+
+  function decorateClashes() {
+    const old = document.querySelectorAll(`[${CBOX}]`);
+    const them = location.pathname.match(/^\/players\/(\d+)/)?.[1];
+    const menu = document.querySelector(".profile-identity-top .profile-identity-menu");
+    const me = settings.mySteam ? String(settings.mySteam) : null;
+    if (!feat("featClashes") || !them || !menu || !me || me === them) {
+      old.forEach((x) => x.remove()); clashKey = ""; clashOpen = false; return;
+    }
+    const k = `${me}|${them}`;
+    const got = clashes.get(k);
+    if (!got || (got.list && Date.now() - got.t > 5 * 60000)) loadClashes(me, them);
+    const list = got?.list || null;
+    const key = `${k}|${list ? list.map((m) => `${m.id}${m.win}${m.d}`).join(",") : "…"}|${clashOpen}`;
+    if (key === clashKey && old.length === 1 && old[0].nextElementSibling === menu) return;
+    old.forEach((x) => x.remove());
+    clashKey = key;
+
+    const host = document.createElement("span");
+    host.setAttribute(CBOX, "");
+    const root = host.attachShadow({ mode: "open" });
+    const style = document.createElement("style");
+    style.textContent = CLASH_CSS;
+    const name = document.querySelector(".profile-identity-name")?.getAttribute("title") || "this player";
+    const btn = h("button", `btn${clashOpen ? " open" : ""}${list && !list.length ? " none" : ""}`);
+    btn.type = "button";
+    btn.innerHTML = SWORDS;
+    btn.append("Clashes", h("span", "n", list ? String(list.length) + (list.length >= CLASH_LIMIT ? "+" : "") : "…"));
+    btn.title = `Matches you and ${name} played together or against each other`;
+    btn.setAttribute("aria-expanded", String(clashOpen));
+    btn.addEventListener("click", (e) => { e.stopPropagation(); clashOpen = !clashOpen; clashKey = ""; decorateClashes(); });
+    root.append(style, btn);
+
+    if (clashOpen) {
+      const pop = h("div", "pop");
+      pop.addEventListener("click", (e) => e.stopPropagation());
+      const ttl = h("div", "ttl");
+      ttl.append(h("b", "", `You & ${name}`), h("small", "", list && list.length >= CLASH_LIMIT ? `latest ${CLASH_LIMIT}` : "Karasu matches"));
+      pop.append(ttl);
+      if (!list) pop.append(h("div", "empty", "Loading…"));
+      else if (got.failed) pop.append(h("div", "empty", "Couldn't load matches from Karasu. Try again in a moment."));
+      else if (!list.length) pop.append(h("div", "empty", `You and ${name} haven't been in a match together yet.`));
+      else {
+        const tally = (xs) => [xs.filter((m) => m.win === true).length, xs.filter((m) => m.win === false).length];
+        const tile = (cls, label, xs) => {
+          const [w, l] = tally(xs);
+          const t = h("div", `tile ${cls}`), v = h("span", "v", String(xs.length));
+          v.append(h("small", "", xs.length ? `${w}W – ${l}L` : "—"));
+          t.append(h("span", "k", label), v);
+          t.title = xs.length ? `${label}: you won ${w} and lost ${l}` : "";
+          return t;
+        };
+        const sum = h("div", "sum");
+        sum.append(tile("with", "Together", list.filter((m) => m.with)), tile("vs", "Against", list.filter((m) => !m.with)));
+        const rows = h("div", "list");
+        const fmtDate = (t) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", ...(new Date(t).getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) });
+        for (const m of list) {
+          const a = h("a", "row");
+          a.href = `/matches/${m.id}`;
+          const res = m.win === null ? h("span", "res live", "LIVE") : h("span", `res ${m.win ? "w" : "l"}`, m.win ? "W" : "L");
+          const mid = h("div", "mid"), top = h("div", "m");
+          if (m.maps.length === 1) top.append(m.maps[0].name || "Map", h("span", "", `${m.maps[0].us}–${m.maps[0].them}`));
+          else if (m.maps.length > 1) {
+            const won = m.maps.filter((x) => x.win === true).length, lost = m.maps.filter((x) => x.win === false).length;
+            top.append(m.maps.map((x) => x.name).join(" · "), h("span", "", `${won}–${lost}`));
+          } else top.append("Match");
+          const s = h("div", "s");
+          s.append(fmtDate(m.t));
+          const hl = (label, r) => { if (r == null) return; s.append(` · ${label} `, h("b", hltvTone(r), r.toFixed(2))); };
+          hl("you", m.me); hl("them", m.them);
+          mid.append(top, s);
+          const d = m.d == null ? h("span", "d z", "") : h("span", `d ${m.d > 0 ? "u" : m.d < 0 ? "n" : "z"}`, m.d > 0 ? `+${m.d}` : m.d < 0 ? `−${-m.d}` : "±0");
+          if (m.d != null) d.title = "Your Elo change";
+          a.append(h("span", `tag ${m.with ? "with" : "vs"}`, m.with ? "WITH" : "VS"), res, mid, d);
+          rows.append(a);
+        }
+        pop.append(sum, rows);
+      }
+      root.append(pop);
+    }
+    menu.before(host);
+  }
+  // Close the list on a click anywhere else or on Escape.
+  const closeClashes = () => { if (!clashOpen) return; clashOpen = false; clashKey = ""; decorateClashes(); };
+  document.addEventListener("click", (e) => { if (!e.composedPath().some((n) => n.hasAttribute?.(CBOX))) closeClashes(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeClashes(); });
 
   // ---------- Elo change in the Match overview drawer ----------
   // The Matches page opens a quick "Match overview" drawer (div.overview-drawer) with a scoreboard

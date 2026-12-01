@@ -181,7 +181,7 @@ $("acceptDelay").addEventListener("change", (e) => {
   chrome.storage.sync.set({ acceptDelay: Number(e.target.value) });
 });
 // Settings tab: feature switches. All on by default; the page scripts read the same keys.
-const FEATS = { featPanel: true, featRows: true, featParties: true, featLeaderboard: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featOverviewElo: true };
+const FEATS = { featPanel: true, featRows: true, featParties: true, featLeaderboard: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featOverviewElo: true, featClashes: true };
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
 function applyFeats(v) {
   for (const b of featBoxes) b.checked = v[b.dataset.feat] !== false;
