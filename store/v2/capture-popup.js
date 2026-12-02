@@ -35,7 +35,7 @@ const NIGHT = [[true, 24, 1.31], [false, -17, 0.92], [true, 28, 1.46], [true, 21
   await page.waitForTimeout(300);
   // Down to the last Settings card (Misc, with the FACEIT Elo switch), without the footer note.
   await page.setViewportSize({ width: 300, height: 1000 });
-  const last = await page.locator("#tabSettings .card").last().boundingBox();
+  const last = await page.locator("#tabSettings .card:visible").last().boundingBox();
   await page.screenshot({ path: path.join(OUT, "popup-settings.png"), clip: { x: 0, y: 0, width: 300, height: Math.ceil(last.y + last.height + 12) } });
   await browser.close();
 })();

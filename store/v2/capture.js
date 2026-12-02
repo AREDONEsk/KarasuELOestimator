@@ -83,6 +83,8 @@ function api(body) {
   const q = JSON.parse(body || "{}");
   const text = q.query || "";
   if (text.includes("winning_lineup_id") && text.includes("v_player_elo")) return { data: clashData() };
+  // This match's ratings, for the MVP pill (v3.2.1+): the demo MVP is the first player.
+  if (/v_player_match_map_hltv\(where: \{ match_id/.test(text)) return { data: { v_player_match_map_hltv: [{ steam_id: F.steamOf(D.teams[0].players[0].name), hltv_rating: "1.48", rounds_played: 24 }] } };
   if (/v_player_elo\(where: \{ match_id/.test(text)) return { data: { v_player_elo: D.teams[0].players.map((p, i) => ({ player_steam_id: F.steamOf(p.name), elo_change: DRAWER[i][4] })) } };
   if (/players\(where: \{ name/.test(text)) {
     const data = {};
@@ -151,6 +153,10 @@ async function open(browser, url, html, sync, local, viewport, clock) {
   await m.locator("[data-kee-box]").screenshot({ path: path.join(OUT, "cards.png") });
   await m.locator("article.match-overview__team").first().screenshot({ path: path.join(OUT, "rows.png") });
   // Karasu's rows with the FACEIT Elo switch on: the duo and a player with no linked FACEIT account.
+  // The first player is the match MVP (Karasu marks the row li.is-mvp), so the cyan MVP pill and row light show.
+  await m.evaluate(() => document.querySelector("article.match-overview__team li.match-overview__player").classList.add("is-mvp"));
+  await m.locator('[data-kee-row="mvp"]').waitFor();
+  await m.waitForTimeout(1200);
   {
     const a = await m.locator("article.match-overview__team").first().boundingBox(), b = await m.locator("article.match-overview__team").first().locator("li.match-overview__player").nth(2).boundingBox();
     await m.screenshot({ path: path.join(OUT, "rows-faceit.png"), clip: { x: a.x, y: a.y, width: a.width, height: b.y + b.height - 6 - a.y } });
