@@ -1,7 +1,9 @@
 // Renders test/queue.html (a copy of Karasu's queue page markup) with the API mocked: party names
 // resolve to Steam IDs and each player gets a last-30 HLTV average. Saves test/queue.png.
-// Usage: node test/render-queue.js [tilt|result]   (tilt: your session ends on 3 losses, saves test/queue-tilt.png;
-//   result: a game ended a minute ago, the Last match strip counts under the stat bar, saves test/queue-result*.png)
+// Usage: node test/render-queue.js [tilt|result|ultimate]   (tilt: your session ends on 3 losses, saves test/queue-tilt.png;
+//   result: a game ended a minute ago, the Last match strip counts under the stat bar, saves test/queue-result*.png;
+//   ultimate: that game took your Elo to Ultimate for the first time; saves frames of the Ultimate moment,
+//   test/queue-ult-1-charge.png … -4-after.png)
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
@@ -10,17 +12,19 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1480, height: 560 }, deviceScaleFactor: 2 });
-  const TILT = process.argv[2] === "tilt", RESULT = process.argv[2] === "result";
-  await page.addInitScript(([tilt, result]) => {
+  const TILT = process.argv[2] === "tilt", ULT = process.argv[2] === "ultimate", RESULT = process.argv[2] === "result" || ULT;
+  await page.addInitScript(([tilt, result, ult]) => {
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...data }), set: () => {} });
     // A live session: 3 wins, then 3 losses with a falling HLTV (newest first).
     const now = Date.now();
     const games = [[false, -21, 0.72], [false, -22, 0.81], [false, -20, 0.94], [true, 22, 1.18], [true, 17, 1.21], [true, 19, 1.32]]
       .map(([win, d, h], i) => ({ id: "m" + i, t: now - (i + 1) * 28 * 60e3, win, d, pre: 800, post: 800 + d, h, n: 24 }));
     const local = tilt ? { sessionCache: { steam: "76561198082306844", t: now, games } } : {};
-    if (result) local.lastResult = { k: "1", from: 1394, to: 1415, at: now - 60e3, id: "m0", ff: 1588, ft: 1636, fs: "ok", floatDone: true, queueDone: false, closed: false };
+    if (result) local.lastResult = ult
+      ? { k: "1", from: 4458, to: 4507, at: now - 60e3, id: "m0", ff: 4410, ft: 4515, fs: "ok", cel: "ult", floatDone: true, queueDone: false, closed: false }
+      : { k: "1", from: 1394, to: 1415, at: now - 60e3, id: "m0", ff: 1588, ft: 1636, fs: "ok", floatDone: true, queueDone: false, closed: false };
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844" }), local: area(local), onChanged: { addListener() {} } } };
-  }, [TILT, RESULT]);
+  }, [TILT, RESULT, ULT]);
   await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: fs.readFileSync(path.join(__dirname, "queue.html")) }));
   await page.route("https://api.karasu.live/**", (r) => {
     const body = JSON.parse(r.request().postData() || "{}");
@@ -49,12 +53,18 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
   await page.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "session.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
-  if (RESULT) { await page.waitForTimeout(1000); await page.screenshot({ path: path.join(__dirname, "queue-result-counting.png") }); }
-  await page.waitForTimeout(RESULT ? 8000 : 9000);
+  if (ULT) {
+    for (const [ms, name] of [[2600, "1-charge"], [1650, "2-hit"], [1100, "3-reveal"], [4000, "4-after"]]) {
+      await page.waitForTimeout(ms);
+      await page.screenshot({ path: path.join(__dirname, `queue-ult-${name}.png`) });
+    }
+  } else if (RESULT) { await page.waitForTimeout(1000); await page.screenshot({ path: path.join(__dirname, "queue-result-counting.png") }); }
+  await page.waitForTimeout(ULT ? 500 : RESULT ? 8000 : 9000);
   console.log(await page.evaluate(() => ({ stats: [...document.querySelectorAll("[data-kee-queue=me],[data-kee-queue=party]")].map((x) => x.innerText.replace(/\n/g, " / ")),
     cards: [...document.querySelectorAll("[data-kee-qform]")].map((w) => w.getAttribute("data-kee-qform")),
     tilt: document.querySelector("[data-kee-queue=tilt]")?.shadowRoot.textContent.replace(/\s+/g, " ").trim() || null,
-    result: document.querySelector("[data-kee-queue=result]")?.shadowRoot.querySelector(".c").textContent || null })));
-  await page.screenshot({ path: path.join(__dirname, TILT ? "queue-tilt.png" : RESULT ? "queue-result.png" : "queue.png") });
+    result: document.querySelector("[data-kee-queue=result]")?.shadowRoot.querySelector(".c").textContent || null,
+    ult: !!document.querySelector("[data-kee-queue=result]")?.shadowRoot.querySelector(".c.cel.rim") })));
+  await page.screenshot({ path: path.join(__dirname, TILT ? "queue-tilt.png" : ULT ? "queue-ult.png" : RESULT ? "queue-result.png" : "queue.png") });
   await browser.close();
 })();

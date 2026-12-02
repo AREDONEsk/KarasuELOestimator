@@ -4002,7 +4002,7 @@
     .v.done { animation: land .5s ease-out; }
     @keyframes land { 0% { text-shadow: 0 0 0 transparent; transform: scale(1); } 35% { text-shadow: 0 0 14px var(--tone); transform: scale(1.06); }
       100% { text-shadow: 0 0 0 transparent; transform: scale(1); } }
-    .hx { --lc: #8a8b96; width: 17px; height: 19px; flex: none; }
+    .hx { --lc: #8a8b96; position: relative; width: 17px; height: 19px; flex: none; }
     .hx svg { display: block; width: 100%; height: 100%; }
     .hx path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3.5; }
     .hx.up { animation: lvl .7s ease-out; }
@@ -4015,18 +4015,70 @@
     @keyframes wait { from { opacity: .35; } to { opacity: .9; } }
     .r.gone { opacity: .45; }
     /* Queue page: one strip under the stat bar instead of a floating card. */
-    :host(.wide) { position: static; display: block; margin: 12px auto 0; max-width: 880px; }
-    .wide .c, :host(.wide) .c { width: auto; display: flex; align-items: center; gap: 18px; padding: 9px 14px; }
+    :host(.wide) { position: relative; display: block; margin: 12px auto 0; max-width: 880px; }
+    .wide .c, :host(.wide) .c { width: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; padding: 9px 14px; }
     :host(.wide) .hd { margin: 0; flex: none; gap: 10px; }
     :host(.wide) .hd .x { order: 2; }
     :host(.wide) .r { flex: 1; height: 32px; grid-template-columns: auto auto auto; justify-content: start; gap: 12px; padding-left: 18px; border-left: 1px solid #23252f; }
     :host(.wide) .r + .r { border-top: 0; }
-    @media (prefers-reduced-motion: reduce) { .c, .c.out, .v.tick, .v.done, .hx.up, .d { animation: none; } }`;
+
+    /* Level-ups (v3.4.5): a ring off the new hex; at Ultimate the old hex shatters and the star lands. */
+    .ring { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; box-sizing: border-box;
+      border: 2px solid var(--rc); border-radius: 50%; pointer-events: none; animation: ring .75s ease-out forwards; }
+    .ring.big { border-width: 3px; animation-duration: 1.1s; --rs: 9; }
+    @keyframes ring { from { opacity: 1; transform: scale(.3); } to { opacity: 0; transform: scale(var(--rs, 4)); } }
+    .sh { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px; background: var(--sc);
+      clip-path: polygon(50% 0, 100% 100%, 0 70%); pointer-events: none; animation: shard .8s cubic-bezier(.15,.7,.3,1) forwards; }
+    @keyframes shard { to { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(.4); } }
+    .hx.land { animation: landult .75s cubic-bezier(.2,1.5,.3,1) both; filter: drop-shadow(0 0 8px var(--lc)); }
+    @keyframes landult { from { opacity: 0; transform: scale(2.8) rotate(-30deg); } to { opacity: 1; transform: none; } }
+    .lvb { display: inline-block; margin-left: 8px; padding: 3px 6px 2px; border-radius: 5px; vertical-align: 1px;
+      font: 800 10px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .1em; color: var(--bc);
+      background: color-mix(in srgb, var(--bc) 15%, transparent); border: 1px solid color-mix(in srgb, var(--bc) 45%, transparent);
+      animation: slidein .5s cubic-bezier(.2,1.3,.3,1) both; }
+    .still .lvb { animation: none; }
+    @keyframes slidein { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+    /* The Ultimate moment (queue strip): charge line, white flash, ULTIMATE reveal, sparks, rotating rim. */
+    .chg { position: absolute; z-index: 2; left: 0; top: 0; height: 2px; width: calc(var(--p, 0) * 100%); background: #22d3ee;
+      box-shadow: 0 0 10px 1px #22d3ee, 0 0 3px #fff; }
+    .fl { position: absolute; z-index: 3; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+    .fl.go { animation: flash .6s ease-out; }
+    @keyframes flash { 0% { opacity: .9; } 100% { opacity: 0; } }
+    .swp { position: absolute; z-index: 3; inset: 0; pointer-events: none; opacity: 0;
+      background: linear-gradient(100deg, transparent 30%, rgba(103,232,249,.35) 48%, rgba(255,255,255,.5) 50%, rgba(103,232,249,.35) 52%, transparent 70%) -100% 0 / 200% 100% no-repeat; }
+    .swp.go { animation: swp 1.1s ease-in-out; }
+    @keyframes swp { 0% { opacity: 1; background-position: 120% 0; } 100% { opacity: 1; background-position: -120% 0; } }
+    .ult { flex-basis: 100%; order: -1; max-height: 0; overflow: hidden; text-align: center; transition: max-height .55s cubic-bezier(.2,.9,.3,1);
+      filter: drop-shadow(0 0 16px rgba(34,211,238,.5)); }
+    .c.cel .ult { max-height: 100px; }
+    .c.cel.still .ult { transition: none; }
+    .uw { display: inline-block; padding: 14px 0 5px .34em; font: 900 42px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .34em;
+      background: linear-gradient(100deg, #0891b2 0%, #22d3ee 30%, #ecfeff 48%, #fde68a 52%, #22d3ee 70%, #0891b2 100%) 100% 0 / 250% 100%;
+      -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .c.cel .uw { animation: stamp .6s .1s cubic-bezier(.2,1.4,.3,1) both, sweep 3s .8s ease-in-out infinite; }
+    .c.cel.still .uw { animation: sweep 3s ease-in-out infinite; }
+    @keyframes stamp { from { opacity: 0; transform: scale(1.9); filter: blur(10px); } to { opacity: 1; transform: none; filter: none; } }
+    @keyframes sweep { 0% { background-position: 100% 0; } 60%, 100% { background-position: 0% 0; } }
+    .us { padding: 0 0 8px; font: 700 11px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .2em; text-transform: uppercase; color: #a5f3fc; opacity: 0; }
+    .c.cel .us { animation: fadeup .5s .5s both; }
+    .c.cel.still .us { animation: none; opacity: 1; }
+    @keyframes fadeup { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .c.rim { border: 1.5px solid transparent; animation: rin .42s cubic-bezier(.2,.9,.25,1.15) both, rimspin 5s linear infinite;
+      background: linear-gradient(180deg, #161b24, #10141a) padding-box,
+        conic-gradient(from var(--kee-a, 0deg), #0891b2, #67e8f9 10%, rgba(34,211,238,.15) 25%, #fbbf24 50%, rgba(34,211,238,.15) 75%, #0891b2) border-box; }
+    @keyframes rimspin { to { --kee-a: 360deg; } }
+    .sp { position: absolute; left: 0; right: 0; bottom: 40%; height: 150px; pointer-events: none; z-index: 4; }
+    .sp i { position: absolute; bottom: 0; width: var(--s); height: var(--s); border-radius: 50%; background: var(--k); box-shadow: 0 0 6px var(--k);
+      opacity: 0; animation: rise var(--d) var(--dl) linear infinite; }
+    @keyframes rise { 0% { opacity: 0; transform: translate(0, 0); } 12% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--sx), -130px); } }
+    @media (prefers-reduced-motion: reduce) { .c, .c.out, .v.tick, .v.done, .hx.up, .d, .ring, .sh, .hx.land, .lvb, .fl.go, .swp.go, .c.cel .uw, .c.cel .us, .c.rim, .sp i { animation: none; } .sh, .ring { display: none; } .c.cel .us { opacity: 1; } }`;
   const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n).toLocaleString()}`;
   const TONE_UP = "#4ade80", TONE_DOWN = "#f87171";
   const onQueuePage = () => !!document.querySelector("dl.queue-stats");
 
-  chrome.storage.local.get({ [RES_KEY]: null }, (v) => { lastResult = v[RES_KEY]; });
+  let ultEver = {}; // steam ID -> true once that account's real Elo has reached Ultimate (seen here)
+  chrome.storage.local.get({ [RES_KEY]: null, ultEver: {} }, (v) => { lastResult = v[RES_KEY]; ultEver = v.ultEver || {}; });
+  try { CSS.registerProperty({ name: "--kee-a", syntax: "<angle>", inherits: false, initialValue: "0deg" }); } catch { /* already, or not supported: the rim just doesn't spin */ }
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "local" || !alive()) return;
     if (c[RES_KEY]) {
@@ -4061,7 +4113,14 @@
     const steam = settings.mySteam ? String(settings.mySteam) : null;
     const prior = steam ? lbCache?.[steam] : null;
     const ff = prior && prior.r != null ? Math.max(0, Math.round(M.formElo(from, prior.r, prior.n))) : null;
-    lastResult = { k: String(now), from, to, at: now, id, ff, ft: null, fs: ff === null ? "none" : "wait", floatDone: false, queueDone: false, closed: false };
+    // A level-up: "ult" the first time your real Elo reaches Ultimate, "back" after that, "level" below it.
+    const lf = M.level(from), lt = M.level(to);
+    let cel = null;
+    if (lt.min > lf.min) {
+      if (lt.next) cel = "level";
+      else { cel = steam && ultEver[steam] ? "back" : "ult"; if (steam) { ultEver[steam] = true; save("local", { ultEver }); } }
+    }
+    lastResult = { k: String(now), from, to, at: now, id, ff, ft: null, fs: ff === null ? "none" : "wait", cel, floatDone: false, queueDone: false, closed: false };
     saveResult();
     const k = lastResult.k;
     if (ff !== null) resultForm(steam, to, (ft) => {
@@ -4087,8 +4146,10 @@
     if (lastResult && Date.now() - lastResult.at < 10 * 60e3) presentResult();
   });
 
-  // One row: "ELO  [hex] 1,482 → counts → 1,500  [+18]".
-  function resultRow(label, start) {
+  // One row: "ELO  [hex] 1,482 → counts → 1,500  [+18]". onLevel(lv, prev) runs when the count
+  // climbs into a new level (after the ring / shatter on the hex).
+  const ULT_CYAN = "#22d3ee";
+  function resultRow(label, start, onLevel) {
     const row = h("div", "r");
     const v = h("span", "v");
     const hx = h("span", "hx");
@@ -4096,16 +4157,21 @@
     v.append(hx, num);
     const d = h("span", "d wait", "···");
     row.append(h("span", "l", label), v, d);
-    let lvLabel = null;
+    let cur = null, quiet = false;
     const paint = (n) => {
       const lv = M.level(n);
-      if (lv.label !== lvLabel) {
-        const first = lvLabel === null;
-        lvLabel = lv.label;
+      if (!cur || lv.label !== cur.label) {
+        const prev = cur;
+        cur = lv;
         hx.replaceChildren(hexSvg(lv, 22));
         hx.style.setProperty("--lc", lv.color);
         hx.title = lv.label;
-        if (!first) { hx.classList.remove("up"); void hx.offsetWidth; hx.classList.add("up"); }
+        if (prev && !quiet) {
+          hx.classList.remove("up", "land"); void hx.offsetWidth;
+          if (lv.min > prev.min && !lv.next) { hx.classList.add("land"); shatter(hx, prev.color); burst(hx, ULT_CYAN, true); }
+          else { hx.classList.add("up"); if (lv.min > prev.min) burst(hx, lv.color, false); }
+          if (lv.min > prev.min) onLevel?.(lv, prev);
+        }
       }
       num.textContent = Math.round(n).toLocaleString();
     };
@@ -4118,8 +4184,9 @@
     return {
       el: row,
       // Jump straight to the end (already counted elsewhere).
-      final(to) { pill(to - start); paint(to); d.style.animation = "none"; },
-      set(to, ms) {
+      final(to) { pill(to - start); quiet = true; paint(to); quiet = false; d.style.animation = "none"; },
+      // Count to `to` in `ms` (eased), or along sched ({ val(e), total, tick(e) }) for the Ultimate moment.
+      set(to, ms, sched) {
         const diff = to - start;
         pill(diff);
         if (!diff) return;
@@ -4127,10 +4194,12 @@
         const t0 = performance.now() + 220; // after the change pops in
         let shown = start;
         const ease = (x) => 1 - Math.pow(1 - x, 3);
-        const step = (now) => {
+        const step = () => {
           if (!row.isConnected) return;
-          const x = Math.min(1, Math.max(0, (now - t0) / ms));
-          const n = Math.round(start + diff * ease(x));
+          const e = Math.max(0, performance.now() - t0);
+          const x = Math.min(1, e / (sched ? sched.total : ms));
+          const n = Math.round(sched ? sched.val(e) : start + diff * ease(x));
+          sched?.tick?.(e);
           if (n !== shown) { shown = n; paint(n); v.classList.remove("tick"); void v.offsetWidth; v.classList.add("tick"); }
           if (x < 1) requestAnimationFrame(step);
           else { v.classList.remove("tick"); v.classList.add("done"); v.style.removeProperty("--nc"); }
@@ -4140,9 +4209,57 @@
       gone() { row.classList.add("gone"); d.className = "d"; d.style.setProperty("--dc", "#8a8b96"); d.textContent = "—"; d.title = "Karasu hasn't recorded this game's HLTV yet"; },
     };
   }
+  function burst(hx, color, big) {
+    const r = h("span", big ? "ring big" : "ring");
+    r.style.setProperty("--rc", color);
+    hx.append(r);
+    setTimeout(() => r.remove(), 1200);
+  }
+  function shatter(hx, color) {
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.random() * 0.5, dist = 26 + Math.random() * 18;
+      const sh = h("span", "sh");
+      sh.style.setProperty("--sc", color);
+      sh.style.setProperty("--dx", `${Math.cos(a) * dist}px`);
+      sh.style.setProperty("--dy", `${Math.sin(a) * dist}px`);
+      sh.style.setProperty("--r", `${Math.round(Math.random() * 540 - 270)}deg`);
+      hx.append(sh);
+      setTimeout(() => sh.remove(), 900);
+    }
+  }
+  // "LEVEL 6" / "★ ULTIMATE" badge in the card's title.
+  function levelBadge(t, lv, text) {
+    t.querySelector(".lvb")?.remove();
+    const b = h("span", "lvb", text || lv.label.toUpperCase());
+    b.style.setProperty("--bc", lv.next ? lv.color : ULT_CYAN);
+    t.append(b);
+  }
+
+  // The Ultimate count: quick up to 30 below 4,500, then one point at a time, slowing, while the
+  // charge line fills; a beat on 4,500 (the hit), then on to the final Elo.
+  function ultSchedule(from, to) {
+    const T = M.levels[0][0], pre = Math.max(from, T - 30);
+    const dA = pre > from ? 1000 : 0;
+    const ticks = [];
+    let t = dA;
+    const n = T - 1 - pre;
+    for (let i = 1; i <= n; i++) { t += 55 + 115 * Math.pow(i / n, 1.6); ticks.push(t); }
+    const hitAt = t + 200, holdEnd = hitAt + 700, dC = to > T ? 700 : 0;
+    const io = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+    return {
+      hitAt, total: holdEnd + dC, dA,
+      val(e) {
+        if (e < dA) return from + (pre - from) * io(e / dA);
+        if (e < hitAt) { let k = 0; while (k < ticks.length && ticks[k] <= e) k++; return pre + k; }
+        if (e < holdEnd || !dC) return T;
+        return T + (to - T) * (1 - Math.pow(1 - Math.min(1, (e - holdEnd) / dC), 3));
+      },
+    };
+  }
 
   // The card's content for a result; animate = count now, else show the end values.
-  function resultBox(r, label, animate, onDone) {
+  // wide = the queue page strip, which plays the full Ultimate moment.
+  function resultBox(r, label, animate, onDone, wide) {
     const d = r.to - r.from;
     const c = h("div", "c");
     c.style.setProperty("--tone", d > 0 ? TONE_UP : TONE_DOWN);
@@ -4152,18 +4269,39 @@
     const x = h("button", "x", "×");
     x.title = "Close";
     hd.append(t, x);
-    const elo = resultRow("ELO", r.from);
+    const ultMoment = wide && (r.cel === "ult" || r.cel === "back");
+    const fx = { c, t, onUlt: null };
+    const elo = resultRow("ELO", r.from, (lv) => {
+      if (!lv.next) { if (fx.onUlt) fx.onUlt(); else levelBadge(t, lv, "★ ULTIMATE"); }
+      else levelBadge(t, lv);
+    });
     c.append(hd, elo.el);
     let form = null;
-    if (r.ff !== null && r.ff !== undefined) { form = resultRow("FORM", r.ff); c.append(form.el); }
-    if (animate) elo.set(r.to, 1300); else elo.final(r.to);
+    if (r.ff !== null && r.ff !== undefined) {
+      form = resultRow("FORM", r.ff, (lv) => {
+        // Form reaching Ultimate (your real Elo didn't): the star and a cyan sweep, no takeover.
+        if (!lv.next && !ultMoment) { const s = h("div", "swp"); c.append(s); void s.offsetWidth; s.classList.add("go"); setTimeout(() => s.remove(), 1300); }
+      });
+      c.append(form.el);
+    }
+    if (!animate) c.classList.add("still");
+    if (r.cel && !animate) {
+      const lt = M.level(r.to);
+      levelBadge(t, lt, lt.next ? null : r.cel === "back" ? "★ BACK TO ULTIMATE" : "★ ULTIMATE");
+    }
+    let sched = null;
+    if (ultMoment && animate) { sched = ultSchedule(r.from, r.to); fx.sched = sched; }
+    if (animate) elo.set(r.to, 1300, sched); else elo.final(r.to);
+    // Form waits until the Elo has had its moment.
+    const formAfter = sched ? sched.total + 400 : 0;
+    const formSet = (to) => (formAfter ? setTimeout(() => form.set(to, 1300), formAfter) : form.set(to, 1300));
     let formDone = !form || r.fs !== "wait";
     if (form) {
-      if (r.fs === "ok") animate ? form.set(r.ft, 1300) : form.final(r.ft);
+      if (r.fs === "ok") animate ? formSet(r.ft) : form.final(r.ft);
       else if (r.fs === "none") form.gone();
-      else resultViews.add({ k: r.k, form: animate ? form : { set: (to) => form.set(to, 1300), gone: () => form.gone() }, done: () => onDone?.() });
+      else resultViews.add({ k: r.k, form: { set: (to) => formSet(to), gone: () => form.gone() }, done: () => onDone?.() });
     }
-    return { c, x, formDone: () => formDone || !lastResult || lastResult.k !== r.k || lastResult.fs !== "wait" };
+    return { c, x, fx, formDone: () => formDone || !lastResult || lastResult.k !== r.k || lastResult.fs !== "wait" };
   }
   function resultHost(attr, val) {
     const host = document.createElement("div");
@@ -4222,12 +4360,119 @@
       host = made.host;
       host.classList.add("wide");
       host.dataset.key = want;
-      const box = resultBox(r, "Last match", animate);
+      const box = resultBox(r, "Last match", animate, null, true);
       made.root.append(box.c);
       box.x.addEventListener("click", () => { if (lastResult?.k === r.k) { lastResult.closed = true; saveResult(); } host.remove(); });
+      if (r.cel === "ult" || r.cel === "back") ultimateMoment(made.root, box, r, animate, host);
       if (animate) { r.queueDone = true; r.floatDone = true; saveResult(); }
     }
     if (host.previousElementSibling !== bar) bar.after(host);
+  }
+
+  // ---------- The Ultimate moment (v3.4.5) ----------
+  // Reaching Ultimate (4,500 Elo) for real, on the queue strip: the count slows to single points as a
+  // cyan charge line fills and the rest of the page dims around the strip; at 4,500 the hex shatters
+  // into the star with a shockwave and a white flash; then the strip grows, ULTIMATE stamps in with
+  // "Top level reached · #N on the leaderboard", your party card gets a crown burst, and cyan and gold
+  // sparks keep rising off a slowly turning cyan rim for as long as the strip is up. "Back to
+  // Ultimate" (reached before) plays the same with that title. Already played: shown in its end state.
+  function ultimateMoment(root, box, r, animate, host) {
+    const { c, fx } = box, t = fx.t;
+    const back = r.cel === "back";
+    const ult = h("div", "ult");
+    const uw = h("div", "uw", "ULTIMATE");
+    const us = h("div", "us", back ? "Back to the top level" : "Top level reached");
+    ult.append(uw, us);
+    c.append(ult);
+    const steam = settings.mySteam ? String(settings.mySteam) : null;
+    const rankLine = () => {
+      const rk = steam ? ultRanks.get(steam) : null;
+      if (rk?.rank) us.textContent = `${back ? "Back to the top level" : "Top level reached"} · #${rk.rank} on the leaderboard`;
+    };
+    if (steam && !ultRanks.has(steam)) loadUltRank(steam).then(rankLine); else rankLine();
+    const sparks = () => {
+      if (root.querySelector(".sp")) return;
+      const sp = h("div", "sp");
+      for (let i = 0; i < 26; i++) {
+        const k = h("i", "");
+        const gold = i % 3 === 0;
+        k.style.left = `${3 + Math.random() * 94}%`;
+        Object.entries({ "--s": `${(1.5 + Math.random() * 2.5).toFixed(1)}px`, "--k": gold ? "#fbbf24" : "#67e8f9",
+          "--d": `${(2.2 + Math.random() * 1.8).toFixed(2)}s`, "--dl": `${(Math.random() * 3).toFixed(2)}s`,
+          "--sx": `${Math.round(Math.random() * 40 - 20)}px` }).forEach(([a, b]) => k.style.setProperty(a, b));
+        sp.append(k);
+      }
+      root.append(sp);
+    };
+    const endState = () => { c.classList.add("cel", "rim"); c.style.setProperty("--tone", ULT_CYAN); levelBadge(t, M.level(r.to), back ? "★ BACK TO ULTIMATE" : "★ ULTIMATE"); sparks(); };
+    if (!animate) { endState(); return; }
+    const sched = fx.sched;
+    const chg = h("div", "chg");
+    const fl = h("div", "fl");
+    c.append(chg, fl);
+    let undim = null;
+    sched.tick = (e) => {
+      chg.style.setProperty("--p", Math.min(1, e / sched.hitAt).toFixed(3));
+      if (!undim && e >= sched.dA) undim = spotlight(host); // the page dims as the single points start
+    };
+    fx.onUlt = () => {
+      fl.classList.add("go");
+      setTimeout(() => {
+        chg.remove(); fl.remove();
+        endState();
+        setTimeout(() => undim?.(), 900);  // light comes back as ULTIMATE settles...
+        setTimeout(crownBurst, 1100);      // ...so the crown over your card isn't in the dark
+      }, 650);
+    };
+  }
+
+  // Everything but the strip dims for a moment: a box over the strip with a huge shadow around it.
+  function spotlight(target) {
+    const d = document.createElement("div");
+    d.setAttribute(XBOX, "dim");
+    d.style.cssText = "position:fixed;z-index:2147482999;pointer-events:none;border-radius:16px;box-shadow:0 0 0 200vmax rgba(2,5,9,.74);opacity:0;transition:opacity .7s ease";
+    document.body.append(d);
+    let on = true;
+    const place = () => {
+      if (!on) return;
+      if (!target.isConnected) { d.remove(); on = false; return; }
+      const b = target.getBoundingClientRect();
+      Object.assign(d.style, { left: `${b.left - 8}px`, top: `${b.top - 8}px`, width: `${b.width + 16}px`, height: `${b.height + 16}px` });
+      requestAnimationFrame(place);
+    };
+    place();
+    requestAnimationFrame(() => { d.style.opacity = "1"; });
+    return () => { d.style.opacity = "0"; setTimeout(() => { on = false; d.remove(); }, 800); };
+  }
+
+  // A crown that pops above your own party card with rays and sparks, once.
+  const CROWN_CSS = `
+    :host { all: initial; position: absolute; left: 50%; top: -66px; width: 120px; height: 90px; margin-left: -60px; z-index: 30; pointer-events: none; }
+    .w { position: absolute; inset: 0; animation: out .6s 2.6s ease-in forwards; }
+    svg.cr { position: absolute; left: 50%; top: 24px; width: 46px; height: 46px; margin-left: -23px; filter: drop-shadow(0 0 10px #22d3ee);
+      animation: pop .7s cubic-bezier(.2,1.6,.3,1) both; }
+    .ry { position: absolute; left: 50%; top: 47px; width: 2px; height: 34px; margin: -34px 0 0 -1px; transform-origin: 50% 100%;
+      background: linear-gradient(to top, transparent, #67e8f9); transform: rotate(var(--a)) scaleY(0); animation: ray .9s .15s ease-out forwards; }
+    .ry.g { background: linear-gradient(to top, transparent, #fbbf24); }
+    @keyframes pop { from { opacity: 0; transform: scale(0) rotate(-25deg); } to { opacity: 1; transform: none; } }
+    @keyframes ray { 0% { opacity: 1; transform: rotate(var(--a)) translateY(-4px) scaleY(.2); } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-26px) scaleY(1); } }
+    @keyframes out { to { opacity: 0; transform: translateY(-10px); } }
+    @media (prefers-reduced-motion: reduce) { .w, svg.cr, .ry { animation: none; } .ry { display: none; } }`;
+  function crownBurst() {
+    const w = document.querySelector(".party-slots > .party-card-own") || [...document.querySelectorAll(".party-slots > div")].find((x) => x.getAttribute(QSLOT) !== null && x.textContent.includes(myName() || "\u0000"));
+    if (!w) return;
+    if (getComputedStyle(w).position === "static") w.style.position = "relative";
+    const host = document.createElement("div");
+    host.setAttribute(QBOX, "crown");
+    const root = host.attachShadow({ mode: "open" });
+    const st = document.createElement("style");
+    st.textContent = CROWN_CSS;
+    const wrap = h("div", "w");
+    for (let i = 0; i < 12; i++) { const r = h("i", i % 2 ? "ry g" : "ry"); r.style.setProperty("--a", `${i * 30}deg`); wrap.append(r); }
+    wrap.insertAdjacentHTML("beforeend", '<svg class="cr" viewBox="0 0 24 24"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ecfeff"/><stop offset=".5" stop-color="#22d3ee"/><stop offset="1" stop-color="#0891b2"/></linearGradient></defs><path d="M3 18h18l-1.6-10-4.6 4.2L12 5l-2.8 7.2L4.6 8Z" fill="url(#g)" stroke="#fde68a" stroke-width=".8" stroke-linejoin="round"/><path d="M3.6 20h16.8" stroke="#fbbf24" stroke-width="1.6" stroke-linecap="round"/></svg>');
+    root.append(st, wrap);
+    w.append(host);
+    setTimeout(() => host.remove(), 3400);
   }
 
   // Your last-30 HLTV after the game, once Karasu has the game: its Elo row must show the new Elo and
