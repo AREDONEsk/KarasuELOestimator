@@ -68,7 +68,7 @@ const lineup = { data: { matches_by_pk: {
     return { name: li.querySelector(".match-overview__player-name").textContent.trim(),
       mvp: li.querySelector('[data-kee-row="mvp"]')?.shadowRoot.querySelector(".m").textContent || "",
       mvpBeforeTier: !li.querySelector('[data-kee-row="mvp"]') || li.querySelector('[data-kee-row="mvp"]').nextElementSibling === t,
-      tier: t?.shadowRoot.querySelector(".t").textContent || "", last: !!t && !t.nextElementSibling,
+      tier: t?.shadowRoot.querySelector(".lbl").textContent || "", last: !!t && !t.nextElementSibling,
       karasuHidden: getComputedStyle(li.querySelector(".is-strong")).display === "none",
       chevrons: !!li.querySelector('[data-kee-row="form"]')?.shadowRoot.querySelector(".hotv") };
   }));
