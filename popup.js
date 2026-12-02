@@ -182,17 +182,22 @@ $("acceptDelay").addEventListener("change", (e) => {
 });
 // Settings tab: feature switches; the page scripts read the same keys. FACEIT Elo is off by
 // default, the rest are on. Every other feature is always on.
-const FEATS = { featProfile: true, featSession: true, featMaps: true, featHideWL: true, featFaceit: false };
+const FEATS = { featProfile: true, featSession: true, featMaps: true, featHideWL: true, featFaceit: false, featTilt: true };
+let tiltOn = true;
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
 function applyFeats(v) {
   for (const b of featBoxes) b.checked = v[b.dataset.feat] !== false;
   $("sesCard").hidden = v.featSession === false;
+  $("tiltOpt").classList.toggle("off", v.featSession === false);
+  tiltOn = v.featTilt !== false;
+  redrawSession();
 }
 chrome.storage.sync.get(FEATS, applyFeats);
 for (const b of featBoxes) {
   b.addEventListener("change", () => {
     chrome.storage.sync.set({ [b.dataset.feat]: b.checked });
-    if (b.dataset.feat === "featSession") $("sesCard").hidden = !b.checked;
+    if (b.dataset.feat === "featSession") { $("sesCard").hidden = !b.checked; $("tiltOpt").classList.toggle("off", !b.checked); }
+    if (b.dataset.feat === "featTilt") { tiltOn = b.checked; redrawSession(); }
   });
 }
 
@@ -235,7 +240,7 @@ const svgEl = (tag, attrs) => {
 const hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0");
 
-function drawGraph(s) {
+function drawGraph(s, t) {
   const g = $("sGraph");
   g.replaceChildren();
   const W = 240, H = 64, PX = 6, PT = 6, PB = 6;
@@ -250,8 +255,15 @@ function drawGraph(s) {
   grad.append(svgEl("stop", { offset: 0, "stop-color": col, "stop-opacity": 0.28 }),
     svgEl("stop", { offset: 1, "stop-color": col, "stop-opacity": 0 }));
   defs.append(grad);
+  // Tilt warning: a faint red band behind the losing streak (or the last 3 games when only HLTV dropped).
+  const tn = t ? Math.max(t.streak, t.drop ? 3 : 0) : 0;
+  if (tn) {
+    const x0 = X(Math.max(0, ys.length - 1 - tn)), x1 = X(ys.length - 1);
+    g.append(svgEl("rect", { class: "tz", x: x0, y: 0, width: Math.max(0, x1 - x0) + PX, height: H, rx: 4 }));
+  }
   const pts = ys.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`);
-  g.append(defs,
+  g.prepend(defs);
+  g.append(
     svgEl("line", { class: "base", x1: PX, x2: W - PX, y1: Y(s.start), y2: Y(s.start) }),
     svgEl("path", { d: `M${pts[0]} L${pts.slice(1).join(" L")} L${X(ys.length - 1)},${H} L${X(0)},${H}Z`, fill: "url(#sFill)" }),
     svgEl("polyline", { class: "ln", points: pts.join(" "), stroke: col, style: `filter: drop-shadow(0 0 4px ${col}80)` }));
@@ -267,6 +279,7 @@ function drawGraph(s) {
 }
 
 function showSession(cache, steam) {
+  lastSes = [cache, steam];
   const s = cache && S.session(cache.games);
   $("sBody").hidden = !s;
   $("sEmpty").hidden = !!s;
@@ -292,8 +305,27 @@ function showSession(cache, steam) {
   $("sH").className = s.hltv === null ? "" : s.hltv >= 1.1 ? "pos" : s.hltv < 0.9 ? "neg" : "";
   $("sGames").textContent = `${s.games.length} game${s.games.length === 1 ? "" : "s"} · ${hhmm(s.games[0].t)}–${hhmm(s.games[s.games.length - 1].t)}`;
   $("sElo").textContent = `${s.start} → ${s.end} Elo`;
-  drawGraph(s);
+  const t = tiltOn && s.live ? S.tilt(s) : null;
+  showTilt(t);
+  drawGraph(s, t);
 }
+
+// Tilt warning: only while the session is still going (your last game started under 3 hours ago).
+function showTilt(t) {
+  $("sTilt").hidden = !t;
+  if (!t) return;
+  const head = document.createElement("b");
+  head.textContent = "Tilt warning";
+  const lines = [];
+  if (t.streak) lines.push(`${t.streak} losses in a row (${signed(t.lost)} Elo)`);
+  if (t.drop) lines.push(`HLTV falling: ${t.drop.from.toFixed(2)} → ${t.drop.to.toFixed(2)} in the last ${t.drop.n} games`);
+  const tip = document.createElement("small");
+  tip.textContent = "A short break usually helps more than one more game.";
+  $("sTiltTx").replaceChildren(head, ...lines.map((x) => { const e = document.createElement("span"); e.textContent = x; return e; }), tip);
+}
+
+let lastSes = null; // [cache, steam] of the session shown, so the tilt switch can redraw it
+function redrawSession() { if (lastSes) showSession(...lastSes); }
 
 function loadSession() {
   chrome.storage.sync.get({ mySteam: null }, ({ mySteam }) => {

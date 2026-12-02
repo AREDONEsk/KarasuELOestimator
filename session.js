@@ -56,6 +56,26 @@
     };
   }
 
+  // Tilt warning for a session: { streak, lost, drop } or null. streak = losses in a row at the end of
+  // the session (counted from 3), lost = the Elo they cost; drop = { from, to, n } when the HLTV of
+  // your last 3 rated games is at least 0.15 below your earlier games this session (needs 2+ earlier
+  // rated games) and the latest game is below 1.00.
+  const TILT_STREAK = 3, TILT_DROP = 0.15;
+  function tilt(s) {
+    if (!s?.games?.length) return null;
+    let streak = 0, lost = 0;
+    for (let i = s.games.length - 1; i >= 0 && !s.games[i].win; i--) { streak++; lost += s.games[i].d; }
+    const rated = s.games.filter((g) => g.h !== null);
+    let drop = null;
+    if (rated.length >= 5) {
+      const avg = (a) => a.reduce((t, g) => t + g.h * (g.n || 1), 0) / a.reduce((t, g) => t + (g.n || 1), 0);
+      const from = avg(rated.slice(0, -3)), to = avg(rated.slice(-3));
+      if (from - to >= TILT_DROP && rated[rated.length - 1].h < 1) drop = { from, to, n: 3 };
+    }
+    if (streak < TILT_STREAK && !drop) return null;
+    return { streak: streak >= TILT_STREAK ? streak : 0, lost, drop };
+  }
+
   // Cached games, refreshed when older than FRESH (or when force is set). Calls back once with the
   // cache (if any) and again after a successful fetch. Failing fetches keep the cache.
   function load(steam, cb, force) {
@@ -72,5 +92,5 @@
     });
   }
 
-  globalThis.KarasuSession = { fetchGames, session, load, KEY, GAP, FRESH };
+  globalThis.KarasuSession = { fetchGames, session, tilt, load, KEY, GAP, FRESH };
 })();
