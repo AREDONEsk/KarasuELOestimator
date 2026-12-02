@@ -1686,13 +1686,20 @@
   // "Overperforming" (+450), styled like the tags on the profile Plays like card.
   const TIERCSS = `
     :host { display: inline-flex; align-items: center; flex: none; font-family: inherit; }
-    .t { display: inline-flex; align-items: center; height: 18px; box-sizing: border-box; padding: 0 6px; border-radius: 4px;
+    .t { display: inline-flex; align-items: center; height: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 4px;
       font-size: 8.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; line-height: 1; white-space: nowrap; cursor: help; }
+    .t svg { display: block; width: 9px; height: 11px; flex: none; overflow: visible; }
+    .t svg path { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    /* Chevrons only; the words slide out on hover (v3.2.2). */
+    .t .lbl { display: inline-block; max-width: 0; opacity: 0; overflow: hidden; margin-left: 0;
+      transition: max-width .25s ease, opacity .2s ease, margin-left .25s ease; }
+    .t:hover .lbl { max-width: 120px; opacity: 1; margin-left: 5px; }
     .warm { color: #fff; background: linear-gradient(180deg, #dc2626, #b91c1c); box-shadow: inset 0 0 0 1px rgba(254,202,202,.25); }
+    .warm svg { height: 7px; }
     .hot { color: #1a1205; background: linear-gradient(90deg, #f59e0b, #fde68a, #f59e0b); background-size: 200% 100%;
       animation: hotShine 2.2s linear infinite; }
     @keyframes hotShine { to { background-position: -200% 0; } }
-    @media (prefers-reduced-motion: reduce) { .hot { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .hot { animation: none; } .t .lbl { transition: none; } }
   `;
   function rowTier(li, gap) {
     const nameRow = li.querySelector(".match-overview__name");
@@ -1710,7 +1717,16 @@
     const st = document.createElement("style");
     st.textContent = TIERCSS;
     const hot = tier === "hot";
-    const t = h("span", "t " + tier, hot ? "Overperforming" : "Strong form");
+    const t = h("span", "t " + tier);
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", hot ? "0 0 9 11" : "0 1 9 7");
+    for (const d of hot ? ["M1 9.5 4.5 6 8 9.5", "M1 5 4.5 1.5 8 5"] : ["M1 6.5 4.5 3 8 6.5"]) {
+      const p = document.createElementNS(NS, "path");
+      p.setAttribute("d", d);
+      svg.append(p);
+    }
+    t.append(svg, h("span", "lbl", hot ? "Overperforming" : "Strong form"));
     t.title = `${hot ? "Overperforming" : "Strong form"}: playing ${gap.toLocaleString()} Elo above their real Elo (${hot ? HOT_FORM : WARM_FORM}+)`;
     root.append(st, t);
     nameRow.append(host);
@@ -1718,13 +1734,13 @@
 
   // ---------- MVP (v3.2.1) ----------
   // Karasu marks the MVP row with li.is-mvp and a small amber "MVP" icon (hidden in decorateRows).
-  // Ours is a gold pill with that player's HLTV rating for this match (rounds-weighted over its maps,
-  // one request per match), and the whole row gets a faint gold edge and glow.
+  // Ours is a cyan pill (Ultimate level colour, v3.2.2) with that player's HLTV rating for this match (rounds-weighted over its maps,
+  // one request per match), and the whole row gets a faint cyan edge and glow.
   const MVP_ROW_CSS = `
     .match-overview__player.is-mvp { isolation: isolate; }
     .match-overview__player.is-mvp::after { content: ""; position: absolute; inset: 3px; z-index: -1; pointer-events: none; border-radius: 8px;
-      background: linear-gradient(90deg, rgba(251,191,36,.13), rgba(251,191,36,.04) 45%, rgba(251,191,36,0) 75%);
-      box-shadow: inset 2px 0 0 #fbbf24, inset 14px 0 18px -14px rgba(251,191,36,.55);
+      background: linear-gradient(90deg, rgba(14,165,201,.15), rgba(14,165,201,.05) 45%, rgba(14,165,201,0) 75%);
+      box-shadow: inset 2px 0 0 #22d3ee, inset 14px 0 18px -14px rgba(14,165,201,.6);
       animation: keeMvpGlow 3.2s ease-in-out infinite; }
     @keyframes keeMvpGlow { 0%, 100% { opacity: .8; } 50% { opacity: 1; } }
     @media (prefers-reduced-motion: reduce) { .match-overview__player.is-mvp::after { animation: none; } }`;
@@ -1749,9 +1765,9 @@
     :host { display: inline-flex; align-items: center; flex: none; font-family: inherit; }
     .m { display: inline-flex; align-items: center; gap: 4px; height: 18px; box-sizing: border-box; padding: 0 6px 0 5px; border-radius: 4px;
       font-size: 8.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; line-height: 1; white-space: nowrap; cursor: help;
-      color: #1a1205; background: linear-gradient(180deg, #fde68a, #f59e0b); box-shadow: 0 0 8px rgba(251,191,36,.35), inset 0 0 0 1px rgba(255,255,255,.3); }
+      color: #03181e; background: linear-gradient(180deg, #67e8f9, rgb(14,165,201)); box-shadow: 0 0 8px rgba(14,165,201,.4), inset 0 0 0 1px rgba(255,255,255,.3); }
     .m svg { width: 10px; height: 10px; flex: none; }
-    .m b { font-size: 10px; letter-spacing: 0; font-variant-numeric: tabular-nums; padding-left: 4px; border-left: 1px solid rgba(26,18,5,.3); }
+    .m b { font-size: 10px; letter-spacing: 0; font-variant-numeric: tabular-nums; padding-left: 4px; border-left: 1px solid rgba(3,24,30,.3); }
   `;
   const TROPHY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 17.75 7 20 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 17.75 17 20 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>';
   function decorateMvp(rows) {
