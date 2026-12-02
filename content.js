@@ -1172,6 +1172,31 @@
     return { chance, recs: [mapRec(ctx.names[t], map), mapRec(ctx.names[1 - t], map)] };
   }
 
+  // Ban suggestion (v3.1.x): which map left in the veto to ban, from the viewer's side. Each map's
+  // score is the gap between the two teams' map win rates, each pulled toward 50% as if they had
+  // BAN_PRIOR extra games at 50% (so 3–0 on a map counts for little), plus how far the map's win
+  // chance sits from the overall one. Lowest score = ban, highest = keep. Info only: the backtest
+  // (Nov 2026) found map records barely predict results, so it is a nudge, not a forecast.
+  const BAN_PRIOR = 10;
+  const shrunk = (r) => ((r.w + BAN_PRIOR / 2) / (r.n + BAN_PRIOR)) * 100;
+  function banScore(e, ctx) {
+    const edge = shrunk(e.recs[0]) - shrunk(e.recs[1]);
+    return { edge, score: edge + (e.chance - ctx.base) };
+  }
+  // items: [{ e }] for the maps still in play. Returns { ban, keep } (items), or {} when there's
+  // nothing to choose (one map left, or every map scores the same).
+  function banPick(items, ctx) {
+    if (items.length < 2) return {};
+    for (const it of items) Object.assign(it, banScore(it.e, ctx));
+    const by = [...items].sort((x, y) => x.score - y.score);
+    if (by[by.length - 1].score - by[0].score < 1) return {};
+    return { ban: by[0], keep: by[by.length - 1] };
+  }
+  const banWhy = (it, ctx) => {
+    const [a, b] = it.e.recs.map((r) => (r.pct === null ? "no games" : `${Math.round(r.pct)}%`));
+    return `Suggested ban for ${ctx.teamName}: map win rate ${a} vs the enemy's ${b}, win chance ${Math.round(it.e.chance)}% (overall ${Math.round(ctx.base)}%). A rough guide: map records only weakly predict results.`;
+  };
+
   function mapTile(map, ctx, opts = {}) {
     const e = mapEstimate(map.name, ctx);
     const tile = h("div", "mt");
@@ -1236,13 +1261,12 @@
     {
       if (!d.state.left.length) return null;
       const built = d.state.left.map((m) => ({ m, ...mapTile(m, ctx) })).sort((x, y) => y.e.chance - x.e.chance);
-      if (built.length > 1) {
-        const best = built[0], worst = built[built.length - 1];
-        if (best.e.chance - worst.e.chance >= 1) {
-          const tag = (x, txt, cls) => { const t = h("span", `mt-tag ${cls}`, txt); x.tile.querySelector(".mt-top").append(t); };
-          tag(best, "Best", "best");
-          tag(worst, "Worst", "worst");
-        }
+      const { ban } = banPick(built, ctx);
+      if (ban) {
+        const tag = (x, txt, cls, why) => { const t = h("span", `mt-tag ${cls}`, txt); if (why) t.title = why; x.tile.querySelector(".mt-top").append(t); };
+        const best = built.find((x) => x !== ban);
+        if (best.e.chance - ban.e.chance >= 1) tag(best, "Best", "best");
+        tag(ban, "⊘ Ban", "worst", banWhy(ban, ctx));
       }
       const grid = h("div", "mtiles");
       for (const x of built) grid.append(x.tile);
@@ -1270,8 +1294,8 @@
   //     [<span class="veto-map__tag">1 Banned</span>]  (top left, only once banned/picked)
   //     [check or side icon]                              (top right)
   //     <span class="veto-map__label"><span class="veto-map__name">Dust2</span>…</span>  (bottom left)
-  // Each map still in play gets an overlay top left: win chance, then "42% vs 52%" map win rate,
-  // and a green/red frame on the best and worst map left. Read from the DOM, so a ban shows at once.
+  // Each map still in play gets an overlay top left: win chance, then "42% vs 52%" map win rate.
+  // The suggested ban (banPick) gets a red frame and a BAN pill; the best win chance left a green frame. Read from the DOM, so a ban shows at once.
   const VBOX = "data-kee-veto";
   const VETO_CSS = `
     :host { all: initial; position: absolute; inset: 0; pointer-events: none; z-index: 2; border-radius: inherit;
@@ -1287,6 +1311,8 @@
     .wr { display: flex; align-items: baseline; gap: 2px; font-size: 9.5px; white-space: nowrap; }
     .wr i { font-style: normal; font-size: 8px; font-weight: 700; color: rgba(255,255,255,.55); text-transform: uppercase; }
     .wr .good { color: #4ade80; } .wr .bad { color: #f87171; }
+    .ban { align-self: center; padding: 1px 4px 0; border-radius: 3px; pointer-events: auto; cursor: help;
+      background: #dc2626; color: #fff; font-size: 9px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
     @media (prefers-reduced-motion: no-preference) { .top { animation: in .3s ease-out both; } }
     @keyframes in { from { opacity: 0; transform: translateY(-2px); } }`;
   function vetoMapName(btn, pool) {
@@ -1308,10 +1334,11 @@
       if (!name) { host?.remove(); continue; }
       items.push({ btn, host, e: mapEstimate(name, ctx) });
     }
-    const ranked = [...items].sort((x, y) => y.e.chance - x.e.chance);
-    const spread = ranked.length > 1 && ranked[0].e.chance - ranked[ranked.length - 1].e.chance >= 1;
+    // Red frame and a BAN pill on the suggested ban; green frame on the best win chance left.
+    const { ban } = banPick(items, ctx);
+    const best = ban ? [...items].filter((x) => x !== ban).sort((x, y) => y.e.chance - x.e.chance)[0] : null;
     for (const it of items) {
-      const tag = spread && it === ranked[0] ? "best" : spread && it === ranked[ranked.length - 1] ? "worst" : "";
+      const tag = it === ban ? "worst" : it === best ? "best" : "";
       const pct = Math.round(it.e.chance);
       const wr = it.e.recs.map((r) => (r.pct === null ? "–" : Math.round(r.pct)));
       const key = `${pct}|${wr}|${tag}`;
@@ -1326,6 +1353,11 @@
       const top = h("div", "top");
       const row = h("div", "row");
       row.append(h("b", `pct ${pct >= 50 ? "good" : "bad"}`, `${pct}%`));
+      if (tag === "worst") {
+        const pill = h("span", "ban", "Ban");
+        pill.title = banWhy(it, ctx);
+        row.append(pill);
+      }
       top.append(row);
       const rec = h("div", "wr");
       it.e.recs.forEach((r, i) => {
