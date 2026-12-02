@@ -1381,7 +1381,7 @@
   // Wins and losses in their last OUTLOOK_GAMES matches (v2.9.7), for the profile's Level outlook.
   // Karasu's "Last 30 games" tile felt too slow to react and 10 too jumpy, so it uses 15.
   const OUTLOOK_GAMES = 15;
-  const playerRecords = new Map(); // Steam ID -> { wins, losses } over the last OUTLOOK_GAMES
+  const playerRecords = new Map(); // Steam ID -> { wins, losses, rating, rn } over the last OUTLOOK_GAMES (rating: HLTV average, v3.2.8)
   const PLAYER_QUERY = `query ($s: bigint!) { v_player_match_map_hltv(where: { steam_id: { _eq: $s } },
     order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { hltv_rating }
     v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: ${OUTLOOK_GAMES}) { match_result } }`;
@@ -1394,10 +1394,12 @@
       const data = (await res.json())?.data || {};
       const results = (data.v_player_elo || []).map((r) => r.match_result);
       const wins = results.filter((r) => r === "win").length, losses = results.filter((r) => r === "loss").length;
-      if (wins + losses) playerRecords.set(steam, { wins, losses });
       const rows = data.v_player_match_map_hltv || [];
       const recent = rows.map((r) => Number(r.hltv_rating)).filter(Number.isFinite); // newest first
       const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+      // The outlook's HLTV average uses the same last 15 games as its win rate (v3.2.8), so it reacts faster.
+      const r15 = recent.slice(0, OUTLOOK_GAMES);
+      if (wins + losses) playerRecords.set(steam, { wins, losses, rating: r15.length ? Math.round(mean(r15) * 100) / 100 : null, rn: r15.length });
       if (recent.length) playerTrends.set(steam, M.formTrend(mean(recent.slice(0, 10)), mean(recent), recent.length));
       const xs = [...recent].sort((a, b) => a - b);
       if (xs.length < 5) return wins + losses > 0;
@@ -2605,8 +2607,8 @@
   }
 
   // ---------- profile page: where this player's form is taking them ----------
-  // Under "Level 3 · 294 to next" on any player's profile. From the "Last 30 games" box it takes
-  // the HLTV rating average, and the win rate from their last 15 games (OUTLOOK_GAMES, via the API), and works out the average Elo per game with the
+  // Under "Level 3 · 294 to next" on any player's profile. It takes the HLTV rating average
+  // and the win rate from their last 15 games (OUTLOOK_GAMES, via the API), and works out the average Elo per game with the
   // match-room model (an even match each game; the win chance blends their win rate with what their
   // HLTV form predicts, see profileTrend). That gives how many games to the next level, or to dropping one. "Form" is the
   // same HLTV-form Elo the match room uses: Elo + 700 x (rating − 1.10).
@@ -2871,21 +2873,22 @@
     const rec = steam ? playerRecords.get(steam) || null : null;
     if (steam && !formHistories.has(steam)) loadFormHistory(steam).then((got) => { if (got && alive()) { profileKey = ""; refreshProfile(); } });
     const hist = steam ? formHistories.get(steam) || null : null;
-    const key = `${location.pathname}|${p.elo}|${p.wins}|${p.losses}|${p.rating}|${p.gained}|${usual}|${playerTrends.get(steam)?.dir}|${rec?.wins}-${rec?.losses}|${hist?.length}`;
+    const key = `${location.pathname}|${p.elo}|${p.wins}|${p.losses}|${p.rating}|${p.gained}|${usual}|${playerTrends.get(steam)?.dir}|${rec?.wins}-${rec?.losses}-${rec?.rating}|${hist?.length}`;
     if (key === profileKey && old.length === 1 && p.standing.contains(old[0])) return;
     old.forEach((b) => b.remove());
     profileKey = key;
 
     // Under 10 games, pull the rating toward 1.10 and the win rate toward 50% in proportion,
     // like the match room does, so one lucky game doesn't promise a level in 5 games.
-    // HLTV rating stays the last-30 average; the win rate comes from the last 15 games once the API
-    // answers (the 30-game tile until then).
+    // Both the HLTV average and the win rate come from the last 15 games once the API answers
+    // (the 30-game tiles until then, v3.2.8). The Plays like card keeps the last-30 form.
     const games = p.wins + p.losses;
+    const oRating = rec?.rating ?? p.rating, oGames = rec?.rating != null ? rec.rn : games;
     const wl = rec || p, wlGames = wl.wins + wl.losses, winRate = wl.wins / wlGames;
-    const few = games < M.FORM_FULL_GAMES;
-    const useRating = M.formRating(p.rating, games);
+    const few = oGames < M.FORM_FULL_GAMES;
+    const useRating = M.formRating(oRating, oGames);
     const useWin = 0.5 + (winRate - 0.5) * Math.min(1, wlGames / M.FORM_FULL_GAMES);
-    const t = profileTrend(p.elo, useRating, useWin, games);
+    const t = profileTrend(p.elo, useRating, useWin, oGames);
     const host = document.createElement("div");
     host.setAttribute(PBOX, "");
     const root = host.attachShadow({ mode: "open" });
@@ -2941,7 +2944,7 @@
 
     // Win / loss, like the match room: from their usual weak game to their usual strong game
     // (10th–90th percentile of the last 30, at an even match). Without the range yet, the average.
-    const rAvg = Math.round(Math.min(2.5, Math.max(0.3, p.rating)) * 100) / 100;
+    const rAvg = Math.round(Math.min(2.5, Math.max(0.3, oRating)) * 100) / 100;
     const range = usual && !few ? [Math.min(usual[0], rAvg), Math.max(usual[1], rAvg)] : null;
     const est = (r) => M.estimate(p.elo, p.elo, r);
     const loE = range && est(range[0]), hiE = range && est(range[1]);
@@ -2958,8 +2961,8 @@
     const pill = (...parts) => { const x = h("span", "pill"); x.append(...parts); return x; };
     const pills = h("div", "pills");
     pills.append(
-      Object.assign(pill("HLTV", h("b", hltvTone(p.rating), p.rating.toFixed(2))),
-        { title: range ? `Last-30 average; usual range ${range[0].toFixed(2)}–${range[1].toFixed(2)}` : "Last-30 average" }),
+      Object.assign(pill("HLTV", h("b", hltvTone(oRating), oRating.toFixed(2))),
+        { title: `Last-${oGames} average` + (range ? `; usual range ${range[0].toFixed(2)}–${range[1].toFixed(2)} over the last 30` : "") }),
       wlPill,
       Object.assign(pill(h("b", winRate < 0.45 ? "bad" : winRate > 0.55 ? "good" : "", `${Math.round(winRate * 100)}%`), "winrate"),
         { title: `${wl.wins} wins, ${wl.losses} losses in the last ${wlGames} games` }),
@@ -2968,9 +2971,9 @@
     const fe = Math.max(0, Math.round(M.formElo(p.elo, p.rating, games)));
     const flv = M.level(fe);
     const ftr = steam ? playerTrends.get(steam) : null;
-    if (few) pills.append(Object.assign(pill(`Only ${games} game${games === 1 ? "" : "s"} · damped`), { className: "pill warn" }));
+    if (few) pills.append(Object.assign(pill(`Only ${oGames} game${oGames === 1 ? "" : "s"} · damped`), { className: "pill warn" }));
 
-    box.title = `Estimate from a ${p.rating.toFixed(2)} HLTV rating (last ${games} games) and the win rate of the last ${wlGames} games, an even match each game: `
+    box.title = `Estimate from a ${oRating.toFixed(2)} HLTV rating (last ${oGames} games) and the win rate of the last ${wlGames} games, an even match each game: `
       + `expected to win ${Math.round(t.chance * 100)}% (half their ${Math.round(winRate * 100)}% win rate over the last ${wlGames}, half the ${Math.round(t.formChance * 100)}% their form predicts)`
       + (few ? ` (few games, so counted as ${useRating.toFixed(2)} and ${Math.round(useWin * 100)}%)` : "")
       + `. Striped bar: where ${PREVIEW_GAMES} more games at this pace would take you.`
@@ -3029,7 +3032,7 @@
     }
     if (hist?.length >= 2) pl.append(formSpark(hist, fe, p.elo));
     pl.title = `Form Elo = ${p.elo.toLocaleString()} Elo + 700 × (HLTV ${p.rating.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.50, −400 × the part below 1.00`
-      + (few ? `, damped for only ${games} game${games === 1 ? "" : "s"}` : "")
+      + (games < M.FORM_FULL_GAMES ? `, damped for only ${games} game${games === 1 ? "" : "s"}` : "")
       + `: the Elo their last ${games} games play like, and the level that would be.`
       + (ftr && ftr.dir !== "few" ? ` Arrow: last 10 games ${ftr.last10.toFixed(2)} vs ${ftr.last30.toFixed(2)} over the last 30.` : "");
     root.append(style, pl, box);
