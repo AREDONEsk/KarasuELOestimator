@@ -7,7 +7,7 @@
   // FEATURES can be switched off; every other feature is always on, so an "off" value stored by an
   // older version (featPanel, featRows, featParties, featLeaderboard, featClashes, featOverviewElo,
   // featQueue, or the old master "on" key) is ignored.
-  const FEATURES = { featProfile: true, featMaps: true, featHideWL: true, featFaceit: false, featSynergy: true };
+  const FEATURES = { featProfile: true, featMaps: true, featHideWL: true, featFaceit: false, featSynergy: true, featTilt: true };
   let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => !(k in FEATURES) || settings[k] !== false;
   let lastKey = "";
@@ -3609,6 +3609,62 @@
       bar.style.setProperty("grid-template-columns", `repeat(${n}, minmax(0, 1fr))`);
       bar.style.setProperty("max-width", `${Math.min(1200, Math.round((880 / 3) * n))}px`);
     } else { bar.style.removeProperty("grid-template-columns"); bar.style.removeProperty("max-width"); }
+    decorateTilt(bar);
+  }
+
+  // ---------- Tilt warning under the queue stat bar (v3.1.6) ----------
+  // The popup's session tracker warning, shown here too so you see it before the next game: 3+
+  // losses in a row, or an HLTV falling over your last 3 games, while your session is still going.
+  // Reads the session cache that rememberMySession keeps fresh (no extra requests).
+  let sesCache = null;
+  chrome.storage.local.get({ sessionCache: null }, (v) => { sesCache = v.sessionCache; if (alive()) decorateQueue(); });
+  chrome.storage.onChanged.addListener((c, area) => {
+    if (area === "local" && c.sessionCache) { sesCache = c.sessionCache.newValue || null; if (alive()) decorateQueue(); }
+  });
+  const TILT_CSS = `
+    :host { all: initial; display: block; }
+    .t { display: flex; align-items: center; gap: 12px; margin: 6px auto 14px; padding: 9px 16px; max-width: 760px; box-sizing: border-box;
+      border-radius: 10px; font: 500 12.5px/1.35 Inter, "Segoe UI", system-ui, sans-serif; color: #d4d4d8;
+      background: linear-gradient(90deg, rgba(248,113,113,.14), rgba(248,113,113,.04)); border: 1px solid rgba(248,113,113,.34);
+      box-shadow: inset 3px 0 0 #f87171; }
+    svg { width: 18px; height: 18px; flex: none; color: #f87171; }
+    b { color: #fca5a5; font-weight: 700; letter-spacing: .02em; white-space: nowrap; }
+    .x { flex: 1; min-width: 0; }
+    .x span + span::before { content: "·"; margin: 0 7px; color: #71717a; }
+    small { display: block; margin-top: 1px; font-size: 11px; color: #8a8b96; }`;
+  function decorateTilt(bar) {
+    const S = globalThis.KarasuSession;
+    const old = document.querySelector(`[${QBOX}="tilt"]`);
+    const c = feat("featTilt") && S && sesCache && String(sesCache.steam) === String(settings.mySteam || "") ? sesCache : null;
+    const s = c && S.session(c.games);
+    const t = s?.live ? S.tilt(s) : null;
+    if (!t) { old?.remove(); return; }
+    const sg = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0");
+    const lines = [];
+    if (t.streak) lines.push(`${t.streak} losses in a row (${sg(t.lost)} Elo)`);
+    if (t.drop) lines.push(`HLTV falling: ${t.drop.from.toFixed(2)} → ${t.drop.to.toFixed(2)} in the last ${t.drop.n} games`);
+    const key = lines.join("|");
+    if (old && old.dataset.key === key && old.previousElementSibling === bar) return;
+    old?.remove();
+    const host = document.createElement("div");
+    host.setAttribute(QBOX, "tilt");
+    host.dataset.key = key;
+    host.setAttribute("role", "status");
+    const root = host.attachShadow({ mode: "open" });
+    const style = document.createElement("style");
+    style.textContent = TILT_CSS;
+    const box = h("div", "t");
+    box.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8 15 14H1Z"/><path d="M8 6.2v3.6M8 11.9v.1"/></svg>';
+    const x = h("div", "x");
+    const top = h("div", "");
+    top.append(h("b", "", "Tilt warning"), " ");
+    const what = h("span", "");
+    lines.forEach((l) => what.append(h("span", "", l)));
+    top.append(what);
+    x.append(top, h("small", "", "A short break usually helps more than one more game."));
+    box.append(x);
+    root.append(style, box);
+    bar.after(host);
   }
 
   // Karasu is a single-page app: re-check when the page changes, at most ~4 times a second.

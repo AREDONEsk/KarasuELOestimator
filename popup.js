@@ -188,7 +188,6 @@ const featBoxes = [...document.querySelectorAll("[data-feat]")];
 function applyFeats(v) {
   for (const b of featBoxes) b.checked = v[b.dataset.feat] !== false;
   $("sesCard").hidden = v.featSession === false;
-  $("tiltOpt").classList.toggle("off", v.featSession === false);
   tiltOn = v.featTilt !== false;
   redrawSession();
 }
@@ -196,7 +195,7 @@ chrome.storage.sync.get(FEATS, applyFeats);
 for (const b of featBoxes) {
   b.addEventListener("change", () => {
     chrome.storage.sync.set({ [b.dataset.feat]: b.checked });
-    if (b.dataset.feat === "featSession") { $("sesCard").hidden = !b.checked; $("tiltOpt").classList.toggle("off", !b.checked); }
+    if (b.dataset.feat === "featSession") $("sesCard").hidden = !b.checked;
     if (b.dataset.feat === "featTilt") { tiltOn = b.checked; redrawSession(); }
   });
 }

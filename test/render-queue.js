@@ -1,6 +1,6 @@
 // Renders test/queue.html (a copy of Karasu's queue page markup) with the API mocked: party names
 // resolve to Steam IDs and each player gets a last-30 HLTV average. Saves test/queue.png.
-// Usage: node test/render-queue.js
+// Usage: node test/render-queue.js [tilt]   (tilt: your session ends on 3 losses, saves test/queue-tilt.png)
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
@@ -9,10 +9,16 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1480, height: 560 }, deviceScaleFactor: 2 });
-  await page.addInitScript(() => {
+  const TILT = process.argv[2] === "tilt";
+  await page.addInitScript((tilt) => {
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...data }), set: () => {} });
-    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844" }), local: area({}), onChanged: { addListener() {} } } };
-  });
+    // A live session: 3 wins, then 3 losses with a falling HLTV (newest first).
+    const now = Date.now();
+    const games = [[false, -21, 0.72], [false, -22, 0.81], [false, -20, 0.94], [true, 22, 1.18], [true, 17, 1.21], [true, 19, 1.32]]
+      .map(([win, d, h], i) => ({ id: "m" + i, t: now - (i + 1) * 28 * 60e3, win, d, pre: 800, post: 800 + d, h, n: 24 }));
+    const local = tilt ? { sessionCache: { steam: "76561198082306844", t: now, games } } : {};
+    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844" }), local: area(local), onChanged: { addListener() {} } } };
+  }, TILT);
   await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: fs.readFileSync(path.join(__dirname, "queue.html")) }));
   await page.route("https://api.karasu.live/**", (r) => {
     const body = JSON.parse(r.request().postData() || "{}");
@@ -39,10 +45,12 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
   await page.goto("https://karasu.live/play");
   await page.evaluate(() => { const c = [...document.querySelectorAll(".party-card")].find((x) => /vex/.test(x.textContent)); c?.querySelector("span.avatar")?.setAttribute("data-steam", "76561198000000002"); });
   await page.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
+  await page.addScriptTag({ path: path.join(__dirname, "..", "session.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
   await page.waitForTimeout(9000);
   console.log(await page.evaluate(() => ({ stats: [...document.querySelectorAll("[data-kee-queue=me],[data-kee-queue=party]")].map((x) => x.innerText.replace(/\n/g, " / ")),
-    cards: [...document.querySelectorAll("[data-kee-qform]")].map((w) => w.getAttribute("data-kee-qform")) })));
-  await page.screenshot({ path: path.join(__dirname, "queue.png") });
+    cards: [...document.querySelectorAll("[data-kee-qform]")].map((w) => w.getAttribute("data-kee-qform")),
+    tilt: document.querySelector("[data-kee-queue=tilt]")?.shadowRoot.textContent.replace(/\s+/g, " ").trim() || null })));
+  await page.screenshot({ path: path.join(__dirname, TILT ? "queue-tilt.png" : "queue.png") });
   await browser.close();
 })();
