@@ -1758,9 +1758,7 @@
       const pill = h("span", "ae");
       pill.innerHTML = AE_SVG;
       pill.append("Archenemy");
-      const d = (t) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-      pill.title = `Archenemy: you lost your last ${AE_N} games against ${name} (0–${AE_N})`
-        + (r.first && r.last ? `, ${d(r.first)} to ${d(r.last)}` : "");
+      pill.title = `You have not won once out of the last ${AE_N} times you played against this player`;
       root.append(st, pill);
       anchor.after(host);
     }
