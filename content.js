@@ -4019,8 +4019,11 @@
     .wide .c, :host(.wide) .c { width: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; padding: 9px 14px; }
     :host(.wide) .hd { margin: 0; flex: none; gap: 10px; min-width: 236px; } /* room for a LEVEL N badge, so the rows don't jump */
     /* × at the far right of the strip (v3.4.7), top right once the Ultimate strip has grown. */
-    :host(.wide) .c { padding-right: 44px; }
-    :host(.wide) .x { position: absolute; z-index: 5; right: 14px; top: 50%; transform: translateY(-50%); font-size: 16px; }
+    :host(.wide) .c { padding-right: 78px; }
+    :host(.wide) .x { position: absolute; z-index: 5; right: 12px; top: 50%; transform: translateY(-50%); padding: 6px 9px 5px;
+      font: 700 10px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .14em; color: #8a8b96;
+      border: 1px solid #2a2d38; border-radius: 6px; background: rgba(255,255,255,.02); transition: color .15s, border-color .15s, background .15s; }
+    :host(.wide) .x:hover { color: #e7e7ea; border-color: #3d4150; background: rgba(255,255,255,.05); }
     :host(.wide) .c.cel .x { top: 14px; transform: none; }
     :host(.wide) .r { flex: 1; height: 32px; grid-template-columns: auto auto auto; justify-content: start; gap: 12px; padding-left: 18px; border-left: 1px solid #23252f; }
     :host(.wide) .r + .r { border-top: 0; }
@@ -4366,6 +4369,8 @@
       host.dataset.key = want;
       const box = resultBox(r, "Last match", animate, null, true);
       made.root.append(box.c);
+      box.x.textContent = "HIDE"; // a word on the strip (v3.4.8, Miroslav); the floating card keeps its ×
+      box.x.title = "Hide until your next game";
       box.x.addEventListener("click", () => { if (lastResult?.k === r.k) { lastResult.closed = true; saveResult(); } host.remove(); });
       if (r.cel === "ult" || r.cel === "back") ultimateMoment(made.root, box, r, animate, host);
       if (animate) { r.queueDone = true; r.floatDone = true; saveResult(); }
