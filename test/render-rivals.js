@@ -1,5 +1,5 @@
 // Renders test/profile.html with the API mocked so the Rivals card shows: the profile lost the last 6
-// to "Nemo" (Archenemy); "Victo" (beaten 4–1) is not shown, there is no favourite victim (v3.1.8). Saves test/rivals.png.
+// to "Nemo" (Archenemy), the last 3 to the long-named player and 1–3 to "Quad"; "Victo" (beaten 4–1) is never shown (no favourite victim, v3.1.8). Saves test/rivals.png.
 // Usage: node test/render-rivals.js
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -14,6 +14,8 @@ let i = 0;
 for (let k = 0; k < 6; k++) add(P("2", "Nemo", 2240), false, i++);
 for (const w of [true, true, false, true, true]) add(P("3", "Victo", 1180), w, i++);
 add(P("4", "Once", 1500), true, i++);
+for (const w of [false, false, false, true]) add(P("5", "A very long player name here", 1720), w, i++);
+for (const w of [true, false, false, false]) add(P("6", "Quad", 960), w, i++);
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 520, height: 520 }, deviceScaleFactor: 2 });
@@ -35,7 +37,7 @@ add(P("4", "Once", 1500), true, i++);
   await page.waitForTimeout(600);
   const txt = await page.evaluate(() => document.querySelector("[data-kee-rivals]").shadowRoot.querySelector(".rv").innerText.replace(/\n/g, " | "));
   console.log(txt);
-  if (!/ARCHENEMY.*Nemo.*0–6.*lost the last 6/s.test(txt) || /Victo|victim/i.test(txt)) console.error("FAIL: unexpected rivals");
+  if (!/NEMESES.*1.*Nemo.*ARCHENEMY.*0–6.*lost last 6.*2.*A very long.*1–3.*lost last 3.*3.*Quad.*1–3.*3 of 4 lost/s.test(txt) || /Victo|victim/i.test(txt)) console.error("FAIL: unexpected rivals");
   await page.locator(".profile-identity-standing").screenshot({ path: path.join(__dirname, "rivals.png") });
   await browser.close();
 })();
