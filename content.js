@@ -1892,22 +1892,33 @@
     st.textContent = ".match-overview__name > .timezone-flag { order: -1; } .match-overview__rank { min-width: 4.4em; }";
     document.head.append(st);
   }
-  // When the last-5 strip is shown (v3.0.0): one fixed-width, right-aligned slot at the end of the
-  // meta row, so short strips (1–4 results) and the Form pill's varying width no longer shift it,
-  // and the FACEIT block sits right after it in one column on every row.
+  // When the last-5 strip is shown (v3.1.1): it sits at the right end of the name line, right above
+  // the FACEIT block, instead of in the Elo / Form row where it pushed FACEIT onto a line of its own
+  // and made every row taller. Karasu's button stays where Vue put it (inside the meta row); it is
+  // only positioned absolutely, centred on the name line (--kee-nh = that line's height).
+  const WL_W = "calc(5 * 13px + 4 * 2px)";
   const WL_SLOT_CSS = `
-    .match-overview__meta { column-gap: 8px; }
-    .match-overview__meta .match-overview__form { flex: none !important; width: calc(5 * 13px + 4 * 2px) !important; gap: 2px !important; justify-content: flex-end !important; margin-left: auto !important; }
-    .match-overview__meta .match-overview__form > span { width: 13px !important; }
-    .match-overview__meta > [data-kee-row="fc"] { padding-left: 0; }
-    .match-overview__meta:has(.match-overview__form) > [data-kee-row="fc"]:not([data-wrap]) { margin-left: 0; }
+    .match-overview__identity:has(> .match-overview__meta > .match-overview__form) { position: relative; }
+    .match-overview__identity:has(> .match-overview__meta > .match-overview__form) > .match-overview__name { padding-right: calc(${WL_W} + 8px); }
+    .match-overview__meta > .match-overview__form { position: absolute !important; top: calc(var(--kee-nh, 22px) / 2); right: 0; transform: translateY(-50%);
+      width: ${WL_W} !important; height: auto !important; min-height: 0 !important; gap: 2px !important; justify-content: flex-end !important; margin: 0 !important; }
+    .match-overview__meta > .match-overview__form > span { width: 13px !important; }
   `;
+  function wlPlace() {
+    for (const id of document.querySelectorAll(".match-overview__identity")) {
+      const n = id.querySelector(":scope > .match-overview__name");
+      if (!n || !id.querySelector(":scope > .match-overview__meta > .match-overview__form")) continue;
+      const v = `${n.offsetHeight || 22}px`;
+      if (id.style.getPropertyValue("--kee-nh") !== v) id.style.setProperty("--kee-nh", v);
+    }
+  }
   function hideRecentResults() {
     let st = document.getElementById("kee-hide-wl");
     let slot = document.getElementById("kee-wl-slot");
     if (!feat("featHideWL")) {
       st?.remove();
       if (!slot) { slot = document.createElement("style"); slot.id = "kee-wl-slot"; slot.textContent = WL_SLOT_CSS; document.head.append(slot); }
+      wlPlace();
       return;
     }
     slot?.remove();
@@ -2899,7 +2910,7 @@
   document.addEventListener("click", (e) => { if (!e.composedPath().some((n) => n.hasAttribute?.(CBOX))) closeClashes(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeClashes(); });
   addEventListener("resize", () => { if (clashOpen) { clashKey = ""; decorateClashes(); } });
-  addEventListener("resize", () => { if (alive() && feat("featFaceit")) decorateFaceit(); });
+  addEventListener("resize", () => { if (!alive()) return; if (feat("featFaceit")) decorateFaceit(); if (!feat("featHideWL")) wlPlace(); });
 
   // ---------- Elo change in the Match overview drawer ----------
   // The Matches page opens a quick "Match overview" drawer (div.overview-drawer) with a scoreboard
