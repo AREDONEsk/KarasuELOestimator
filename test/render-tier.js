@@ -1,6 +1,6 @@
 // Renders test/match-finished.html with Karasu's own "Strong form" icons added, then checks they are hidden,
 // our Strong form / Overperforming pill sits last on the name line and no chevrons remain next to FORM.
-// Also checks the gold MVP pill (rounds-weighted match HLTV) sits before the tier pill (v3.2.1).
+// Also checks the gold MVP pill (rounds-weighted match HLTV) sits before the tier pill (v3.2.1), and the "Matches N" count inside the last-5 strip (v3.2.7).
 // Usage: node test/render-tier.js
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -42,6 +42,7 @@ const lineup = { data: { matches_by_pk: {
     const body = r.request().postData() || "";
     r.fulfill({ contentType: "application/json", body: JSON.stringify(body.includes("matches_by_pk") ? lineup
       : body.includes("match_id: { _eq: $m }") ? { data: { v_player_match_map_hltv: [{ steam_id: "1", hltv_rating: "1.71", rounds_played: 20 }, { steam_id: "1", hltv_rating: "1.50", rounds_played: 10 }] } }
+      : body.includes("total_matches") ? { data: { players: JSON.parse(r.request().postData()).variables.s.map((id) => ({ steam_id: id, total_matches: 100 + Number(id) * 17 })) } }
       : { data: {} }) });
   });
   await page.route("**/*", (r) => (/karasu\.live/.test(r.request().url()) ? r.fallback() : r.abort()));
@@ -69,6 +70,7 @@ const lineup = { data: { matches_by_pk: {
       mvp: li.querySelector('[data-kee-row="mvp"]')?.shadowRoot.querySelector(".m").textContent || "",
       mvpBeforeTier: !li.querySelector('[data-kee-row="mvp"]') || li.querySelector('[data-kee-row="mvp"]').nextElementSibling === t,
       tier: t?.shadowRoot.querySelector(".lbl").textContent || "", last: !!t && !t.nextElementSibling,
+      total: li.querySelector(".match-overview__form kee-total")?.shadowRoot.querySelector(".n").textContent || "",
       karasuHidden: getComputedStyle(li.querySelector(".is-strong")).display === "none",
       chevrons: !!li.querySelector('[data-kee-row="form"]')?.shadowRoot.querySelector(".hotv") };
   }));
@@ -76,6 +78,6 @@ const lineup = { data: { matches_by_pk: {
   const bad = res.filter((r) => !r.karasuHidden || r.chevrons || !r.mvpBeforeTier || (r.tier && !r.last));
   await page.screenshot({ path: path.join(__dirname, "tier.png") });
   await browser.close();
-  if (bad.length || !res.some((r) => r.tier === "Overperforming") || !res.some((r) => r.tier === "Strong form") || res[0].mvp !== "MVP1.64") { console.error("FAIL"); process.exit(1); }
+  if (bad.length || !res.some((r) => r.tier === "Overperforming") || !res.some((r) => r.tier === "Strong form") || res[0].mvp !== "MVP1.64" || res[0].total !== "Matches117") { console.error("FAIL"); process.exit(1); }
   console.log("OK");
 })();

@@ -1676,6 +1676,7 @@
     }
     if (missing.length && lbCache) loadForms(missing);
     decorateMvp(rows);
+    decorateTotals(rows);
     decorateFaceit(rows);
     decorateVerified(rows);
     decorateArchenemy(rows);
@@ -1743,6 +1744,53 @@
       + (Number.isFinite(rating) ? ` (${rating.toFixed(2)} HLTV average${Number.isFinite(games) ? ` over their last ${games} game${games === 1 ? "" : "s"}` : ""})` : "");
     root.append(st, t);
     nameRow.append(host);
+  }
+
+  // ---------- Total matches next to the last-5 strip (v3.2.7) ----------
+  // Only when the strip is shown (featHideWL off). One batched request per set of players
+  // (players.total_matches), cached for the page's lifetime. The count goes inside Karasu's strip
+  // button, last, so it stays on the strip's own line.
+  const totalCache = new Map(); // Steam ID -> total matches, or null while loading
+  async function loadTotals(ids) {
+    ids.forEach((s) => totalCache.set(s, null));
+    try {
+      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ query: "query ($s: [bigint!]) { players(where: { steam_id: { _in: $s } }) { steam_id total_matches } }", variables: { s: ids } }) });
+      for (const r of (await res.json())?.data?.players || []) if (Number.isFinite(r.total_matches)) totalCache.set(String(r.steam_id), r.total_matches);
+      if (alive()) decorateRows();
+    } catch { setTimeout(() => ids.forEach((s) => totalCache.get(s) === null && totalCache.delete(s)), 60000); }
+  }
+  const TOTCSS = `
+    :host { display: inline-flex; align-items: center; margin-left: 8px; font-family: inherit; }
+    .n { font-size: 8.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #71717a; white-space: nowrap; line-height: 1; }
+    .n b { font-size: 10.5px; letter-spacing: 0; color: #d4d4d8; font-variant-numeric: tabular-nums; margin-left: 4px; }
+  `;
+  function decorateTotals(rows) {
+    const on = !feat("featHideWL");
+    const want = [];
+    for (const li of new Set(rows)) {
+      const btn = li.querySelector(".match-overview__form");
+      let host = li.querySelector("kee-total");
+      const name = li.querySelector(".match-overview__player-name")?.textContent.trim();
+      const steam = on && btn && name ? lineupInfo(name)?.steam : null;
+      if (steam && !totalCache.has(String(steam))) want.push(String(steam));
+      const n = steam ? totalCache.get(String(steam)) : undefined;
+      if (!on || !btn || !Number.isFinite(n)) { host?.remove(); continue; }
+      if (host && host.dataset.n === String(n) && host.parentElement === btn && !host.nextElementSibling) continue;
+      host?.remove();
+      host = document.createElement("kee-total");
+      host.setAttribute(RBOX, "total");
+      host.dataset.n = String(n);
+      const root = host.attachShadow({ mode: "open" });
+      const st = document.createElement("style");
+      st.textContent = TOTCSS;
+      const t = h("span", "n", "Matches");
+      t.append(h("b", "", n.toLocaleString()));
+      t.title = `${n.toLocaleString()} matches played on Karasu`;
+      root.append(st, t);
+      btn.append(host);
+    }
+    if (want.length) loadTotals(want);
   }
 
   // ---------- MVP (v3.2.1) ----------
@@ -2120,6 +2168,7 @@
     .match-overview__meta { row-gap: 4px; }
     .match-overview__meta .match-overview__form { order: 99; flex: none !important; width: max-content !important; margin: 0 100% 0 0 !important; min-height: 0 !important; height: auto !important; gap: 2px !important; padding: 0 !important; }
     .match-overview__meta .match-overview__form > span { width: 13px !important; flex: none; }
+    .match-overview__meta .match-overview__form > kee-total { width: auto !important; }
   `;
   function hideRecentResults() {
     let st = document.getElementById("kee-hide-wl");
