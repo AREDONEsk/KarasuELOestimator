@@ -817,6 +817,7 @@
     rememberMyRange();
     rememberMySession();
     refreshProfile();
+    decorateRivals();
     decorateClashes();
     decorateRows();
     decoratePartyFrames();
@@ -2828,6 +2829,153 @@
       + (ftr && ftr.dir !== "few" ? ` Arrow: last 10 games ${ftr.last10.toFixed(2)} vs ${ftr.last30.toFixed(2)} over the last 30.` : "");
     root.append(style, pl, box);
     p.standing.append(host);
+  }
+
+  // ---------- Rivals: nemesis and favourite victim on every profile (v3.1.5) ----------
+  // One request per profile: the player's finished matches (latest RIVAL_LIMIT) with both line-ups.
+  // Per opponent we keep the results in order, newest first. Nemesis: the longest run of losses
+  // against one player right now (5+ is an Archenemy, like the match-room pill), then the worst
+  // record. Favourite victim: the player they beat most, then the fewest losses and the longest
+  // current winning run. Each needs at least 2 games; a card sits under the profile estimate.
+  const RIVAL_BOX = "data-kee-rivals";
+  const RIVAL_LIMIT = 300;
+  const RIVAL_QUERY = `query ($p: bigint!) {
+    m: matches(where: { _and: [{ _or: [{ lineup_1: { lineup_players: { steam_id: { _eq: $p } } } }, { lineup_2: { lineup_players: { steam_id: { _eq: $p } } } }] },
+      { winning_lineup_id: { _is_null: false } }] }, order_by: { created_at: desc }, limit: ${RIVAL_LIMIT}) {
+      created_at winning_lineup_id lineup_1_id lineup_2_id
+      lineup_1 { lineup_players { steam_id player { name elo } } }
+      lineup_2 { lineup_players { steam_id player { name elo } } } } }`;
+  const rivals = new Map(); // steam -> { r: { games, nem, vic } | null while loading, t }
+  let rivalKey = "";
+  async function loadRivals(steam) {
+    rivals.set(steam, { r: null, t: Date.now() });
+    try {
+      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ query: RIVAL_QUERY, variables: { p: steam } }) });
+      const data = (await res.json())?.data;
+      if (!data?.m) throw new Error("no data");
+      rivals.set(steam, { r: pickRivals(steam, data.m), t: Date.now() });
+    } catch { rivals.set(steam, { r: { games: 0, failed: true }, t: Date.now() - 4 * 60000 }); }
+    if (alive()) decorateRivals();
+  }
+  function pickRivals(steam, matches) {
+    const opp = new Map();
+    for (const m of matches) {
+      const l1 = m.lineup_1?.lineup_players || [], l2 = m.lineup_2?.lineup_players || [];
+      const in1 = l1.some((x) => String(x.steam_id) === steam);
+      if (!in1 && !l2.some((x) => String(x.steam_id) === steam)) continue;
+      const win = m.winning_lineup_id === (in1 ? m.lineup_1_id : m.lineup_2_id);
+      for (const x of in1 ? l2 : l1) {
+        const id = String(x.steam_id), name = x.player?.name || "";
+        if (!id || /^deleted player$/i.test(name)) continue;
+        const o = opp.get(id) || { steam: id, name, elo: x.player?.elo?.competitive ?? null, seq: [], last: Date.parse(m.created_at) };
+        o.seq.push(win);
+        opp.set(id, o);
+      }
+    }
+    const all = [...opp.values()].map((o) => {
+      const w = o.seq.filter(Boolean).length, run = o.seq.findIndex((x) => x !== o.seq[0]);
+      return { ...o, w, l: o.seq.length - w, streak: run < 0 ? o.seq.length : run, streakWin: o.seq[0] };
+    });
+    const lossRun = (o) => (o.streakWin ? 0 : o.streak);
+    const winRun = (o) => (o.streakWin ? o.streak : 0);
+    const nem = all.filter((o) => o.seq.length >= 2 && o.l > o.w || lossRun(o) >= 2)
+      .sort((a, b) => lossRun(b) - lossRun(a) || (b.l - b.w) - (a.l - a.w) || b.l - a.l || b.last - a.last)[0] || null;
+    const vic = all.filter((o) => o.w >= 2 && o.w > o.l && o !== nem)
+      .sort((a, b) => b.w - a.w || a.l - b.l || winRun(b) - winRun(a) || b.last - a.last)[0] || null;
+    return { games: matches.length, nem: nem && { ...nem, run: lossRun(nem) }, vic: vic && { ...vic, run: winRun(vic) } };
+  }
+  const RIVAL_CSS = `
+    :host { display: block; margin-top: 8px; font-family: inherit; }
+    .rv { position: relative; overflow: hidden; padding: 9px 11px 10px 13px; border-radius: 10px; color: #e7e7ea;
+      background: linear-gradient(90deg, rgba(239,68,68,.10), transparent 45%, transparent 55%, rgba(250,204,21,.08)), linear-gradient(180deg, #16181f, #0f1116);
+      border: 1px solid rgba(255,255,255,.07); box-shadow: 0 8px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04);
+      font-size: 12px; font-weight: 600; line-height: 1.3; animation: in .35s ease-out both; }
+    @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
+    .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7px; }
+    .tag { font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: #8a8b96; font-weight: 700; }
+    .top small { font-size: 10px; color: #6f707b; font-weight: 600; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    a.side { --c: #f87171; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 7px 9px; border-radius: 8px;
+      background: rgba(255,255,255,.03); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent);
+      color: inherit; text-decoration: none; transition: background .15s, border-color .15s; }
+    a.side:hover { background: rgba(255,255,255,.06); border-color: color-mix(in srgb, var(--c) 60%, transparent); }
+    a.side.vic { --c: #facc15; }
+    .k { display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--c); }
+    .k svg { width: 12px; height: 12px; flex: none; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--c) 65%, transparent)); }
+    .side.ae { border-color: rgba(239,68,68,.6); box-shadow: inset 0 0 14px rgba(239,68,68,.18); }
+    .side.ae .k { text-shadow: 0 0 8px rgba(239,68,68,.7); }
+    .who { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .who .hex { --lc: #8a8b96; width: 17px; height: 18px; flex: none; }
+    .who .hex svg { display: block; width: 100%; height: 100%; }
+    .who .hex path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3; }
+    .who b { font-size: 13px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rec { font-size: 10.5px; color: #8a8b96; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rec b { font-weight: 800; } .rec .w { color: #4ade80; } .rec .l { color: #f87171; }
+    .none { display: flex; align-items: center; min-height: 52px; padding: 7px 9px; border-radius: 8px; border: 1px dashed rgba(255,255,255,.08);
+      color: #6f707b; font-size: 11px; }
+  `;
+  const CROWN_SVG = `<svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5z" fill="#facc15"/><rect x="5" y="19" width="14" height="2" rx="1" fill="#fde68a"/></svg>`;
+  function decorateRivals() {
+    const old = document.querySelectorAll(`[${RIVAL_BOX}]`);
+    const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
+    const standing = document.querySelector(".profile-identity-standing");
+    if (!steam || !standing) { old.forEach((x) => x.remove()); rivalKey = ""; return; }
+    const got = rivals.get(steam);
+    if (!got || (got.r && Date.now() - got.t > 5 * 60000)) loadRivals(steam);
+    const r = got?.r;
+    const you = onMyProfile();
+    const key = `${steam}|${you}|${r ? `${r.games}|${r.nem?.steam}${r.nem?.w}-${r.nem?.l}|${r.vic?.steam}${r.vic?.w}-${r.vic?.l}` : "…"}`;
+    // After the estimate cards when they're there, else at the end of the standing column.
+    const est = standing.querySelector(`:scope > [${PBOX}]`);
+    const host0 = old[0];
+    if (key === rivalKey && old.length === 1 && host0.parentElement === standing && (!est || host0.previousElementSibling === est)) return;
+    old.forEach((x) => x.remove());
+    rivalKey = key;
+    if (!r || (!r.nem && !r.vic && (r.failed || !r.games))) return; // nothing to say yet (or the request failed)
+    const host = document.createElement("div");
+    host.setAttribute(RIVAL_BOX, "");
+    const root = host.attachShadow({ mode: "open" });
+    const st = document.createElement("style");
+    st.textContent = RIVAL_CSS;
+    const box = h("div", "rv");
+    const top = h("div", "top");
+    top.append(h("span", "tag", "Rivals"), h("small", "", `last ${r.games} game${r.games === 1 ? "" : "s"}`));
+    const two = h("div", "two");
+    const pr = you ? "You" : "They";
+    const side = (o, cls, label, icon, recText, title) => {
+      if (!o) return h("div", "none", cls === "vic" ? "No favourite victim yet" : "No nemesis yet");
+      const a = h("a", `side ${cls}`);
+      a.href = `/players/${o.steam}`;
+      const k = h("span", "k");
+      k.innerHTML = icon;
+      k.append(label);
+      const who = h("span", "who");
+      if (Number.isFinite(o.elo)) {
+        const lv = M.level(o.elo), x = h("span", "hex");
+        x.style.setProperty("--lc", lv.color);
+        x.append(hexSvg(lv, 18.5));
+        who.append(x);
+      }
+      who.append(h("b", "", o.name || "Unknown"));
+      const rec = h("span", "rec");
+      rec.append(h("b", "w", String(o.w)), "–", h("b", "l", String(o.l)), ` · ${recText}`);
+      a.title = title;
+      a.append(k, who, rec);
+      return a;
+    };
+    const n = r.nem, v = r.vic, ae = n && n.run >= AE_N;
+    const nemText = n ? (n.run >= 2 ? `lost the last ${n.run}` : `${n.l} losses in ${n.seq.length}`) : "";
+    const nemSide = side(n, `nem${ae ? " ae" : ""}`, ae ? "Archenemy" : "Nemesis", AE_SVG, nemText,
+      n ? `${pr} lost ${n.run >= 2 ? `the last ${n.run} games in a row` : `${n.l} of ${n.seq.length} games`} against ${n.name} (${n.w}–${n.l} overall)`
+        + (ae ? `: an Archenemy, ${pr.toLowerCase()} haven't won once in the last ${AE_N}` : n.run >= 2 && n.run < AE_N ? `. ${AE_N - n.run} more and they're an Archenemy` : "") : "");
+    const vicText = v ? (v.run >= 2 ? `won the last ${v.run}` : `${Math.round((v.w / v.seq.length) * 100)}% won`) : "";
+    const vicSide = side(v, "vic", "Favourite victim", CROWN_SVG, vicText,
+      v ? `${pr} beat ${v.name} ${v.w} time${v.w === 1 ? "" : "s"}, more than anyone else (${v.w}–${v.l} overall)` : "");
+    two.append(nemSide, vicSide);
+    box.append(top, two);
+    root.append(st, box);
+    if (est) est.after(host); else standing.append(host);
   }
 
   // ---------- Clashes: have you played with or against this player? ----------
