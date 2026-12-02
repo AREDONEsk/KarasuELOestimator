@@ -1,5 +1,5 @@
 // Renders test/match-finished.html with Karasu's row CSS, the last-5 strip shown (featHideWL off)
-// and FACEIT on, then checks the strip sits on the name line and saves test/last5.png.
+// and FACEIT on, then checks the strip sits on its own line under Elo / Form and saves test/last5.png.
 // Usage: node test/render-last5.js
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -46,6 +46,7 @@ const lineup = { data: { matches_by_pk: {
   await page.goto(MATCH);
   await page.addStyleTag({ content: KARASU_CSS });
   await page.evaluate(() => document.querySelectorAll(".match-overview__form").forEach((f, i) => {
+    if (!f.parentElement.matches('span[style*="contents"]')) { const w = document.createElement("span"); w.style.display = "contents"; f.replaceWith(w); w.append(f); }
     f.innerHTML = [..."LWWWWWWLWLWWW"].slice(i % 4, i % 4 + (i === 2 ? 3 : 5)).map((c) => `<span class="${c === "W" ? "is-win" : "is-loss"}">${c}</span>`).join("");
     if (i % 3 === 0) f.closest("li").querySelector(".match-overview__name").insertAdjacentHTML("beforeend", '<span class="pill">MVP</span>');
   }));
@@ -54,13 +55,13 @@ const lineup = { data: { matches_by_pk: {
   await page.locator('[data-kee-row="fc"]').first().waitFor();
   await page.waitForTimeout(800);
   const res = await page.evaluate(() => [...document.querySelectorAll(".match-overview__player")].map((li) => {
-    const n = li.querySelector(".match-overview__name").getBoundingClientRect(), f = li.querySelector(".match-overview__form").getBoundingClientRect();
+    const r = li.querySelector(".match-overview__rank").getBoundingClientRect(), f = li.querySelector(".match-overview__form").getBoundingClientRect();
     const fc = li.querySelector('[data-kee-row="fc"]')?.getBoundingClientRect(), m = li.querySelector(".match-overview__meta").getBoundingClientRect();
-    return { name: li.querySelector(".match-overview__player-name").textContent.trim(), onName: Math.abs((f.top + f.bottom) / 2 - (n.top + n.bottom) / 2) < 2,
-      rightAligned: fc ? Math.abs(f.right - fc.right) < 2 : null, metaH: Math.round(m.height), rowH: Math.round(li.getBoundingClientRect().height) };
+    return { name: li.querySelector(".match-overview__player-name").textContent.trim(), below: f.top >= r.bottom, leftAligned: Math.abs(f.left - r.left) < 2,
+      fcOnEloLine: fc ? fc.top < f.top : null, metaH: Math.round(m.height), rowH: Math.round(li.getBoundingClientRect().height) };
   }));
   console.table(res);
   await page.locator("section.match-overview").screenshot({ path: path.join(__dirname, "last5.png") });
   await browser.close();
-  if (res.some((r) => !r.onName || r.rightAligned === false || r.metaH > 30)) { console.error("FAIL"); process.exit(1); }
+  if (res.some((r) => !r.below || !r.leftAligned || r.fcOnEloLine === false || r.metaH > 60)) { console.error("FAIL"); process.exit(1); }
 })();
