@@ -42,7 +42,41 @@ const run = async (from, to, prior, after, tag) => {
   await browser.close();
   return text;
 };
+// No sidebar (narrow window): the game is noticed when it turns up in the session cache, and the card
+// floats bottom right.
+const noSidebar = async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 760, height: 520 }, deviceScaleFactor: 2 });
+  await page.addInitScript(({ ME }) => {
+    const ls = [];
+    const area = (name, data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }),
+      set: (o) => { const c = {}; for (const [k, v] of Object.entries(o)) { c[k] = { oldValue: data[k], newValue: v }; data[k] = v; } ls.forEach((f) => f(c, name)); } });
+    const g = (id, pre, d) => ({ id, t: Date.now() - 3600e3, win: d > 0, d, pre, post: pre + d, h: 1.1, n: 24 });
+    window.__game = g("new", 1482, 21);
+    window.chrome = { runtime: { id: "demo" }, storage: { sync: area("sync", { mySteam: ME }),
+      local: area("local", { lbForm: { [ME]: { r: 1.18, n: 30, r10: 1.18, t: Date.now() } }, sessionCache: { steam: ME, t: Date.now(), games: [g("old", 1460, 22)] } }),
+      onChanged: { addListener: (f) => ls.push(f) } } };
+  }, { ME });
+  await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html",
+    body: fs.readFileSync(path.join(__dirname, "match-result.html"), "utf8").replace(/<aside>[\s\S]*<\/aside>/, "") }));
+  await page.route("https://api.karasu.live/**", (r) => {
+    const h = Array.from({ length: 30 }, (_, i) => ({ match_id: i === 0 ? "new" : "m" + i, hltv_rating: 1.24 }));
+    r.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { e: [{ match_id: "new", updated_elo: 1503 }], h } }) });
+  });
+  await page.goto("https://karasu.live/matches/demo");
+  for (const f of ["model.js", "session.js", "content.js"]) await page.addScriptTag({ path: path.join(__dirname, "..", f) });
+  await page.waitForTimeout(800);
+  await page.evaluate((ME) => chrome.storage.local.set({ sessionCache: { steam: ME, t: Date.now(), games: [window.__game] } }), ME);
+  await page.waitForTimeout(6000);
+  await page.screenshot({ path: path.join(__dirname, "result-nosidebar.png") });
+  const out = await page.evaluate(() => { const h = document.querySelector("[data-kee-result]"); return h && { text: h.shadowRoot.querySelector(".c").textContent, right: h.style.right }; });
+  await browser.close();
+  return out;
+};
 (async () => {
+  const ns = await noSidebar();
+  console.log("no sidebar:", ns);
+  if (!ns || ns.right !== "20px" || !/1,503\+21/.test(ns.text)) { console.error("FAIL"); process.exit(1); }
   const win = await run(1482, 1503, 1.18, 1.24, "win");
   const loss = await run(1503, 1481, 1.24, 1.17, "loss");
   console.log("win:", win, "\nloss:", loss);
