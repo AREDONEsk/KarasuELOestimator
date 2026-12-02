@@ -203,6 +203,15 @@
   .sgraph text { font: 700 9px "Segoe UI", Inter, system-ui, sans-serif; fill: #7a7b86; }
   .sfoot { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 10.5px; color: #7a7b86;
     font-variant-numeric: tabular-nums; }
+  .stilt { display: flex; gap: 9px; align-items: flex-start; margin-top: 9px; padding: 8px 10px; border-radius: 9px;
+    background: linear-gradient(90deg, rgba(248,113,113,.13), rgba(248,113,113,.04)); border: 1px solid rgba(248,113,113,.32);
+    box-shadow: inset 3px 0 0 var(--r); }
+  .stilt svg { width: 16px; height: 16px; flex: none; margin-top: 1px; color: var(--r); }
+  .stilt b { display: block; font-size: 11.5px; color: #fca5a5; letter-spacing: .02em; }
+  .stilt span { display: block; font-size: 10.5px; color: #c4c4cc; }
+  .stilt span + span { margin-top: 1px; }
+  .stilt small { display: block; margin-top: 3px; font-size: 10px; color: #8a8b96; }
+  .sgraph .tz { fill: rgba(248,113,113,.10); }
   .sempty { margin-top: 6px; font-size: 11px; color: #7a7b86; }
   @media (prefers-reduced-motion: reduce) { .ses .live { animation: none; } }
   /* tabs */
@@ -224,6 +233,7 @@
   .opt .tx { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; color: #e7e7ea; }
   .opt .tx small { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 500; color: #7a7b86; }
   .opt.soon { opacity: .55; }
+  .opt.off { opacity: .45; }
   .opt.soon .sw span { cursor: not-allowed; }
   .tag { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 4px; vertical-align: 1px;
     font-size: 8.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #fbbf24;
@@ -281,6 +291,10 @@
         <div><b id="sWL" class="wl">0–0</b><small>W–L</small></div>
         <div><b id="sH">–</b><small>Avg HLTV</small></div>
       </div>
+      <div class="stilt" id="sTilt" role="status" hidden>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8 15 14H1Z"/><path d="M8 6.2v3.6M8 11.9v.1"/></svg>
+        <div id="sTiltTx"></div>
+      </div>
       <svg class="sgraph" id="sGraph" viewBox="0 0 240 64" aria-label="Elo across the session"></svg>
       <div class="sfoot"><span id="sGames"></span><span id="sElo"></span></div>
     </div>
@@ -323,6 +337,8 @@
         <span class="sw"><input type="checkbox" data-feat="featProfile"><span></span></span></label>
       <label class="opt"><span class="tx">Session tracker<small>Your current session in the Overview tab</small></span>
         <span class="sw"><input type="checkbox" data-feat="featSession"><span></span></span></label>
+      <label class="opt" id="tiltOpt"><span class="tx">Tilt warning<small>Flags 3+ losses in a row or a falling HLTV in your session</small></span>
+        <span class="sw"><input type="checkbox" data-feat="featTilt"><span></span></span></label>
       <label class="opt"><span class="tx">FACEIT Elo<small>Players' FACEIT Elo and level on match rows and the leaderboard</small></span>
         <span class="sw"><input type="checkbox" data-feat="featFaceit"><span></span></span></label>
     </div>
