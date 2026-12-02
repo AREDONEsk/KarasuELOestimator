@@ -1451,9 +1451,9 @@
   }
   const trendOf = (c) => (c ? M.formTrend(c.r10, c.r, c.n) : null);
   // Form Elo this far above real Elo gets a highlight (profile card, leaderboard), in two tiers:
-  // "Strong form" (+140, a last-30 HLTV of about 1.30, v3.0.2) is the quiet version,
+  // "Strong form" (+200, a last-30 HLTV of about 1.35, v3.0.3) is the quiet version,
   // "Overperforming" (+450, about 1.55) the full animated one.
-  const WARM_FORM = 140;
+  const WARM_FORM = 200;
   const HOT_FORM = 450;
   const formTier = (gap) => (gap >= HOT_FORM ? "hot" : gap >= WARM_FORM ? "warm" : "");
   // The tier mark next to a form number (leaderboard and match rows): Overperforming gets a gold
@@ -2816,7 +2816,7 @@
   // Karasu's queue page has a stat bar (Your ELO · Players queued · Elapsed) above up to five party
   // cards. We add "Your form" to that bar, using
   // Karasu's own stat classes so the columns line up exactly, and on every party card the player's
-  // form Elo above the avatar plus a border glow in their form level's colour. Strong form (+140)
+  // form Elo above the avatar plus a border glow in their form level's colour. Strong form (+200)
   // and Overperforming (+450) get a cap in the chevron colour along the top edge (red with a touch of
   // amber in the middle, or gold) that fades into the form level colour, blended in OKLCH so it never
   // goes muddy, and slowly drifts a little further down and back (v2.6.6, Miroslav's picks).
