@@ -2968,6 +2968,8 @@
     // With a leaderboard place, the band runs to the player above them instead (v3.3.0).
     const lo = lv.min, hi = lv.next ? lv.next.at
       : ult?.above ? Math.max(ult.above.elo, p.elo + 1)
+      // #1 has nobody to chase: the bar is (nearly) full, the dot just short of the end (v3.3.1).
+      : ult ? p.elo + Math.max(15, (p.elo - lv.min) * 0.05)
       : Math.max(lv.min + 400, p.elo + 300, then + 150);
     const at = (e) => Math.max(0, Math.min(100, ((e - lo) / (hi - lo)) * 100));
     const hexOf = (l, dim, fs = 18.5) => {
