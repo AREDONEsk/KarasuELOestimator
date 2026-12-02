@@ -19,7 +19,13 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
     const data = {};
     // "mls" is a shared name: two players, told apart by their latest Elo (940 is on the card).
     // "vex" is never found by name: its card carries the Steam ID in an attribute instead.
-    if (/players\(/.test(body.query)) for (const [k, n] of Object.entries(body.variables || {}))
+    if (/ s0: matches\(/.test(body.query)) for (const [k, v] of Object.entries(body.variables || {})) {
+      if (k === "a") continue;
+      const wl = { [P.Kowal[0]]: [23, 9], "76561198000000002": [4, 2], [P.mls[0]]: [11, 16] }[v] || [0, 0];
+      data[k.replace("b", "s")] = [...Array(wl[0]).fill({ winning_lineup_id: "L1", lineup_1_id: "L1", lineup_2_id: "L2", lineup_1: { lineup_players: [{}] } }),
+        ...Array(wl[1]).fill({ winning_lineup_id: "L2", lineup_1_id: "L1", lineup_2_id: "L2", lineup_1: { lineup_players: [{}] } })];
+    }
+    else if (/players\(/.test(body.query)) for (const [k, n] of Object.entries(body.variables || {}))
       data[k.replace("n", "p")] = n === "vex" ? [] : n === "mls" ? [{ steam_id: "76561198000000009" }, { steam_id: P.mls[0] }] : P[n] ? [{ steam_id: P[n][0] }] : [];
     else if (/v_player_elo/.test(body.query)) for (const m of body.query.matchAll(/(e\d+): v_player_elo\(where: \{ player_steam_id: \{ _eq: "(\d+)"/g))
       data[m[1]] = [{ updated_elo: m[2] === P.mls[0] ? 940 : 1415 }];
@@ -34,7 +40,7 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
   await page.evaluate(() => { const c = [...document.querySelectorAll(".party-card")].find((x) => /vex/.test(x.textContent)); c?.querySelector("span.avatar")?.setAttribute("data-steam", "76561198000000002"); });
   await page.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
-  await page.waitForTimeout(5000);
+  await page.waitForTimeout(9000);
   console.log(await page.evaluate(() => ({ stats: [...document.querySelectorAll("[data-kee-queue=me],[data-kee-queue=party]")].map((x) => x.innerText.replace(/\n/g, " / ")),
     cards: [...document.querySelectorAll("[data-kee-qform]")].map((w) => w.getAttribute("data-kee-qform")) })));
   await page.screenshot({ path: path.join(__dirname, "queue.png") });

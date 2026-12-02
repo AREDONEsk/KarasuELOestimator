@@ -7,7 +7,7 @@
   // FEATURES can be switched off; every other feature is always on, so an "off" value stored by an
   // older version (featPanel, featRows, featParties, featLeaderboard, featClashes, featOverviewElo,
   // featQueue, or the old master "on" key) is ignored.
-  const FEATURES = { featProfile: true, featMaps: true, featHideWL: true, featFaceit: false };
+  const FEATURES = { featProfile: true, featMaps: true, featHideWL: true, featFaceit: false, featSynergy: true };
   let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => !(k in FEATURES) || settings[k] !== false;
   let lastKey = "";
@@ -3208,6 +3208,7 @@
       50% { transform: translate(var(--sx), -14px) scale(.8); }
       100% { opacity: 0; transform: translate(calc(var(--sx) * -.5), -28px) scale(.3); } }
     [${QBOX}="card"] { position: absolute; left: 50%; top: calc(50% - 94px); transform: translateX(-50%); z-index: 25; pointer-events: auto; }
+    [${QBOX}="syn"] { position: absolute; left: 50%; top: 100%; transform: translate(-50%, -50%); z-index: 25; pointer-events: auto; }
     @media (prefers-reduced-motion: reduce) { [${QSLOT}], [${QBOX}="glow"] { animation: none !important; } [${QBOX}="embers"] { display: none; } }`;
   // Shadow-root styles: the card label reuses the match rows' Form pill; the stat bar's value is
   // drawn at the bar's own font size (the hex and chevron scale with it).
@@ -3215,6 +3216,14 @@
     :host([${QBOX}="card"]) { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
     :host([${QBOX}="card"]) .f { background: rgba(10, 11, 15, .72); border-color: rgba(255,255,255,.08); padding: 3px 9px 3px 7px; }
     :host([${QBOX}="val"]) { display: inline-flex; font: inherit; }
+    :host([${QBOX}="syn"]) { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
+    .syn { --sc: #a1a1aa; display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 6px; white-space: nowrap;
+      background: rgba(10, 11, 15, .88); border: 1px solid color-mix(in srgb, var(--sc) 45%, transparent); font-size: 11px; line-height: 14px; color: #d4d4d8; }
+    .syn .sl { font-size: 9px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8a8b96; }
+    .syn b { font-weight: 700; color: #e4e4e7; font-variant-numeric: tabular-nums; }
+    .syn .sp { font-weight: 700; color: var(--sc); font-variant-numeric: tabular-nums; }
+    .syn.new { border-color: rgba(255,255,255,.1); color: #8a8b96; }
+    .syn.few .sp { opacity: .7; }
     .sv { --lc: #8a8b96; display: inline-flex; align-items: center; gap: .22em; font: inherit; line-height: inherit; }
     .sv .hx { width: .62em; height: .68em; margin-right: .06em; }
     .sv b { font: inherit; font-weight: 700; }
@@ -3262,6 +3271,69 @@
     return host;
   }
 
+  // ---------- Teammate synergy on queue party cards (v3.1.4) ----------
+  // Under each party member's card: your record with them on the SAME team (wins–losses and win
+  // rate) from the public API, one request for the whole party. Green from 55%, red at 45% or less;
+  // fewer than 5 games together is drawn fainter. Switch: featSynergy ("Teammate synergy").
+  const SYN_LIMIT = 200;
+  const SYN_LP = (v) => `{ lineup_players: { steam_id: { _eq: ${v} } } }`;
+  const synergy = new Map(); // "me|mate" -> { w, l } | null while loading
+  let synAskedAt = 0, synRetry = 0;
+  async function loadSynergy(me, mates) {
+    const want = mates.filter((m) => !synergy.has(`${me}|${m}`)).slice(0, 4);
+    if (!want.length) return;
+    const wait = synAskedAt + 3000 - Date.now();
+    if (wait > 0) { if (!synRetry) synRetry = setTimeout(() => { synRetry = 0; if (alive()) decorateQueue(); }, wait + 50); return; }
+    synAskedAt = Date.now();
+    want.forEach((m) => synergy.set(`${me}|${m}`, null));
+    try {
+      const vars = { a: me, ...Object.fromEntries(want.map((m, i) => [`b${i}`, m])) };
+      const data = await api(`query ($a: bigint!, ${want.map((_, i) => `$b${i}: bigint!`).join(", ")}) {`
+        + want.map((_, i) => ` s${i}: matches(where: { winning_lineup_id: { _is_null: false }, _or: [`
+          + `{ _and: [{ lineup_1: ${SYN_LP("$a")} }, { lineup_1: ${SYN_LP(`$b${i}`)} }] },`
+          + ` { _and: [{ lineup_2: ${SYN_LP("$a")} }, { lineup_2: ${SYN_LP(`$b${i}`)} }] }] },`
+          + ` order_by: { created_at: desc }, limit: ${SYN_LIMIT}) { winning_lineup_id lineup_1_id lineup_2_id`
+          + ` lineup_1 { lineup_players(where: { steam_id: { _eq: $a } }) { steam_id } } }`).join("") + " }", vars);
+      want.forEach((m, i) => {
+        let w = 0, l = 0;
+        for (const x of data[`s${i}`] || []) {
+          const mine = x.lineup_1?.lineup_players?.length ? x.lineup_1_id : x.lineup_2_id;
+          if (x.winning_lineup_id === mine) w++; else l++;
+        }
+        synergy.set(`${me}|${m}`, { w, l });
+      });
+    } catch { want.forEach((m) => synergy.delete(`${me}|${m}`)); synAskedAt = Date.now() + 27000; }
+    if (alive()) decorateQueue();
+  }
+  function decorateSynergy(players) {
+    const own = players.find((p) => p.own);
+    const me = karasuMe() || own?.steam || (settings.mySteam ? String(settings.mySteam) : null);
+    const on = feat("featSynergy") && !!me;
+    const mates = [];
+    for (const p of players) {
+      const old = p.w.querySelector(`:scope > [${QBOX}="syn"]`);
+      const got = on && p.steam && !p.own && p.steam !== me ? synergy.get(`${me}|${p.steam}`) : undefined;
+      if (on && p.steam && !p.own && p.steam !== me && got === undefined) mates.push(p.steam);
+      if (!got) { old?.remove(); continue; }
+      const n = got.w + got.l, pct = n ? Math.round((100 * got.w) / n) : 0;
+      const key = `${got.w}|${got.l}`;
+      if (old?.dataset.key === key) continue;
+      old?.remove();
+      const host = shadowHost("div", "syn", key, () => {
+        const v = h("span", `syn${!n ? " new" : n < 5 ? " few" : ""}`);
+        if (!n) { v.append("First game together"); return v; }
+        v.style.setProperty("--sc", pct >= 55 ? "#4ade80" : pct <= 45 ? "#f87171" : "#a1a1aa");
+        v.append(h("span", "sl", "With you"), h("b", "", `${got.w}–${got.l}`), h("span", "sp", `${pct}%`));
+        return v;
+      });
+      host.title = n ? `You and ${p.name} on the same team: ${got.w} win${got.w === 1 ? "" : "s"}, ${got.l} loss${got.l === 1 ? "" : "es"}`
+        + `${n >= SYN_LIMIT ? ` (last ${SYN_LIMIT} games)` : ""} · Karasu Elo Estimator`
+        : `No finished games with ${p.name} on your team yet · Karasu Elo Estimator`;
+      p.w.append(host);
+    }
+    if (mates.length) loadSynergy(me, mates);
+  }
+
   function decorateQueue() {
     const bar = document.querySelector("dl.queue-stats");
     const slots = [...document.querySelectorAll(".party-slots > div")];
@@ -3296,10 +3368,10 @@
       } else if (name && !steam) people.push({ name, elo: elo ?? null, key: nk });
       if (steam && !lbFresh(steam)) steams.push(steam);
       const f = name ? queueForm(elo, steam) : null;
-      players.push({ w, card, name, own, invited: !!card?.classList.contains("is-invited"), f });
+      players.push({ w, card, name, own, steam, invited: !!card?.classList.contains("is-invited"), f });
       // The card: glow behind it, border in the form level's colour, form label above the avatar.
       if (!f) {
-        w.querySelectorAll(`:scope > [${QBOX}]`).forEach((x) => x.remove());
+        w.querySelectorAll(`:scope > [${QBOX}]:not([${QBOX}="syn"])`).forEach((x) => x.remove());
         if (w.hasAttribute(QSLOT)) { w.removeAttribute(QSLOT); w.style.removeProperty("--kee-lc"); }
         continue;
       }
@@ -3347,6 +3419,7 @@
     }
     if (people.length) loadSteamIds(people);
     if (steams.length && lbCache) loadForms(steams);
+    decorateSynergy(players);
 
     // The stat bar: "Your form". (A "Party form" column was tried in v2.6.4–2.7.0 and removed in
     // v2.7.1: Miroslav found it too much text for too little information.)
