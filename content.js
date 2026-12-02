@@ -12,6 +12,17 @@
   const feat = (k) => !(k in FEATURES) || settings[k] !== false;
   let lastKey = "";
 
+  // Match result count-up state (see "Match result count-up" below); declared up here because the
+  // queue page and refresh() use it before that section has run.
+  const XBOX = "data-kee-result";
+  const RES_KEY = "lastResult"; // { k, from, to, at, id, ff, ft, fs: "wait" | "ok" | "none", floatDone, queueDone, closed }
+  const RES_MAX = 90;           // bigger jumps aren't one game (or a misread)
+  const RES_QUEUE_FOR = 20 * 60e3;
+  let pageElo = null;           // your sidebar Elo as last read on this page
+  let lastResult = null, resultCard = null, resultLater = false;
+  const resultViews = new Set(); // shown rows waiting for the form: { k, form }
+  const liveSeen = new Set();    // match pages seen Live on this page
+
   // After the extension is reloaded or updated, this copy of the script keeps running in tabs that
   // were already open but can no longer reach chrome.storage ("Extension context invalidated").
   // Every storage write goes through save(), which does nothing then instead of throwing.
@@ -830,6 +841,9 @@
     if (!feat("featPanel")) { old.forEach((b) => b.remove()); dropVeto(); lastKey = ""; return; }
     rememberScoreboard();
     const { teams, finished } = readTeams();
+    // A match room going from Live to Finished: a game just ended, ask for your games now (this is
+    // how the result card notices the game when your sidebar is hidden).
+    if (teams.length === 2) { if (!finished) liveSeen.add(location.pathname); else if (liveSeen.delete(location.pathname)) sessionDirty = true; }
     if (teams.length !== 2) { old.forEach((b) => b.remove()); dropVeto(); lastKey = ""; return; }
     // Finished match: rebuild pre-match Elo from the scoreboard. If it can't be read, fall back
     // to the overview's (current) Elo and mark the estimate approximate.
@@ -3888,6 +3902,7 @@
       bar.style.setProperty("max-width", `${Math.min(1200, Math.round((880 / 3) * n))}px`);
     } else { bar.style.removeProperty("grid-template-columns"); bar.style.removeProperty("max-width"); }
     decorateTilt(bar);
+    decorateResult(bar);
   }
 
   // ---------- Tilt warning under the queue stat bar (v3.1.6) ----------
@@ -3945,17 +3960,21 @@
     bar.after(host);
   }
 
-  // ---------- Match result count-up (v3.4.3) ----------
-  // When your sidebar Elo moves while karasu.live is open (a game just ended), a small card pops up
-  // above your sidebar block and counts your Elo and your form Elo from the old value to the new one,
-  // green for a gain and red for a loss, with the change beside it. Elo is known at once from the
-  // sidebar; form needs the game's HLTV, so it is asked for until Karasu has recorded the game (up to
-  // about a minute) and counts when it arrives. Only changes seen on this page count: a stale saved
-  // Elo from yesterday never triggers it. The card leaves after ~9 s (hover keeps it, click closes).
-  const XBOX = "data-kee-result";
-  let pageElo = null; // your sidebar Elo as last read on this page
-  let resultCard = null, resultLater = null;
-  const RES_MAX = 90; // bigger jumps aren't one game (or a misread): skip the card
+  // ---------- Match result count-up (v3.4.3, queue page + hidden sidebar v3.4.4) ----------
+  // After a game, your Elo and form Elo count from the old value to the new one (green for a gain,
+  // red for a loss) with the change beside them. Where it shows:
+  //   - On the queue page: a strip under the stat bar, kept for 20 minutes after the game (× hides
+  //     it). It counts the first time you see it there.
+  //   - Anywhere else: a floating card above your sidebar block (bottom right when the sidebar is
+  //     hidden), ~9 s, hover keeps it, × closes.
+  // How a finished game is noticed:
+  //   - Your sidebar Elo moves while the page is open (instant).
+  //   - Without the sidebar (narrow / zoomed window): a new game turns up in the session cache.
+  //     A match room going from Live to Finished asks for it at once, otherwise within ~2 min.
+  // Form needs the game's HLTV, so it is asked for until Karasu has recorded the game (~1 min).
+  // The result is kept in chrome.storage.local ("lastResult"), so tabs share it and each game's
+  // floating card shows once. Only games noticed while karasu.live is open count.
+  // (State for this section is declared at the top: XBOX, RES_KEY, lastResult, ...)
   const RES_CSS = `
     :host { all: initial; position: fixed; z-index: 2147483000; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
     .c { position: relative; width: 232px; box-sizing: border-box; padding: 11px 13px 12px; border-radius: 12px;
@@ -3995,28 +4014,81 @@
     @keyframes pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
     @keyframes wait { from { opacity: .35; } to { opacity: .9; } }
     .r.gone { opacity: .45; }
+    /* Queue page: one strip under the stat bar instead of a floating card. */
+    :host(.wide) { position: static; display: block; margin: 12px auto 0; max-width: 880px; }
+    .wide .c, :host(.wide) .c { width: auto; display: flex; align-items: center; gap: 18px; padding: 9px 14px; }
+    :host(.wide) .hd { margin: 0; flex: none; gap: 10px; }
+    :host(.wide) .hd .x { order: 2; }
+    :host(.wide) .r { flex: 1; height: 32px; grid-template-columns: auto auto auto; justify-content: start; gap: 12px; padding-left: 18px; border-left: 1px solid #23252f; }
+    :host(.wide) .r + .r { border-top: 0; }
     @media (prefers-reduced-motion: reduce) { .c, .c.out, .v.tick, .v.done, .hx.up, .d { animation: none; } }`;
   const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n).toLocaleString()}`;
   const TONE_UP = "#4ade80", TONE_DOWN = "#f87171";
+  const onQueuePage = () => !!document.querySelector("dl.queue-stats");
 
-  function eloMoved(from, to) {
+  chrome.storage.local.get({ [RES_KEY]: null }, (v) => { lastResult = v[RES_KEY]; });
+  chrome.storage.onChanged.addListener((c, area) => {
+    if (area !== "local" || !alive()) return;
+    if (c[RES_KEY]) {
+      const r = c[RES_KEY].newValue || null;
+      lastResult = r;
+      // Another tab got the form: count it here too.
+      if (r && r.fs !== "wait") for (const v of resultViews) if (v.k === r.k) { resultViews.delete(v); r.fs === "ok" ? v.form?.set(r.ft, 1300) : v.form?.gone(); v.done?.(); }
+    }
+    // A new game in the session cache (the way in when the sidebar is hidden).
+    if (c.sessionCache) {
+      const o = c.sessionCache.oldValue, n = c.sessionCache.newValue;
+      const g = n?.games?.[0];
+      if (!o || !g || String(o.steam) !== String(n.steam) || o.games?.[0]?.id === g.id || o.games?.some((x) => x.id === g.id)) return;
+      if (String(n.steam) !== String(settings.mySteam || "")) return;
+      const from = g.pre ?? g.post - g.d, to = g.post ?? g.pre + g.d;
+      if (Number.isFinite(from) && Number.isFinite(to)) newResult(from, to, g.id);
+    }
+  });
+  const saveResult = () => save("local", { [RES_KEY]: lastResult });
+
+  function eloMoved(from, to) { newResult(from, to, null); }
+  function newResult(from, to, id) {
     const d = to - from;
     if (!d || Math.abs(d) > RES_MAX) return;
-    // Wait for the tab to be looked at, so the count isn't missed (timers are paused in hidden tabs).
-    if (document.hidden) {
-      resultLater = { from, to, at: Date.now() };
+    const now = Date.now();
+    const r = lastResult;
+    // The same game, seen again (the cache after the sidebar, or another tab).
+    if (r && now - r.at < 30 * 60e3 && ((id && r.id === id) || (r.from === from && r.to === to))) {
+      if (id && !r.id) { r.id = id; saveResult(); }
       return;
     }
-    showResult(from, to);
+    const steam = settings.mySteam ? String(settings.mySteam) : null;
+    const prior = steam ? lbCache?.[steam] : null;
+    const ff = prior && prior.r != null ? Math.max(0, Math.round(M.formElo(from, prior.r, prior.n))) : null;
+    lastResult = { k: String(now), from, to, at: now, id, ff, ft: null, fs: ff === null ? "none" : "wait", floatDone: false, queueDone: false, closed: false };
+    saveResult();
+    const k = lastResult.k;
+    if (ff !== null) resultForm(steam, to, (ft) => {
+      const cur = lastResult;
+      if (cur?.k === k) { cur.ft = ft; cur.fs = ft === null ? "none" : "ok"; saveResult(); }
+      for (const v of resultViews) if (v.k === k) { resultViews.delete(v); ft === null ? v.form?.gone() : v.form?.set(ft, 1300); v.done?.(); }
+    });
+    presentResult();
+  }
+
+  // Float it now, unless the queue page is open (its strip shows it) or the tab is hidden.
+  function presentResult() {
+    const r = lastResult;
+    if (!r || r.floatDone || r.closed) return;
+    if (onQueuePage()) { decorateQueue(); return; }
+    if (document.hidden) { resultLater = true; return; }
+    r.floatDone = true; saveResult();
+    showResult(r);
   }
   document.addEventListener("visibilitychange", () => {
     if (document.hidden || !resultLater || !alive()) return;
-    const r = resultLater; resultLater = null;
-    if (Date.now() - r.at < 10 * 60e3) showResult(r.from, r.to);
+    resultLater = false;
+    if (lastResult && Date.now() - lastResult.at < 10 * 60e3) presentResult();
   });
 
-  // One row: "ELO  [hex] 1,482 → counts → 1,500  [+18]". Returns { set(to, ms) , wait(), gone() }.
-  function resultRow(label, start, formLike) {
+  // One row: "ELO  [hex] 1,482 → counts → 1,500  [+18]".
+  function resultRow(label, start) {
     const row = h("div", "r");
     const v = h("span", "v");
     const hx = h("span", "hx");
@@ -4038,13 +4110,18 @@
       num.textContent = Math.round(n).toLocaleString();
     };
     paint(start);
+    const pill = (diff) => {
+      d.className = "d";
+      d.style.setProperty("--dc", diff > 0 ? TONE_UP : diff < 0 ? TONE_DOWN : "#8a8b96");
+      d.textContent = signed(diff);
+    };
     return {
       el: row,
+      // Jump straight to the end (already counted elsewhere).
+      final(to) { pill(to - start); paint(to); d.style.animation = "none"; },
       set(to, ms) {
         const diff = to - start;
-        d.className = "d";
-        d.style.setProperty("--dc", diff > 0 ? TONE_UP : diff < 0 ? TONE_DOWN : "#8a8b96");
-        d.textContent = signed(diff);
+        pill(diff);
         if (!diff) return;
         v.style.setProperty("--nc", diff > 0 ? TONE_UP : TONE_DOWN); // tinted while it counts, white once landed
         const t0 = performance.now() + 220; // after the change pops in
@@ -4064,65 +4141,93 @@
     };
   }
 
-  function showResult(from, to) {
-    resultCard?.close(true);
-    const d = to - from;
-    const tone = d > 0 ? TONE_UP : TONE_DOWN;
-    const host = document.createElement("div");
-    host.setAttribute(XBOX, "");
-    host.setAttribute("role", "status");
-    host.setAttribute("aria-label", `Elo ${from} to ${to} (${signed(d)})`);
-    const root = host.attachShadow({ mode: "open" });
-    const style = document.createElement("style");
-    style.textContent = RES_CSS;
+  // The card's content for a result; animate = count now, else show the end values.
+  function resultBox(r, label, animate, onDone) {
+    const d = r.to - r.from;
     const c = h("div", "c");
-    c.style.setProperty("--tone", tone);
+    c.style.setProperty("--tone", d > 0 ? TONE_UP : TONE_DOWN);
     const hd = h("div", "hd");
     const t = h("span", "");
-    t.append("Match result · ", h("b", "", d > 0 ? "Win" : "Loss"));
+    t.append(`${label} · `, h("b", "", d > 0 ? "Win" : "Loss"));
     const x = h("button", "x", "×");
     x.title = "Close";
     hd.append(t, x);
-    const elo = resultRow("ELO", from);
+    const elo = resultRow("ELO", r.from);
     c.append(hd, elo.el);
-    // Form row only when we know your Steam ID and current form.
-    const steam = settings.mySteam ? String(settings.mySteam) : null;
-    const prior = steam ? lbCache?.[steam] : null;
     let form = null;
-    if (steam && prior && prior.r != null) {
-      form = resultRow("FORM", Math.max(0, Math.round(M.formElo(from, prior.r, prior.n))));
-      c.append(form.el);
+    if (r.ff !== null && r.ff !== undefined) { form = resultRow("FORM", r.ff); c.append(form.el); }
+    if (animate) elo.set(r.to, 1300); else elo.final(r.to);
+    let formDone = !form || r.fs !== "wait";
+    if (form) {
+      if (r.fs === "ok") animate ? form.set(r.ft, 1300) : form.final(r.ft);
+      else if (r.fs === "none") form.gone();
+      else resultViews.add({ k: r.k, form: animate ? form : { set: (to) => form.set(to, 1300), gone: () => form.gone() }, done: () => onDone?.() });
     }
-    root.append(style, c);
+    return { c, x, formDone: () => formDone || !lastResult || lastResult.k !== r.k || lastResult.fs !== "wait" };
+  }
+  function resultHost(attr, val) {
+    const host = document.createElement("div");
+    host.setAttribute(attr, val);
+    host.setAttribute("role", "status");
+    const root = host.attachShadow({ mode: "open" });
+    const style = document.createElement("style");
+    style.textContent = RES_CSS;
+    root.append(style);
+    return { host, root };
+  }
+
+  // The floating card (not on the queue page).
+  function showResult(r) {
+    resultCard?.close(true);
+    const { host, root } = resultHost(XBOX, "");
+    host.setAttribute("aria-label", `Elo ${r.from} to ${r.to} (${signed(r.to - r.from)})`);
+    let timer = 0, closed = false, hover = false;
+    const box = resultBox(r, "Match result", true, () => arm());
+    root.append(box.c);
     // Above your sidebar block when it's on screen, else bottom right.
-    const r = meBlock?.isConnected && visible(meBlock) ? meBlock.getBoundingClientRect() : null;
-    if (r && r.width) { host.style.left = `${Math.max(8, r.left)}px`; host.style.bottom = `${Math.max(8, innerHeight - r.top + 10)}px`; }
+    const rc = meBlock?.isConnected && visible(meBlock) ? meBlock.getBoundingClientRect() : null;
+    if (rc && rc.width) { host.style.left = `${Math.max(8, rc.left)}px`; host.style.bottom = `${Math.max(8, innerHeight - rc.top + 10)}px`; }
     else { host.style.right = "20px"; host.style.bottom = "20px"; }
     document.body.append(host);
-
-    let timer = 0, closed = false, hover = false, formDone = !form;
     const close = (now) => {
       if (closed) return;
       closed = true; clearTimeout(timer);
       if (resultCard === card) resultCard = null;
       if (now) { host.remove(); return; }
-      c.classList.add("out");
+      box.c.classList.add("out");
       setTimeout(() => host.remove(), 340);
     };
-    const arm = () => { clearTimeout(timer); if (!hover && formDone) timer = setTimeout(() => close(false), 9000); };
+    const arm = () => { clearTimeout(timer); if (!hover && !closed && box.formDone()) timer = setTimeout(() => close(false), 9000); };
     host.addEventListener("mouseenter", () => { hover = true; clearTimeout(timer); });
     host.addEventListener("mouseleave", () => { hover = false; arm(); });
-    x.addEventListener("click", () => close(false));
+    box.x.addEventListener("click", () => close(false));
     const card = { close };
     resultCard = card;
-
-    elo.set(to, 1300);
     arm();
-    if (form) resultForm(steam, from, to, (after) => {
-      if (closed) return;
-      if (after) form.set(after, 1300); else form.gone();
-      formDone = true; arm();
-    });
+    // Form never arrives: let it go anyway after a minute.
+    setTimeout(() => { if (!closed && !hover) close(false); }, 75000);
+  }
+
+  // The queue page strip, under the stat bar (decorateQueue calls this).
+  function decorateResult(bar) {
+    const r = lastResult;
+    const want = r && !r.closed && Date.now() - r.at < RES_QUEUE_FOR ? r.k : null;
+    let host = document.querySelector(`[${QBOX}="result"]`);
+    if (host && host.dataset.key !== want) { host.remove(); host = null; }
+    if (!want) return;
+    if (!host) {
+      resultCard?.close(true); // counting here instead
+      const animate = !r.queueDone;
+      const made = resultHost(QBOX, "result");
+      host = made.host;
+      host.classList.add("wide");
+      host.dataset.key = want;
+      const box = resultBox(r, "Last match", animate);
+      made.root.append(box.c);
+      box.x.addEventListener("click", () => { if (lastResult?.k === r.k) { lastResult.closed = true; saveResult(); } host.remove(); });
+      if (animate) { r.queueDone = true; r.floatDone = true; saveResult(); }
+    }
+    if (host.previousElementSibling !== bar) bar.after(host);
   }
 
   // Your last-30 HLTV after the game, once Karasu has the game: its Elo row must show the new Elo and
@@ -4131,7 +4236,7 @@
   const RES_Q = `query ($s: bigint!) {
     e: v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 1) { match_id updated_elo }
     h: v_player_match_map_hltv(where: { steam_id: { _eq: $s } }, order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { match_id hltv_rating } }`;
-  function resultForm(steam, from, to, cb) {
+  function resultForm(steam, to, cb) {
     const waits = [3000, 7000, 10000, 15000, 25000];
     const ask = async () => {
       if (!alive()) return;
