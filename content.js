@@ -2642,6 +2642,8 @@
     .hex svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--lc) 45%, transparent)); }
     .hex path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3; }
     .hex.dim { opacity: .45; }
+    .inf { --lc: #8a8b96; width: 24px; height: 26px; flex: none; display: grid; place-items: center; font-size: 24px; font-weight: 700; line-height: 1;
+      color: var(--lc); text-shadow: 0 0 8px color-mix(in srgb, var(--lc) 60%, transparent); cursor: help; }
     .rail { position: relative; flex: 1; height: 6px; border-radius: 4px; background: rgba(255,255,255,.07); }
     .rail .now { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--lc, #8a8b96); opacity: .9; }
     .rail .ghost { position: absolute; top: 0; bottom: 0; border-radius: 4px;
@@ -2896,7 +2898,9 @@
     style.textContent = PCSS;
     const pg = Math.round(t.perGame * 10) / 10;
     const signed = (x, d = 1) => `${x > 0 ? "+" : x < 0 ? "−" : "±"}${Math.abs(x).toFixed(d)}`;
-    const dir = t.target ? (t.target.up ? "up" : "dn") : "eq";
+    // At Ultimate there is no next level, so a positive pace reads as "climbing" (v3.2.9).
+    const climbing = !t.target && !t.level.next && t.perGame >= 0.5;
+    const dir = t.target ? (t.target.up ? "up" : "dn") : climbing ? "up" : "eq";
     const box = h("div", `est ${dir}`);
 
     // Head: where they're heading, and the Elo per game.
@@ -2908,6 +2912,10 @@
       lb.style.color = M.level(t.target.up ? t.level.next.at : t.level.min - 1).color;
       go.append(h("span", "ar", t.target.up ? "▲" : "▼"), lb,
         h("small", "", t.target.games > MAX_GAMES ? `in ${MAX_GAMES}+ games` : `in ~${t.target.games} game${t.target.games === 1 ? "" : "s"}`));
+    } else if (climbing) {
+      const lb = h("span", "", t.level.label);
+      lb.style.color = t.level.color;
+      go.append(h("span", "ar", "▲"), lb, h("small", "", "climbing"));
     } else go.append(h("span", "ar", "●"), `Holding ${t.level.label}`);
     left.append(h("div", "tag", "Level outlook"), go);
     const pace = h("div", "pace");
@@ -2916,9 +2924,10 @@
 
     // Track: this level's band, with where they are now and (striped) where 10 games take them.
     const lv = t.level;
-    const lo = lv.min, hi = lv.next ? lv.next.at : Math.max(lv.min + 400, p.elo + 1);
-    const at = (e) => Math.max(0, Math.min(100, ((e - lo) / (hi - lo)) * 100));
     const then = p.elo + t.perGame * PREVIEW_GAMES;
+    // Ultimate is open-ended: the band runs past where they'll be in 10 games, ending in ∞ (v3.2.9).
+    const lo = lv.min, hi = lv.next ? lv.next.at : Math.max(lv.min + 400, p.elo + 300, then + 150);
+    const at = (e) => Math.max(0, Math.min(100, ((e - lo) / (hi - lo)) * 100));
     const hexOf = (l, dim, fs = 18.5) => {
       const x = h("span", `hex${dim ? " dim" : ""}`);
       x.style.setProperty("--lc", l.color);
@@ -2936,7 +2945,14 @@
     const dot = h("i", "dot");
     dot.style.left = `${at(p.elo)}%`;
     rail.append(now, ghost, dot);
-    track.append(hexOf(lv, false), rail, lv.next ? hexOf(M.level(lv.next.at), true) : hexOf(lv, true));
+    let endMark;
+    if (lv.next) endMark = hexOf(M.level(lv.next.at), true);
+    else {
+      endMark = h("span", "inf", "∞");
+      endMark.style.setProperty("--lc", lv.color);
+      endMark.title = "Ultimate is the top level: no ceiling";
+    }
+    track.append(hexOf(lv, false), rail, endMark);
     const scale = h("div", "scale");
     const mid = h("span", "mid", `${p.elo.toLocaleString()} now `);
     mid.append(h("i", "", `→ ${Math.max(0, Math.round(then)).toLocaleString()}`), ` in ${PREVIEW_GAMES} games`);
