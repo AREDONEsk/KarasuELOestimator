@@ -1649,7 +1649,7 @@
         x.append(hexSvg(lv, 22));
         return x;
       });
-      rowTier(li, hasForm ? fe - elo : 0);
+      rowTier(li, hasForm ? fe - elo : 0, rating, games);
       if (!rank) { li.querySelector(`[${RBOX}="form"]`)?.remove(); continue; }
       // Trend from the shared batched cache (one request for the whole match, see loadForms).
       const steam = name ? lineupInfo(name.textContent.trim())?.steam : null;
@@ -1708,7 +1708,7 @@
     @keyframes hotShine { to { background-position: -200% 0; } }
     @media (prefers-reduced-motion: reduce) { .t, .t svg path { animation: none !important; } .t, .t .lbl { transition: none; } }
   `;
-  function rowTier(li, gap) {
+  function rowTier(li, gap, rating, games) {
     const nameRow = li.querySelector(".match-overview__name");
     const tier = formTier(gap);
     let host = li.querySelector(`[${RBOX}="tier"]`);
@@ -1739,7 +1739,8 @@
       svg.append(p);
     }
     t.append(svg, h("span", "lbl", hot ? "Overperforming" : "Strong form"));
-    t.title = `${hot ? "Overperforming" : "Strong form"}: playing ${gap.toLocaleString()} Elo above their real Elo (${hot ? HOT_FORM : WARM_FORM}+)`;
+    t.title = `${hot ? "Overperforming" : "Strong form"}: playing ${gap.toLocaleString()} Elo above their real Elo`
+      + (Number.isFinite(rating) ? ` (${rating.toFixed(2)} HLTV average${Number.isFinite(games) ? ` over their last ${games} game${games === 1 ? "" : "s"}` : ""})` : "");
     root.append(st, t);
     nameRow.append(host);
   }
