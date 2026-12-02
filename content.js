@@ -1405,6 +1405,37 @@
     } catch { playerRanges.delete(steam); return false; }
   }
 
+  // Form history (v3.1.4): form Elo after each of their last 30 games, for the sparkline on the
+  // profile's Plays like card. Each point is the Elo after that game plus the form bonus of the
+  // 30 rated games up to and including it (so 59 HLTV rows), the same formula as the card.
+  // One request per profile, kept apart from loadPlayerRange so match rooms stay one light call each.
+  const HISTORY_GAMES = 30;
+  const formHistories = new Map(); // Steam ID -> [{ fe, elo, r, n, res }] oldest first, or null while loading / unknown
+  const HISTORY_QUERY = `query ($s: bigint!) { v_player_match_map_hltv(where: { steam_id: { _eq: $s } },
+    order_by: { match: { started_at: desc_nulls_last } }, limit: ${HISTORY_GAMES * 2 - 1}) { hltv_rating match_id }
+    v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: ${HISTORY_GAMES}) { match_id match_result updated_elo } }`;
+  async function loadFormHistory(steam) {
+    if (!steam || formHistories.has(steam)) return false;
+    formHistories.set(steam, null);
+    try {
+      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ query: HISTORY_QUERY, variables: { s: steam } }) });
+      const data = (await res.json())?.data;
+      if (!data) throw new Error("no data");
+      const hl = (data.v_player_match_map_hltv || []).map((r) => ({ m: r.match_id, r: Number(r.hltv_rating) }))
+        .filter((r) => Number.isFinite(r.r)); // newest first
+      const pts = [];
+      for (const e of [...(data.v_player_elo || [])].reverse()) {
+        const elo = Number(e.updated_elo), j = hl.findIndex((r) => r.m === e.match_id);
+        if (!Number.isFinite(elo) || j < 0) continue; // no rating for that game (abandoned, no demo)
+        const win = hl.slice(j, j + HISTORY_GAMES), r = win.reduce((a, b) => a + b.r, 0) / win.length;
+        pts.push({ fe: Math.max(0, Math.round(M.formElo(elo, r, win.length))), elo, r, n: win.length, res: e.match_result, own: hl[j].r });
+      }
+      formHistories.set(steam, pts.length >= 2 ? pts : []);
+      return pts.length >= 2;
+    } catch { formHistories.delete(steam); return false; }
+  }
+
   // "SK" -> 🇸🇰 (Karasu loads a flag font, so this shows as a flag on Windows too).
   const flagEmoji = (cc) => /^[A-Za-z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0))) : "";
   function countryName(cc) {
@@ -2439,6 +2470,23 @@
     .pl .side { flex: none; text-align: right; }
     .pl .side .tr { display: block; font-size: 20px; font-weight: 800; line-height: 1; cursor: help; }
     .pl .side small { display: block; margin-top: 2px; font-size: 10px; font-weight: 600; color: #6f707b; }
+    /* Form history sparkline (v3.1.4), the full width under the Plays like text. */
+    .pl { flex-wrap: wrap; }
+    .pl .spark { flex: 0 0 100%; margin-top: 1px; }
+    .pl .spark .plot { position: relative; height: 40px; }
+    .pl .spark svg { display: block; width: 100%; height: 100%; overflow: visible; }
+    .pl .spark .lvl { stroke-width: 1; stroke-dasharray: 2 3; opacity: .35; vector-effect: non-scaling-stroke; }
+    .pl .spark .real { fill: none; stroke: #6f707b; stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+    .pl .spark .form { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke;
+      filter: drop-shadow(0 0 3px color-mix(in srgb, var(--lc) 55%, transparent)); }
+    .pl .spark .win { fill: #4ade80; opacity: .7; } .pl .spark .loss { fill: #f87171; opacity: .7; }
+    .pl .spark .hit { fill: transparent; cursor: help; }
+    .pl .spark .hit:hover { fill: rgba(255,255,255,.05); }
+    .pl .spark .end { position: absolute; right: 0; width: 7px; height: 7px; margin: -3.5px -3.5px 0 0; border-radius: 50%;
+      background: var(--ec); box-shadow: 0 0 0 2px #0f1116, 0 0 8px var(--ec); pointer-events: none; }
+    .pl .spark .cap { display: flex; justify-content: space-between; margin-top: 3px; font-size: 10px; font-weight: 600;
+      color: #6f707b; font-variant-numeric: tabular-nums; }
+    .pl .spark .cap b { color: #d4d4d8; } .pl .spark .cap .up { color: #4ade80; } .pl .spark .cap .dn { color: #f87171; }
     /* Make "Plays like" stand out: the hex breathes in its level colour and the trend arrow nudges
        in its direction. (The sweeping sheen across the card was removed in v2.5.2.) */
     .pl .hex svg { animation: plGlow 2.6s ease-in-out infinite; }
@@ -2543,6 +2591,67 @@
     return { standing, elo, wins, losses, rating: Number(rt[0]), gained: gained ? Number(gained[0]) : null };
   }
 
+  // Sparkline of form Elo over the last 30 games (v3.1.4), across the bottom of the Plays like card.
+  // The line takes each game's level colour; the dashed grey line is their real Elo; faint lines
+  // mark level borders; a green or red tick per game shows the result. The last point is the
+  // card's own number, so the two always agree. Hover a game for its numbers.
+  function formSpark(hist, feNow, eloNow) {
+    const ns = "http://www.w3.org/2000/svg", W = 300, H = 40, PAD = 4, TICK = 3;
+    const pts = hist.map((x, i) => (i === hist.length - 1 ? { ...x, fe: feNow, elo: eloNow } : x));
+    const vals = pts.flatMap((x) => [x.fe, x.elo]);
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (hi - lo < 120) { const c = (hi + lo) / 2; lo = c - 60; hi = c + 60; }
+    const X = (i) => (i / (pts.length - 1)) * W;
+    const Y = (v) => PAD + (1 - (v - lo) / (hi - lo)) * (H - PAD * 2 - TICK - 2);
+    const el = (tag, attrs) => { const e = document.createElementNS(ns, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none" });
+    const gid = `keeSpark${Math.random().toString(36).slice(2, 8)}`;
+    const defs = el("defs", {});
+    const grad = el("linearGradient", { id: gid, x1: 0, x2: 1, y1: 0, y2: 0 });
+    pts.forEach((x, i) => grad.append(el("stop", { offset: (i / (pts.length - 1)).toFixed(4), "stop-color": M.level(x.fe).color })));
+    const fill = el("linearGradient", { id: gid + "f", x1: 0, x2: 0, y1: 0, y2: 1 });
+    fill.append(el("stop", { offset: 0, "stop-color": M.level(feNow).color, "stop-opacity": 0.22 }),
+      el("stop", { offset: 1, "stop-color": M.level(feNow).color, "stop-opacity": 0 }));
+    defs.append(grad, fill);
+    svg.append(defs);
+    // Level borders inside the range.
+    for (const [min] of M.levels) if (min > lo && min < hi) {
+      svg.append(el("line", { x1: 0, x2: W, y1: Y(min), y2: Y(min), class: "lvl", stroke: M.level(min).color }));
+    }
+    const line = (key) => pts.map((x, i) => `${i ? "L" : "M"}${X(i).toFixed(1)} ${Y(x[key]).toFixed(1)}`).join(" ");
+    const base = H - TICK - 2;
+    svg.append(el("path", { d: `${line("fe")} L${W} ${base} L0 ${base} Z`, fill: `url(#${gid}f)`, class: "area" }),
+      el("path", { d: line("elo"), class: "real" }),
+      el("path", { d: line("fe"), stroke: `url(#${gid})`, class: "form" }));
+    const step = W / pts.length;
+    pts.forEach((x, i) => {
+      if (x.res === "win" || x.res === "loss") svg.append(el("rect", { x: X(i) - 1, y: H - TICK, width: 2, height: TICK, class: x.res }));
+      const hit = el("rect", { x: X(i) - step / 2, y: 0, width: step, height: H, class: "hit" });
+      const t = el("title", {});
+      t.textContent = `${pts.length - i === 1 ? "Latest game" : `${pts.length - i} games ago`}`
+        + `${x.res === "win" ? " · Win" : x.res === "loss" ? " · Loss" : ""}: ${x.fe.toLocaleString()} form Elo (${M.level(x.fe).label})`
+        + ` · ${x.elo.toLocaleString()} Elo · HLTV ${x.own.toFixed(2)} that game, ${x.r.toFixed(2)} over ${x.n}`;
+      hit.append(t);
+      svg.append(hit);
+    });
+    const wrap = h("div", "spark");
+    const plot = h("div", "plot");
+    plot.append(svg);
+    const end = h("i", "end");
+    end.style.top = `${(Y(feNow) / H) * 100}%`;
+    end.style.setProperty("--ec", M.level(feNow).color);
+    plot.append(end);
+    const first = pts[0].fe, d = feNow - first;
+    const cap = h("div", "cap");
+    const right = h("span");
+    right.append(`${first.toLocaleString()} → `, h("b", "", feNow.toLocaleString()), " ",
+      h("span", d > 0 ? "up" : d < 0 ? "dn" : "", `${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.abs(d).toLocaleString()}`));
+    cap.append(h("span", "", `Form · last ${pts.length} games`), right);
+    wrap.append(plot, cap);
+    wrap.title = "Form Elo after each game: the Elo after it plus the form bonus of the 30 rated games up to it. Dashed: real Elo. Ticks: win / loss.";
+    return wrap;
+  }
+
   let profileKey = "";
   function refreshProfile() {
     const old = document.querySelectorAll(`[${PBOX}]`);
@@ -2554,7 +2663,9 @@
     if (steam && !playerRanges.has(steam)) loadPlayerRange(steam).then((got) => { if (got && alive()) { profileKey = ""; refreshProfile(); } });
     const usual = steam ? playerRanges.get(steam) || null : null;
     const rec = steam ? playerRecords.get(steam) || null : null;
-    const key = `${location.pathname}|${p.elo}|${p.wins}|${p.losses}|${p.rating}|${p.gained}|${usual}|${playerTrends.get(steam)?.dir}|${rec?.wins}-${rec?.losses}`;
+    if (steam && !formHistories.has(steam)) loadFormHistory(steam).then((got) => { if (got && alive()) { profileKey = ""; refreshProfile(); } });
+    const hist = steam ? formHistories.get(steam) || null : null;
+    const key = `${location.pathname}|${p.elo}|${p.wins}|${p.losses}|${p.rating}|${p.gained}|${usual}|${playerTrends.get(steam)?.dir}|${rec?.wins}-${rec?.losses}|${hist?.length}`;
     if (key === profileKey && old.length === 1 && p.standing.contains(old[0])) return;
     old.forEach((b) => b.remove());
     profileKey = key;
@@ -2710,6 +2821,7 @@
       side.append(arrow, h("small", "", TREND[ftr.dir][2]));
       pl.append(side);
     }
+    if (hist?.length >= 2) pl.append(formSpark(hist, fe, p.elo));
     pl.title = `Form Elo = ${p.elo.toLocaleString()} Elo + 700 × (HLTV ${p.rating.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.50, −400 × the part below 1.00`
       + (few ? `, damped for only ${games} game${games === 1 ? "" : "s"}` : "")
       + `: the Elo their last ${games} games play like, and the level that would be.`
