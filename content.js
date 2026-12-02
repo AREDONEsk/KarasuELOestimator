@@ -1619,7 +1619,13 @@
 
   function decorateRows() {
     const rows = document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
-    if (!feat("featRows")) { document.querySelectorAll(`[${RBOX}]:not([${RBOX}^="lb"])`).forEach((x) => x.remove()); rows.forEach((li) => tintStats(li, false)); return; }
+    if (!feat("featRows")) { document.querySelectorAll(`[${RBOX}]:not([${RBOX}^="lb"])`).forEach((x) => x.remove()); rows.forEach((li) => tintStats(li, false)); document.getElementById("kee-hide-strong")?.remove(); return; }
+    if (!document.getElementById("kee-hide-strong")) {
+      const st = document.createElement("style");
+      st.id = "kee-hide-strong";
+      st.textContent = ".match-overview__badge.is-strong { display: none !important; }";
+      document.head.append(st);
+    }
     const missing = [];
     for (const li of new Set(rows)) {
       tintStats(li, true);
@@ -1643,6 +1649,7 @@
         x.append(hexSvg(lv, 22));
         return x;
       });
+      rowTier(li, hasForm ? fe - elo : 0);
       if (!rank) { li.querySelector(`[${RBOX}="form"]`)?.remove(); continue; }
       // Trend from the shared batched cache (one request for the whole match, see loadForms).
       const steam = name ? lineupInfo(name.textContent.trim())?.steam : null;
@@ -1657,7 +1664,8 @@
         x.append(hexSvg(lv, 22));
         const v = h("b", "", fe.toLocaleString());
         v.style.color = M.level(fe).color;
-        f.append(x, h("span", "fl", "Form"), hasForm ? tierMark(v, fe - elo) : v);
+        // No chevrons here any more (v3.2.0): the tier is a text pill after the name instead.
+        f.append(x, h("span", "fl", "Form"), v);
         if (tr) f.append(trendArrow(tr));
         if (!hasForm) { f.title = `No rated games yet, so form = their Elo (${elo.toLocaleString()}) · ${lv.label}`; return f; }
         f.title = `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${rating.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.50, −400 × the part below 1.00`
@@ -1670,6 +1678,41 @@
     decorateFaceit(rows);
     decorateVerified(rows);
     decorateArchenemy(rows);
+  }
+
+  // ---------- Our form tier as a text pill after the name (v3.2.0) ----------
+  // Replaces Karasu's own "Strong form" trend icon (hidden in decorateRows): "Strong form" (+200) or
+  // "Overperforming" (+450), styled like the tags on the profile Plays like card.
+  const TIERCSS = `
+    :host { display: inline-flex; align-items: center; flex: none; font-family: inherit; }
+    .t { display: inline-flex; align-items: center; height: 18px; box-sizing: border-box; padding: 0 6px; border-radius: 4px;
+      font-size: 8.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; line-height: 1; white-space: nowrap; cursor: help; }
+    .warm { color: #fff; background: linear-gradient(180deg, #dc2626, #b91c1c); box-shadow: inset 0 0 0 1px rgba(254,202,202,.25); }
+    .hot { color: #1a1205; background: linear-gradient(90deg, #f59e0b, #fde68a, #f59e0b); background-size: 200% 100%;
+      animation: hotShine 2.2s linear infinite; }
+    @keyframes hotShine { to { background-position: -200% 0; } }
+    @media (prefers-reduced-motion: reduce) { .hot { animation: none; } }
+  `;
+  function rowTier(li, gap) {
+    const nameRow = li.querySelector(".match-overview__name");
+    const tier = formTier(gap);
+    let host = li.querySelector(`[${RBOX}="tier"]`);
+    if (!nameRow || !tier) { host?.remove(); return; }
+    const key = `${tier}|${gap}`;
+    // Always last on the name line, where Karasu's own Strong form icon sat.
+    if (host && host.dataset.key === key && host.parentElement === nameRow && !host.nextElementSibling) return;
+    host?.remove();
+    host = document.createElement("span");
+    host.setAttribute(RBOX, "tier");
+    host.dataset.key = key;
+    const root = host.attachShadow({ mode: "open" });
+    const st = document.createElement("style");
+    st.textContent = TIERCSS;
+    const hot = tier === "hot";
+    const t = h("span", "t " + tier, hot ? "Overperforming" : "Strong form");
+    t.title = `${hot ? "Overperforming" : "Strong form"}: playing ${gap.toLocaleString()} Elo above their real Elo (${hot ? HOT_FORM : WARM_FORM}+)`;
+    root.append(st, t);
+    nameRow.append(host);
   }
 
   // ---------- Verified / PC-checked badges on each match row (v3.0.5) ----------
