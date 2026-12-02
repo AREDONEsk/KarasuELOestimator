@@ -1,5 +1,5 @@
 // Renders test/profile.html with the API mocked so the Rivals card shows: the profile lost the last 6
-// to "Nemo" (Archenemy) and beat "Victo" 4–1. Saves test/rivals.png.
+// to "Nemo" (Archenemy); "Victo" (beaten 4–1) is not shown, there is no favourite victim (v3.1.8). Saves test/rivals.png.
 // Usage: node test/render-rivals.js
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -35,7 +35,7 @@ add(P("4", "Once", 1500), true, i++);
   await page.waitForTimeout(600);
   const txt = await page.evaluate(() => document.querySelector("[data-kee-rivals]").shadowRoot.querySelector(".rv").innerText.replace(/\n/g, " | "));
   console.log(txt);
-  if (!/ARCHENEMY.*Nemo.*0–6.*lost the last 6.*Victo.*4–1/s.test(txt)) console.error("FAIL: unexpected rivals");
+  if (!/ARCHENEMY.*Nemo.*0–6.*lost the last 6/s.test(txt) || /Victo|victim/i.test(txt)) console.error("FAIL: unexpected rivals");
   await page.locator(".profile-identity-standing").screenshot({ path: path.join(__dirname, "rivals.png") });
   await browser.close();
 })();
