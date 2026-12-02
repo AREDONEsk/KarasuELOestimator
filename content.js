@@ -2632,6 +2632,8 @@
     .go { margin-top: 2px; font-size: 16px; font-weight: 800; color: #fff; letter-spacing: -.01em; white-space: nowrap; }
     .go .ar { color: var(--c); text-shadow: 0 0 12px var(--c); margin-right: 4px; }
     .go small { font-size: 12px; font-weight: 600; color: #a1a1aa; margin-left: 6px; }
+    .lbp { margin-top: 2px; font-size: 11.5px; font-weight: 600; color: #a1a1aa; white-space: nowrap; }
+    .lbp b { color: rgb(14 165 201); font-weight: 800; }
     .pace { text-align: right; flex: none; }
     .pace b { display: block; font-size: 20px; font-weight: 800; line-height: 1; color: var(--c);
       text-shadow: 0 0 18px var(--c2); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
@@ -2644,6 +2646,7 @@
     .hex.dim { opacity: .45; }
     .inf { --lc: #8a8b96; width: 24px; height: 26px; flex: none; display: grid; place-items: center; font-size: 24px; font-weight: 700; line-height: 1;
       color: var(--lc); text-shadow: 0 0 8px color-mix(in srgb, var(--lc) 60%, transparent); cursor: help; }
+    .inf.rk { width: auto; min-width: 24px; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
     .rail { position: relative; flex: 1; height: 6px; border-radius: 4px; background: rgba(255,255,255,.07); }
     .rail .now { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--lc, #8a8b96); opacity: .9; }
     .rail .ghost { position: absolute; top: 0; bottom: 0; border-radius: 4px;
@@ -2862,6 +2865,32 @@
     return wrap;
   }
 
+  // Leaderboard place for Ultimate players (v3.3.0): from Karasu's own /api/leaderboard (50 a page,
+  // up to 4 pages), only fetched once someone is at Ultimate. Steam ID -> { rank, elo, above, below }
+  // (above/below: { rank, name, elo } or null), false when not found, null while loading.
+  const ULT_PAGES = 4;
+  const ultRanks = new Map();
+  async function loadUltRank(steam) {
+    ultRanks.set(steam, null);
+    try {
+      let prev = null;
+      for (let pg = 0; pg < ULT_PAGES; pg++) {
+        const res = await fetch(`/api/leaderboard?page=${pg}`, { credentials: "omit" });
+        const rows = (await res.json())?.rows || [];
+        const i = rows.findIndex((r) => String(r.steam_id) === steam);
+        if (i >= 0) {
+          const pick = (r) => (r ? { rank: r.rank, name: r.name || "", elo: Number(r.elo) } : null);
+          ultRanks.set(steam, { rank: rows[i].rank, elo: Number(rows[i].elo), above: pick(i > 0 ? rows[i - 1] : prev), below: pick(rows[i + 1]) });
+          return true;
+        }
+        if (rows.length < 50) break;
+        prev = rows[rows.length - 1];
+      }
+      ultRanks.set(steam, false);
+      return true;
+    } catch { ultRanks.delete(steam); return false; }
+  }
+
   let profileKey = "";
   function refreshProfile() {
     const old = document.querySelectorAll(`[${PBOX}]`);
@@ -2875,7 +2904,9 @@
     const rec = steam ? playerRecords.get(steam) || null : null;
     if (steam && !formHistories.has(steam)) loadFormHistory(steam).then((got) => { if (got && alive()) { profileKey = ""; refreshProfile(); } });
     const hist = steam ? formHistories.get(steam) || null : null;
-    const key = `${location.pathname}|${p.elo}|${p.wins}|${p.losses}|${p.rating}|${p.gained}|${usual}|${playerTrends.get(steam)?.dir}|${rec?.wins}-${rec?.losses}-${rec?.rating}|${hist?.length}`;
+    const ult = steam && !M.level(p.elo).next ? ultRanks.get(steam) : undefined;
+    if (steam && !M.level(p.elo).next && ult === undefined) loadUltRank(steam).then((got) => { if (got && alive()) { profileKey = ""; refreshProfile(); } });
+    const key = `${location.pathname}|${p.elo}|${ult ? ult.rank : ult}|${p.wins}|${p.losses}|${p.rating}|${p.gained}|${usual}|${playerTrends.get(steam)?.dir}|${rec?.wins}-${rec?.losses}-${rec?.rating}|${hist?.length}`;
     if (key === profileKey && old.length === 1 && p.standing.contains(old[0])) return;
     old.forEach((b) => b.remove());
     profileKey = key;
@@ -2918,6 +2949,14 @@
       go.append(h("span", "ar", "▲"), lb, h("small", "", "climbing"));
     } else go.append(h("span", "ar", "●"), `Holding ${t.level.label}`);
     left.append(h("div", "tag", "Level outlook"), go);
+    // At Ultimate: their place on the leaderboard and the gap to the player above (v3.3.0).
+    if (ult) {
+      const lb = h("div", "lbp");
+      lb.append(h("b", "", `#${ult.rank}`), " on the leaderboard · ");
+      if (ult.above) lb.append(h("b", "", `${Math.max(0, ult.above.elo - p.elo).toLocaleString()} Elo`), ` to #${ult.above.rank} ${ult.above.name}`);
+      else if (ult.below) lb.append(h("b", "", `${Math.max(0, p.elo - ult.below.elo).toLocaleString()} Elo`), ` ahead of #${ult.below.rank} ${ult.below.name}`);
+      left.append(lb);
+    }
     const pace = h("div", "pace");
     pace.append(h("b", "", signed(pg)), h("small", "", "Elo / game"));
     head.append(left, pace);
@@ -2926,7 +2965,10 @@
     const lv = t.level;
     const then = p.elo + t.perGame * PREVIEW_GAMES;
     // Ultimate is open-ended: the band runs past where they'll be in 10 games, ending in ∞ (v3.2.9).
-    const lo = lv.min, hi = lv.next ? lv.next.at : Math.max(lv.min + 400, p.elo + 300, then + 150);
+    // With a leaderboard place, the band runs to the player above them instead (v3.3.0).
+    const lo = lv.min, hi = lv.next ? lv.next.at
+      : ult?.above ? Math.max(ult.above.elo, p.elo + 1)
+      : Math.max(lv.min + 400, p.elo + 300, then + 150);
     const at = (e) => Math.max(0, Math.min(100, ((e - lo) / (hi - lo)) * 100));
     const hexOf = (l, dim, fs = 18.5) => {
       const x = h("span", `hex${dim ? " dim" : ""}`);
@@ -2948,15 +2990,15 @@
     let endMark;
     if (lv.next) endMark = hexOf(M.level(lv.next.at), true);
     else {
-      endMark = h("span", "inf", "∞");
+      endMark = h("span", ult ? "inf rk" : "inf", ult ? `#${ult.above ? ult.above.rank : ult.rank}` : "∞");
       endMark.style.setProperty("--lc", lv.color);
-      endMark.title = "Ultimate is the top level: no ceiling";
+      endMark.title = ult?.above ? `#${ult.above.rank} ${ult.above.name}: ${ult.above.elo.toLocaleString()} Elo` : ult ? "#1 on the leaderboard" : "Ultimate is the top level: no ceiling";
     }
     track.append(hexOf(lv, false), rail, endMark);
     const scale = h("div", "scale");
     const mid = h("span", "mid", `${p.elo.toLocaleString()} now `);
     mid.append(h("i", "", `→ ${Math.max(0, Math.round(then)).toLocaleString()}`), ` in ${PREVIEW_GAMES} games`);
-    scale.append(h("span", "", lo.toLocaleString()), mid, h("span", "", lv.next ? hi.toLocaleString() : ""));
+    scale.append(h("span", "", lo.toLocaleString()), mid, h("span", "", lv.next || ult?.above ? hi.toLocaleString() : ""));
 
     // Win / loss, like the match room: from their usual weak game to their usual strong game
     // (10th–90th percentile of the last 30, at an even match). Without the range yet, the average.
