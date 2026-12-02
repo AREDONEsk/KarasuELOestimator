@@ -1,4 +1,4 @@
-// Renders test/match-finished.html as AREDONE (Steam 2) with the API mocked: you lost your last 5
+// Renders test/match-finished.html viewed as AREDONE (Steam 2, via the #kee-as test hook) with the API mocked: you lost your last 5
 // against hidan and xBUGx (Archenemy), 4 of 5 against Sannis (no pill); teammates are never asked. Saves test/archenemy.png.
 // Usage: node test/render-archenemy.js
 const { chromium } = require("playwright");
@@ -16,7 +16,7 @@ const lineup = { data: { matches_by_pk: {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1140, height: 1500 }, deviceScaleFactor: 1 });
   await page.addInitScript(() => {
-    const sync = { featFaceit: true, mySteam: "2", rating: 1.02, ratingAuto: true, myElo: null, ratingLow: 0.52, ratingHigh: 1.41 };
+    const sync = { featFaceit: true, mySteam: "999", rating: 1.02, ratingAuto: true, myElo: null, ratingLow: 0.52, ratingHigh: 1.41 };
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {} });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area(sync), local: area({}), onChanged: { addListener() {} } } };
   });
@@ -45,7 +45,7 @@ const lineup = { data: { matches_by_pk: {
     r.fulfill({ contentType: "application/json", body: JSON.stringify(body.includes("matches_by_pk") ? lineup : { data: { v_player_match_map_hltv: [] } }) });
   });
   page.on("pageerror", (e) => console.error("page error:", e.message));
-  await page.goto(MATCH);
+  await page.goto(MATCH + "#kee-as=2"); // view as Steam 2 (saved mySteam is someone else)
   await page.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
   await page.locator('[data-kee-row="ae"]').first().waitFor();

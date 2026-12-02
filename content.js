@@ -1721,11 +1721,20 @@
   `;
   // A small skull with devil horns.
   const AE_SVG = `<svg viewBox="0 0 24 24" width="12" height="12"><path d="M4.2 2.2c-.6 2.6.1 4.9 1.9 6.3l1.6-1.9C6 5.8 4.9 4.3 4.2 2.2zm15.6 0c-.7 2.1-1.8 3.6-3.5 4.4l1.6 1.9c1.8-1.4 2.5-3.7 1.9-6.3z" fill="#ef4444"/><path d="M12 5.2c-4.1 0-7 2.7-7 6.5 0 2.2 1 3.9 2.6 4.9v2.1c0 .8.6 1.4 1.4 1.4h6c.8 0 1.4-.6 1.4-1.4v-2.1c1.6-1 2.6-2.7 2.6-4.9 0-3.8-2.9-6.5-7-6.5z" fill="#fca5a5"/><circle cx="9.2" cy="12.2" r="1.7" fill="#7f1d1d"/><circle cx="14.8" cy="12.2" r="1.7" fill="#7f1d1d"/><path d="M12 14.4l-1 1.7h2z" fill="#7f1d1d"/><path d="M10.2 18.2v1.4M12 18.2v1.4M13.8 18.2v1.4" stroke="#7f1d1d" stroke-width=".9"/></svg>`;
+  // Test hook (v3.0.8): open a match with #kee-as=<Steam ID> to see Archenemy pills as that player
+  // would. Remembered for this tab until #kee-as=off. Only affects the Archenemy pills.
+  function aeViewAs() {
+    const m = location.hash.match(/kee-as=(\d+|off)/);
+    try {
+      if (m) m[1] === "off" ? sessionStorage.removeItem("kee-as") : sessionStorage.setItem("kee-as", m[1]);
+      return sessionStorage.getItem("kee-as");
+    } catch { return m && m[1] !== "off" ? m[1] : null; }
+  }
   function decorateArchenemy(rows) {
     rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
     const matchId = pageMatchId();
     const lu = matchId ? lineups.get(matchId) : null;
-    const me = settings.mySteam ? String(settings.mySteam) : null;
+    const me = aeViewAs() || (settings.mySteam ? String(settings.mySteam) : null);
     let res;
     if (lu && me) {
       const key = `${matchId}|${me}`;
