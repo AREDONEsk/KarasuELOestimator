@@ -2655,6 +2655,10 @@
     .rail .dot { position: absolute; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
       background: #fff; box-shadow: 0 0 0 2px #0f1116, 0 0 8px rgba(255,255,255,.6); }
     @keyframes pulse { 50% { opacity: .55; } }
+    .rail .rtk { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; z-index: 1;
+      background: rgba(255,255,255,.75); box-shadow: 0 0 0 1px #0f1116; cursor: help; }
+    .rail .rtk span { position: absolute; bottom: calc(100% + 1px); left: 50%; transform: translateX(-50%);
+      font-size: 9px; font-weight: 800; color: #d4d4d8; font-style: normal; white-space: nowrap; line-height: 1; }
     .scale { display: flex; justify-content: space-between; margin: 3px 33px 0; font-size: 10px; font-weight: 600;
       color: #6f707b; font-variant-numeric: tabular-nums; }
     .scale .mid { color: #a1a1aa; }
@@ -2880,7 +2884,9 @@
         const i = rows.findIndex((r) => String(r.steam_id) === steam);
         if (i >= 0) {
           const pick = (r) => (r ? { rank: r.rank, name: r.name || "", elo: Number(r.elo) } : null);
-          ultRanks.set(steam, { rank: rows[i].rank, elo: Number(rows[i].elo), above: pick(i > 0 ? rows[i - 1] : prev), below: pick(rows[i + 1]) });
+          // Neighbours within two places either way, for the rank ticks on the bar (v3.3.2).
+          const near = [prev, ...rows].filter((r) => r && r !== rows[i] && Math.abs(r.rank - rows[i].rank) <= 2).map(pick);
+          ultRanks.set(steam, { rank: rows[i].rank, elo: Number(rows[i].elo), above: pick(i > 0 ? rows[i - 1] : prev), below: pick(rows[i + 1]), near });
           return true;
         }
         if (rows.length < 50) break;
@@ -2989,6 +2995,16 @@
     const dot = h("i", "dot");
     dot.style.left = `${at(p.elo)}%`;
     rail.append(now, ghost, dot);
+    // Nearby leaderboard places that fall on the bar get a small tick and their #, so close races show (v3.3.2).
+    for (const o of ult?.near || []) {
+      if (!(o.elo >= lo && o.elo < hi) || (ult.above && o.rank === ult.above.rank)) continue;
+      const tk = h("i", "rtk");
+      tk.style.left = `${at(o.elo)}%`;
+      tk.append(h("span", "", `#${o.rank}`));
+      tk.title = `#${o.rank} ${o.name}: ${o.elo.toLocaleString()} Elo (${o.elo >= p.elo ? "+" : "−"}${Math.abs(o.elo - p.elo).toLocaleString()})`;
+      rail.append(tk);
+      track.style.marginTop = "16px"; // room for the # labels
+    }
     let endMark;
     if (lv.next) endMark = hexOf(M.level(lv.next.at), true);
     else {
