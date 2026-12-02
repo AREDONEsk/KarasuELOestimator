@@ -3271,7 +3271,7 @@
     return host;
   }
 
-  // ---------- Teammate synergy on queue party cards (v3.1.4) ----------
+  // ---------- Teammate synergy on queue party cards (v3.1.5) ----------
   // Under each party member's card: your record with them on the SAME team (wins–losses and win
   // rate) from the public API, one request for the whole party. Green from 55%, red at 45% or less;
   // fewer than 5 games together is drawn fainter. Switch: featSynergy ("Teammate synergy").
