@@ -1686,20 +1686,27 @@
   // "Overperforming" (+450), styled like the tags on the profile Plays like card.
   const TIERCSS = `
     :host { display: inline-flex; align-items: center; flex: none; font-family: inherit; }
-    .t { display: inline-flex; align-items: center; height: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 4px;
-      font-size: 8.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; line-height: 1; white-space: nowrap; cursor: help; }
+    .t { display: inline-flex; align-items: center; height: 18px; box-sizing: border-box; padding: 0 4px; border-radius: 4px;
+      font-size: 8.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; line-height: 1; white-space: nowrap; cursor: help;
+      background: transparent; transition: background-color .2s ease, padding .25s ease; }
     .t svg { display: block; width: 9px; height: 11px; flex: none; overflow: visible; }
-    .t svg path { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-    /* Chevrons only; the words slide out on hover (v3.2.2). */
+    .t svg path { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; animation: lbChev 1.5s ease-in-out infinite; }
+    .t svg path.b { animation-delay: .25s; }
+    @keyframes lbChev { 0%, 100% { opacity: .55; transform: translateY(1px); } 40% { opacity: 1; transform: translateY(-1px); } }
+    /* At rest just the animated chevron, like the leaderboard (v3.2.3); on hover it becomes the
+       Strong form / Overperforming tag and the words slide out. */
     .t .lbl { display: inline-block; max-width: 0; opacity: 0; overflow: hidden; margin-left: 0;
       transition: max-width .25s ease, opacity .2s ease, margin-left .25s ease; }
+    .t:hover { padding: 0 6px 0 5px; }
     .t:hover .lbl { max-width: 120px; opacity: 1; margin-left: 5px; }
-    .warm { color: #fff; background: linear-gradient(180deg, #dc2626, #b91c1c); box-shadow: inset 0 0 0 1px rgba(254,202,202,.25); }
-    .warm svg { height: 7px; }
-    .hot { color: #1a1205; background: linear-gradient(90deg, #f59e0b, #fde68a, #f59e0b); background-size: 200% 100%;
+    .t:hover svg path { animation: none; opacity: 1; transform: none; stroke: currentColor; }
+    .warm svg { height: 7px; } .warm svg path { stroke: url(#keeWarmT); animation-duration: 2.2s; }
+    .warm:hover { color: #fff; background: linear-gradient(180deg, #dc2626, #b91c1c); box-shadow: inset 0 0 0 1px rgba(254,202,202,.25); }
+    .hot svg path { stroke: #fbbf24; }
+    .hot:hover { color: #1a1205; background: linear-gradient(90deg, #f59e0b, #fde68a, #f59e0b); background-size: 200% 100%;
       animation: hotShine 2.2s linear infinite; }
     @keyframes hotShine { to { background-position: -200% 0; } }
-    @media (prefers-reduced-motion: reduce) { .hot { animation: none; } .t .lbl { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .t, .t svg path { animation: none !important; } .t, .t .lbl { transition: none; } }
   `;
   function rowTier(li, gap) {
     const nameRow = li.querySelector(".match-overview__name");
@@ -1721,9 +1728,14 @@
     const NS = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", hot ? "0 0 9 11" : "0 1 9 7");
-    for (const d of hot ? ["M1 9.5 4.5 6 8 9.5", "M1 5 4.5 1.5 8 5"] : ["M1 6.5 4.5 3 8 6.5"]) {
+    if (!hot) {
+      svg.innerHTML = '<defs><linearGradient id="keeWarmT" gradientUnits="userSpaceOnUse" x1="0" y1="6.5" x2="0" y2="3">'
+        + '<stop offset="0" stop-color="#ef4444"/><stop offset="1" stop-color="#fde047"/></linearGradient></defs>';
+    }
+    for (const [d, cls] of hot ? [["M1 9.5 4.5 6 8 9.5", "a"], ["M1 5 4.5 1.5 8 5", "b"]] : [["M1 6.5 4.5 3 8 6.5", "a"]]) {
       const p = document.createElementNS(NS, "path");
       p.setAttribute("d", d);
+      p.setAttribute("class", cls);
       svg.append(p);
     }
     t.append(svg, h("span", "lbl", hot ? "Overperforming" : "Strong form"));
@@ -1738,11 +1750,12 @@
   // one request per match), and the whole row gets a faint cyan edge and glow.
   const MVP_ROW_CSS = `
     .match-overview__player.is-mvp { isolation: isolate; }
-    .match-overview__player.is-mvp::after { content: ""; position: absolute; inset: 3px; z-index: -1; pointer-events: none; border-radius: 8px;
-      background: linear-gradient(90deg, rgba(14,165,201,.15), rgba(14,165,201,.05) 45%, rgba(14,165,201,0) 75%);
-      box-shadow: inset 2px 0 0 #22d3ee, inset 14px 0 18px -14px rgba(14,165,201,.6);
+    /* Kept inside a premade frame's line (the frame sits 3px in), so both stay visible (v3.2.3). */
+    .match-overview__player.is-mvp::after { content: ""; position: absolute; inset: 6px 6px 6px 6px; z-index: -1; pointer-events: none; border-radius: 7px;
+      background: linear-gradient(90deg, rgba(14,165,201,.30), rgba(14,165,201,.12) 40%, rgba(14,165,201,.04) 75%, rgba(14,165,201,.02));
+      box-shadow: inset 3px 0 0 #22d3ee, inset 0 0 0 1px rgba(34,211,238,.45), inset 22px 0 24px -16px rgba(34,211,238,.55), 0 0 14px rgba(14,165,201,.25);
       animation: keeMvpGlow 3.2s ease-in-out infinite; }
-    @keyframes keeMvpGlow { 0%, 100% { opacity: .8; } 50% { opacity: 1; } }
+    @keyframes keeMvpGlow { 0%, 100% { opacity: .85; } 50% { opacity: 1; } }
     @media (prefers-reduced-motion: reduce) { .match-overview__player.is-mvp::after { animation: none; } }`;
   const MVP_QUERY = `query ($m: uuid!) { v_player_match_map_hltv(where: { match_id: { _eq: $m } }) { steam_id hltv_rating rounds_played } }`;
   const mvpRatings = new Map(); // match id -> Map(steam -> rating), or null while loading
