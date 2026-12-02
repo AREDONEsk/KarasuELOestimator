@@ -1600,7 +1600,7 @@
         f.append(x, h("span", "fl", "Form"), hasForm ? tierMark(v, fe - elo) : v);
         if (tr) f.append(trendArrow(tr));
         if (!hasForm) { f.title = `No rated games yet, so form = their Elo (${elo.toLocaleString()}) · ${lv.label}`; return f; }
-        f.title = `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${rating.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.69`
+        f.title = `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${rating.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.50`
           + (Number.isFinite(games) && games < M.FORM_FULL_GAMES ? `, damped for only ${games} game${games === 1 ? "" : "s"}` : "")
           + ` · would be ${M.level(fe).label}`;
         return f;
@@ -1914,7 +1914,7 @@
       ths[after].after(th);
     }
     sortHead(th, "Form", lbSort);
-    th.title = "Form Elo: Elo + 700 × (last-30 HLTV − 1.10), +400 × the part above 1.30, +900 × the part above 1.69, badged by the level it would be (Karasu ELO Estimator). "
+    th.title = "Form Elo: Elo + 700 × (last-30 HLTV − 1.10), +400 × the part above 1.30, +900 × the part above 1.50, badged by the level it would be (Karasu ELO Estimator). "
       + (lbSort ? "Sorted by form on this page; click to go back to Karasu's order." : "Click to sort this page by form.");
     const missing = [];
     for (const tr of table.querySelectorAll("tr.leaderboard-row")) {
@@ -1967,7 +1967,7 @@
         const tr = trendOf(c);
         if (tr) box.append(trendArrow(tr));
         root.append(style, box);
-        td.title = (tier ? `${hot ? "Overperforming" : "Strong form"}: +${gap.toLocaleString()} above their Elo · ` : "") + `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${c.r.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.69`
+        td.title = (tier ? `${hot ? "Overperforming" : "Strong form"}: +${gap.toLocaleString()} above their Elo · ` : "") + `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${c.r.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.50`
           + (c.n < M.FORM_FULL_GAMES ? `, damped for only ${c.n} game${c.n === 1 ? "" : "s"}` : ` over the last ${c.n} games`)
           + ` · would be ${lv.label}`;
       }
@@ -2468,7 +2468,7 @@
       + `expected to win ${Math.round(t.chance * 100)}% (half their ${Math.round(winRate * 100)}% win rate over the last ${wlGames}, half the ${Math.round(t.formChance * 100)}% their form predicts)`
       + (few ? ` (few games, so counted as ${useRating.toFixed(2)} and ${Math.round(useWin * 100)}%)` : "")
       + `. Striped bar: where ${PREVIEW_GAMES} more games at this pace would take you.`
-      + ` Form Elo = Elo + 700 × (HLTV − 1.10), plus 400 × the part above 1.30 and 900 × the part above 1.69, the same form the match-room win chance uses.`;
+      + ` Form Elo = Elo + 700 × (HLTV − 1.10), plus 400 × the part above 1.30 and 900 × the part above 1.50, the same form the match-room win chance uses.`;
     box.append(head, track, scale, pills);
 
     // "Plays like": their form Elo (Elo + 700 x (HLTV − 1.10), the number the match-room win chance
@@ -2521,7 +2521,7 @@
       side.append(arrow, h("small", "", TREND[ftr.dir][2]));
       pl.append(side);
     }
-    pl.title = `Form Elo = ${p.elo.toLocaleString()} Elo + 700 × (HLTV ${p.rating.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.69`
+    pl.title = `Form Elo = ${p.elo.toLocaleString()} Elo + 700 × (HLTV ${p.rating.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.50`
       + (few ? `, damped for only ${games} game${games === 1 ? "" : "s"}` : "")
       + `: the Elo their last ${games} games play like, and the level that would be.`
       + (ftr && ftr.dir !== "few" ? ` Arrow: last 10 games ${ftr.last10.toFixed(2)} vs ${ftr.last30.toFixed(2)} over the last 30.` : "");
