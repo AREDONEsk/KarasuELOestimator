@@ -113,8 +113,13 @@ globalThis.KarasuEloModel = (() => {
   // average 1.50+; the backtest can't confirm or rule it out; it is kept on purpose to reward carrying.
   const FORM_CARRY = 1.5; // carry bonus starts here
   const FORM_CARRY_WEIGHT = 900; // extra Elo per 1.00 above FORM_CARRY
+  // Weak-form penalty (v3.0.4, Miroslav's call): below 1.00 every 0.10 costs 110 instead of 70,
+  // mirroring the extra weight above 1.30 (0.90 is -180, 0.80 is -290, 0.70 is -400).
+  const FORM_WEAK = 1.0;
+  const FORM_WEAK_WEIGHT = 400; // extra Elo lost per 1.00 below FORM_WEAK
   const formBonus = (r) =>
-    FORM_WEIGHT * (r - FORM_CENTER) + FORM_STRONG_WEIGHT * Math.max(0, r - FORM_STRONG) + FORM_CARRY_WEIGHT * Math.max(0, r - FORM_CARRY);
+    FORM_WEIGHT * (r - FORM_CENTER) + FORM_STRONG_WEIGHT * Math.max(0, r - FORM_STRONG) + FORM_CARRY_WEIGHT * Math.max(0, r - FORM_CARRY)
+    - FORM_WEAK_WEIGHT * Math.max(0, FORM_WEAK - r);
   const formElo = (elo, rating, games) => elo + formBonus(formRating(rating, games));
 
   // Form trend: the last-10 HLTV average against the last-30 one. One game swings a 10-game
