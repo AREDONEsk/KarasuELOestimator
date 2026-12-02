@@ -107,6 +107,18 @@ function api(body) {
     }
     return { data };
   }
+  // The profile's last 30 games with Elo after each (Plays like form graph, Level outlook win rate):
+  // 59 HLTV rows rising toward the profile's form, and 30 results ending at the profile's Elo.
+  if (/v_player_elo\(where: \{ player_steam_id: \{ _eq: \$s/.test(text)) {
+    const n = Number(text.match(/limit: (\d+)\) \{ hltv_rating/)?.[1] || 30);
+    const hl = [...games(PROFILE.r, PROFILE.r10, PROFILE.lo, PROFILE.hi), ...games(1.38, 1.30, 1.0, 1.75).slice(0, 29)]
+      .map((h, i) => ({ match_id: `pm${i}`, hltv_rating: h }));
+    const res = "WWLWWWLWWWWLWLWWLWWLLWLWWLWLLW"; // newest first
+    const elo = [];
+    let e = 1548;
+    for (let i = 0; i < 30; i++) { const win = res[i] === "W"; elo.push({ match_id: `pm${i}`, match_result: win ? "win" : "loss", updated_elo: e }); e -= win ? 23 : -18; }
+    return { data: { v_player_match_map_hltv: hl.slice(0, n), v_player_elo: text.includes("updated_elo") ? elo : elo.slice(0, 15) } };
+  }
   if (text.includes("v_player_match_map_hltv")) {
     const s = String(q.variables?.s);
     const p = s === PROFILE.steam ? PROFILE : bySteam.get(s);
