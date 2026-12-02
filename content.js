@@ -887,6 +887,8 @@
   function rememberMyElo() {
     const v = readMyElo();
     if (v === null) return;
+    if (pageElo !== null && v !== pageElo) eloMoved(pageElo, v);
+    pageElo = v;
     const now = Date.now();
     if (v !== settings.myElo) {
       if (settings.myElo != null) sessionDirty = true; // your Elo moved: a game just ended
@@ -3943,13 +3945,227 @@
     bar.after(host);
   }
 
+  // ---------- Match result count-up (v3.4.3) ----------
+  // When your sidebar Elo moves while karasu.live is open (a game just ended), a small card pops up
+  // above your sidebar block and counts your Elo and your form Elo from the old value to the new one,
+  // green for a gain and red for a loss, with the change beside it. Elo is known at once from the
+  // sidebar; form needs the game's HLTV, so it is asked for until Karasu has recorded the game (up to
+  // about a minute) and counts when it arrives. Only changes seen on this page count: a stale saved
+  // Elo from yesterday never triggers it. The card leaves after ~9 s (hover keeps it, click closes).
+  const XBOX = "data-kee-result";
+  let pageElo = null; // your sidebar Elo as last read on this page
+  let resultCard = null, resultLater = null;
+  const RES_MAX = 90; // bigger jumps aren't one game (or a misread): skip the card
+  const RES_CSS = `
+    :host { all: initial; position: fixed; z-index: 2147483000; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
+    .c { position: relative; width: 232px; box-sizing: border-box; padding: 11px 13px 12px; border-radius: 12px;
+      background: linear-gradient(180deg, #1a1c24, #121319); border: 1px solid #2a2d38; color: #e7e7ea;
+      box-shadow: 0 14px 38px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.4); overflow: hidden;
+      animation: rin .42s cubic-bezier(.2,.9,.25,1.15) both; }
+    .c.out { animation: rout .32s ease-in both; }
+    .c::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--tone); }
+    .c::after { content: ""; position: absolute; inset: -40% -10% auto; height: 120%; pointer-events: none;
+      background: radial-gradient(60% 50% at 50% 0%, color-mix(in srgb, var(--tone) 16%, transparent), transparent 70%); }
+    @keyframes rin { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+    @keyframes rout { to { opacity: 0; transform: translateY(8px) scale(.98); } }
+    .hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px;
+      font: 700 10px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #8a8b96; }
+    .hd b { color: var(--tone); font-weight: 800; }
+    .x { all: unset; cursor: pointer; color: #6b6d78; font-size: 14px; line-height: 1; padding: 0 2px; }
+    .x:hover { color: #e7e7ea; }
+    .r { position: relative; display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 6px; height: 30px; }
+    .r + .r { border-top: 1px solid #23252f; }
+    .l { font: 700 10px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .1em; color: #8a8b96; }
+    .v { display: flex; align-items: center; gap: 6px; font: 800 20px/1 Oxanium, "Segoe UI", system-ui, sans-serif;
+      font-variant-numeric: tabular-nums; color: var(--nc, #f0f0f3); transition: color .7s ease-out; }
+    .v.tick { animation: tick .12s ease-out; }
+    @keyframes tick { from { transform: translateY(-1px); } to { transform: none; } }
+    .v.done { animation: land .5s ease-out; }
+    @keyframes land { 0% { text-shadow: 0 0 0 transparent; transform: scale(1); } 35% { text-shadow: 0 0 14px var(--tone); transform: scale(1.06); }
+      100% { text-shadow: 0 0 0 transparent; transform: scale(1); } }
+    .hx { --lc: #8a8b96; width: 17px; height: 19px; flex: none; }
+    .hx svg { display: block; width: 100%; height: 100%; }
+    .hx path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3.5; }
+    .hx.up { animation: lvl .7s ease-out; }
+    @keyframes lvl { 0% { transform: scale(1); } 40% { transform: scale(1.35); filter: drop-shadow(0 0 6px var(--lc)); } 100% { transform: scale(1); } }
+    .d { justify-self: end; min-width: 46px; text-align: center; box-sizing: border-box; padding: 4px 7px; border-radius: 6px;
+      font: 800 12px/1 Oxanium, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums;
+      color: var(--dc); background: color-mix(in srgb, var(--dc) 14%, transparent); animation: pop .4s .15s cubic-bezier(.2,.9,.3,1.4) both; }
+    .d.wait { --dc: #8a8b96; animation: wait 1.1s ease-in-out infinite alternate; }
+    @keyframes pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+    @keyframes wait { from { opacity: .35; } to { opacity: .9; } }
+    .r.gone { opacity: .45; }
+    @media (prefers-reduced-motion: reduce) { .c, .c.out, .v.tick, .v.done, .hx.up, .d { animation: none; } }`;
+  const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n).toLocaleString()}`;
+  const TONE_UP = "#4ade80", TONE_DOWN = "#f87171";
+
+  function eloMoved(from, to) {
+    const d = to - from;
+    if (!d || Math.abs(d) > RES_MAX) return;
+    // Wait for the tab to be looked at, so the count isn't missed (timers are paused in hidden tabs).
+    if (document.hidden) {
+      resultLater = { from, to, at: Date.now() };
+      return;
+    }
+    showResult(from, to);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !resultLater || !alive()) return;
+    const r = resultLater; resultLater = null;
+    if (Date.now() - r.at < 10 * 60e3) showResult(r.from, r.to);
+  });
+
+  // One row: "ELO  [hex] 1,482 → counts → 1,500  [+18]". Returns { set(to, ms) , wait(), gone() }.
+  function resultRow(label, start, formLike) {
+    const row = h("div", "r");
+    const v = h("span", "v");
+    const hx = h("span", "hx");
+    const num = h("span", "", start.toLocaleString());
+    v.append(hx, num);
+    const d = h("span", "d wait", "···");
+    row.append(h("span", "l", label), v, d);
+    let lvLabel = null;
+    const paint = (n) => {
+      const lv = M.level(n);
+      if (lv.label !== lvLabel) {
+        const first = lvLabel === null;
+        lvLabel = lv.label;
+        hx.replaceChildren(hexSvg(lv, 22));
+        hx.style.setProperty("--lc", lv.color);
+        hx.title = lv.label;
+        if (!first) { hx.classList.remove("up"); void hx.offsetWidth; hx.classList.add("up"); }
+      }
+      num.textContent = Math.round(n).toLocaleString();
+    };
+    paint(start);
+    return {
+      el: row,
+      set(to, ms) {
+        const diff = to - start;
+        d.className = "d";
+        d.style.setProperty("--dc", diff > 0 ? TONE_UP : diff < 0 ? TONE_DOWN : "#8a8b96");
+        d.textContent = signed(diff);
+        if (!diff) return;
+        v.style.setProperty("--nc", diff > 0 ? TONE_UP : TONE_DOWN); // tinted while it counts, white once landed
+        const t0 = performance.now() + 220; // after the change pops in
+        let shown = start;
+        const ease = (x) => 1 - Math.pow(1 - x, 3);
+        const step = (now) => {
+          if (!row.isConnected) return;
+          const x = Math.min(1, Math.max(0, (now - t0) / ms));
+          const n = Math.round(start + diff * ease(x));
+          if (n !== shown) { shown = n; paint(n); v.classList.remove("tick"); void v.offsetWidth; v.classList.add("tick"); }
+          if (x < 1) requestAnimationFrame(step);
+          else { v.classList.remove("tick"); v.classList.add("done"); v.style.removeProperty("--nc"); }
+        };
+        requestAnimationFrame(step);
+      },
+      gone() { row.classList.add("gone"); d.className = "d"; d.style.setProperty("--dc", "#8a8b96"); d.textContent = "—"; d.title = "Karasu hasn't recorded this game's HLTV yet"; },
+    };
+  }
+
+  function showResult(from, to) {
+    resultCard?.close(true);
+    const d = to - from;
+    const tone = d > 0 ? TONE_UP : TONE_DOWN;
+    const host = document.createElement("div");
+    host.setAttribute(XBOX, "");
+    host.setAttribute("role", "status");
+    host.setAttribute("aria-label", `Elo ${from} to ${to} (${signed(d)})`);
+    const root = host.attachShadow({ mode: "open" });
+    const style = document.createElement("style");
+    style.textContent = RES_CSS;
+    const c = h("div", "c");
+    c.style.setProperty("--tone", tone);
+    const hd = h("div", "hd");
+    const t = h("span", "");
+    t.append("Match result · ", h("b", "", d > 0 ? "Win" : "Loss"));
+    const x = h("button", "x", "×");
+    x.title = "Close";
+    hd.append(t, x);
+    const elo = resultRow("ELO", from);
+    c.append(hd, elo.el);
+    // Form row only when we know your Steam ID and current form.
+    const steam = settings.mySteam ? String(settings.mySteam) : null;
+    const prior = steam ? lbCache?.[steam] : null;
+    let form = null;
+    if (steam && prior && prior.r != null) {
+      form = resultRow("FORM", Math.max(0, Math.round(M.formElo(from, prior.r, prior.n))));
+      c.append(form.el);
+    }
+    root.append(style, c);
+    // Above your sidebar block when it's on screen, else bottom right.
+    const r = meBlock?.isConnected && visible(meBlock) ? meBlock.getBoundingClientRect() : null;
+    if (r && r.width) { host.style.left = `${Math.max(8, r.left)}px`; host.style.bottom = `${Math.max(8, innerHeight - r.top + 10)}px`; }
+    else { host.style.right = "20px"; host.style.bottom = "20px"; }
+    document.body.append(host);
+
+    let timer = 0, closed = false, hover = false, formDone = !form;
+    const close = (now) => {
+      if (closed) return;
+      closed = true; clearTimeout(timer);
+      if (resultCard === card) resultCard = null;
+      if (now) { host.remove(); return; }
+      c.classList.add("out");
+      setTimeout(() => host.remove(), 340);
+    };
+    const arm = () => { clearTimeout(timer); if (!hover && formDone) timer = setTimeout(() => close(false), 9000); };
+    host.addEventListener("mouseenter", () => { hover = true; clearTimeout(timer); });
+    host.addEventListener("mouseleave", () => { hover = false; arm(); });
+    x.addEventListener("click", () => close(false));
+    const card = { close };
+    resultCard = card;
+
+    elo.set(to, 1300);
+    arm();
+    if (form) resultForm(steam, from, to, (after) => {
+      if (closed) return;
+      if (after) form.set(after, 1300); else form.gone();
+      formDone = true; arm();
+    });
+  }
+
+  // Your last-30 HLTV after the game, once Karasu has the game: its Elo row must show the new Elo and
+  // its HLTV rows must include that match. Asked at 3, 10, 20, 35 and 60 s. Calls back with the new
+  // form Elo (and refreshes the cached form, so the queue's Your form is right at once), or null.
+  const RES_Q = `query ($s: bigint!) {
+    e: v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 1) { match_id updated_elo }
+    h: v_player_match_map_hltv(where: { steam_id: { _eq: $s } }, order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { match_id hltv_rating } }`;
+  function resultForm(steam, from, to, cb) {
+    const waits = [3000, 7000, 10000, 15000, 25000];
+    const ask = async () => {
+      if (!alive()) return;
+      try {
+        const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ query: RES_Q, variables: { s: steam } }) });
+        const data = (await res.json())?.data;
+        const last = data?.e?.[0];
+        const rows = (data?.h || []).map((x) => ({ id: x.match_id, r: Number(x.hltv_rating) })).filter((x) => Number.isFinite(x.r));
+        if (last && Number(last.updated_elo) === to && rows.some((x) => x.id === last.match_id)) {
+          const avg = (a) => a.reduce((s, x) => s + x.r, 0) / a.length;
+          const r = avg(rows), r10 = avg(rows.slice(0, 10));
+          if (lbCache) {
+            lbCache[steam] = { r: Math.round(r * 1000) / 1000, n: rows.length, r10: Math.round(r10 * 1000) / 1000, t: Date.now() };
+            save("local", { [LB_KEY]: lbCache });
+          }
+          cb(Math.max(0, Math.round(M.formElo(to, r, rows.length))));
+          if (alive()) decorateQueue();
+          return;
+        }
+      } catch { /* try again */ }
+      if (waits.length) setTimeout(ask, waits.shift());
+      else cb(null);
+    };
+    setTimeout(ask, waits.shift());
+  }
+
   // Karasu is a single-page app: re-check when the page changes, at most ~4 times a second.
   // Stop quietly once this copy has been orphaned (see alive() at the top); the fresh copy takes over when the tab is reloaded.
   let pending = false;
   const watcher = new MutationObserver((records) => {
     if (!alive()) { watcher.disconnect(); return; }
     // Ignore changes inside our own boxes and the row decorations being added or removed.
-    const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX) || n.hasAttribute(PFBOX) || n.hasAttribute(DBOX) || n.hasAttribute(QBOX));
+    const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX) || n.hasAttribute(PFBOX) || n.hasAttribute(DBOX) || n.hasAttribute(QBOX) || n.hasAttribute(XBOX));
     if (records.every((r) => (r.target.closest && r.target.closest(`[${BOX}]`))
       || ((r.addedNodes.length || r.removedNodes.length) && [...r.addedNodes, ...r.removedNodes].every(ours)))) return;
     if (pending) return;
