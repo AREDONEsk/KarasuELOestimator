@@ -1055,7 +1055,7 @@
         const p = lp.player;
         // FACEIT Elo and level as Karasu stores them for linked accounts (null when not linked).
         const fc = Number.isFinite(p.faceit_elo) && p.faceit_elo > 0 ? { elo: p.faceit_elo, lvl: p.faceit_skill_level || 0, nick: p.faceit_nickname || "" } : null;
-        map.set(p.name, { country: p.country || null, steam: p.steam_id || null, party: null, faceit: fc });
+        map.set(p.name, { country: p.country || null, steam: p.steam_id || null, party: null, faceit: fc, team: l === m?.lineup_1 ? 1 : 2 });
         if (lp.party_id) groups.set(lp.party_id, [...(groups.get(lp.party_id) || []), lp.player.name]);
       }
       // A party of one is a solo queue; only real premades (2+) get a mark.
@@ -1610,6 +1610,7 @@
     if (missing.length && lbCache) loadForms(missing);
     decorateFaceit(rows);
     decorateVerified(rows);
+    decorateArchenemy(rows);
   }
 
   // ---------- Verified / PC-checked badges on each match row (v3.0.5) ----------
@@ -1676,6 +1677,91 @@
       root.append(st);
       if (b.verified) root.append(vbPill("v", VB_SVG, "Verified", b.verified, "Verified"));
       if (b.pc) root.append(vbPill("pc", PC_SVG, "PC checked", b.pc, "Verified by Karasu Staff"));
+      anchor.after(host);
+    }
+  }
+
+  // ---------- Archenemy: you lost your last 5 games against this player (v3.0.6) ----------
+  // One request per match, only when you're in it: for each player on the enemy team, your last 5
+  // finished games on opposite teams (this match left out). If there are 5 and you lost all 5, a red "Archenemy" pill
+  // with a devil skull goes after their name (after Verified / PC checked when those are there).
+  const AE_N = 5;
+  const aeCache = new Map(); // "matchId|me" -> Map(steam -> { lost, n, last }) | null while loading
+  const AE_HAS = (l, v) => `{ ${l}: { lineup_players: { steam_id: { _eq: ${v} } } } }`;
+  const aeAgainst = (a, b) => `{ _or: [{ _and: [${AE_HAS("lineup_1", a)}, ${AE_HAS("lineup_2", b)}] }, { _and: [${AE_HAS("lineup_1", b)}, ${AE_HAS("lineup_2", a)}] }] }`;
+  async function loadArchenemies(key, me, others, matchId) {
+    aeCache.set(key, null);
+    const vars = others.map((_, i) => `$p${i}: bigint!`).join(", ");
+    const parts = others.map((_, i) => `p${i}: matches(where: { _and: [${aeAgainst("$me", "$p" + i)}, { id: { _neq: $m } }, { winning_lineup_id: { _is_null: false } }] },
+      order_by: { created_at: desc }, limit: ${AE_N}) { created_at winning_lineup_id lineup_1_id lineup_2_id
+      lineup_1 { lineup_players(where: { steam_id: { _eq: $me } }) { steam_id } } }`).join("\n");
+    const query = `query ($me: bigint!, $m: uuid!, ${vars}) { ${parts} }`;
+    const variables = { me, m: matchId };
+    others.forEach((s, i) => (variables["p" + i] = s));
+    try {
+      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }) });
+      const data = (await res.json())?.data;
+      if (!data) throw new Error("no data");
+      const out = new Map();
+      others.forEach((s, i) => {
+        const games = data["p" + i] || [];
+        const lost = games.filter((g) => g.winning_lineup_id !== ((g.lineup_1?.lineup_players || []).length ? g.lineup_1_id : g.lineup_2_id)).length;
+        out.set(String(s), { lost, n: games.length, last: games[0] ? Date.parse(games[0].created_at) : null, first: games.length ? Date.parse(games[games.length - 1].created_at) : null });
+      });
+      aeCache.set(key, out);
+      if (alive()) decorateArchenemy();
+    } catch { setTimeout(() => aeCache.delete(key), 60000); }
+  }
+  const AECSS = `
+    :host { display: inline-flex; align-items: center; flex: none; margin-left: 4px; font-family: inherit; }
+    .ae { display: inline-flex; align-items: center; gap: 3px; font-size: 9px; font-weight: 600; line-height: 1; border-radius: 4px;
+      padding: 2px 5px 2px 3px; min-height: 18px; box-sizing: border-box; white-space: nowrap; cursor: help;
+      background: rgba(239,68,68,.13); border: 1px solid rgba(239,68,68,.4); color: #fca5a5; }
+    .ae svg { display: block; flex: none; filter: drop-shadow(0 0 3px rgba(239,68,68,.65)); }
+  `;
+  // A small skull with devil horns.
+  const AE_SVG = `<svg viewBox="0 0 24 24" width="12" height="12"><path d="M4.2 2.2c-.6 2.6.1 4.9 1.9 6.3l1.6-1.9C6 5.8 4.9 4.3 4.2 2.2zm15.6 0c-.7 2.1-1.8 3.6-3.5 4.4l1.6 1.9c1.8-1.4 2.5-3.7 1.9-6.3z" fill="#ef4444"/><path d="M12 5.2c-4.1 0-7 2.7-7 6.5 0 2.2 1 3.9 2.6 4.9v2.1c0 .8.6 1.4 1.4 1.4h6c.8 0 1.4-.6 1.4-1.4v-2.1c1.6-1 2.6-2.7 2.6-4.9 0-3.8-2.9-6.5-7-6.5z" fill="#fca5a5"/><circle cx="9.2" cy="12.2" r="1.7" fill="#7f1d1d"/><circle cx="14.8" cy="12.2" r="1.7" fill="#7f1d1d"/><path d="M12 14.4l-1 1.7h2z" fill="#7f1d1d"/><path d="M10.2 18.2v1.4M12 18.2v1.4M13.8 18.2v1.4" stroke="#7f1d1d" stroke-width=".9"/></svg>`;
+  function decorateArchenemy(rows) {
+    rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
+    const matchId = pageMatchId();
+    const lu = matchId ? lineups.get(matchId) : null;
+    const me = settings.mySteam ? String(settings.mySteam) : null;
+    let res;
+    if (lu && me) {
+      const key = `${matchId}|${me}`;
+      res = aeCache.get(key);
+      if (res === undefined) {
+        // Enemies only (Miroslav): players on the other team, and only when you're in this match.
+        const mine = [...lu.values()].find((v) => String(v.steam) === me);
+        const others = mine ? [...lu.values()].filter((v) => v.team !== mine.team).map((v) => v.steam && String(v.steam)).filter(Boolean) : [];
+        if (others.length) loadArchenemies(key, me, others, matchId);
+      }
+    }
+    for (const li of new Set(rows)) {
+      const nameBtn = li.querySelector(".match-overview__player-name");
+      const name = nameBtn?.textContent.trim();
+      const steam = name ? lineupInfo(name)?.steam : null;
+      const r = res && steam ? res.get(String(steam)) : null; // teammates are never in res
+      let host = li.querySelector(`[${RBOX}="ae"]`);
+      if (!r || r.n < AE_N || r.lost < AE_N) { host?.remove(); continue; }
+      const next = (el) => el?.nextElementSibling;
+      let anchor = nameBtn;
+      if (next(anchor)?.getAttribute?.(RBOX) === "lv") anchor = next(anchor);
+      if (next(anchor)?.getAttribute?.(RBOX) === "vb") anchor = next(anchor);
+      if (host && host.previousElementSibling === anchor) continue;
+      host?.remove();
+      host = document.createElement("span");
+      host.setAttribute(RBOX, "ae");
+      const root = host.attachShadow({ mode: "open" });
+      const st = document.createElement("style");
+      st.textContent = AECSS;
+      const pill = h("span", "ae");
+      pill.innerHTML = AE_SVG;
+      pill.append("Archenemy");
+      const d = (t) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+      pill.title = `Archenemy: you lost your last ${AE_N} games against ${name} (0–${AE_N})`
+        + (r.first && r.last ? `, ${d(r.first)} to ${d(r.last)}` : "");
+      root.append(st, pill);
       anchor.after(host);
     }
   }
