@@ -1,6 +1,6 @@
 # Karasu ELO Estimator – Privacy Policy
 
-Last updated: 1 December 2026
+Last updated: 2 December 2026
 
 Karasu ELO Estimator is an unofficial browser extension for karasu.live. It is not affiliated with, endorsed by, or made by Karasu.
 
@@ -23,12 +23,18 @@ It uses this only to calculate win chances, estimated Elo gain or loss, level es
 
 ## Network requests
 
-The extension's only network requests are read-only queries to karasu.live's public stats API (api.karasu.live). This is the same public data karasu.live's own pages load, and it needs no login. The extension never sends your karasu.live login or any account details, and never contacts any server run by the developer. It asks for:
+The extension's only network requests are read-only queries to karasu.live's public stats API (api.karasu.live) and, in one case, karasu.live's own public leaderboard. This is the same public data karasu.live's own pages load, and it needs no login. The extension never sends your karasu.live login or any account details, and never contacts any server run by the developer. It asks for:
 
 - **Your usual HLTV range.** When you open your own profile, the HLTV ratings of your last 30 games, using your public Steam ID from the page address. At most once every 5 minutes.
 - **Your play session** (for the popup's session tracker: net Elo, wins and losses, average HLTV rating and an Elo graph). Your last 30 games' Elo changes and HLTV ratings, using your public Steam ID. At most once every 2 minutes, and right after your Elo changes.
 - **Match line-ups.** When you open a match page, the match's players with their public country, Steam ID, party (who queued together) and the FACEIT Elo, level and nickname karasu.live shows for linked FACEIT accounts, using the match ID from the page address. Once per match while the page is open. This is used for country flags, to mark premade parties and, if you turn on "FACEIT Elo" in Settings, to show each player's FACEIT Elo and level. The extension never contacts FACEIT itself.
 - **Other players' form and HLTV range.** On match pages, player profiles, the leaderboard and the play (queue) page, the public HLTV ratings of the players shown (their last 30 and last 10 games), using their public Steam IDs. This is used for the form chips, form trend arrows, level estimates, the leaderboard form column and your party's form on the play page. Leaderboard and match form results are cached for 30 minutes, so each page usually costs at most one request.
+- **Player profiles.** On a player's profile, the results of their last 15 games (for the Level outlook's win rate) and, for the Plays like card's form graph, their Elo after each of their last 30 games with the HLTV ratings behind it, using their public Steam ID. Once per profile while the page is open.
+- **Rivals.** On a player's profile, the results and line-ups (names, public Steam IDs and Elo) of their latest 300 finished matches, to find the opponents they lose to most. Once per profile while the page is open. Nothing from this is saved.
+- **Leaderboard place at Ultimate.** Only on the profile of a player at the Ultimate level: up to four pages of karasu.live's own public leaderboard (karasu.live/api/leaderboard), sent without cookies, to show their place and the Elo gap to the players around them. Once per profile while the page is open. Nothing from this is saved.
+- **Verified badges.** On match pages, each player's public profile badges (only "Verified" and "Verified by Karasu Staff" are shown), using their public Steam IDs. Once per player while the page is open. Nothing from this is saved.
+- **Match MVP rating.** On finished match pages where karasu.live marks an MVP, each player's public HLTV rating for that match, using the match ID. Once per match while the page is open. Nothing from this is saved.
+- **Total matches.** On match pages, when the last-5 results strip is shown (the "Hide last-5" setting is off), each player's public total number of matches, using their public Steam IDs. One request for the players shown. Nothing from this is saved.
 - **FACEIT Elo on the leaderboard.** Only if you turn on "FACEIT Elo" in Settings: the FACEIT Elo, level and nickname karasu.live stores for the players on the leaderboard page you are viewing, using their public Steam IDs. One request per page, cached for 30 minutes. The extension never contacts FACEIT itself.
 - **Map records.** On match pages, the match's map and veto, plus each player's public past wins, losses and HLTV ratings per map, using their public Steam IDs. Once per match while the page is open; while the map is still being vetoed, the map and veto alone are checked again at most every 20 seconds. Nothing from this is saved.
 - **Clashes.** When you click the "Clashes" button on another player's profile, the matches you and that player both played (with or against each other): result, map and score, date, both players' HLTV ratings and your Elo change, using your and their public Steam IDs. At most once every 5 minutes per player. Nothing from this is saved.
@@ -54,7 +60,7 @@ This data stays in your Chrome profile. If you are signed in to Chrome with sync
 ## What the extension does not do
 
 - It does not send any data to the developer or to any third party.
-- It makes no network requests other than the karasu.live requests described above.
+- It makes no network requests other than the karasu.live and api.karasu.live requests described above.
 - It does not read your karasu.live login, passwords, or account details.
 - It does not track your browsing; it only runs on karasu.live.
 - It does not use analytics, advertising, or cookies.

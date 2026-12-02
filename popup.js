@@ -1,3 +1,4 @@
+let lastSes = null; // [cache, steam] of the session shown, so the tilt switch can redraw it
 const M = globalThis.KarasuEloModel;
 const $ = (id) => document.getElementById(id);
 const rating = document.getElementById("rating");
@@ -323,7 +324,6 @@ function showTilt(t) {
   $("sTiltTx").replaceChildren(head, ...lines.map((x) => { const e = document.createElement("span"); e.textContent = x; return e; }), tip);
 }
 
-let lastSes = null; // [cache, steam] of the session shown, so the tilt switch can redraw it
 function redrawSession() { if (lastSes) showSession(...lastSes); }
 
 function loadSession() {

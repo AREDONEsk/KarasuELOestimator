@@ -42,9 +42,9 @@ exports.match = () => `<!doctype html><html><head><meta charset="utf-8"><link re
   .match-overview__heading h2 { margin: 0; font-size: 14px; font-weight: 700; }
   .match-overview__heading p { margin: 2px 0 8px; color: #6b7280; font-size: 11px; }
   .match-overview__roster { list-style: none; margin: 0; padding: 0; }
-  .match-overview__player { display: grid; grid-template-columns: 40px 1fr; column-gap: 10px; padding: 10px 12px; border-top: 1px solid #1a1d25; }
+  .match-overview__player { position: relative; display: grid; grid-template-columns: 40px 1fr; column-gap: 10px; padding: 10px 12px; border-top: 1px solid #1a1d25; }
   .av { width: 40px; height: 40px; border-radius: 7px; display: grid; place-items: center; font: 800 17px Inter; color: #fff; grid-row: span 2; }
-  .match-overview__name { display: flex; align-items: center; font-weight: 700; font-size: 12.5px; color: #fff; }
+  .match-overview__name { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 700; font-size: 12.5px; color: #fff; }
   .match-overview__meta { display: flex; align-items: center; margin-top: 3px; color: #9ca3af; font-size: 11px; }
   .match-overview__rank > span > span { color: #6b7280; }
   .match-overview__form { display: inline-flex; gap: 3px; }
