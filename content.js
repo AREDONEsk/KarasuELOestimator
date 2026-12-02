@@ -1623,7 +1623,7 @@
     if (!document.getElementById("kee-hide-strong")) {
       const st = document.createElement("style");
       st.id = "kee-hide-strong";
-      st.textContent = ".match-overview__badge.is-strong { display: none !important; }";
+      st.textContent = ".match-overview__badge.is-strong, .match-overview__badge.is-mvp { display: none !important; }" + MVP_ROW_CSS;
       document.head.append(st);
     }
     const missing = [];
@@ -1675,6 +1675,7 @@
       });
     }
     if (missing.length && lbCache) loadForms(missing);
+    decorateMvp(rows);
     decorateFaceit(rows);
     decorateVerified(rows);
     decorateArchenemy(rows);
@@ -1713,6 +1714,78 @@
     t.title = `${hot ? "Overperforming" : "Strong form"}: playing ${gap.toLocaleString()} Elo above their real Elo (${hot ? HOT_FORM : WARM_FORM}+)`;
     root.append(st, t);
     nameRow.append(host);
+  }
+
+  // ---------- MVP (v3.2.1) ----------
+  // Karasu marks the MVP row with li.is-mvp and a small amber "MVP" icon (hidden in decorateRows).
+  // Ours is a gold pill with that player's HLTV rating for this match (rounds-weighted over its maps,
+  // one request per match), and the whole row gets a faint gold edge and glow.
+  const MVP_ROW_CSS = `
+    .match-overview__player.is-mvp { isolation: isolate; }
+    .match-overview__player.is-mvp::after { content: ""; position: absolute; inset: 3px; z-index: -1; pointer-events: none; border-radius: 8px;
+      background: linear-gradient(90deg, rgba(251,191,36,.13), rgba(251,191,36,.04) 45%, rgba(251,191,36,0) 75%);
+      box-shadow: inset 2px 0 0 #fbbf24, inset 14px 0 18px -14px rgba(251,191,36,.55);
+      animation: keeMvpGlow 3.2s ease-in-out infinite; }
+    @keyframes keeMvpGlow { 0%, 100% { opacity: .8; } 50% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .match-overview__player.is-mvp::after { animation: none; } }`;
+  const MVP_QUERY = `query ($m: uuid!) { v_player_match_map_hltv(where: { match_id: { _eq: $m } }) { steam_id hltv_rating rounds_played } }`;
+  const mvpRatings = new Map(); // match id -> Map(steam -> rating), or null while loading
+  async function loadMatchRatings(id) {
+    mvpRatings.set(id, null);
+    try {
+      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: MVP_QUERY, variables: { m: id } }) });
+      const sum = new Map();
+      for (const r of (await res.json())?.data?.v_player_match_map_hltv || []) {
+        const v = Number(r.hltv_rating), n = Number(r.rounds_played) || 1;
+        if (r.steam_id == null || !Number.isFinite(v)) continue;
+        const a = sum.get(String(r.steam_id)) || [0, 0];
+        sum.set(String(r.steam_id), [a[0] + v * n, a[1] + n]);
+      }
+      mvpRatings.set(id, new Map([...sum].map(([k, [t, n]]) => [k, t / n])));
+      if (alive()) decorateRows();
+    } catch { setTimeout(() => mvpRatings.delete(id), 60000); }
+  }
+  const MVPCSS = `
+    :host { display: inline-flex; align-items: center; flex: none; font-family: inherit; }
+    .m { display: inline-flex; align-items: center; gap: 4px; height: 18px; box-sizing: border-box; padding: 0 6px 0 5px; border-radius: 4px;
+      font-size: 8.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; line-height: 1; white-space: nowrap; cursor: help;
+      color: #1a1205; background: linear-gradient(180deg, #fde68a, #f59e0b); box-shadow: 0 0 8px rgba(251,191,36,.35), inset 0 0 0 1px rgba(255,255,255,.3); }
+    .m svg { width: 10px; height: 10px; flex: none; }
+    .m b { font-size: 10px; letter-spacing: 0; font-variant-numeric: tabular-nums; padding-left: 4px; border-left: 1px solid rgba(26,18,5,.3); }
+  `;
+  const TROPHY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 17.75 7 20 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 17.75 17 20 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>';
+  function decorateMvp(rows) {
+    const id = pageMatchId();
+    let ratings = id ? mvpRatings.get(id) : null;
+    if (id && ratings === undefined && document.querySelector(".match-overview__player.is-mvp")) loadMatchRatings(id);
+    for (const li of new Set(rows)) {
+      let host = li.querySelector(`[${RBOX}="mvp"]`);
+      const nameRow = li.querySelector(".match-overview__name");
+      if (!li.classList.contains("is-mvp") || !nameRow) { host?.remove(); continue; }
+      const name = li.querySelector(".match-overview__player-name")?.textContent.trim();
+      const steam = name ? lineupInfo(name)?.steam : null;
+      const r = ratings && steam ? ratings.get(String(steam)) : undefined;
+      const key = r === undefined ? "" : r.toFixed(2);
+      // Last on the name line (only our tier pill may follow it).
+      const nx = host?.nextElementSibling;
+      if (host && host.dataset.key === key && host.parentElement === nameRow && (!nx || nx.getAttribute(RBOX) === "tier")) continue;
+      host?.remove();
+      host = document.createElement("span");
+      host.setAttribute(RBOX, "mvp");
+      host.dataset.key = key;
+      const root = host.attachShadow({ mode: "open" });
+      const st = document.createElement("style");
+      st.textContent = MVPCSS;
+      const m = h("span", "m");
+      m.innerHTML = TROPHY_SVG;
+      m.append("MVP");
+      if (key) m.append(h("b", "", key));
+      m.title = "MVP: the best scoreboard rating on the server (Karasu's pick, from KAST, kills, deaths, assists and damage)"
+        + (key ? ` · HLTV ${key} this match` : "");
+      root.append(st, m);
+      const tierHost = nameRow.querySelector(`:scope > [${RBOX}="tier"]`);
+      if (tierHost) tierHost.before(host); else nameRow.append(host);
+    }
   }
 
   // ---------- Verified / PC-checked badges on each match row (v3.0.5) ----------

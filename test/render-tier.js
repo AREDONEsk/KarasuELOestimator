@@ -1,5 +1,6 @@
 // Renders test/match-finished.html with Karasu's own "Strong form" icons added, then checks they are hidden,
 // our Strong form / Overperforming pill sits last on the name line and no chevrons remain next to FORM.
+// Also checks the gold MVP pill (rounds-weighted match HLTV) sits before the tier pill (v3.2.1).
 // Usage: node test/render-tier.js
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -39,7 +40,9 @@ const lineup = { data: { matches_by_pk: {
   await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: fs.readFileSync(path.join(__dirname, "match-finished.html")) }));
   await page.route("https://api.karasu.live/**", (r) => {
     const body = r.request().postData() || "";
-    r.fulfill({ contentType: "application/json", body: JSON.stringify(body.includes("matches_by_pk") ? lineup : { data: {} }) });
+    r.fulfill({ contentType: "application/json", body: JSON.stringify(body.includes("matches_by_pk") ? lineup
+      : body.includes("match_id: { _eq: $m }") ? { data: { v_player_match_map_hltv: [{ steam_id: "1", hltv_rating: "1.71", rounds_played: 20 }, { steam_id: "1", hltv_rating: "1.50", rounds_played: 10 }] } }
+      : { data: {} }) });
   });
   await page.route("**/*", (r) => (/karasu\.live/.test(r.request().url()) ? r.fallback() : r.abort()));
   page.on("pageerror", (e) => console.error("page error:", e.message));
@@ -50,6 +53,8 @@ const lineup = { data: { matches_by_pk: {
     f.innerHTML = [..."LWWWWWWLWLWWW"].slice(i % 4, i % 4 + (i === 2 ? 3 : 5)).map((c) => `<span class="${c === "W" ? "is-win" : "is-loss"}">${c}</span>`).join("");
     const nm = f.closest("li").querySelector(".match-overview__name");
     nm.insertAdjacentHTML("beforeend", '<span style="display:contents"><button class="match-overview__badge is-strong" style="width:22px;height:20px;background:#0b2a3a" aria-label="Strong form">↗</button></span>');
+    if (i === 0) f.closest("li").classList.add("is-mvp");
+    if (i === 0) nm.insertAdjacentHTML("beforeend", '<span style="display:contents"><button class="match-overview__badge is-mvp">MVP</button></span>');
     // Rating bumps so both tiers show up.
     const dd = f.closest("li").querySelector(".match-overview__rating dd"); if (dd && i === 1) dd.textContent = "1.62"; if (dd && i === 6) dd.textContent = "1.40";
     if (i % 3 === 0) f.closest("li").querySelector(".match-overview__name").insertAdjacentHTML("beforeend", '<span class="pill">MVP</span>');
@@ -57,18 +62,20 @@ const lineup = { data: { matches_by_pk: {
   await page.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
   await page.locator('[data-kee-row="form"]').first().waitFor();
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(1500);
   const res = await page.evaluate(() => [...document.querySelectorAll(".match-overview__player")].map((li) => {
     const t = li.querySelector('[data-kee-row="tier"]');
     return { name: li.querySelector(".match-overview__player-name").textContent.trim(),
+      mvp: li.querySelector('[data-kee-row="mvp"]')?.shadowRoot.querySelector(".m").textContent || "",
+      mvpBeforeTier: !li.querySelector('[data-kee-row="mvp"]') || li.querySelector('[data-kee-row="mvp"]').nextElementSibling === t,
       tier: t?.shadowRoot.querySelector(".t").textContent || "", last: !!t && !t.nextElementSibling,
       karasuHidden: getComputedStyle(li.querySelector(".is-strong")).display === "none",
       chevrons: !!li.querySelector('[data-kee-row="form"]')?.shadowRoot.querySelector(".hotv") };
   }));
   console.table(res);
-  const bad = res.filter((r) => !r.karasuHidden || r.chevrons || (r.tier && !r.last));
+  const bad = res.filter((r) => !r.karasuHidden || r.chevrons || !r.mvpBeforeTier || (r.tier && !r.last));
   await page.screenshot({ path: path.join(__dirname, "tier.png") });
   await browser.close();
-  if (bad.length || !res.some((r) => r.tier === "Overperforming") || !res.some((r) => r.tier === "Strong form")) { console.error("FAIL"); process.exit(1); }
+  if (bad.length || !res.some((r) => r.tier === "Overperforming") || !res.some((r) => r.tier === "Strong form") || res[0].mvp !== "MVP1.64") { console.error("FAIL"); process.exit(1); }
   console.log("OK");
 })();
