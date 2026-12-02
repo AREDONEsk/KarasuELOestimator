@@ -1682,8 +1682,8 @@
   }
 
   // ---------- Archenemy: you lost your last 5 games against this player (v3.0.6) ----------
-  // One request per match: for every other player in the line-up, your last 5 finished games on
-  // opposite teams (this match left out). If there are 5 and you lost all 5, a red "Archenemy" pill
+  // One request per match, only when you're in it: for each player on the enemy team, your last 5
+  // finished games on opposite teams (this match left out). If there are 5 and you lost all 5, a red "Archenemy" pill
   // with a devil skull goes after their name (after Verified / PC checked when those are there).
   const AE_N = 5;
   const aeCache = new Map(); // "matchId|me" -> Map(steam -> { lost, n, last }) | null while loading
@@ -1731,7 +1731,9 @@
       const key = `${matchId}|${me}`;
       res = aeCache.get(key);
       if (res === undefined) {
-        const others = [...lu.values()].map((v) => v.steam && String(v.steam)).filter((s) => s && s !== me);
+        // Enemies only (Miroslav): players on the other team, and only when you're in this match.
+        const mine = [...lu.values()].find((v) => String(v.steam) === me);
+        const others = mine ? [...lu.values()].filter((v) => v.team !== mine.team).map((v) => v.steam && String(v.steam)).filter(Boolean) : [];
         if (others.length) loadArchenemies(key, me, others, matchId);
       }
     }
@@ -1739,7 +1741,7 @@
       const nameBtn = li.querySelector(".match-overview__player-name");
       const name = nameBtn?.textContent.trim();
       const steam = name ? lineupInfo(name)?.steam : null;
-      const r = res && steam ? res.get(String(steam)) : null;
+      const r = res && steam ? res.get(String(steam)) : null; // teammates are never in res
       let host = li.querySelector(`[${RBOX}="ae"]`);
       if (!r || r.n < AE_N || r.lost < AE_N) { host?.remove(); continue; }
       const next = (el) => el?.nextElementSibling;

@@ -1,5 +1,5 @@
 // Renders test/match-finished.html as AREDONE (Steam 2) with the API mocked: you lost your last 5
-// against hidan and xBUGx (Archenemy), 4 of 5 against Sannis (no pill). Saves test/archenemy.png.
+// against hidan and xBUGx (Archenemy), 4 of 5 against Sannis (no pill); teammates are never asked. Saves test/archenemy.png.
 // Usage: node test/render-archenemy.js
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -34,6 +34,7 @@ const lineup = { data: { matches_by_pk: {
     if (body.includes("p0: matches")) {
       const { variables } = JSON.parse(body);
       const LOST = { 6: 5, 7: 4, 8: 5 }, data = {};
+      if (Object.values(variables).some((s) => Number(s) >= 1 && Number(s) <= 5 && s !== variables.me && /^\d+$/.test(s))) console.error("FAIL: a teammate was queried");
       for (const [k, s] of Object.entries(variables)) if (/^p\d+$/.test(k)) {
         const lost = LOST[s] ?? (Number(s) % 2 ? 1 : 0), n = LOST[s] ? 5 : 2;
         data[k] = Array.from({ length: n }, (_, i) => ({ created_at: new Date(Date.UTC(2026, 10, 30 - i * 3)).toISOString(),
