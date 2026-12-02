@@ -208,7 +208,9 @@ async function open(browser, url, html, sync, local, viewport, clock) {
   await pr.close();
 
   // Queue page: Your form in the stat bar, form colours and tier caps on the party cards.
-  const qu = await open(browser, "https://karasu.live/play", F.queue(), { on: true, mySteam: ME }, {}, { width: 860, height: 520 });
+  // v3.5.0: the Last match strip under the stat bar, after a +22 win (shown in its end state).
+  const lastResult = { k: "1", from: 1624, to: 1646, at: Date.now() - 60e3, id: "m0", ff: 1641, ft: 1674, fs: "ok", cel: null, floatDone: true, queueDone: true, closed: false };
+  const qu = await open(browser, "https://karasu.live/play", F.queue(), { on: true, mySteam: ME }, { lastResult }, { width: 860, height: 590 });
   await qu.waitForFunction(() => document.querySelectorAll("[data-kee-qform]").length === 5, null, { timeout: 10000 });
   await qu.waitForTimeout(1500);
   // Freeze the drift and embers mid-flight, so the caps and the sparks show.
