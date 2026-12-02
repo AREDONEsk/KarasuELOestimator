@@ -116,6 +116,16 @@ function api(body) {
   return { data: {} };
 }
 
+function ladder() {
+  const named = { 36: ["Halcyon", 1612], 37: ["Driftwood", 1592], 38: ["Quillon", 1548, PROFILE.steam], 39: ["Brindle", 1462], 40: ["Tern", 1410] };
+  const rows = Array.from({ length: 50 }, (_, i) => {
+    const rank = i + 1, n = named[rank];
+    return n ? { rank, steam_id: n[2] || `7656119800000${1000 + rank}`, name: n[0], elo: n[1], wins: 60, losses: 50 }
+      : { rank, steam_id: `7656119800000${1000 + rank}`, name: `Player${rank}`, elo: rank < 36 ? 2004 - (rank - 1) * 11 : 1410 - (rank - 40) * 8, wins: 60, losses: 50 };
+  });
+  return { total: 1200, page: 0, pageSize: 50, rows };
+}
+
 async function open(browser, url, html, sync, local, viewport, clock) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 3 });
   if (clock) await page.clock.setFixedTime(new Date(clock));
@@ -127,6 +137,9 @@ async function open(browser, url, html, sync, local, viewport, clock) {
   await page.route("https://karasu.live/**", (r) => {
     const art = r.request().url().match(/maps\/screenshots\/([\w%]+)\.webp/);
     if (art) return r.fulfill({ contentType: "image/svg+xml", body: mapSvg(decodeURIComponent(art[1])) });
+    // Karasu's own leaderboard (first page): the demo profile player sits at #38, 44 Elo behind #37 Driftwood,
+    // so the profile's ladder-chasing line and rank ticks show.
+    if (/\/api\/leaderboard/.test(r.request().url())) return r.fulfill({ contentType: "application/json", body: JSON.stringify(ladder()) });
     if (r.request().resourceType() !== "document") return r.abort();
     return r.fulfill({ contentType: "text/html", body: html });
   });

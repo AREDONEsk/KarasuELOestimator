@@ -2998,7 +2998,8 @@
     rail.append(now, ghost, dot);
     // Nearby leaderboard places that fall on the bar get a small tick and their #, so close races show (v3.3.2).
     for (const o of ult?.near || []) {
-      if (!(o.elo >= lo && o.elo < hi) || (ult.above && o.rank === ult.above.rank)) continue;
+      // The player above is only skipped at Ultimate, where they are already the "#N" end mark (v3.4.2).
+      if (!(o.elo >= lo && o.elo < hi) || (!lv.next && ult.above && o.rank === ult.above.rank)) continue;
       const tk = h("i", "rtk");
       tk.style.left = `${at(o.elo)}%`;
       tk.append(h("span", "", `#${o.rank}`));
