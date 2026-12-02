@@ -296,7 +296,6 @@
       filter: drop-shadow(0 0 4px color-mix(in srgb, var(--lc) 45%, transparent)); }
     .mhex svg { display: block; width: 100%; height: 100%; }
     .mhex path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3.5; }
-    .mhex b { position: absolute; inset: 0; display: grid; place-items: center; color: var(--lc); font-size: 9px; font-weight: 800; }
     .legend { margin-top: 6px; }
     .chip { cursor: pointer; transition: border-color .15s, background .15s, box-shadow .15s; }
     .chip:hover { border-color: rgba(255,255,255,.22); }
@@ -459,15 +458,12 @@
     return t;
   }
 
-  // Small level hexagon, like the big one in your strip.
+  // Small level hexagon, like the big one in your strip. The digit is SVG text placed by its measured
+  // ink box (hexSvg), not HTML text centred by grid: Oxanium's digits sit high and HTML text snaps to
+  // whole pixels on its own, so at this size the number looked off-centre.
   function miniHex(lv) {
     const hex = h("span", "mhex");
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 42 46");
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", HEX);
-    svg.append(path);
-    hex.append(svg, h("b", "", lv.next ? lv.label.replace("Level ", "") : "★"));
+    hex.append(hexSvg(lv, 22));
     return hex;
   }
 
@@ -1418,10 +1414,15 @@
     const path = document.createElementNS(ns, "path");
     path.setAttribute("d", HEX);
     const label = lv.next ? lv.label.replace("Level ", "") : "★";
-    const b = inkBox(label, fs);
     const t = document.createElementNS(ns, "text");
-    t.setAttribute("x", (21 + (b.l - b.r) / 2).toFixed(2));
-    t.setAttribute("y", (23 + (b.a - b.d) / 2).toFixed(2));
+    const place = () => {
+      const b = inkBox(label, fs);
+      t.setAttribute("x", (21 + (b.l - b.r) / 2).toFixed(2));
+      t.setAttribute("y", (23 + (b.a - b.d) / 2).toFixed(2));
+    };
+    place();
+    // Built before the page font finished loading: measured with the fallback font, so place it again.
+    if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(place);
     t.setAttribute("font-size", fs);
     t.setAttribute("font-weight", "800");
     t.style.fill = "var(--lc)";
