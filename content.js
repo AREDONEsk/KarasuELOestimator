@@ -2633,7 +2633,7 @@
     .go .ar { color: var(--c); text-shadow: 0 0 12px var(--c); margin-right: 4px; }
     .go small { font-size: 12px; font-weight: 600; color: #a1a1aa; margin-left: 6px; }
     .lbp { margin-top: 2px; font-size: 11.5px; font-weight: 600; color: #a1a1aa; white-space: nowrap; }
-    .lbp b { color: rgb(14 165 201); font-weight: 800; }
+    .lbp b { color: var(--rc, rgb(14 165 201)); font-weight: 800; }
     .pace { text-align: right; flex: none; }
     .pace b { display: block; font-size: 20px; font-weight: 800; line-height: 1; color: var(--c);
       text-shadow: 0 0 18px var(--c2); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
@@ -2869,10 +2869,10 @@
     return wrap;
   }
 
-  // Leaderboard place for Ultimate players (v3.3.0): from Karasu's own /api/leaderboard (50 a page,
+  // Ladder chasing (v3.3.0 at Ultimate; v3.4.1 top 50 at every level, Miroslav): from Karasu's own /api/leaderboard (50 a page,
   // up to 4 pages), only fetched once someone is at Ultimate. Steam ID -> { rank, elo, above, below }
   // (above/below: { rank, name, elo } or null), false when not found, null while loading.
-  const ULT_PAGES = 4;
+  const ULT_PAGES = 1; // the top 50 only
   const ultRanks = new Map();
   async function loadUltRank(steam) {
     ultRanks.set(steam, null);
@@ -2910,8 +2910,8 @@
     const rec = steam ? playerRecords.get(steam) || null : null;
     if (steam && !formHistories.has(steam)) loadFormHistory(steam).then((got) => { if (got && alive()) { profileKey = ""; refreshProfile(); } });
     const hist = steam ? formHistories.get(steam) || null : null;
-    const ult = steam && !M.level(p.elo).next ? ultRanks.get(steam) : undefined;
-    if (steam && !M.level(p.elo).next && ult === undefined) loadUltRank(steam).then((got) => { if (got && alive()) { profileKey = ""; refreshProfile(); } });
+    const ult = steam ? ultRanks.get(steam) : undefined;
+    if (steam && ult === undefined) loadUltRank(steam).then((got) => { if (got && alive()) { profileKey = ""; refreshProfile(); } });
     const key = `${location.pathname}|${p.elo}|${ult ? ult.rank : ult}|${p.wins}|${p.losses}|${p.rating}|${p.gained}|${usual}|${playerTrends.get(steam)?.dir}|${rec?.wins}-${rec?.losses}-${rec?.rating}|${hist?.length}`;
     if (key === profileKey && old.length === 1 && p.standing.contains(old[0])) return;
     old.forEach((b) => b.remove());
@@ -2955,9 +2955,10 @@
       go.append(h("span", "ar", "▲"), lb, h("small", "", "climbing"));
     } else go.append(h("span", "ar", "●"), `Holding ${t.level.label}`);
     left.append(h("div", "tag", "Level outlook"), go);
-    // At Ultimate: their place on the leaderboard and the gap to the player above (v3.3.0).
+    // In the top 50: their place on the leaderboard and the gap to the player above (v3.3.0, all levels since v3.4.1).
     if (ult) {
       const lb = h("div", "lbp");
+      lb.style.setProperty("--rc", t.level.color);
       lb.append(h("b", "", `#${ult.rank}`), " on the leaderboard · ");
       if (ult.above) lb.append(h("b", "", `${Math.max(0, ult.above.elo - p.elo).toLocaleString()} Elo`), ` to #${ult.above.rank} ${ult.above.name}`);
       else if (ult.below) lb.append(h("b", "", `${Math.max(0, p.elo - ult.below.elo).toLocaleString()} Elo`), ` ahead of #${ult.below.rank} ${ult.below.name}`);
