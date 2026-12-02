@@ -2831,7 +2831,7 @@
     p.standing.append(host);
   }
 
-  // ---------- Rivals: nemesis and favourite victim on every profile (v3.1.3) ----------
+  // ---------- Rivals: nemesis and favourite victim on every profile (v3.1.5) ----------
   // One request per profile: the player's finished matches (latest RIVAL_LIMIT) with both line-ups.
   // Per opponent we keep the results in order, newest first. Nemesis: the longest run of losses
   // against one player right now (5+ is an Archenemy, like the match-room pill), then the worst
