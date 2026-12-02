@@ -1750,20 +1750,21 @@
   // one request per match), and the whole row gets a faint cyan edge and glow.
   const MVP_ROW_CSS = `
     .match-overview__player.is-mvp { isolation: isolate; }
-    /* Kept inside a premade frame's line (the frame sits 3px in), so both stay visible (v3.2.3). */
-    .match-overview__player.is-mvp::after { content: ""; position: absolute; inset: 6px 6px 6px 6px; z-index: -1; pointer-events: none; border-radius: 7px;
+    /* The fill lines up with a premade frame (3px in, 10px corners) so there's no double edge, and
+       the running light sits just inside the frame's line, leaving the row's content its room (v3.2.5). */
+    .match-overview__player.is-mvp::after { content: ""; position: absolute; inset: 3px; z-index: -1; pointer-events: none; border-radius: 10px;
       background: linear-gradient(90deg, rgba(14,165,201,.30), rgba(14,165,201,.12) 40%, rgba(14,165,201,.04) 75%, rgba(14,165,201,.02));
-      box-shadow: inset 3px 0 0 #22d3ee, inset 0 0 0 1px rgba(34,211,238,.3), inset 22px 0 24px -16px rgba(34,211,238,.55), 0 0 14px rgba(14,165,201,.25);
+      box-shadow: inset 20px 0 24px -16px rgba(34,211,238,.5);
       animation: keeMvpGlow 3.2s ease-in-out infinite; }
     @keyframes keeMvpGlow { 0%, 100% { opacity: .85; } 50% { opacity: 1; } }
     /* A light running round the row's border (v3.2.4), like the Overperforming card's ring. */
     @property --kee-mvp-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-    .match-overview__player.is-mvp::before { content: ""; position: absolute; inset: 6px; z-index: 1; pointer-events: none; border-radius: 7px;
+    .match-overview__player.is-mvp::before { content: ""; position: absolute; inset: 4.5px; z-index: 1; pointer-events: none; border-radius: 8.5px;
       padding: 1.5px; box-sizing: border-box;
-      background: conic-gradient(from var(--kee-mvp-a), rgba(34,211,238,0) 0 55%, rgba(34,211,238,.6) 72%, #a5f3fc 80%, #fff 82%, rgba(34,211,238,0) 90%);
+      background: conic-gradient(from var(--kee-mvp-a), rgba(34,211,238,.28) 0 55%, rgba(34,211,238,.7) 72%, #a5f3fc 80%, #fff 82%, rgba(34,211,238,.28) 90%);
       -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
       mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-      filter: drop-shadow(0 0 3px rgba(34,211,238,.8)); animation: keeMvpSpin 3.2s linear infinite; }
+      filter: drop-shadow(0 0 3px rgba(34,211,238,.7)); animation: keeMvpSpin 3.2s linear infinite; }
     @keyframes keeMvpSpin { to { --kee-mvp-a: 360deg; } }
     @media (prefers-reduced-motion: reduce) { .match-overview__player.is-mvp::after, .match-overview__player.is-mvp::before { animation: none; } }`;
   const MVP_QUERY = `query ($m: uuid!) { v_player_match_map_hltv(where: { match_id: { _eq: $m } }) { steam_id hltv_rating rounds_played } }`;
