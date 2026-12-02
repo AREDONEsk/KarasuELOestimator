@@ -225,7 +225,6 @@
       filter: drop-shadow(0 0 6px color-mix(in srgb, var(--lc) 45%, transparent)); }
     .hex svg { display: block; width: 100%; height: 100%; }
     .hex path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 2.5; }
-    .hex span { position: absolute; inset: 0; display: grid; place-items: center; color: var(--lc); font-size: 13px; font-weight: 800; }
     .me .info { flex: 1; min-width: 0; }
     .me .name span { color: var(--lc); font-size: 14px; font-weight: 800; }
     .me .name small { margin-left: 8px; color: #8a8b96; font-size: 11px; font-weight: 600; }
@@ -404,12 +403,7 @@
     const box = h("div", `me ${tierClass(lv.label)}`);
     box.style.setProperty("--lc", lv.color);
     const hex = h("div", "hex");
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 42 46");
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", HEX);
-    svg.append(path);
-    hex.append(svg, h("span", "", lv.next ? lv.label.replace("Level ", "") : "★"));
+    hex.append(hexSvg(lv, 17)); // 13px digit in a 32px hexagon, placed by its ink box like every other badge
     const name = h("div", "name");
     name.append(h("span", "", lv.label), h("small", "", `You · ${elo.toLocaleString()} Elo`));
     const bar = h("div", "bar");
