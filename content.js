@@ -2831,7 +2831,7 @@
     p.standing.append(host);
   }
 
-  // ---------- Rivals: nemesis on every profile (v3.1.5; favourite victim removed in v3.1.8) ----------
+  // ---------- Rivals: top 3 nemeses on every profile (v3.1.5; victim removed v3.1.8; top 3 v3.1.9) ----------
   // One request per profile: the player's finished matches (latest RIVAL_LIMIT) with both line-ups.
   // Per opponent we keep the results in order, newest first. Nemesis: the longest run of losses
   // against one player right now (5+ is an Archenemy, like the match-room pill), then the worst
@@ -2839,13 +2839,14 @@
   // there is a nemesis. (No "favourite victim": Miroslav didn't want it, v3.1.8.)
   const RIVAL_BOX = "data-kee-rivals";
   const RIVAL_LIMIT = 300;
+  const RIVAL_TOP = 3; // nemeses shown (Miroslav, v3.1.9)
   const RIVAL_QUERY = `query ($p: bigint!) {
     m: matches(where: { _and: [{ _or: [{ lineup_1: { lineup_players: { steam_id: { _eq: $p } } } }, { lineup_2: { lineup_players: { steam_id: { _eq: $p } } } }] },
       { winning_lineup_id: { _is_null: false } }] }, order_by: { created_at: desc }, limit: ${RIVAL_LIMIT}) {
       created_at winning_lineup_id lineup_1_id lineup_2_id
       lineup_1 { lineup_players { steam_id player { name elo } } }
       lineup_2 { lineup_players { steam_id player { name elo } } } } }`;
-  const rivals = new Map(); // steam -> { r: { games, nem } | null while loading, t }
+  const rivals = new Map(); // steam -> { r: { games, nems } | null while loading, t }
   let rivalKey = "";
   async function loadRivals(steam) {
     rivals.set(steam, { r: null, t: Date.now() });
@@ -2878,9 +2879,10 @@
       return { ...o, w, l: o.seq.length - w, streak: run < 0 ? o.seq.length : run, streakWin: o.seq[0] };
     });
     const lossRun = (o) => (o.streakWin ? 0 : o.streak);
-    const nem = all.filter((o) => o.seq.length >= 2 && o.l > o.w || lossRun(o) >= 2)
-      .sort((a, b) => lossRun(b) - lossRun(a) || (b.l - b.w) - (a.l - a.w) || b.l - a.l || b.last - a.last)[0] || null;
-    return { games: matches.length, nem: nem && { ...nem, run: lossRun(nem) } };
+    const nems = all.filter((o) => o.seq.length >= 2 && o.l > o.w || lossRun(o) >= 2)
+      .sort((a, b) => lossRun(b) - lossRun(a) || (b.l - b.w) - (a.l - a.w) || b.l - a.l || b.last - a.last)
+      .slice(0, RIVAL_TOP).map((o) => ({ ...o, run: lossRun(o) }));
+    return { games: matches.length, nems };
   }
   const RIVAL_CSS = `
     :host { display: block; margin-top: 8px; font-family: inherit; }
@@ -2892,20 +2894,25 @@
     .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7px; }
     .tag { font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: #8a8b96; font-weight: 700; }
     .top small { font-size: 10px; color: #6f707b; font-weight: 600; }
-    a.side { --c: #f87171; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 7px 9px; border-radius: 8px;
-      background: rgba(255,255,255,.03); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent);
+    .list { display: flex; flex-direction: column; gap: 4px; }
+    a.row { display: grid; grid-template-columns: 12px 17px minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 6px 9px 6px 7px;
+      border-radius: 8px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06);
       color: inherit; text-decoration: none; transition: background .15s, border-color .15s; }
-    a.side:hover { background: rgba(255,255,255,.06); border-color: color-mix(in srgb, var(--c) 60%, transparent); }
-    .k { display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--c); }
-    .k svg { width: 12px; height: 12px; flex: none; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--c) 65%, transparent)); }
-    .side.ae { border-color: rgba(239,68,68,.6); box-shadow: inset 0 0 14px rgba(239,68,68,.18); }
-    .side.ae .k { text-shadow: 0 0 8px rgba(239,68,68,.7); }
+    a.row:hover { background: rgba(255,255,255,.06); border-color: rgba(248,113,113,.45); }
+    a.row.first { border-color: rgba(248,113,113,.3); }
+    a.row.ae { border-color: rgba(239,68,68,.6); box-shadow: inset 0 0 14px rgba(239,68,68,.16); }
+    .n { font-size: 11px; font-weight: 800; color: #6f707b; text-align: center; font-variant-numeric: tabular-nums; }
+    .first .n, .ae .n { color: #f87171; }
+    .hex { --lc: #8a8b96; width: 17px; height: 18px; }
+    .hex svg { display: block; width: 100%; height: 100%; }
+    .hex path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3; }
     .who { display: flex; align-items: center; gap: 6px; min-width: 0; }
-    .who .hex { --lc: #8a8b96; width: 17px; height: 18px; flex: none; }
-    .who .hex svg { display: block; width: 100%; height: 100%; }
-    .who .hex path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3; }
-    .who b { font-size: 13px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .rec { font-size: 10.5px; color: #8a8b96; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .who b { font-size: 12.5px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pill { flex: none; display: inline-flex; align-items: center; gap: 3px; padding: 2px 5px 2px 3px; border-radius: 4px;
+      font-size: 8.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; line-height: 1;
+      background: rgba(239,68,68,.13); border: 1px solid rgba(239,68,68,.4); color: #fca5a5; }
+    .pill svg { width: 11px; height: 11px; filter: drop-shadow(0 0 3px rgba(239,68,68,.65)); }
+    .rec { font-size: 10.5px; color: #8a8b96; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
     .rec b { font-weight: 800; } .rec .w { color: #4ade80; } .rec .l { color: #f87171; }
   `;
   function decorateRivals() {
@@ -2917,14 +2924,14 @@
     if (!got || (got.r && Date.now() - got.t > 5 * 60000)) loadRivals(steam);
     const r = got?.r;
     const you = onMyProfile();
-    const key = `${steam}|${you}|${r ? `${r.games}|${r.nem?.steam}${r.nem?.w}-${r.nem?.l}` : "…"}`;
+    const key = `${steam}|${you}|${r ? `${r.games}|${(r.nems || []).map((o) => `${o.steam}${o.w}-${o.l}`).join(",")}` : "…"}`;
     // After the estimate cards when they're there, else at the end of the standing column.
     const est = standing.querySelector(`:scope > [${PBOX}]`);
     const host0 = old[0];
     if (key === rivalKey && old.length === 1 && host0.parentElement === standing && (!est || host0.previousElementSibling === est)) return;
     old.forEach((x) => x.remove());
     rivalKey = key;
-    if (!r?.nem) return; // nothing to say yet, no nemesis, or the request failed
+    if (!r?.nems?.length) return; // nothing to say yet, no nemesis, or the request failed
     const host = document.createElement("div");
     host.setAttribute(RIVAL_BOX, "");
     const root = host.attachShadow({ mode: "open" });
@@ -2932,34 +2939,31 @@
     st.textContent = RIVAL_CSS;
     const box = h("div", "rv");
     const top = h("div", "top");
-    top.append(h("span", "tag", "Rivals"), h("small", "", `last ${r.games} game${r.games === 1 ? "" : "s"}`));
+    top.append(h("span", "tag", r.nems.length === 1 ? "Nemesis" : `Top ${r.nems.length} nemeses`), h("small", "", `last ${r.games} game${r.games === 1 ? "" : "s"}`));
     const pr = you ? "You" : "They";
-    const side = (o, cls, label, icon, recText, title) => {
-      const a = h("a", `side ${cls}`);
+    const list = h("div", "list");
+    r.nems.forEach((o, i) => {
+      const ae = o.run >= AE_N;
+      const a = h("a", `row${i === 0 ? " first" : ""}${ae ? " ae" : ""}`);
       a.href = `/players/${o.steam}`;
-      const k = h("span", "k");
-      k.innerHTML = icon;
-      k.append(label);
-      const who = h("span", "who");
+      const hex = h("span", "hex");
       if (Number.isFinite(o.elo)) {
-        const lv = M.level(o.elo), x = h("span", "hex");
-        x.style.setProperty("--lc", lv.color);
-        x.append(hexSvg(lv, 18.5));
-        who.append(x);
+        const lv = M.level(o.elo);
+        hex.style.setProperty("--lc", lv.color);
+        hex.append(hexSvg(lv, 18.5));
       }
+      const who = h("span", "who");
       who.append(h("b", "", o.name || "Unknown"));
+      if (ae) { const p = h("span", "pill"); p.innerHTML = AE_SVG; p.append("Archenemy"); who.append(p); }
       const rec = h("span", "rec");
-      rec.append(h("b", "w", String(o.w)), "–", h("b", "l", String(o.l)), ` · ${recText}`);
-      a.title = title;
-      a.append(k, who, rec);
-      return a;
-    };
-    const n = r.nem, ae = n && n.run >= AE_N;
-    const nemText = n ? (n.run >= 2 ? `lost the last ${n.run}` : `${n.l} losses in ${n.seq.length}`) : "";
-    const nemSide = side(n, `nem${ae ? " ae" : ""}`, ae ? "Archenemy" : "Nemesis", AE_SVG, nemText,
-      n ? `${pr} lost ${n.run >= 2 ? `the last ${n.run} games in a row` : `${n.l} of ${n.seq.length} games`} against ${n.name} (${n.w}–${n.l} overall)`
-        + (ae ? `: an Archenemy, ${pr.toLowerCase()} haven't won once in the last ${AE_N}` : n.run >= 2 && n.run < AE_N ? `. ${AE_N - n.run} more and they're an Archenemy` : "") : "");
-    box.append(top, nemSide);
+      rec.append(h("b", "w", String(o.w)), "–", h("b", "l", String(o.l)),
+        ` · ${o.run >= 2 ? `lost last ${o.run}` : `${o.l} of ${o.seq.length} lost`}`);
+      a.title = `${pr} lost ${o.run >= 2 ? `the last ${o.run} games in a row` : `${o.l} of ${o.seq.length} games`} against ${o.name} (${o.w}–${o.l} overall)`
+        + (ae ? `: an Archenemy, ${pr.toLowerCase()} haven't won once in the last ${AE_N}` : o.run >= 2 ? `. ${AE_N - o.run} more and they're an Archenemy` : "");
+      a.append(h("span", "n", String(i + 1)), hex, who, rec);
+      list.append(a);
+    });
+    box.append(top, list);
     root.append(st, box);
     if (est) est.after(host); else standing.append(host);
   }
