@@ -4018,7 +4018,10 @@
     :host(.wide) { position: relative; display: block; margin: 12px auto 0; max-width: 880px; }
     .wide .c, :host(.wide) .c { width: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; padding: 9px 14px; }
     :host(.wide) .hd { margin: 0; flex: none; gap: 10px; min-width: 236px; } /* room for a LEVEL N badge, so the rows don't jump */
-    :host(.wide) .hd .x { order: 2; }
+    /* × at the far right of the strip (v3.4.7), top right once the Ultimate strip has grown. */
+    :host(.wide) .c { padding-right: 44px; }
+    :host(.wide) .x { position: absolute; z-index: 5; right: 14px; top: 50%; transform: translateY(-50%); font-size: 16px; }
+    :host(.wide) .c.cel .x { top: 14px; transform: none; }
     :host(.wide) .r { flex: 1; height: 32px; grid-template-columns: auto auto auto; justify-content: start; gap: 12px; padding-left: 18px; border-left: 1px solid #23252f; }
     :host(.wide) .r + .r { border-top: 0; }
 
