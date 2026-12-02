@@ -3420,8 +3420,8 @@
   }
 
   // ---------- Teammate synergy on queue party cards (v3.1.4) ----------
-  // Under each party member's card: your record with them on the SAME team (wins–losses and win
-  // rate) from the public API, one request for the whole party. Green from 55%, red at 45% or less;
+  // Under each party member's card: your win rate with them on the SAME team (since v3.1.6 only the
+  // %, wins–losses in the tooltip) from the public API, one request for the whole party. Green from 55%, red at 45% or less;
   // fewer than 5 games together is drawn fainter. Switch: featSynergy ("Teammate synergy").
   const SYN_LIMIT = 200;
   const SYN_LP = (v) => `{ lineup_players: { steam_id: { _eq: ${v} } } }`;
@@ -3471,7 +3471,7 @@
         const v = h("span", `syn${!n ? " new" : n < 5 ? " few" : ""}`);
         if (!n) { v.append("First game together"); return v; }
         v.style.setProperty("--sc", pct >= 55 ? "#4ade80" : pct <= 45 ? "#f87171" : "#a1a1aa");
-        v.append(h("span", "sl", "With you"), h("b", "", `${got.w}–${got.l}`), h("span", "sp", `${pct}%`));
+        v.append(h("span", "sl", "With you"), h("span", "sp", `${pct}%`)); // W–L is in the tooltip (v3.1.6)
         return v;
       });
       host.title = n ? `You and ${p.name} on the same team: ${got.w} win${got.w === 1 ? "" : "s"}, ${got.l} loss${got.l === 1 ? "" : "es"}`
