@@ -1609,6 +1609,75 @@
     }
     if (missing.length && lbCache) loadForms(missing);
     decorateFaceit(rows);
+    decorateVerified(rows);
+  }
+
+  // ---------- Verified / PC-checked badges on each match row (v3.0.5) ----------
+  // Karasu's profile badges come from a small public REST endpoint, one request per player
+  // (no batch call exists), cached for the page's lifetime. Only two badges are shown: "Verified"
+  // (system_key verified) and "Verified by Karasu Staff" (pc_checked, a full PC/DMA check).
+  // Staff, moderator and streamer roles are never shown on purpose (Miroslav: stream sniping).
+  const BADGE_API = "https://api.karasu.live/identity/badges/players/";
+  const badgeCache = new Map(); // Steam ID -> { verified, pc } (each { desc } or null), or null while loading
+  async function loadBadges(steam) {
+    if (badgeCache.has(steam)) return;
+    badgeCache.set(steam, null);
+    try {
+      const res = await fetch(BADGE_API + encodeURIComponent(steam));
+      if (!res.ok) throw new Error(res.status);
+      const list = await res.json();
+      const pick = (k) => { const b = Array.isArray(list) && list.find((x) => x?.system_key === k); return b ? { name: b.name || "", desc: b.description || "" } : null; };
+      badgeCache.set(steam, { verified: pick("verified"), pc: pick("pc_checked") });
+      if (alive()) decorateVerified();
+    } catch { setTimeout(() => badgeCache.delete(steam), 60000); }
+  }
+  const VBCSS = `
+    :host { display: inline-flex; align-items: center; flex: none; gap: 4px; font-family: inherit; }
+    .kp { display: inline-flex; align-items: center; gap: 3px; font-size: 9px; font-weight: 600; line-height: 1; border-radius: 4px;
+      padding: 2px 5px 2px 3px; min-height: 18px; box-sizing: border-box; white-space: nowrap; cursor: help; }
+    .kp svg { display: block; flex: none; }
+    .v { background: rgba(0,165,203,.12); border: 1px solid rgba(0,165,203,.35); color: #7fdcf2; }
+    .v svg { filter: drop-shadow(0 0 3px rgba(0,165,203,.6)); }
+    .pc { background: rgba(143,0,255,.12); border: 1px solid rgba(143,0,255,.35); color: #c9a8ff; }
+    .pc svg { filter: drop-shadow(0 0 3px rgba(143,0,255,.6)); }
+  `;
+  // Karasu's own Verified badge shape (heptagon + check), shrunk; and a small monitor with a check.
+  const VB_SVG = `<svg viewBox="70 57 360 351" width="11" height="11"><defs><linearGradient id="kee-vg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fe3f5"/><stop offset="1" stop-color="#00a5cb"/></linearGradient></defs><path d="M250 67 L386 133 L420 280 L325 398 L175 398 L80 280 L114 133 Z" fill="url(#kee-vg)" stroke="rgba(255,255,255,.45)" stroke-width="14"/><path d="M371 189 L220 333 L217 333 L129 249 L129 247 L150 227 L152 227 L219 291 L349 167 L353 167 L371 184 Z" fill="#fff" transform="translate(250 250) scale(.8) translate(-250 -250)"/></svg>`;
+  const PC_SVG = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><path d="m8.5 10 2.5 2.5 4.5-4.5"/></svg>`;
+  function vbPill(cls, svg, label, b, fallback) {
+    const s = h("span", "kp " + cls);
+    s.innerHTML = svg;
+    s.append(label);
+    s.title = `${b.name || fallback}: ${b.desc}`.replace(/: $/, "");
+    return s;
+  }
+  function decorateVerified(rows) {
+    rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
+    for (const li of new Set(rows)) {
+      const nameBtn = li.querySelector(".match-overview__player-name");
+      const name = nameBtn?.textContent.trim();
+      const steam = name ? lineupInfo(name)?.steam : null;
+      const b = steam ? badgeCache.get(String(steam)) : undefined;
+      if (steam && b === undefined) loadBadges(String(steam));
+      let host = li.querySelector(`[${RBOX}="vb"]`);
+      if (!b || (!b.verified && !b.pc)) { host?.remove(); continue; }
+      const key = `${!!b.verified}|${!!b.pc}`;
+      // Right after the name (or after our level hex when that sits next to the name).
+      const lvHost = nameBtn.nextElementSibling?.getAttribute?.(RBOX) === "lv" ? nameBtn.nextElementSibling : null;
+      const anchor = lvHost || nameBtn;
+      if (host && host.dataset.key === key && host.previousElementSibling === anchor) continue;
+      host?.remove();
+      host = document.createElement("span");
+      host.setAttribute(RBOX, "vb");
+      host.dataset.key = key;
+      const root = host.attachShadow({ mode: "open" });
+      const st = document.createElement("style");
+      st.textContent = VBCSS;
+      root.append(st);
+      if (b.verified) root.append(vbPill("v", VB_SVG, "Verified", b.verified, "Verified"));
+      if (b.pc) root.append(vbPill("pc", PC_SVG, "PC checked", b.pc, "Verified by Karasu Staff"));
+      anchor.after(host);
+    }
   }
 
   // ---------- FACEIT Elo + level on each match row (Settings switch, off by default) ----------
