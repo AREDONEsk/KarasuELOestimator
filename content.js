@@ -3996,7 +3996,7 @@
     .r + .r { border-top: 1px solid #23252f; }
     .l { font: 700 10px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .1em; color: #8a8b96; }
     .v { display: flex; align-items: center; gap: 6px; font: 800 20px/1 Oxanium, "Segoe UI", system-ui, sans-serif;
-      font-variant-numeric: tabular-nums; color: var(--nc, #f0f0f3); transition: color .7s ease-out; }
+      font-variant-numeric: tabular-nums; color: var(--nc, var(--lc, #f0f0f3)); transition: color .7s ease-out; }
     .v.tick { animation: tick .12s ease-out; }
     @keyframes tick { from { transform: translateY(-1px); } to { transform: none; } }
     .v.done { animation: land .5s ease-out; }
@@ -4017,7 +4017,7 @@
     /* Queue page: one strip under the stat bar instead of a floating card. */
     :host(.wide) { position: relative; display: block; margin: 12px auto 0; max-width: 880px; }
     .wide .c, :host(.wide) .c { width: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; padding: 9px 14px; }
-    :host(.wide) .hd { margin: 0; flex: none; gap: 10px; }
+    :host(.wide) .hd { margin: 0; flex: none; gap: 10px; min-width: 236px; } /* room for a LEVEL N badge, so the rows don't jump */
     :host(.wide) .hd .x { order: 2; }
     :host(.wide) .r { flex: 1; height: 32px; grid-template-columns: auto auto auto; justify-content: start; gap: 12px; padding-left: 18px; border-left: 1px solid #23252f; }
     :host(.wide) .r + .r { border-top: 0; }
@@ -4165,6 +4165,7 @@
         cur = lv;
         hx.replaceChildren(hexSvg(lv, 22));
         hx.style.setProperty("--lc", lv.color);
+        v.style.setProperty("--lc", lv.color); // the number lands in its level's colour (v3.4.6, Miroslav)
         hx.title = lv.label;
         if (prev && !quiet) {
           hx.classList.remove("up", "land"); void hx.offsetWidth;
@@ -4190,8 +4191,8 @@
         const diff = to - start;
         pill(diff);
         if (!diff) return;
-        v.style.setProperty("--nc", diff > 0 ? TONE_UP : TONE_DOWN); // tinted while it counts, white once landed
-        const t0 = performance.now() + 220; // after the change pops in
+        v.style.setProperty("--nc", diff > 0 ? TONE_UP : TONE_DOWN); // tinted while it counts, level colour once landed
+        const t0 = performance.now() + 450; // once the card has slid in and the change has popped in
         let shown = start;
         const ease = (x) => 1 - Math.pow(1 - x, 3);
         const step = () => {
