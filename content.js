@@ -4226,13 +4226,15 @@
     if (!num || !Number.isFinite(elo)) { hx?.remove(); return; }
     const lv = M.level(elo);
     if (num.style.color !== lv.color) { num.style.color = lv.color; num.setAttribute(QELO, ""); }
-    if (hx?.dataset.key === lv.label && hx.nextElementSibling === num) return;
-    hx?.remove();
-    let hxEl = null;
-    hx = shadowHost("span", "myhex", lv.label, () => { const v = h("span", "sv"); v.style.setProperty("--lc", lv.color); const x = hxEl = h("span", "hx"); x.style.setProperty("--lc", lv.color); x.append(hexSvg(lv, 22)); v.append(x); return v; });
-    hx.title = `${lv.label} (${lv.min.toLocaleString()}${lv.next ? `–${(lv.next.at - 1).toLocaleString()}` : "+"} Elo)`;
-    num.before(hx);
-    fitHexGap(hxEl, num, raw.trim()[0]);
+    const ch = raw.trim()[0];
+    if (!(hx?.dataset.key === lv.label && hx.nextElementSibling === num)) {
+      hx?.remove();
+      hx = shadowHost("span", "myhex", lv.label, () => { const v = h("span", "sv"); v.style.setProperty("--lc", lv.color); const x = h("span", "hx"); x.style.setProperty("--lc", lv.color); x.append(hexSvg(lv, 22)); v.append(x); return v; });
+      hx.title = `${lv.label} (${lv.min.toLocaleString()}${lv.next ? `–${(lv.next.at - 1).toLocaleString()}` : "+"} Elo)`;
+      num.before(hx);
+    }
+    // The Elo can change without the level changing (827 → 785): fit the gap to the new first digit too.
+    if (hx.dataset.ch !== ch) { hx.dataset.ch = ch; fitHexGap(hx.shadowRoot.querySelector(".hx"), num, ch); }
   }
 
   // ---------- Friend lists: level badge (v3.7.7, trimmed in v3.8.1, Level 10 / Ultimate glow v3.8.5) ----------
