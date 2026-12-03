@@ -182,7 +182,8 @@
   }
 
   // ---------- HLTV rating colours (one look everywhere, v3.5.1) ----------
-  // Red below 1.00, orange-red 1.00–1.09, white 1.10–1.24, green 1.25–1.59, shiny gold from 1.60.
+  // Red below 1.00, orange-red 1.00–1.09, white 1.10–1.24, green 1.25–1.59, shiny gold from 1.60
+  // (the same gold shimmer as the Overperforming +diff on the Plays like card, v3.5.2).
   // Our own boxes put class "kee-hl kee-hl-<tier>" on the number (HL_CSS is in each shadow root);
   // Karasu's own rating numbers get data-kee-hl="<tier>" and the page-level copy of HL_CSS, whose
   // !important rules beat the site's own colouring.
@@ -193,13 +194,11 @@
   const HL_CSS = `
     ${Object.entries(HL_COL).map(([t, c]) => `.kee-hl-${t}, [data-kee-hl="${t}"] { color: ${c} !important; -webkit-text-fill-color: ${c} !important; }`).join("\n    ")}
     .kee-hl-gold, [data-kee-hl="gold"] { color: #fbbf24 !important; -webkit-text-fill-color: transparent !important;
-      background: linear-gradient(105deg, #f59e0b 0%, #fbbf24 38%, #fff7d1 50%, #fbbf24 62%, #f59e0b 100%) 100% 0 / 260% 100% no-repeat !important;
-      -webkit-background-clip: text !important; background-clip: text !important;
-      filter: drop-shadow(0 0 3px rgba(251,191,36,.45)); animation: keeHlGlaze 3.4s ease-in-out infinite; }
+      background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) 0 0 / 200% 100% !important;
+      -webkit-background-clip: text !important; background-clip: text !important; animation: keeHlGlaze 2.2s linear infinite; }
     [data-kee-hl] * { -webkit-text-fill-color: currentColor !important; }
-    [data-kee-hl="gold"]:has(> *) { filter: none; }
-    @keyframes keeHlGlaze { 0%, 30% { background-position: 100% 0; } 75%, 100% { background-position: 0% 0; } }
-    @media (prefers-reduced-motion: reduce) { .kee-hl-gold, [data-kee-hl="gold"] { animation: none; background-position: 50% 0 !important; } }`;
+    @keyframes keeHlGlaze { to { background-position: -200% 0; } }
+    @media (prefers-reduced-motion: reduce) { .kee-hl-gold, [data-kee-hl="gold"] { animation: none; } }`;
   // Mark (or unmark) one of Karasu's own rating numbers with our tier.
   function markHltv(el, r) {
     const t = Number.isFinite(r) && r > 0 ? hltvTier(r) : null;
