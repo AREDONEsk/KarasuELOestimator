@@ -4194,7 +4194,8 @@
     const host = document.createElement("div");
     host.setAttribute(QBOX, "ladder");
     host.dataset.key = key;
-    host.style.cssText = `display:block;margin:-28px auto 26px;max-width:${Math.round(width) || 880}px;position:relative;z-index:2;`;
+    // width:100% too: on Karasu the party sits in a centring flex column, where a block alone shrinks to its content (v3.7.0 fix, solo queue).
+    host.style.cssText = `display:block;box-sizing:border-box;width:100%;margin:-28px auto 26px;max-width:${Math.round(width) || 880}px;position:relative;z-index:2;`;
     const root = host.attachShadow({ mode: "open" });
     const st = document.createElement("style");
     st.textContent = LADDER_CSS;
