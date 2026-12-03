@@ -3,7 +3,7 @@
 // Usage: node store/v2/capture.js && node store/v2/capture-popup.js && node store/v2/render.js
 const { chromium } = require("playwright");
 const path = require("path");
-const PAGES = ["match", "pages", "profile", "popup", "promo"];
+const PAGES = ["match", "pages", "queue", "profile", "popup", "promo"];
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
