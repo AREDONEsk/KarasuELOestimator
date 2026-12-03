@@ -3936,8 +3936,10 @@
   const QCSS = RCSS + `
     :host([${QBOX}="card"]) { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
     :host([${QBOX}="card"]) .f { background: rgba(10, 11, 15, .72); border-color: rgba(255,255,255,.08); padding: 3px 9px 3px 7px; }
-    :host([${QBOX}="val"]) { display: inline-flex; font: inherit; }
-    :host([${QBOX}="myhex"]) { display: inline-flex; font: inherit; vertical-align: -.04em; margin-right: .22em; }
+    /* Your ELO hex and Your form value share one layout (v3.8.7): top-aligned boxes one line tall, the hex
+       centred in it, so both columns line up with each other and with the digits. */
+    :host([${QBOX}="val"]) { display: inline-flex; font: inherit; vertical-align: top; }
+    :host([${QBOX}="myhex"]) { display: inline-flex; font: inherit; vertical-align: top; margin-right: .22em; }
     :host([${QBOX}="syn"]) { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
     .syn { --sc: #a1a1aa; display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 6px; white-space: nowrap;
       background: rgba(10, 11, 15, .88); border: 1px solid color-mix(in srgb, var(--sc) 45%, transparent); font-size: 11px; line-height: 14px; color: #d4d4d8; }
@@ -3946,7 +3948,7 @@
     .syn .sp { font-weight: 700; color: var(--sc); font-variant-numeric: tabular-nums; }
     .syn.new { border-color: rgba(255,255,255,.1); color: #8a8b96; }
     .syn.few .sp { opacity: .7; }
-    .sv { --lc: #8a8b96; display: inline-flex; align-items: center; gap: .22em; font: inherit; line-height: inherit; }
+    .sv { --lc: #8a8b96; display: inline-flex; align-items: center; gap: .22em; font: inherit; line-height: inherit; min-height: 1lh; }
     .sv .hx { width: .62em; height: .68em; margin-right: .06em; }
     .sv b { font: inherit; font-weight: 700; }
     .sv .hotv { gap: .14em; }
@@ -3979,7 +3981,23 @@
     v.append(x);
     if (cls === "f") v.append(h("span", "fl", "Form"));
     v.append(tierMark(b, f.gap));
+    if (cls === "sv") fitHexGap(x, b, b.textContent.trim()[0]);
     return v;
+  }
+  // The stat bar's hex sits .28em before the number's INK, not its glyph box: digits start at different
+  // distances inside their box ("8" further in than "7"), which made Your ELO and Your form look unevenly
+  // spaced (v3.8.7). Measured in the number's own font once it is on the page, again when fonts load.
+  function fitHexGap(x, el, ch) {
+    if (!ch) return;
+    const go = () => {
+      if (!el.isConnected) return;
+      const cs = getComputedStyle(el);
+      inkCtx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const lsb = Math.max(0, -inkCtx.measureText(ch).actualBoundingBoxLeft);
+      x.style.marginRight = `calc(.06em - ${lsb.toFixed(2)}px)`;
+    };
+    requestAnimationFrame(go);
+    document.fonts?.ready.then(go);
   }
   function shadowHost(tag, kind, key, build) {
     const host = document.createElement(tag);
@@ -4210,9 +4228,11 @@
     if (num.style.color !== lv.color) { num.style.color = lv.color; num.setAttribute(QELO, ""); }
     if (hx?.dataset.key === lv.label && hx.nextElementSibling === num) return;
     hx?.remove();
-    hx = shadowHost("span", "myhex", lv.label, () => { const v = h("span", "sv"); v.style.setProperty("--lc", lv.color); const x = h("span", "hx"); x.style.setProperty("--lc", lv.color); x.append(hexSvg(lv, 22)); v.append(x); return v; });
+    let hxEl = null;
+    hx = shadowHost("span", "myhex", lv.label, () => { const v = h("span", "sv"); v.style.setProperty("--lc", lv.color); const x = hxEl = h("span", "hx"); x.style.setProperty("--lc", lv.color); x.append(hexSvg(lv, 22)); v.append(x); return v; });
     hx.title = `${lv.label} (${lv.min.toLocaleString()}${lv.next ? `–${(lv.next.at - 1).toLocaleString()}` : "+"} Elo)`;
     num.before(hx);
+    fitHexGap(hxEl, num, raw.trim()[0]);
   }
 
   // ---------- Friend lists: level badge (v3.7.7, trimmed in v3.8.1, Level 10 / Ultimate glow v3.8.5) ----------
