@@ -59,9 +59,14 @@ async function run(browser, name) {
   await page.waitForTimeout(800);
   const info = await page.evaluate(() => {
     const r = document.querySelector("[data-kee-profile]").shadowRoot;
-    return { pins: [...r.querySelectorAll(".pin")].map((x) => x.textContent), lens: !!r.querySelector(".lens"), end: r.querySelector(".track > :last-child").textContent };
+    return { pins: [...r.querySelectorAll(".pin")].map((x) => x.textContent + " " + (x.querySelector("a.chip")?.getAttribute("href") || "-")), lens: !!r.querySelector(".lens"), end: r.querySelector(".track > :last-child").textContent };
   });
   console.log(name, "pages", [...new Set(pages)], JSON.stringify(info));
+  if (process.env.CLICK) {
+    await page.locator("[data-kee-profile] .pin.f a.chip").click();
+    await page.waitForTimeout(300);
+    console.log("after click:", page.url());
+  }
   await page.locator(".profile-identity-standing").screenshot({ path: path.join(__dirname, `outlook-${name}.png`) });
   await page.close();
 }

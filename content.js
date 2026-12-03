@@ -2768,6 +2768,9 @@
     .rail .pin::before { content: ""; position: absolute; left: -1.5px; width: 3px; height: 22px; border-radius: 2px; }
     .rail .pin.f::before { bottom: -8px; background: #22d3ee; box-shadow: 0 0 0 1px #0f1116, 0 0 8px rgba(34,211,238,.6); }
     .rail .pin.b::before { top: -8px; background: #f87171; box-shadow: 0 0 0 1px #0f1116, 0 0 8px rgba(248,113,113,.5); }
+    .rail a.chip { text-decoration: none; cursor: pointer; transition: filter .15s, box-shadow .15s; }
+    .rail a.chip:hover { filter: brightness(1.25); text-decoration: none; }
+    .rail a.chip:hover .nm { text-decoration: underline; text-underline-offset: 2px; }
     .rail .chip { position: absolute; left: 0; transform: translateX(-50%); display: inline-flex; gap: 4px; align-items: center;
       white-space: nowrap; padding: 2px 6px; border-radius: 5px; font-size: 10px; font-weight: 600; line-height: 1.2; font-style: normal; }
     .rail .pin.l .chip { transform: translateX(-3px); } .rail .pin.r .chip { transform: translateX(calc(-100% + 3px)); }
@@ -3032,7 +3035,7 @@
       }
       const i = rows.findIndex((r) => String(r.steam_id) === steam);
       if (i < 0) { ultRanks.set(steam, false); return true; }
-      const pick = (r) => (r ? { rank: r.rank, name: r.name || "", elo: Number(r.elo) } : null);
+      const pick = (r) => (r ? { rank: r.rank, name: r.name || "", elo: Number(r.elo), steam: r.steam_id ? String(r.steam_id) : null } : null);
       ultRanks.set(steam, { rank: rows[i].rank, elo: Number(rows[i].elo), above: pick(rows[i - 1]), below: pick(rows[i + 1]), top: pick(rows[0]) });
       return true;
     } catch { ultRanks.delete(steam); return false; }
@@ -3174,14 +3177,16 @@
       const x = at(o.elo), gap = Math.abs(o.elo - p.elo);
       const pin = h("i", `pin ${cls}${x < 18 ? " l" : x > 82 ? " r" : ""}`);
       pin.style.left = `${x}%`;
-      const chip = h("span", "chip");
+      // Clicking a tag opens that player's profile (v3.6.4).
+      const chip = h(o.steam ? "a" : "span", "chip");
+      if (o.steam) chip.href = `/players/${o.steam}`;
       const out = o.elo < lo || o.elo > hi;
       if (out && o.elo < lo) chip.append(h("span", "oa", "‹"));
       chip.append(h("b", "", `#${o.rank}`), h("span", "nm", o.name), h("em", "", `${cls === "f" ? "+" : "−"}${gap.toLocaleString()}`));
       if (out && o.elo > hi) chip.append(h("span", "oa", "›"));
       if (out) pin.classList.add("out");
       pin.append(chip);
-      pin.title = `#${o.rank} ${o.name}: ${o.elo.toLocaleString()} Elo (${cls === "f" ? "+" : "−"}${gap.toLocaleString()})`;
+      pin.title = `#${o.rank} ${o.name}: ${o.elo.toLocaleString()} Elo (${cls === "f" ? "+" : "−"}${gap.toLocaleString()})${o.steam ? " · click to open their profile" : ""}`;
       rail.append(pin);
     }
     rail.append(dot);
