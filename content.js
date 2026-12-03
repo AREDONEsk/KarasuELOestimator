@@ -2400,7 +2400,7 @@
     } catch { lbFailedAt = Date.now(); } finally { want.forEach((s) => lbAsking.delete(s)); }
   }
 
-  // Form / FACEIT headers look like sort buttons (v2.8.7): a pill with a sort icon, lit up when that
+  // ELO / Form / FACEIT headers look like sort buttons (v2.8.7, ELO v3.7.1): a pill with a sort icon, lit up when that
   // sort is on, so people can tell they're clickable. One page-level style rule.
   const SORT_ICON = '<svg viewBox="0 0 12 12" aria-hidden="true"><path class="u" d="M3.5 5 6 2.5 8.5 5"/><path class="d" d="M3.5 7 6 9.5 8.5 7"/></svg>';
   function sortHead(th, label, on) {
@@ -2429,14 +2429,33 @@
 
   function decorateLeaderboard() {
     const table = document.querySelector("table.leaderboard-table");
-    const ours = table ? table.querySelectorAll(`[${RBOX}="lbh"], [${RBOX}="lb"], [${RBOX}="lbfh"], [${RBOX}="lbfc"]`) : [];
-    if (!table || !feat("featLeaderboard") || !/^\/leaderboard/.test(location.pathname)) { ours.forEach((x) => x.remove()); formPodium(null); return; }
+    const ours = table ? table.querySelectorAll(`[${RBOX}="lbh"], [${RBOX}="lb"], [${RBOX}="lbfh"], [${RBOX}="lbfc"], [${RBOX}="lbeh"]`) : [];
+    const unhideElo = () => table?.querySelectorAll("th[data-kee-elo-hidden]").forEach((x) => { x.style.display = ""; x.removeAttribute("data-kee-elo-hidden"); });
+    if (!table || !feat("featLeaderboard") || !/^\/leaderboard/.test(location.pathname)) { ours.forEach((x) => x.remove()); unhideElo(); formPodium(null); return; }
     if (!lbCache) return; // still reading the stored cache
     const head = table.tHead?.rows[0];
     const ths = head ? [...head.cells].filter((c) => !c.hasAttribute(RBOX)) : [];
     const eloCol = ths.findIndex((c) => /^elo$/i.test(c.textContent.trim()));
     const lvlCol = ths.findIndex((c) => /^lvl$/i.test(c.textContent.trim()));
-    if (eloCol < 0) { ours.forEach((x) => x.remove()); return; }
+    if (eloCol < 0) { ours.forEach((x) => x.remove()); unhideElo(); return; }
+    // ELO header as a sort button too (v3.7.1): lit while the page is in Karasu's own Elo order;
+    // clicking it switches the Form / FACEIT sort off. Karasu's own header is only hidden (never
+    // edited, so its re-renders keep working) and our copy stands in its place.
+    let eth = head.querySelector(`[${RBOX}="lbeh"]`);
+    if (!eth || eth.nextElementSibling !== ths[eloCol]) {
+      eth?.remove();
+      eth = ths[eloCol].cloneNode(false);
+      eth.removeAttribute("style");
+      eth.setAttribute(RBOX, "lbeh");
+      eth.style.cursor = "pointer";
+      eth.style.userSelect = "none";
+      eth.addEventListener("click", () => { if (!lbSort && !lbSortFc) return; lbSort = lbSortFc = false; save("local", { [LB_SORT]: false, [LB_SORT_FC]: false }); decorateLeaderboard(); });
+      ths[eloCol].before(eth);
+    }
+    if (ths[eloCol].style.display !== "none") { ths[eloCol].style.display = "none"; ths[eloCol].setAttribute("data-kee-elo-hidden", ""); }
+    const byElo = !lbSort && !(lbSortFc && feat("featFaceit"));
+    sortHead(eth, "ELO", byElo);
+    eth.title = byElo ? "Karasu's Elo order (sorted by Elo)." : "Click to sort this page by Elo again (Karasu's order).";
     const after = lvlCol >= 0 ? lvlCol : eloCol;
     let th = head.querySelector(`[${RBOX}="lbh"]`);
     if (!th) {
