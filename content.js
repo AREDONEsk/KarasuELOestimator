@@ -4156,9 +4156,10 @@
     }
     const ranked = ult && ult.elo === elo ? ult : null;
     const key = `${steam}|${elo}|${ranked ? `${ranked.rank}|${ranked.below?.elo}|${(ranked.ahead || []).map((o) => o.elo).join(",")}` : "-"}`;
-    // As wide as the row of cards (first card's left edge to the last card's right edge).
     const sl = [...party.querySelectorAll(".party-slots > div")].map((x) => x.getBoundingClientRect()).filter((r) => r.width);
-    const width = sl.length ? Math.max(...sl.map((r) => r.right)) - Math.min(...sl.map((r) => r.left)) : 0;
+    // As wide as the stat bar above (Your ELO … Your form), or the row of cards if that is wider (v3.6.5).
+    const cardsW = sl.length ? Math.max(...sl.map((r) => r.right)) - Math.min(...sl.map((r) => r.left)) : 0;
+    const width = Math.max(cardsW, document.querySelector("dl.queue-stats")?.getBoundingClientRect().width || 0);
     if (old && old.dataset.key === key) { if (width) old.style.maxWidth = `${Math.round(width)}px`; return; }
     old?.remove();
     const host = document.createElement("div");
