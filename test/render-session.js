@@ -1,0 +1,71 @@
+// Renders the floating session tracker (v3.9.3) on a stand-in Karasu page: open with a tilt warning,
+// minimised to the pill, lifted above a fixed toast of Karasu's in the corner, and with the post-match
+// card floating above it. Saves test/session-*.png. Usage: node test/render-session.js
+const { chromium } = require("playwright");
+const fs = require("fs");
+const path = require("path");
+const ME = "76561198082306844";
+const shot = async (tag, { min = false, toast = false, games, extra } = {}) => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 900, height: 560 }, deviceScaleFactor: 2 });
+  await page.addInitScript(({ ME, min, games }) => {
+    const ls = [];
+    const now = Date.now();
+    const gs = games.map(([d, h], i) => ({ id: "g" + i, t: now - (games.length - i) * 40 * 60e3, win: d > 0, d, h, n: 24 }));
+    let elo = 1420;
+    for (const g of gs) { g.pre = elo; g.post = elo + g.d; elo = g.post; }
+    gs.reverse();
+    const area = (name, data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }),
+      set: (o) => { const c = {}; for (const [k, v] of Object.entries(o)) { c[k] = { oldValue: data[k], newValue: v }; data[k] = v; } ls.forEach((f) => f(c, name)); } });
+    window.chrome = { runtime: { id: "demo" }, storage: { sync: area("sync", { mySteam: ME }),
+      local: area("local", { sessionCache: { steam: ME, t: now - 60e3, games: gs }, sessionWidgetMin: min }), onChanged: { addListener: (f) => ls.push(f) } } };
+  }, { ME, min, games });
+  await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html><body style="margin:0;background:#0a0a0c;color:#ccc;font-family:sans-serif">
+    <div style="padding:30px">Karasu page</div>${toast ? '<div id="toast" style="position:fixed;right:16px;bottom:16px;width:300px;height:64px;background:#1e3a8a;color:#fff;display:grid;place-items:center;border-radius:8px">Karasu toast</div>' : ""}</body></html>` }));
+  await page.route("https://api.karasu.live/**", (r) => r.fulfill({ contentType: "application/json", body: '{"data":{}}' }));
+  await page.goto("https://karasu.live/play-demo");
+  for (const f of ["model.js", "session.js", "content.js"]) await page.addScriptTag({ path: path.join(__dirname, "..", f) });
+  await page.waitForTimeout(900);
+  if (extra) await extra(page);
+  await page.screenshot({ path: path.join(__dirname, `session-${tag}.png`) });
+  const out = await page.evaluate(() => {
+    const h = document.querySelector("[data-kee-session]");
+    if (!h) return null;
+    const r = h.getBoundingClientRect();
+    return { text: h.shadowRoot.textContent.replace(/\s+/g, " "), right: innerWidth - r.right, bottom: innerHeight - r.bottom, top: r.top,
+      min: !!h.shadowRoot.querySelector(".pill"), result: document.querySelector("[data-kee-result]")?.getBoundingClientRect().bottom ?? null };
+  });
+  await browser.close();
+  return out;
+};
+const tiltGames = [[21, 1.32], [18, 1.25], [-19, 1.21], [22, 1.18], [-20, 0.92], [-21, 0.84], [-18, 0.78]];
+const goodGames = [[20, 1.3], [-18, 1.05], [22, 1.41], [19, 1.22]];
+(async () => {
+  let fail = false;
+  const check = (n, ok, v) => { console.log(n, ok ? "ok" : "FAIL", JSON.stringify(v)); if (!ok) fail = true; };
+  const a = await shot("open-tilt", { games: tiltGames });
+  check("open+tilt", a && !a.min && /Tilt warning/.test(a.text) && a.right === 20 && a.bottom === 20, a);
+  const b = await shot("open", { games: goodGames });
+  check("open", b && !b.min && !/Tilt/.test(b.text), b);
+  const c = await shot("pill", { min: true, games: tiltGames });
+  check("pill", c && c.min && /Session/.test(c.text), c);
+  const d = await shot("toast", { toast: true, games: goodGames });
+  check("above toast", d && d.bottom >= 16 + 64 + 12, d);
+  const e = await shot("minimise-click", { games: goodGames, extra: async (p) => {
+    await p.evaluate(() => document.querySelector("[data-kee-session]").shadowRoot.querySelector(".mn").click()); await p.waitForTimeout(400); } });
+  check("minimise click", e && e.min, e);
+  const f = await shot("expand-click", { min: true, games: goodGames, extra: async (p) => {
+    await p.evaluate(() => document.querySelector("[data-kee-session]").shadowRoot.querySelector(".pill").click()); await p.waitForTimeout(400); } });
+  check("expand click", f && !f.min, f);
+  const g = await shot("with-result", { min: true, games: goodGames, extra: async (p) => {
+    await p.evaluate(() => { const s = JSON.parse(JSON.stringify(0)); });
+    await p.evaluate(() => new Promise((res) => chrome.storage.local.get({ sessionCache: null }, (v) => {
+      const c = v.sessionCache, g0 = c.games[0];
+      const ng = { ...g0, id: "new", t: Date.now(), pre: g0.post, d: 23, post: g0.post + 23, win: true };
+      chrome.storage.local.set({ sessionCache: { ...c, t: Date.now(), games: [ng, ...c.games] } }); res(); })));
+    await p.waitForTimeout(1500); } });
+  check("result above tracker", g && g.result !== null && g.result <= g.top, g);
+  const off = await shot("old", { games: goodGames, extra: async (p) => { await p.evaluate(() => chrome.storage.sync.set({ featSession: false })); await p.waitForTimeout(400); } });
+  check("switch off", off === null, off);
+  process.exit(fail ? 1 : 0);
+})();
