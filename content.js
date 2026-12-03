@@ -181,6 +181,38 @@
     return { teams, finished: isFinished() };
   }
 
+  // ---------- HLTV rating colours (one look everywhere, v3.5.1) ----------
+  // Red below 1.00, orange-red 1.00–1.09, white 1.10–1.24, green 1.25–1.59, shiny gold from 1.60.
+  // Our own boxes put class "kee-hl kee-hl-<tier>" on the number (HL_CSS is in each shadow root);
+  // Karasu's own rating numbers get data-kee-hl="<tier>" and the page-level copy of HL_CSS, whose
+  // !important rules beat the site's own colouring.
+  const HL_TIERS = ["bad", "low", "mid", "good", "gold"];
+  const hltvTier = (r) => (r < 1 ? "bad" : r < 1.1 ? "low" : r < 1.25 ? "mid" : r < 1.6 ? "good" : "gold");
+  const hltvTone = (r) => `kee-hl kee-hl-${hltvTier(r)}`;
+  const HL_COL = { bad: "#f87171", low: "#fb7a3c", mid: "#ffffff", good: "#4ade80" };
+  const HL_CSS = `
+    ${Object.entries(HL_COL).map(([t, c]) => `.kee-hl-${t}, [data-kee-hl="${t}"] { color: ${c} !important; -webkit-text-fill-color: ${c} !important; }`).join("\n    ")}
+    .kee-hl-gold, [data-kee-hl="gold"] { color: #fbbf24 !important; -webkit-text-fill-color: transparent !important;
+      background: linear-gradient(105deg, #f59e0b 0%, #fbbf24 38%, #fff7d1 50%, #fbbf24 62%, #f59e0b 100%) 100% 0 / 260% 100% no-repeat !important;
+      -webkit-background-clip: text !important; background-clip: text !important;
+      filter: drop-shadow(0 0 3px rgba(251,191,36,.45)); animation: keeHlGlaze 3.4s ease-in-out infinite; }
+    [data-kee-hl] * { -webkit-text-fill-color: currentColor !important; }
+    [data-kee-hl="gold"]:has(> *) { filter: none; }
+    @keyframes keeHlGlaze { 0%, 30% { background-position: 100% 0; } 75%, 100% { background-position: 0% 0; } }
+    @media (prefers-reduced-motion: reduce) { .kee-hl-gold, [data-kee-hl="gold"] { animation: none; background-position: 50% 0 !important; } }`;
+  // Mark (or unmark) one of Karasu's own rating numbers with our tier.
+  function markHltv(el, r) {
+    const t = Number.isFinite(r) && r > 0 ? hltvTier(r) : null;
+    if (!t) { el.removeAttribute("data-kee-hl"); return; }
+    if (el.getAttribute("data-kee-hl") !== t) el.setAttribute("data-kee-hl", t);
+    if (!document.getElementById("kee-hl-css")) {
+      const st = document.createElement("style");
+      st.id = "kee-hl-css";
+      st.textContent = HL_CSS;
+      (document.head || document.documentElement).append(st);
+    }
+  }
+
   // ---------- drawing ----------
   // Each box lives in a shadow root, so Karasu's own CSS can't bend it and ours can't leak.
   const CSS = `
@@ -299,7 +331,7 @@
     .chip .flag { margin-left: auto; flex: none; font-size: 12px; line-height: 1;
       font-family: "Twemoji Country Flags", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
     .chip .ce { font-size: 9.5px; font-weight: 600; color: #7a7b86; margin-top: 1px; line-height: 1.35; }
-    .chip .ce .hl { color: #fff; font-weight: 700; } .chip .ce .hl.bad { color: #f87171; } .chip .ce .hl.good { color: #4ade80; } .chip .ce .hl.gold { color: #fbbf24; }
+    .chip .ce .hl { font-weight: 700; }
     .chip .mb { position: relative; height: 3px; border-radius: 2px; margin-top: 5px; background: rgba(255,255,255,.07); overflow: hidden; }
     .chip .mb i { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
     .mhex { position: relative; flex: none; width: 17px; height: 19px;
@@ -373,10 +405,9 @@
       text-decoration-color: rgba(248,113,113,.6); }
     .mban::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--art) center / cover; opacity: .18; filter: grayscale(1); }
     .mp { color: #e7e7ea; font-weight: 700; } .mp.bad { color: #f87171; } .mp.good { color: #4ade80; }
-    @media (prefers-reduced-motion: reduce) { .card, .split i, .maps, .mt-bar i { animation: none; } .mt::before { transition: none; } }`;
+    @media (prefers-reduced-motion: reduce) { .card, .split i, .maps, .mt-bar i { animation: none; } .mt::before { transition: none; } }
+    ${HL_CSS}`;
 
-  // HLTV rating colour: red below 1.00, white to 1.25, green to 1.60, gold from 1.60.
-  const hltvTone = (r) => (r < 1 ? "bad" : r < 1.25 ? "" : r < 1.6 ? "good" : "gold");
 
   const h = (tag, cls, txt) => {
     const e = document.createElement(tag);
@@ -609,15 +640,15 @@
     const ends = ` · ends = ${lowR.toFixed(2)} to ${highR.toFixed(2)} game`;
     if (who) {
       foot.append(h("b", "", who.name), range ? "'s usual HLTV " : " at ");
-      if (range) foot.append(h("b", "", `${range[0].toFixed(2)}–${range[1].toFixed(2)}`), " · dot = their ", h("b", "", r.toFixed(2)), " average");
-      else if (who.map) foot.append(`their ${who.map} HLTV `, h("b", "", r.toFixed(2)), ` (${who.mapGames} game${who.mapGames === 1 ? "" : "s"} there, blended with their usual form)`);
-      else if (Number.isFinite(who.rating)) foot.append("their last-30 HLTV ", h("b", "", r.toFixed(2)),
+      if (range) foot.append(h("b", "", `${range[0].toFixed(2)}–${range[1].toFixed(2)}`), " · dot = their ", h("b", hltvTone(r), r.toFixed(2)), " average");
+      else if (who.map) foot.append(`their ${who.map} HLTV `, h("b", hltvTone(r), r.toFixed(2)), ` (${who.mapGames} game${who.mapGames === 1 ? "" : "s"} there, blended with their usual form)`);
+      else if (Number.isFinite(who.rating)) foot.append("their last-30 HLTV ", h("b", hltvTone(r), r.toFixed(2)),
         Number.isFinite(who.games) ? ` (${who.games} game${who.games === 1 ? "" : "s"})` : "");
       else foot.append("HLTV ", h("b", "", "1.00"), " (no rating shown)");
       foot.append(meIn ? `${ends} · click again for yours` : `${ends} · not your match, so showing the first player`);
     } else if (range) foot.append("Your usual HLTV ", h("b", "", `${range[0].toFixed(2)}–${range[1].toFixed(2)}`),
-      " · dot = your ", h("b", "", r.toFixed(2)), ` average${ends}`);
-    else foot.append("At your ", h("b", "", r.toFixed(2)), ` HLTV rating${ends}`);
+      " · dot = your ", h("b", hltvTone(r), r.toFixed(2)), ` average${ends}`);
+    else foot.append("At your ", h("b", hltvTone(r), r.toFixed(2)), ` HLTV rating${ends}`);
     return { tiles, foot };
   }
 
@@ -831,6 +862,7 @@
     decorateRivals();
     decorateClashes();
     decorateRows();
+    tintSiteRatings();
     decoratePartyFrames();
     hideRecentResults();
     rowLayoutCss();
@@ -1613,7 +1645,7 @@
     root.append(style, build());
     anchor.after(host);
   }
-  // Colour Karasu's own last-30 stats in each row: Rating (HLTV bands), Avg kills and Win rate.
+  // Colour Karasu's own last-30 stats in each row: Rating (shared HLTV tiers), Avg kills and Win rate.
   const TINT = { bad: "#f87171", "": "#ffffff", good: "#4ade80", gold: "#fbbf24" };
   const killsTone = (k) => (k <= 11 ? "bad" : k < 14 ? "" : k < 18 ? "good" : "gold");
   const winTone = (w) => (w < 45 ? "bad" : w > 55 ? "good" : "");
@@ -1621,8 +1653,12 @@
     for (const dd of li.querySelectorAll(".match-overview__history dd")) {
       const label = dd.parentElement?.querySelector("dt")?.textContent.trim().toLowerCase() || "";
       const v = parseFloat(dd.textContent.replace(",", ".").replace(/[^\d.]/g, ""));
+      if (label === "rating") {
+        if (dd.hasAttribute("data-kee-tint")) { dd.style.removeProperty("color"); dd.removeAttribute("data-kee-tint"); }
+        markHltv(dd, on ? v : NaN);
+        continue;
+      }
       const tone = !on || !Number.isFinite(v) ? null
-        : label === "rating" ? hltvTone(v)
         : /avg\.?\s*kills/.test(label) ? killsTone(v)
         : /win\s*rate/.test(label) ? winTone(v) : null;
       if (tone === null) {
@@ -1632,6 +1668,22 @@
       if (dd.getAttribute("data-kee-tint") === tone) continue;
       dd.style.setProperty("color", TINT[tone], "important");
       dd.setAttribute("data-kee-tint", tone);
+    }
+  }
+
+  // Karasu's own HLTV numbers outside the match rows: the profile's Recent matches Rating column
+  // and its last-30 Rating tile. The site colours these itself; markHltv overrides with our tiers.
+  function tintSiteRatings() {
+    const num = (el) => parseFloat((el.firstChild?.nodeType === 3 ? el.firstChild.textContent : el.textContent).replace(",", "."));
+    for (const sr of document.querySelectorAll(".profile-form-cell > .sr-only")) {
+      if (sr.textContent.trim().toLowerCase() !== "rating") continue;
+      const v = sr.parentElement.querySelector(".profile-form-cell-value");
+      if (v) markHltv(v, num(v));
+    }
+    for (const dt of document.querySelectorAll(".profile-form-tile > dt")) {
+      if (dt.textContent.trim().toLowerCase() !== "rating") continue;
+      const dd = dt.parentElement.querySelector("dd");
+      if (dd) markHltv(dd, num(dd));
     }
   }
 
@@ -2685,7 +2737,7 @@
       background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07);
       font-size: 10.5px; font-weight: 600; color: #a1a1aa; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .pill b { color: #fff; font-weight: 800; }
-    .pill b.bad { color: #f87171; } .pill b.good { color: #4ade80; } .pill b.gold { color: #fbbf24; }
+    .pill b.bad { color: #f87171; } .pill b.good { color: #4ade80; }
     .pill b.up { color: #4ade80; } .pill b.dn { color: #f87171; }
     .pill .hex { width: 14px; height: 15px; }
     .pill .tr { font-weight: 800; font-size: 12px; line-height: 1; cursor: help; }
@@ -2780,6 +2832,8 @@
     @media (prefers-reduced-motion: reduce) { .pl.hot, .pl .ring::before, .pl .tag .hotTag, .pl.hot .why b { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .pl .hex svg, .pl .big .lvn, .pl .side .tr { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .est, .rail .ghost { animation: none; } }
+    .pl .why .hlv { font-weight: 700; }
+    ${HL_CSS}
   `;
   const MAX_GAMES = 200; // beyond this it says "200+ games"
   const PREVIEW_GAMES = 10; // the striped part of the bar: where the next 10 games take you
@@ -3086,7 +3140,7 @@
     const steps = M.levels.findIndex(([, l]) => l === real.label) - M.levels.findIndex(([, l]) => l === flv.label);
     plWhy.append(
       steps > 0 ? h("span", "up", `${steps === 1 ? "A level" : `${steps} levels`} above`) : steps < 0 ? h("span", "dn", `${-steps === 1 ? "A level" : `${-steps} levels`} below`) : "Same as",
-      ` ${onMyProfile() ? "your" : "their"} ${real.label} · `, h("b", "", `${diff >= 0 ? "+" : "−"}${Math.abs(diff)}`), ` · HLTV ${p.rating.toFixed(2)}`);
+      ` ${onMyProfile() ? "your" : "their"} ${real.label} · `, h("b", "", `${diff >= 0 ? "+" : "−"}${Math.abs(diff)}`), " · HLTV ", h("span", `hlv ${hltvTone(p.rating)}`, p.rating.toFixed(2)));
     // Overperforming: form 450+ Elo above their real Elo gets the animated "hot" card;
     // Strong form (300+) gets the red "on fire" one: a heat line and tiny embers on the bottom edge.
     const tier = formTier(diff), hot = tier === "hot";
@@ -3358,10 +3412,11 @@
     .mid { min-width: 0; } .mid .m { color: #f4f4f5; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .mid .m span { color: #a1a1aa; font-weight: 500; font-variant-numeric: tabular-nums; margin-left: 4px; }
     .mid .s { color: #71717a; font-size: 10.5px; font-variant-numeric: tabular-nums; }
-    .mid .s b { font-weight: 600; } .good { color: #4ade80; } .bad { color: #f87171; } .gold { color: #facc15; }
+    .mid .s b { font-weight: 600; } .good { color: #4ade80; } .bad { color: #f87171; }
     .d { font-weight: 700; font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; }
     .d.u { color: #4ade80; } .d.n { color: #f87171; } .d.z { color: #71717a; }
     .empty { color: #a1a1aa; padding: 10px 2px 4px; }
+    ${HL_CSS}
   `;
   const SWORDS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4"/><path d="m7 17-3 3"/><path d="m3 19 2 2"/></svg>`;
 
@@ -3868,11 +3923,11 @@
     if (mine) {
       const d = mine.gap;
       stats.push({ kind: "me", label: "Your form", f: mine, title: formWhy(mine),
-        sub: [`${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.abs(d).toLocaleString()} vs Elo`, mine.c.r != null ? `HLTV ${mine.c.r.toFixed(2)}` : null], tone: d > 0 ? "#4ade80" : d < 0 ? "#f87171" : "" });
+        sub: [`${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.abs(d).toLocaleString()} vs Elo`, mine.c.r != null ? { hltv: mine.c.r } : null], tone: d > 0 ? "#4ade80" : d < 0 ? "#f87171" : "" });
     }
     const ours = [...bar.querySelectorAll(`:scope > [${QBOX}]`)];
     const tag = [...bar.querySelector(".queue-stat:not([" + QBOX + "])")?.attributes || []].find((a) => a.name.startsWith("data-v-"))?.name;
-    const want = stats.map((s) => `${s.kind}|${s.f.fe}|${s.f.elo}|${s.sub.join("|")}`);
+    const want = stats.map((s) => `${s.kind}|${s.f.fe}|${s.f.elo}|${s.sub.map((t) => t?.hltv?.toFixed(2) ?? t).join("|")}`);
     if (ours.length !== stats.length || ours.some((x, i) => x.dataset.key !== want[i])) {
       ours.forEach((x) => x.remove());
       stats.forEach((s, i) => {
@@ -3887,6 +3942,7 @@
         dv.title = s.title;
         s.sub.filter(Boolean).forEach((t, j) => {
           if (j) ds.append(" · ");
+          if (t.hltv != null) { const v = h("span", "", t.hltv.toFixed(2)); markHltv(v, t.hltv); ds.append("HLTV ", v); return; }
           const sp = h("span", "", t);
           if (j === 0 && s.tone) sp.style.color = s.tone;
           ds.append(sp);

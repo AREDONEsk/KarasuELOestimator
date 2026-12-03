@@ -302,7 +302,9 @@ function showSession(cache, steam) {
   const l = document.createElement("span"); l.className = "neg"; l.textContent = s.l;
   $("sWL").replaceChildren(w, wl, l);
   $("sH").textContent = s.hltv === null ? "–" : s.hltv.toFixed(2);
-  $("sH").className = s.hltv === null ? "" : s.hltv >= 1.1 ? "pos" : s.hltv < 0.9 ? "neg" : "";
+  // Same HLTV tiers as everywhere on the page: <1.00, 1.00–1.09, 1.10–1.24, 1.25–1.59, 1.60+.
+  const r = s.hltv;
+  $("sH").className = r === null ? "" : `hl-${r < 1 ? "bad" : r < 1.1 ? "low" : r < 1.25 ? "mid" : r < 1.6 ? "good" : "gold"}`;
   $("sGames").textContent = `${s.games.length} game${s.games.length === 1 ? "" : "s"} · ${hhmm(s.games[0].t)}–${hhmm(s.games[s.games.length - 1].t)}`;
   $("sElo").textContent = `${s.start} → ${s.end} Elo`;
   const t = tiltOn && s.live ? S.tilt(s) : null;
