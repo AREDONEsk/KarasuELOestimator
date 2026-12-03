@@ -242,6 +242,14 @@
   .opt.soon { opacity: .55; }
   .opt.off { opacity: .45; }
   .opt.soon .sw span { cursor: not-allowed; }
+  .pv { display: flex; align-items: center; gap: 8px; margin: -3px 0 9px; font-size: 11px; color: #7a7b86; }
+  .pv input { flex: 1; min-width: 0; padding: 4px 7px; border-radius: 6px; border: 1px solid #2d323d;
+    background: #0f1116; color: #fff; font: inherit; font-size: 11.5px; }
+  .pv input:focus { outline: none; border-color: #22d3ee; }
+  .pv button { padding: 3px 7px; border-radius: 6px; border: 1px solid #2d323d; background: #171a21; color: #a1a1aa; font: inherit; font-size: 11px; cursor: pointer; }
+  .pv button:hover { color: #fff; }
+  .pv.off { opacity: .4; pointer-events: none; }
+  .pv + .opt { border-top: 1px solid var(--line); }
   .tag { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 4px; vertical-align: 1px;
     font-size: 8.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #fbbf24;
     border: 1px solid rgba(251,191,36,.4); }
@@ -342,6 +350,9 @@
       <div class="lbl">Misc</div>
       <label class="opt"><span class="tx">Queue Level Bar<small>Your level bar under the queue cards, alongside the top 100 players on the leaderboard</small></span>
         <span class="sw"><input type="checkbox" data-feat="featLadder"><span></span></span></label>
+      <div class="pv" id="ladderPvRow" title="See the bar as another top-100 player sees it (only in your browser). Clear it to go back to yours.">Preview as
+        <input type="text" id="ladderPreview" placeholder="nickname, #rank or Steam ID" spellcheck="false" autocomplete="off">
+        <button type="button" id="ladderPvClear" hidden>Clear</button></div>
       <label class="opt"><span class="tx">Profile Level Extended<small>Plays like (form Elo) and the Level outlook on profiles: Elo per game, games to the next level and the ladder race</small></span>
         <span class="sw"><input type="checkbox" data-feat="featProfile"><span></span></span></label>
       <label class="opt"><span class="tx">Session tracker<small>Your current session in the Overview tab</small></span>

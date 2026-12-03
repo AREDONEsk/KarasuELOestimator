@@ -3127,7 +3127,7 @@
     } else go.append(h("span", "ar", "●"), `Holding ${t.level.label}`);
     left.append(h("div", "tag", "Level outlook"), go);
     // In the top 50: their place on the leaderboard and the gap to the player above (v3.3.0, all levels since v3.4.1).
-    // Its own full-width line under the head since v3.5.3, so a long name can't push "Elo / game" off the card.
+    // Its own full-width line under the head since v3.5.3, so a long name can't push the Elo-in-10-games figure off the card.
     let lbRow = null;
     if (ult) {
       const lb = h("div", "lbp");
@@ -3137,13 +3137,16 @@
       else if (ult.below) lb.append(h("b", "", `${Math.max(0, p.elo - ult.below.elo).toLocaleString()} Elo`), ` ahead of #${ult.below.rank} ${ult.below.name}`);
       lbRow = lb;
     }
+    // Top right (v3.7.4, Miroslav): the Elo the next 10 games add up to; the per-game pace is on hover.
+    const lv = t.level;
+    const then = p.elo + t.perGame * PREVIEW_GAMES;
+    const in10 = Math.max(0, Math.round(then)) - p.elo;
     const pace = h("div", "pace");
-    pace.append(h("b", "", signed(pg)), h("small", "", "Elo / game"));
+    pace.append(h("b", "", signed(in10, 0)), h("small", "", `Elo in ${PREVIEW_GAMES} games`));
+    pace.title = `${signed(pg)} Elo a game: ${signed(in10, 0)} over the next ${PREVIEW_GAMES} games at this pace, landing at ${(p.elo + in10).toLocaleString()} Elo.`;
     head.append(left, pace);
 
     // Track: this level's band, with where they are now and (striped) where 10 games take them.
-    const lv = t.level;
-    const then = p.elo + t.perGame * PREVIEW_GAMES;
     // Ultimate is open-ended: the band runs past where they'll be in 10 games, ending in ∞ (v3.2.9).
     // With a leaderboard place it runs to #1's Elo and ends in "#1" (v3.5.6; v3.3.0–v3.5.5 ran to the player above).
     const lo = lv.min, hi = lv.next ? lv.next.at
@@ -3767,6 +3770,7 @@
   // card and the one that matches wins (v2.7.3: duplicate names used to get no form at all).
   const QBOX = "data-kee-queue";
   const QSLOT = "data-kee-qform";
+  const QELO = "data-kee-qelo"; // Karasu's Your ELO number we coloured (v3.7.4)
   const steamByName = new Map(); // "name|elo" -> steam ID, or null while asking / not found
   let steamAskedAt = 0;
   const STEAM_RE = /\b(7656119\d{10})\b/;
@@ -3856,6 +3860,7 @@
     :host([${QBOX}="card"]) { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
     :host([${QBOX}="card"]) .f { background: rgba(10, 11, 15, .72); border-color: rgba(255,255,255,.08); padding: 3px 9px 3px 7px; }
     :host([${QBOX}="val"]) { display: inline-flex; font: inherit; }
+    :host([${QBOX}="myhex"]) { display: inline-flex; font: inherit; vertical-align: -.04em; margin-right: .22em; }
     :host([${QBOX}="syn"]) { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
     .syn { --sc: #a1a1aa; display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 6px; white-space: nowrap;
       background: rgba(10, 11, 15, .88); border: 1px solid color-mix(in srgb, var(--sc) 45%, transparent); font-size: 11px; line-height: 14px; color: #d4d4d8; }
@@ -3980,6 +3985,7 @@
     if (off) {
       document.querySelectorAll(`[${QBOX}]`).forEach((x) => x.remove());
       document.querySelectorAll(`[${QSLOT}]`).forEach((w) => { w.removeAttribute(QSLOT); w.style.removeProperty("--kee-lc"); });
+      document.querySelectorAll(`[${QELO}]`).forEach((x) => { x.removeAttribute(QELO); x.style.removeProperty("color"); });
       if (bar) { bar.style.removeProperty("grid-template-columns"); bar.style.removeProperty("max-width"); }
       queueCss(false);
       return;
@@ -4101,9 +4107,30 @@
       bar.style.setProperty("grid-template-columns", `repeat(${n}, minmax(0, 1fr))`);
       bar.style.setProperty("max-width", `${Math.min(1200, Math.round((880 / 3) * n))}px`);
     } else { bar.style.removeProperty("grid-template-columns"); bar.style.removeProperty("max-width"); }
+    decorateMyElo(bar);
     decorateTilt(bar);
     decorateResult(bar);
     decorateLadder(players.find((p) => p.own) || null);
+  }
+
+  // Karasu's "Your ELO" stat (v3.7.4, Miroslav): your level's hex before the number, and the number in
+  // that level's colour, like Your form next to it. Karasu's +N chip after it keeps its own colours.
+  function decorateMyElo(bar) {
+    const col = [...bar.querySelectorAll(":scope > .queue-stat:not([" + QBOX + "])")]
+      .find((c) => /your\s*elo/i.test(c.querySelector(".queue-stat-label")?.textContent || ""));
+    const dd = col?.querySelector(".queue-stat-value");
+    if (!dd) return;
+    const num = [...dd.querySelectorAll("span, b, strong")].find((x) => !x.closest(`[${QBOX}]`) && !x.children.length && /^\d[\d,.\s\u00a0\u202f]*$/.test(x.textContent.trim()));
+    const elo = num ? toInt(num.textContent.trim().replace(/[\s\u00a0\u202f]/g, "")) : NaN;
+    let hx = dd.querySelector(`:scope > [${QBOX}="myhex"]`);
+    if (!num || !Number.isFinite(elo)) { hx?.remove(); return; }
+    const lv = M.level(elo);
+    if (num.style.color !== lv.color) { num.style.color = lv.color; num.setAttribute(QELO, ""); }
+    if (hx?.dataset.key === lv.label && hx.nextElementSibling === num) return;
+    hx?.remove();
+    hx = shadowHost("span", "myhex", lv.label, () => { const v = h("span", "sv"); v.style.setProperty("--lc", lv.color); const x = h("span", "hx"); x.style.setProperty("--lc", lv.color); x.append(hexSvg(lv, 22)); v.append(x); return v; });
+    hx.title = `${lv.label} (${lv.min.toLocaleString()}${lv.next ? `–${(lv.next.at - 1).toLocaleString()}` : "+"} Elo)`;
+    num.before(hx);
   }
 
   // ---------- Level ladder under the queue page's party cards (v3.6.5) ----------
@@ -4186,12 +4213,62 @@
     .ends.hasb { margin-top: 26px; margin-bottom: -16px; }
     .ends.hasb span { position: relative; top: -21px; }
     .ends span { width: 26px; display: flex; justify-content: center; white-space: nowrap; }
+    .pvt { position: absolute; top: -10px; right: 14px; z-index: 5; display: inline-flex; align-items: center; gap: 6px; padding: 2px 3px 2px 8px;
+      border-radius: 6px; font-size: 10.5px; line-height: 1.3; color: #e7e7ea; background: #14161c; border: 1px solid rgba(251,191,36,.6);
+      box-shadow: 0 0 10px rgba(251,191,36,.2); }
+    .pvt b { color: #fbbf24; font-weight: 800; letter-spacing: .12em; font-size: 9.5px; }
+    .pvt.miss span { color: #a1a1aa; }
+    .pvt button { all: unset; cursor: pointer; padding: 0 5px; border-radius: 4px; font-size: 13px; line-height: 1.1; color: #a1a1aa; }
+    .pvt button:hover { color: #fff; background: rgba(255,255,255,.08); }
   `;
+  // Preview as another player (v3.7.4, Miroslav: he's outside the top 100, so he never sees the chase tags).
+  // The popup's "Preview as" box saves a nickname, #rank or Steam ID in chrome.storage.local; the bar is then
+  // drawn for that top-100 player, with a PREVIEW tag on top whose × clears it. Only in this browser.
+  let ladderPv = "", pvHit = null; // pvHit: { q, steam, elo, name, rank } | { q, miss: true } | { q, busy: true }
+  chrome.storage.local.get({ ladderPreview: "" }, (v) => { ladderPv = String(v.ladderPreview || "").trim(); if (ladderPv) setTimeout(() => { if (alive()) decorateQueue(); }); });
+  chrome.storage.onChanged.addListener((c, area) => {
+    if (area === "local" && c.ladderPreview) { ladderPv = String(c.ladderPreview.newValue || "").trim(); pvHit = null; if (alive()) decorateQueue(); }
+  });
+  async function loadPreview(q) {
+    pvHit = { q, busy: true };
+    try {
+      const rows = [];
+      for (let pg = 0; pg < ULT_PAGES; pg++) {
+        const got = (await (await fetch(`/api/leaderboard?page=${pg}`, { credentials: "omit" })).json())?.rows || [];
+        rows.push(...got);
+        if (got.length < 50) break;
+      }
+      const k = q.toLowerCase().replace(/^#(?=\d)/, "");
+      const r = /^#\d+$/.test(q) ? rows.find((x) => String(x.rank) === k)
+        : rows.find((x) => String(x.steam_id) === q) || rows.find((x) => (x.name || "").toLowerCase() === k)
+          || rows.find((x) => (x.name || "").toLowerCase().includes(k));
+      if (!r) { pvHit = { q, miss: true }; return; }
+      const steam = String(r.steam_id);
+      ultRanks.delete(steam);
+      await loadUltRank(steam);
+      pvHit = { q, steam, elo: Number(r.elo), name: r.name || "", rank: r.rank };
+    } catch { pvHit = { q, miss: true }; }
+  }
+  function ladderPvTag(root, text, miss) {
+    const t = h("div", `pvt${miss ? " miss" : ""}`);
+    t.append(h("b", "", "PREVIEW"), h("span", "", text));
+    const x = h("button", "", "×");
+    x.title = "Back to your own bar";
+    x.addEventListener("click", () => chrome.storage.local.set({ ladderPreview: "" }));
+    t.append(x);
+    root.querySelector(".lad")?.append(t);
+  }
   function decorateLadder(own) {
     const party = document.querySelector(".queue-party");
     const old = document.querySelector(`[${QBOX}="ladder"]`);
-    const steam = own?.steam || null;
-    const elo = own?.card ? elosIn(own.card.querySelector(".bottom-0.text-center") || own.card)[0] : undefined;
+    let steam = own?.steam || null;
+    let elo = own?.card ? elosIn(own.card.querySelector(".bottom-0.text-center") || own.card)[0] : undefined;
+    // Previewing another player: their Steam ID and Elo instead of yours (no slide after a game).
+    let pv = null;
+    if (ladderPv && feat("featLadder") && party) {
+      if (!pvHit || pvHit.q !== ladderPv) loadPreview(ladderPv).then(() => { if (alive()) decorateLadder(own); });
+      else if (pvHit.steam) { pv = pvHit; steam = pv.steam; elo = pv.elo; }
+    }
     if (!party || !steam || !Number.isFinite(elo) || !feat("featLadder")) { old?.remove(); return; }
     let ult = ultRanks.get(steam);
     // Load (or reload once your Elo moved, or after 5 minutes) the top 100; redraw when it arrives.
@@ -4203,7 +4280,8 @@
       if (ult === undefined) ult = null;
     }
     const ranked = ult && ult.elo === elo ? ult : null;
-    const key = `${steam}|${elo}|${ranked ? `${ranked.rank}|${ranked.below?.elo}|${(ranked.ahead || []).map((o) => o.elo).join(",")}` : "-"}`;
+    const pvNote = ladderPv ? (pv ? `#${pv.rank} ${pv.name}` : pvHit?.miss ? `"${ladderPv}" isn't in the top 100` : "") : "";
+    const key = `${pvNote}|${steam}|${elo}|${ranked ? `${ranked.rank}|${ranked.below?.elo}|${(ranked.ahead || []).map((o) => o.elo).join(",")}` : "-"}`;
     const sl = [...party.querySelectorAll(".party-slots > div")].map((x) => x.getBoundingClientRect()).filter((r) => r.width);
     // As wide as the stat bar above (Your ELO … Your form), or the row of cards if that is wider (v3.6.5).
     const cardsW = sl.length ? Math.max(...sl.map((r) => r.right)) - Math.min(...sl.map((r) => r.left)) : 0;
@@ -4223,9 +4301,10 @@
     const st = document.createElement("style");
     st.textContent = LADDER_CSS;
     root.append(st, ladderBox(elo, ranked));
+    if (pvNote) ladderPvTag(root, pvNote, !pv);
     party.after(host);
     requestAnimationFrame(() => ladderSpread(root));
-    ladderRun(host, root, elo, ranked);
+    if (!pv) ladderRun(host, root, elo, ranked);
   }
   // Tags in front share one line: measured once drawn, overlapping ones slide apart (a stem from the
   // pin stays on the player's spot), kept inside the bar; if that still doesn't fit, names are dropped.

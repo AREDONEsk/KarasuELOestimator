@@ -198,8 +198,19 @@ for (const b of featBoxes) {
     chrome.storage.sync.set({ [b.dataset.feat]: b.checked });
     if (b.dataset.feat === "featSession") $("sesCard").hidden = !b.checked;
     if (b.dataset.feat === "featTilt") { tiltOn = b.checked; redrawSession(); }
+    if (b.dataset.feat === "featLadder") $("ladderPvRow").classList.toggle("off", !b.checked);
   });
 }
+// Queue Level Bar preview (v3.7.4): draw the bar as another top-100 player. Kept in local storage
+// (this browser only); the queue page reads "ladderPreview" and shows a PREVIEW tag with a way out.
+const pvIn = $("ladderPreview");
+const pvShow = (v) => { pvIn.value = v || ""; $("ladderPvClear").hidden = !v; };
+chrome.storage.local.get({ ladderPreview: "" }, (v) => pvShow(v.ladderPreview));
+chrome.storage.sync.get({ featLadder: true }, (v) => $("ladderPvRow").classList.toggle("off", v.featLadder === false));
+const pvSave = () => { const v = pvIn.value.trim().slice(0, 40); pvShow(v); chrome.storage.local.set({ ladderPreview: v }); };
+pvIn.addEventListener("change", pvSave);
+pvIn.addEventListener("keydown", (e) => { if (e.key === "Enter") pvIn.blur(); });
+$("ladderPvClear").addEventListener("click", () => { pvIn.value = ""; pvSave(); });
 
 // v2.6.7–2.6.8 had a "Preview form tier" setting (sync key previewTier); clear any value it left behind.
 chrome.storage.sync.remove("previewTier");
