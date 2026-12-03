@@ -4281,6 +4281,67 @@
     const v = m ? parseInt(m[0].replace(/\D/g, ""), 10) : NaN;
     return Number.isFinite(v) && v < 10000 ? v : null;
   };
+  // Friend-list level badge drawn on a canvas in device pixels (v3.9.1). The badge is only 14px wide, so its
+  // digit is ~7px tall: as SVG text, Windows hints it onto whole pixels (a 6.2px digit becomes 7px, growing
+  // upwards) while the hexagon stays anti-aliased, and the digit sat about a pixel high. Here the hexagon and
+  // the digit share one pixel grid: the digit is drawn hinted at a whole-pixel baseline, its real ink is read
+  // back from the pixels, and it is moved by whole pixels onto the hexagon's centre.
+  function hexCanvas(lv, w, h) {
+    const c = document.createElement("canvas");
+    const rgb = (lv.color.match(/\d+/g) || [138, 139, 150]).map(Number);
+    const fill = `rgb(${[0x11, 0x13, 0x19].map((b, i) => Math.round(rgb[i] * 0.18 + b * 0.82)).join(",")})`;
+    const label = lv.next ? lv.label.replace("Level ", "") : "★";
+    const draw = () => {
+      const dpr = window.devicePixelRatio || 1;
+      // Whole device pixels, plus a 1px margin all round so the hexagon can shift by up to half a pixel.
+      const bw = Math.round(w * dpr), bh = Math.round(h * dpr), cw = bw + 2, ch = bh + 2;
+      c.width = cw; c.height = ch;
+      c.style.cssText = `display:block;width:${cw / dpr}px;height:${ch / dpr}px;margin:${-1 / dpr}px`;
+      const x = c.getContext("2d");
+      const s = Math.min(bw / 42, bh / 46);
+      let hx = 1 + (bw - 42 * s) / 2 + 21 * s, hy = 1 + (bh - 46 * s) / 2 + 23 * s; // hexagon centre
+      const t = document.createElement("canvas");
+      t.width = cw * 2; t.height = ch * 2;
+      const tx = t.getContext("2d", { willReadFrequently: true });
+      tx.font = `800 ${22 * s}px ${getComputedStyle(document.body).fontFamily}`;
+      tx.fillStyle = lv.color;
+      tx.fillText(label, cw, Math.round(ch * 1.5));
+      const a = tx.getImageData(0, 0, t.width, t.height).data;
+      let l = 1e9, r = -1, tp = 1e9, b = -1;
+      for (let yy = 0; yy < t.height; yy++) for (let xx = 0; xx < t.width; xx++) {
+        if (a[(yy * t.width + xx) * 4 + 3] > 40) { if (xx < l) l = xx; if (xx > r) r = xx; if (yy < tp) tp = yy; if (yy > b) b = yy; }
+      }
+      let dx = 0, dy = 0;
+      if (r >= 0) {
+        // The digit moves by whole pixels (keeping its hinting); the hexagon takes up the last half pixel.
+        dx = Math.round(hx - (l + r + 1) / 2); dy = Math.round(hy - (tp + b + 1) / 2);
+        hx = dx + (l + r + 1) / 2; hy = dy + (tp + b + 1) / 2;
+      }
+      x.save(); x.translate(hx - 21 * s, hy - 23 * s); x.scale(s, s);
+      const p = new Path2D(HEX);
+      x.fillStyle = fill; x.fill(p);
+      x.strokeStyle = lv.color; x.lineWidth = 3.5; x.stroke(p);
+      x.restore();
+      if (r >= 0) x.drawImage(t, dx, dy);
+    };
+    draw();
+    // Built before the page font loaded, or the zoom / display scale changes: draw it again.
+    if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(draw);
+    const watch = () => matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`).addEventListener("change", () => { draw(); watch(); }, { once: true });
+    watch();
+    return c;
+  }
+  // Moves a canvas badge by its fractional device-pixel offset so its pixels land on the screen's (no resampling).
+  function snapPx(el) {
+    requestAnimationFrame(() => {
+      if (!el.isConnected) return;
+      el.style.transform = "";
+      const dpr = window.devicePixelRatio || 1, rc = el.getBoundingClientRect();
+      const fx = (Math.round(rc.left * dpr) - rc.left * dpr) / dpr, fy = (Math.round(rc.top * dpr) - rc.top * dpr) / dpr;
+      if (fx || fy) el.style.transform = `translate(${fx.toFixed(3)}px, ${fy.toFixed(3)}px)`;
+    });
+  }
+
   function decorateFriends() {
     const rows = [];
     for (const meta of document.querySelectorAll("li.invite-friend .invite-friend-meta")) {
@@ -4294,7 +4355,8 @@
       let lh = meta.querySelector(`:scope > [${FBOX}="lv"]`);
       if (!eloEl || elo == null) { lh?.remove(); continue; }
       const lv = M.level(elo);
-      if (lh && lh.dataset.key === lv.label && lh.nextElementSibling === eloEl) continue;
+      const had = lh?.shadowRoot?.querySelector("canvas");
+      if (had && lh.dataset.key === lv.label && lh.nextElementSibling === eloEl) { snapPx(had); continue; }
       lh?.remove();
       lh = document.createElement("span");
       lh.setAttribute(FBOX, "lv");
@@ -4306,14 +4368,13 @@
       const hx = h("span", "hx");
       x.style.setProperty("--lc", lv.color);
       hx.style.setProperty("--lc", lv.color);
-      hx.append(hexSvg(lv, 22));
+      const cv = hexCanvas(lv, 14, 15);
+      hx.append(cv);
       x.append(hx);
       root.append(style, x);
-      // hexSvg centres the digit by measuring it in the page's own font, so draw it in that font too: the
-      // Social panel sets a different font, which left the digit off-centre (v3.8.5).
-      lh.style.fontFamily = getComputedStyle(document.body).fontFamily;
       lh.title = `${lv.label} · ${elo.toLocaleString()} Elo · Karasu Elo Estimator`;
       eloEl.before(lh);
+      snapPx(cv);
     }
   }
 
