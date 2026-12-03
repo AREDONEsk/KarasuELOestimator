@@ -4210,7 +4210,7 @@
     num.before(hx);
   }
 
-  // ---------- Friend lists: level badge (v3.7.7, trimmed in v3.8.1, Level 10 / Ultimate glow v3.8.4) ----------
+  // ---------- Friend lists: level badge (v3.7.7, trimmed in v3.8.1, Level 10 / Ultimate glow v3.8.5) ----------
   // The queue page's "Invite friends" dialog (li.invite-friend, Elo in .invite-friend-meta) and the
   // Social side panel (.friend-card, Elo in .friend-meta): the level hexagon for each friend's Elo goes
   // in front of the Elo. Worked out from the Elo on the row alone, so no API calls. (v3.7.7 also showed
@@ -4220,7 +4220,7 @@
     :host { margin: 0 -2px 0 0; font-family: inherit; line-height: 1; }
     .lvx { --lc: #8a8b96; display: inline-flex; }
     .lvx .hx { width: 14px; height: 15px; }
-    /* Level 10 and Ultimate badges glow like the popup's level list (v3.8.4): a flickering warm
+    /* Level 10 and Ultimate badges glow like the popup's level list (v3.8.5): a flickering warm
        flame for Level 10, an electric pulse with two quick flashes for Ultimate; glows sized for the 14px badge. */
     .lvx.l10 .hx { animation: keeFlameB 2.6s ease-in-out infinite; }
     .lvx.ult .hx { animation: keeZapB 3.4s infinite; }
@@ -4268,7 +4268,7 @@
       x.append(hx);
       root.append(style, x);
       // hexSvg centres the digit by measuring it in the page's own font, so draw it in that font too: the
-      // Social panel sets a different font, which left the digit ~0.5px low (v3.8.4).
+      // Social panel sets a different font, which left the digit off-centre (v3.8.5).
       lh.style.fontFamily = getComputedStyle(document.body).fontFamily;
       lh.title = `${lv.label} · ${elo.toLocaleString()} Elo · Karasu Elo Estimator`;
       eloEl.before(lh);
