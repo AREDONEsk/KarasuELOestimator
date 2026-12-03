@@ -1,5 +1,5 @@
 // Renders test/friends.html (Karasu's Invite friends dialog + Social panel rows) with the API mocked:
-// names resolve to Steam IDs and each friend gets a last-30 HLTV. Saves test/friends.png.
+// since v3.8.1 only level badges are drawn, so this should make no friend requests. Saves test/friends.png.
 // Usage: node test/render-friends.js
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -34,7 +34,7 @@ Object.keys(P).forEach((n, i) => P[n].unshift(`7656119800000${String(i).padStart
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
   await page.waitForTimeout(5000);
   console.log("API requests:", asks);
-  console.log(await page.evaluate(() => [...document.querySelectorAll("[data-kee-friend=form]")].map((x) => x.shadowRoot.textContent.replace(/\s+/g, " ").replace(/^.*?}\s*/s, "").slice(-30))));
+  console.log("level badges:", await page.evaluate(() => [...document.querySelectorAll("[data-kee-friend=lv]")].map((x) => x.dataset.key).join(", ")));
   await page.screenshot({ path: path.join(__dirname, "friends.png") });
   await browser.close();
 })();
