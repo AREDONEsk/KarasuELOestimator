@@ -4116,6 +4116,8 @@
       background: linear-gradient(90deg, transparent, rgba(255,255,255,.07) 8%, rgba(255,255,255,.07) 92%, transparent); }
     .rail .mtk { position: absolute; top: -4px; width: 1px; height: 3px; background: rgba(255,255,255,.28); }
     .rail .mtk::after { content: ""; position: absolute; top: 10px; left: 0; width: 1px; height: 3px; background: rgba(255,255,255,.28); }
+    .rail .mjt { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; z-index: 1;
+      background: linear-gradient(rgba(255,255,255,.5) 0 3px, rgba(15,17,22,.75) 3px calc(100% - 3px), rgba(255,255,255,.5) calc(100% - 3px)); }
     .rail .pin { position: absolute; top: 50%; width: 0; z-index: 2; }
     .rail .pin::before { content: ""; position: absolute; left: -1.5px; width: 3px; border-radius: 2px; }
     .rail .pin.f::before { bottom: -8px; height: calc(22px + var(--row, 0) * 22px); background: #22d3ee; box-shadow: 0 0 0 1px #0f1116, 0 0 8px rgba(34,211,238,.6); }
@@ -4219,9 +4221,15 @@
         rail.append(mk);
       }
     }
+    // Tick every 50 Elo of the band (v3.6.5), drawn over the fill.
+    for (let e = Math.ceil((lo + 1) / 50) * 50; e < hi; e += 50) {
+      const mk = h("i", "mjt");
+      mk.style.left = `${at(e)}%`;
+      rail.append(mk);
+    }
     const now = h("i", "now");
     now.style.width = `${at(elo)}%`;
-    rail.append(now);
+    rail.prepend(now);
     // Tags: rows for the ones in front so close tags stack instead of overlapping (about 16% of the bar each).
     const rows = [];
     const pin = (o, cls, row) => {
