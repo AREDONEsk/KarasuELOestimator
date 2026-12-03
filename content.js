@@ -194,7 +194,8 @@
   const HL_CSS = `
     ${Object.entries(HL_COL).map(([t, c]) => `.kee-hl-${t}, [data-kee-hl="${t}"] { color: ${c} !important; -webkit-text-fill-color: ${c} !important; }`).join("\n    ")}
     .kee-hl-gold, [data-kee-hl="gold"] { color: #fbbf24 !important; -webkit-text-fill-color: transparent !important;
-      background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) 0 0 / 200% 100% !important;
+      background-image: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) !important; background-size: 200% 100% !important;
+      background-repeat: repeat !important; background-position: 0 0; /* not !important, or the sweep can't move it */
       -webkit-background-clip: text !important; background-clip: text !important; animation: keeHlGlaze 2.2s linear infinite; }
     [data-kee-hl] .profile-form-tile-sub { -webkit-text-fill-color: currentColor !important; }
     @keyframes keeHlGlaze { to { background-position: -200% 0; } }
@@ -2133,6 +2134,27 @@
   // Elo number tint (Miroslav's bands): under 1,100 soft red (v2.8.2), up to 1,600 soft yellow,
   // 1,601–2,199 white, 2,200–3,000 soft green, above 3,000 cyan (v2.8.3).
   const fcEloTint = (e) => (e < 1100 ? "#fca5a5" : e <= 1600 ? "#fde68a" : e < 2200 ? "#ffffff" : e <= 3000 ? "#9ff0b8" : "#67e8f9");
+  // Above 3,000 the cyan shimmers like an exceptional HLTV rating (same sweep and speed, cyan tones, v3.5.7).
+  const FC_CY_RULE = `color: #67e8f9 !important; -webkit-text-fill-color: transparent !important;
+      background-image: linear-gradient(90deg, #67e8f9, #e6fdff, #67e8f9) !important; background-size: 200% 100% !important;
+      background-repeat: repeat !important; background-position: 0 0;
+      -webkit-background-clip: text !important; background-clip: text !important; animation: keeFcGlaze 2.2s linear infinite;`;
+  const FC_CY_CSS = `
+    .fc-cy, [data-kee-fc-cy] { ${FC_CY_RULE} }
+    @keyframes keeFcGlaze { to { background-position: -200% 0; } }
+    @media (prefers-reduced-motion: reduce) { .fc-cy, [data-kee-fc-cy] { animation: none; } }`;
+  // Colour one of Karasu's own elements (the podium copy) with the FACEIT Elo tint, shimmer included.
+  function fcTintSite(el, e) {
+    const cy = e > 3000;
+    el.style.color = fcEloTint(e);
+    el.toggleAttribute("data-kee-fc-cy", cy);
+    if (cy && !document.getElementById("kee-fc-css")) {
+      const st = document.createElement("style");
+      st.id = "kee-fc-css";
+      st.textContent = FC_CY_CSS;
+      (document.head || document.documentElement).append(st);
+    }
+  }
   const FCCSS = `
     :host { display: inline-flex; margin-left: auto; padding-left: 8px; align-self: center; font-family: inherit; }
     .fc { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -2146,6 +2168,7 @@
     .lv .arc { fill: none; stroke: var(--c); stroke-width: 2.5; stroke-linecap: round; }
     .lv text { fill: var(--c); font: 800 11px Oxanium, "Segoe UI", system-ui, sans-serif; }
     .none { display: inline-block; min-width: calc(4.6ch + 22px); text-align: right; font-size: 13px; font-weight: 700; color: #7a7d88; } /* as wide as ring + number (v3.0.0) */
+    ${FC_CY_CSS}
   `;
   function fcBadge(lvl) {
     const ns = "http://www.w3.org/2000/svg";
@@ -2168,6 +2191,7 @@
     if (v.lvl) vr.append(fcBadge(v.lvl));
     const el = h("span", "el", v.elo.toLocaleString());
     el.style.color = fcEloTint(v.elo);
+    if (v.elo > 3000) el.classList.add("fc-cy");
     vr.append(el);
     return vr;
   }
@@ -2632,7 +2656,7 @@
       const score = card.querySelector(".podium-score");
       if (score) {
         const strong = score.querySelector("strong"), unit = score.querySelector("span");
-        if (strong) { strong.textContent = t.fe.toLocaleString(); strong.style.color = byFc ? fcEloTint(t.fe) : lv.color; }
+        if (strong) { strong.textContent = t.fe.toLocaleString(); if (byFc) fcTintSite(strong, t.fe); else { strong.style.color = lv.color; strong.removeAttribute("data-kee-fc-cy"); } }
         if (unit) unit.textContent = byFc ? "FACEIT" : "FORM";
       }
       card.title = byFc ? `${t.name}: FACEIT ${t.fe.toLocaleString()} Elo (Karasu ${t.elo.toLocaleString()} Elo)` : `${t.name}: form ${t.fe.toLocaleString()} (${t.fe - t.elo >= 0 ? "+" : "−"}${Math.abs(t.fe - t.elo).toLocaleString()} on their ${t.elo.toLocaleString()} Elo)`;
