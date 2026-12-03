@@ -183,7 +183,7 @@
 
   // ---------- HLTV rating colours (one look everywhere, v3.5.1) ----------
   // Red below 1.00, orange-red 1.00–1.09, white 1.10–1.24, green 1.25–1.59, shiny gold from 1.60
-  // (the same gold shimmer as the Overperforming +diff on the Plays like card, v3.5.2).
+  // (a still gold-to-pale gradient; it was a moving sweep for one version, v3.5.7, but Miroslav preferred it still, v3.5.8).
   // Our own boxes put class "kee-hl kee-hl-<tier>" on the number (HL_CSS is in each shadow root);
   // Karasu's own rating numbers get data-kee-hl="<tier>" and the page-level copy of HL_CSS, whose
   // !important rules beat the site's own colouring.
@@ -195,11 +195,9 @@
     ${Object.entries(HL_COL).map(([t, c]) => `.kee-hl-${t}, [data-kee-hl="${t}"] { color: ${c} !important; -webkit-text-fill-color: ${c} !important; }`).join("\n    ")}
     .kee-hl-gold, [data-kee-hl="gold"] { color: #fbbf24 !important; -webkit-text-fill-color: transparent !important;
       background-image: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) !important; background-size: 200% 100% !important;
-      background-repeat: repeat !important; background-position: 0 0; /* not !important, or the sweep can't move it */
-      -webkit-background-clip: text !important; background-clip: text !important; animation: keeHlGlaze 2.2s linear infinite; }
-    [data-kee-hl] .profile-form-tile-sub { -webkit-text-fill-color: currentColor !important; }
-    @keyframes keeHlGlaze { to { background-position: -200% 0; } }
-    @media (prefers-reduced-motion: reduce) { .kee-hl-gold, [data-kee-hl="gold"] { animation: none; } }`;
+      background-repeat: repeat !important; background-position: 0 0 !important;
+      -webkit-background-clip: text !important; background-clip: text !important; }
+    [data-kee-hl] .profile-form-tile-sub { -webkit-text-fill-color: currentColor !important; }`;
   // Mark (or unmark) one of Karasu's own rating numbers with our tier.
   function markHltv(el, r) {
     const t = Number.isFinite(r) && r > 0 ? hltvTier(r) : null;
@@ -2134,16 +2132,14 @@
   // Elo number tint (Miroslav's bands): under 1,100 soft red (v2.8.2), up to 1,600 soft yellow,
   // 1,601–2,199 white, 2,200–3,000 soft green, above 3,000 cyan (v2.8.3).
   const fcEloTint = (e) => (e < 1100 ? "#fca5a5" : e <= 1600 ? "#fde68a" : e < 2200 ? "#ffffff" : e <= 3000 ? "#9ff0b8" : "#67e8f9");
-  // Above 3,000 the cyan shimmers like an exceptional HLTV rating (same sweep and speed, cyan tones, v3.5.7).
+  // Above 3,000 the cyan gets the same still gradient as a gold HLTV rating, in cyan tones (v3.5.7, still since v3.5.8).
   const FC_CY_RULE = `color: #67e8f9 !important; -webkit-text-fill-color: transparent !important;
       background-image: linear-gradient(90deg, #67e8f9, #e6fdff, #67e8f9) !important; background-size: 200% 100% !important;
-      background-repeat: repeat !important; background-position: 0 0;
-      -webkit-background-clip: text !important; background-clip: text !important; animation: keeFcGlaze 2.2s linear infinite;`;
+      background-repeat: repeat !important; background-position: 0 0 !important;
+      -webkit-background-clip: text !important; background-clip: text !important;`;
   const FC_CY_CSS = `
-    .fc-cy, [data-kee-fc-cy] { ${FC_CY_RULE} }
-    @keyframes keeFcGlaze { to { background-position: -200% 0; } }
-    @media (prefers-reduced-motion: reduce) { .fc-cy, [data-kee-fc-cy] { animation: none; } }`;
-  // Colour one of Karasu's own elements (the podium copy) with the FACEIT Elo tint, shimmer included.
+    .fc-cy, [data-kee-fc-cy] { ${FC_CY_RULE} }`;
+  // Colour one of Karasu's own elements (the podium copy) with the FACEIT Elo tint, cyan gradient included.
   function fcTintSite(el, e) {
     const cy = e > 3000;
     el.style.color = fcEloTint(e);
