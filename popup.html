@@ -184,43 +184,6 @@
     animation: shine 4s linear infinite; }
   .lv.l10 .hx { animation: flameb 2.6s ease-in-out infinite; }
   @media (prefers-reduced-motion: reduce) { .lv .nm span, .lv .hx, #lvList.open { animation: none; } }
-  /* session tracker */
-  .ses .row .lbl { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-  .ses .row .auto { white-space: nowrap; }
-  .ses .live { width: 6px; height: 6px; border-radius: 50%; background: var(--g); box-shadow: 0 0 6px var(--g);
-    animation: pulse 1.8s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity: .35; } }
-  .sstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 9px; }
-  .sstats div { padding: 6px 8px; border-radius: 9px; background: rgba(255,255,255,.03); border: 1px solid var(--line); }
-  .sstats b { display: block; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .sstats small { display: block; font-size: 9.5px; letter-spacing: .06em; text-transform: uppercase; color: #8a8b96; font-weight: 700; }
-  .sstats .pos { color: var(--g); } .sstats .neg { color: var(--r); }
-  /* HLTV rating tiers, same as the page (content.js HL_CSS): red, orange-red, white, green, shiny gold. */
-  .sstats .hl-bad { color: #f87171; } .sstats .hl-low { color: #fb7a3c; } .sstats .hl-mid { color: #fff; } .sstats .hl-good { color: #4ade80; }
-  .sstats .hl-gold { width: fit-content; color: #fbbf24; -webkit-text-fill-color: transparent;
-    background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) 0 0 / 200% 100%;
-    -webkit-background-clip: text; background-clip: text; animation: hlGlaze 2.2s linear infinite; }
-  @keyframes hlGlaze { to { background-position: -200% 0; } }
-  @media (prefers-reduced-motion: reduce) { .sstats .hl-gold { animation: none; } }
-  .sstats .wl i { font-style: normal; color: #62636e; margin: 0 2px; }
-  .sgraph { display: block; width: 100%; height: 64px; margin-top: 10px; overflow: visible; }
-  .sgraph .base { stroke: rgba(255,255,255,.18); stroke-dasharray: 3 3; stroke-width: 1; }
-  .sgraph .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-  .sgraph circle { stroke: #111319; stroke-width: 1.5; }
-  .sgraph text { font: 700 9px "Segoe UI", Inter, system-ui, sans-serif; fill: #7a7b86; }
-  .sfoot { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 10.5px; color: #7a7b86;
-    font-variant-numeric: tabular-nums; }
-  .stilt { display: flex; gap: 9px; align-items: flex-start; margin-top: 9px; padding: 8px 10px; border-radius: 9px;
-    background: linear-gradient(90deg, rgba(248,113,113,.13), rgba(248,113,113,.04)); border: 1px solid rgba(248,113,113,.32);
-    box-shadow: inset 3px 0 0 var(--r); }
-  .stilt svg { width: 16px; height: 16px; flex: none; margin-top: 1px; color: var(--r); }
-  .stilt b { display: block; font-size: 11.5px; color: #fca5a5; letter-spacing: .02em; }
-  .stilt span { display: block; font-size: 10.5px; color: #c4c4cc; }
-  .stilt span + span { margin-top: 1px; }
-  .stilt small { display: block; margin-top: 3px; font-size: 10px; color: #8a8b96; }
-  .sgraph .tz { fill: rgba(248,113,113,.10); }
-  .sempty { margin-top: 6px; font-size: 11px; color: #7a7b86; }
-  @media (prefers-reduced-motion: reduce) { .ses .live { animation: none; } }
   /* tabs */
   .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: -2px 0 12px; padding: 3px;
     border-radius: 10px; background: #111319; border: 1px solid var(--line); }
@@ -295,24 +258,6 @@
   </button>
   <div class="card" id="lvList"></div>
 
-  <div class="card ses" id="sesCard">
-    <div class="row"><div class="lbl"><span class="live" id="sLive" hidden></span><span id="sLbl">Session</span></div>
-      <span class="auto" id="sSrc"></span></div>
-    <div id="sBody" hidden>
-      <div class="sstats">
-        <div><b id="sNet">0</b><small>Net Elo</small></div>
-        <div><b id="sWL" class="wl">0–0</b><small>W–L</small></div>
-        <div><b id="sH">–</b><small>Avg HLTV</small></div>
-      </div>
-      <div class="stilt" id="sTilt" role="status" hidden>
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8 15 14H1Z"/><path d="M8 6.2v3.6M8 11.9v.1"/></svg>
-        <div id="sTiltTx"></div>
-      </div>
-      <svg class="sgraph" id="sGraph" viewBox="0 0 240 64" aria-label="Elo across the session"></svg>
-      <div class="sfoot"><span id="sGames"></span><span id="sElo"></span></div>
-    </div>
-    <div class="sempty" id="sEmpty">Open karasu.live while logged in to track your session</div>
-  </div>
 
 
   <div class="card">
@@ -357,7 +302,7 @@
     </div>
     <div class="card opts mi">
       <div class="lbl">Misc</div>
-      <label class="opt"><span class="tx">Session tracker<small>Your current session in the Overview tab</small></span>
+      <label class="opt"><span class="tx">Session tracker<small>Your current session in a card at the bottom right of Karasu pages; – shrinks it to a pill</small></span>
         <span class="sw"><input type="checkbox" data-feat="featSession"><span></span></span></label>
       <label class="opt" id="tiltOpt"><span class="tx">Tilt warning<small>Flags 3+ losses in a row or a falling HLTV, in the session tracker and on the queue page</small></span>
         <span class="sw"><input type="checkbox" data-feat="featTilt"><span></span></span></label>
@@ -368,6 +313,5 @@
   <p>Unofficial. Estimates are based on real Karasu matches and are usually within 1–2 Elo. Not affiliated with Karasu.</p>
 
   <script src="model.js"></script>
-  <script src="session.js"></script>
   <script src="popup.js"></script>
 </body></html>
