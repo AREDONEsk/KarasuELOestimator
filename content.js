@@ -2850,7 +2850,7 @@
     .rail .pin.me .chip { top: 9px; padding: 1px 7px; gap: 3px; align-items: baseline; color: #111319; font-size: 11.5px; font-weight: 800;
       font-variant-numeric: tabular-nums; background: #fff; border: 0; border-radius: 9px; box-shadow: 0 0 0 2px #0f1116, 0 0 8px rgba(255,255,255,.45); }
     .rail .pin.me .chip b { color: #111319; }
-    .rail .pin.me .chip::before { content: ""; position: absolute; left: calc(50% - var(--pt, 0px)); top: -3px; width: 6px; height: 6px; margin-left: -3px; background: #fff; transform: rotate(45deg); }
+    .rail .pin.me .chip::before { content: ""; position: absolute; left: clamp(8px, calc(50% - var(--pt, 0px)), calc(100% - 8px)); top: -3px; width: 6px; height: 6px; margin-left: -3px; background: #fff; transform: rotate(45deg); }
     .rail .pin.l.me .chip::before { left: 9px; } .rail .pin.r.me .chip::before { left: calc(100% - 9px); }
     .rail .pin.me .chip small { font-size: 8.5px; font-weight: 800; letter-spacing: .1em; color: #52525b; }
     .scale .end { width: 24px; display: flex; justify-content: center; white-space: nowrap; color: #8a8b96; position: relative; top: -6px; }
@@ -3264,7 +3264,7 @@
     rail.append(dot);
     // Their Elo in a white bubble right under the dot, like the queue page's Level bar (v3.7.9, Miroslav).
     const atMe = at(p.elo);
-    const me = h("i", `pin me${atMe < 6 ? " l" : atMe > 94 ? " r" : ""}`);
+    const me = h("i", "pin me");
     me.style.left = `${atMe}%`;
     const mc = h("span", "chip");
     mc.append(h("b", "", p.elo.toLocaleString()), h("small", "", "ELO"));
@@ -3386,8 +3386,14 @@
     // The player behind shares the line under the bar with the Elo bubble: slide their tag left, clear of it.
     requestAnimationFrame(() => {
       const bc = root.querySelector(".rail .pin.b .chip"), mcc = root.querySelector(".rail .pin.me .chip");
-      if (!bc || !mcc) return;
+      if (!mcc) return;
       const r = root.querySelector(".rail").getBoundingClientRect();
+      // Near either end of the bar the bubble is nudged inward so it stays inside the bar (clear of the
+      // threshold numbers under the badges); its pointer stays on the dot (v3.8.1, Miroslav).
+      const m0 = mcc.getBoundingClientRect();
+      const edge = m0.left < r.left ? r.left - m0.left : m0.right > r.right ? r.right - m0.right : 0;
+      if (edge) { mcc.style.marginLeft = `${edge}px`; mcc.style.setProperty("--pt", `${edge}px`); }
+      if (!bc) return;
       let a = bc.getBoundingClientRect(), b = mcc.getBoundingClientRect();
       let need = a.right + 6 - b.left;
       if (need <= 0) return;
@@ -3402,7 +3408,7 @@
       }
       const dx = Math.min(need, room);
       bc.style.marginLeft = `${-dx}px`;
-      if (dx < need) { mcc.style.marginLeft = `${need - dx}px`; mcc.style.setProperty("--pt", `${need - dx}px`); }
+      if (dx < need) { mcc.style.marginLeft = `${edge + need - dx}px`; mcc.style.setProperty("--pt", `${edge + need - dx}px`); }
     });
   }
 
