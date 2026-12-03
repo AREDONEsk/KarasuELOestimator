@@ -183,7 +183,7 @@ $("acceptDelay").addEventListener("change", (e) => {
 });
 // Settings tab: feature switches; the page scripts read the same keys. FACEIT Elo is off by
 // default, the rest are on. Every other feature is always on.
-const FEATS = { featProfile: true, featSession: true, featMaps: true, featHideWL: true, featFaceit: false, featTilt: true, featSynergy: true };
+const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featFaceit: false, featTilt: true, featSynergy: true };
 let tiltOn = true;
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
 function applyFeats(v) {
