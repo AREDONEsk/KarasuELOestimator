@@ -2699,7 +2699,8 @@
     .go { margin-top: 2px; font-size: 16px; font-weight: 800; color: #fff; letter-spacing: -.01em; white-space: nowrap; }
     .go .ar { color: var(--c); text-shadow: 0 0 12px var(--c); margin-right: 4px; }
     .go small { font-size: 12px; font-weight: 600; color: #a1a1aa; margin-left: 6px; }
-    .lbp { margin-top: 2px; font-size: 11.5px; font-weight: 600; color: #a1a1aa; white-space: nowrap; }
+    .lbp { margin-top: 2px; font-size: 11.5px; font-weight: 600; color: #a1a1aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .head > div:first-child { min-width: 0; }
     .lbp b { color: var(--rc, rgb(14 165 201)); font-weight: 800; }
     .pace { text-align: right; flex: none; }
     .pace b { display: block; font-size: 20px; font-weight: 800; line-height: 1; color: var(--c);
@@ -2751,7 +2752,10 @@
     .pl .why { margin-top: 2px; font-size: 10.5px; font-weight: 500; color: #8a8b96; font-variant-numeric: tabular-nums;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .pl .why b { font-weight: 700; color: #d4d4d8; } .pl .why .up { color: #4ade80; } .pl .why .dn { color: #f87171; }
-    .pl .side { flex: none; text-align: right; }
+    /* v3.5.3: the trend arrow sits in the top-right corner, beside the tag and level lines, so the
+       "why" line below runs the full width instead of being cut short by the arrow column. */
+    .pl .side { position: absolute; top: 9px; right: 11px; z-index: 1; text-align: right; }
+    .pl.sided .tag, .pl.sided .big { padding-right: 68px; }
     .pl .side .tr { display: block; font-size: 20px; font-weight: 800; line-height: 1; cursor: help; }
     .pl .side small { display: block; margin-top: 2px; font-size: 10px; font-weight: 600; color: #6f707b; }
     /* Form history sparkline (v3.1.4), the full width under the Plays like text. */
@@ -3025,13 +3029,15 @@
     } else go.append(h("span", "ar", "●"), `Holding ${t.level.label}`);
     left.append(h("div", "tag", "Level outlook"), go);
     // In the top 50: their place on the leaderboard and the gap to the player above (v3.3.0, all levels since v3.4.1).
+    // Its own full-width line under the head since v3.5.3, so a long name can't push "Elo / game" off the card.
+    let lbRow = null;
     if (ult) {
       const lb = h("div", "lbp");
       lb.style.setProperty("--rc", t.level.color);
       lb.append(h("b", "", `#${ult.rank}`), " on the leaderboard · ");
       if (ult.above) lb.append(h("b", "", `${Math.max(0, ult.above.elo - p.elo).toLocaleString()} Elo`), ` to #${ult.above.rank} ${ult.above.name}`);
       else if (ult.below) lb.append(h("b", "", `${Math.max(0, p.elo - ult.below.elo).toLocaleString()} Elo`), ` ahead of #${ult.below.rank} ${ult.below.name}`);
-      left.append(lb);
+      lbRow = lb;
     }
     const pace = h("div", "pace");
     pace.append(h("b", "", signed(pg)), h("small", "", "Elo / game"));
@@ -3125,7 +3131,7 @@
       + (few ? ` (few games, so counted as ${useRating.toFixed(2)} and ${Math.round(useWin * 100)}%)` : "")
       + `. Striped bar: where ${PREVIEW_GAMES} more games at this pace would take you.`
       + ` Form Elo = Elo + 700 × (HLTV − 1.10), plus 400 × the part above 1.30, 900 × the part above 1.50, and minus 400 × the part below 1.00, the same form the match-room win chance uses.`;
-    box.append(head, track, scale, pills);
+    box.append(head, ...(lbRow ? [lbRow] : []), track, scale, pills);
 
     // "Plays like": their form Elo (Elo + 700 x (HLTV − 1.10), the number the match-room win chance
     // uses) as the level they're playing at right now, in its own card above the outlook.
@@ -3176,6 +3182,7 @@
       arrow.classList.add(ftr.dir);
       side.append(arrow, h("small", "", TREND[ftr.dir][2]));
       pl.append(side);
+      pl.classList.add("sided");
     }
     if (hist?.length >= 2) pl.append(formSpark(hist, fe, p.elo));
     pl.title = `Form Elo = ${p.elo.toLocaleString()} Elo + 700 × (HLTV ${p.rating.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.50, −400 × the part below 1.00`
