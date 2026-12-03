@@ -2850,7 +2850,7 @@
     .rail .pin.me .chip { top: 9px; padding: 1px 7px; gap: 3px; align-items: baseline; color: #111319; font-size: 11.5px; font-weight: 800;
       font-variant-numeric: tabular-nums; background: #fff; border: 0; border-radius: 9px; box-shadow: 0 0 0 2px #0f1116, 0 0 8px rgba(255,255,255,.45); }
     .rail .pin.me .chip b { color: #111319; }
-    .rail .pin.me .chip::before { content: ""; position: absolute; left: clamp(8px, calc(50% - var(--pt, 0px)), calc(100% - 8px)); top: -3px; width: 6px; height: 6px; margin-left: -3px; background: #fff; transform: rotate(45deg); }
+    .rail .pin.me .chip::before { content: ""; position: absolute; left: clamp(8px, calc(50% - var(--pt, 0px)), calc(100% - 8px)); top: -3px; width: 6px; height: 6px; margin-left: -3px; background: #fff; transform: rotate(45deg); z-index: -1; }
     .rail .pin.l.me .chip::before { left: 9px; } .rail .pin.r.me .chip::before { left: calc(100% - 9px); }
     .rail .pin.me .chip small { font-size: 8.5px; font-weight: 800; letter-spacing: .1em; color: #52525b; }
     .scale .end { width: 24px; display: flex; justify-content: center; white-space: nowrap; color: #8a8b96; position: relative; top: -6px; }
@@ -4331,7 +4331,7 @@
     .pin.me .chip { top: 11px; padding: 1px 7px; gap: 3px; align-items: baseline; color: #111319; font-size: 11.5px; font-variant-numeric: tabular-nums;
       background: #fff; border-radius: 9px; box-shadow: 0 0 0 2px #0f1116, 0 0 8px rgba(255,255,255,.45); }
     .pin.me .chip b { color: #111319; }
-    .pin.me .chip::before { content: ""; position: absolute; left: 50%; top: -3px; width: 6px; height: 6px; margin-left: -3px; background: #fff; transform: rotate(45deg); }
+    .pin.me .chip::before { content: ""; position: absolute; left: 50%; top: -3px; width: 6px; height: 6px; margin-left: -3px; background: #fff; transform: rotate(45deg); z-index: -1; }
     .pin.l.me .chip::before { left: 9px; } .pin.r.me .chip::before { left: calc(100% - 9px); }
     .pin.me .chip small { font-size: 8.5px; font-weight: 800; letter-spacing: .1em; color: #52525b; }
     .ends { display: flex; justify-content: space-between; margin-top: 2px; font-size: 10px; font-weight: 600; color: #8a8b96; font-variant-numeric: tabular-nums; }
