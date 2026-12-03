@@ -5366,9 +5366,14 @@
       background: linear-gradient(180deg, #1a1c24, #121319); border: 1px solid #2a2d38;
       box-shadow: 0 8px 24px rgba(0,0,0,.5); font: 700 12px/1 Oxanium, "Segoe UI", system-ui, sans-serif;
       font-variant-numeric: tabular-nums; white-space: nowrap; animation: swin .25s ease-out both; }
-    .pill:hover, .pill:focus-visible { border-color: #3a3e4c; }
     .pill .k { font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: #8a8b96; }
-    .pill.tilt { border-color: rgba(248,113,113,.55); box-shadow: 0 8px 24px rgba(0,0,0,.5), 0 0 10px rgba(248,113,113,.25); }
+    /* v3.9.6: the pill's rim glows with your net Elo: green up, red down, white even. */
+    .pill { --g: 255,255,255; border-color: rgba(var(--g),.5); box-shadow: 0 8px 24px rgba(0,0,0,.5), 0 0 12px rgba(var(--g),.3), inset 0 0 8px rgba(var(--g),.08); }
+    .pill.up { --g: 74,222,128; } .pill.dn { --g: 248,113,113; } .pill.even { --g: 255,255,255; }
+    .pill:hover, .pill:focus-visible { border-color: rgba(var(--g),.8); }
+    .pill .pw { display: inline-flex; align-items: baseline; gap: 4px; }
+    .pill .pw small { font-size: 9.5px; font-weight: 700; letter-spacing: .06em; color: #8a8b96; margin-left: 2px; }
+    .pill .pw i { font-style: normal; color: #62636e; }
     .pill .wa { width: 12px; height: 12px; color: #f87171; }
     @media (prefers-reduced-motion: reduce) { .c, .pill, .live, .hl-gold { animation: none; } }`;
 
@@ -5436,10 +5441,16 @@
     const st = document.createElement("style"); st.textContent = SW_CSS; root.append(st);
     const wl = (el) => { el.append(h("span", "pos", String(s.w)), h("i", "", "–"), h("span", "neg", String(s.l))); return el; };
     if (swMin) {
-      const p = h("button", "pill" + (t ? " tilt" : ""));
+      const p = h("button", "pill " + (s.net > 0 ? "up" : s.net < 0 ? "dn" : "even") + (t ? " tilt" : ""));
       p.setAttribute("aria-label", `Session: ${signed(s.net)} Elo, ${s.w} wins ${s.l} losses${t ? ", tilt warning" : ""}. Open the session tracker`);
       if (s.live) p.append(h("span", "live"));
-      p.append(h("span", "k", "Session"), h("span", s.net > 0 ? "pos" : s.net < 0 ? "neg" : "", signed(s.net)), wl(h("span", "wl")));
+      p.append(h("span", "k", "Session"), h("span", s.net > 0 ? "pos" : s.net < 0 ? "neg" : "", signed(s.net)));
+      // "2 W – 0 L" (v3.9.6)
+      const pw = h("span", "pw");
+      const w = h("span", "pos", String(s.w)); w.append(h("small", "", "W"));
+      const l = h("span", "neg", String(s.l)); l.append(h("small", "", "L"));
+      pw.append(w, h("i", "", "–"), l);
+      p.append(pw);
       if (t) { const w = swWarn(); w.setAttribute("class", "wa"); p.append(w); }
       p.addEventListener("click", () => swSetMin(false));
       root.append(p);
