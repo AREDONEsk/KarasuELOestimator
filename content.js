@@ -3387,10 +3387,19 @@
     requestAnimationFrame(() => {
       const bc = root.querySelector(".rail .pin.b .chip"), mcc = root.querySelector(".rail .pin.me .chip");
       if (!bc || !mcc) return;
-      const a = bc.getBoundingClientRect(), b = mcc.getBoundingClientRect(), r = root.querySelector(".rail").getBoundingClientRect();
-      const need = a.right + 6 - b.left;
+      const r = root.querySelector(".rail").getBoundingClientRect();
+      let a = bc.getBoundingClientRect(), b = mcc.getBoundingClientRect();
+      let need = a.right + 6 - b.left;
       if (need <= 0) return;
-      const room = Math.max(0, a.left - r.left);
+      let room = Math.max(0, a.left - r.left);
+      // Still no room: drop their name (the tag keeps #rank and the gap; the name is in its hover), like the queue page.
+      const nm = bc.querySelector(".nm");
+      if (need > room + 16 && nm) {
+        nm.style.display = "none";
+        a = bc.getBoundingClientRect(); b = mcc.getBoundingClientRect();
+        need = a.right + 6 - b.left; room = Math.max(0, a.left - r.left);
+        if (need <= 0) return;
+      }
       const dx = Math.min(need, room);
       bc.style.marginLeft = `${-dx}px`;
       if (dx < need) { mcc.style.marginLeft = `${need - dx}px`; mcc.style.setProperty("--pt", `${need - dx}px`); }

@@ -15,7 +15,7 @@ const CASES = {
   ceiling: { elo: 1590, rating: "1.40", wl: "18 / 12", place: 12, near: [1650, 1584] },
   page2: { elo: 1210, rating: "1.25", wl: "16 / 14", place: 50, near: [1214, 1211, 1207, 1203] },
 };
-const NAMES = ["input_lag", "Kovač", "frozen_tea", "sh1ro_fan", "dzeko", "NiKo_ultra", "zywOo_fan", "m0nesy_alt"];
+const NAMES = process.env.LONG ? ["xX_TheVeryLongNickname_Xx", "SomeoneWithAReallyLongName", "frozen_tea", "sh1ro_fan", "ProbablyTheLongestNameHere", "NiKo_ultra", "zywOo_fan", "m0nesy_alt"] : ["input_lag", "Kovač", "frozen_tea", "sh1ro_fan", "dzeko", "NiKo_ultra", "zywOo_fan", "m0nesy_alt"];
 function board(c) {
   // 120 rows from 5,000 down; the player at c.place with c.near as the Elo of the places around them.
   const rows = [];
