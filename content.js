@@ -7,7 +7,7 @@
   // FEATURES can be switched off; every other feature is always on, so an "off" value stored by an
   // older version (featPanel, featRows, featParties, featLeaderboard, featClashes, featOverviewElo,
   // featQueue, or the old master "on" key) is ignored.
-  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featFaceit: false, featSynergy: true, featTilt: true };
+  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featFaceit: false, featSynergy: true, featTilt: true, featHidePromos: false };
   let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => !(k in FEATURES) || settings[k] !== false;
   let lastKey = "";
@@ -863,6 +863,7 @@
     tintSiteRatings();
     decoratePartyFrames();
     hideRecentResults();
+    hideSidebarPromos();
     rowLayoutCss();
     decorateLeaderboard();
     decorateOverviewDrawer();
@@ -2292,6 +2293,37 @@
     st.id = "kee-hide-wl";
     st.textContent = ".match-overview__form { display: none !important; }";
     document.head.append(st);
+  }
+
+  // ---------- hide the sidebar promos (v3.7.4, switch featHidePromos, off by default) ----------
+  // Karasu's left sidebar ends with "Join our Discord" and an "Install App" button above your
+  // profile block. With the switch on, both are hidden so only the profile is left. They are found
+  // by their exact text and must sit in the left sidebar (so the landing page's own Discord
+  // buttons are left alone). A wrapper that holds nothing but the entry is hidden with it.
+  const PROMO = "data-kee-promo";
+  const PROMO_TEXT = new Set(["join our discord", "install app"]);
+  function hideSidebarPromos() {
+    let st = document.getElementById("kee-hide-promos");
+    if (!feat("featHidePromos")) {
+      if (st) { st.remove(); document.querySelectorAll(`[${PROMO}]`).forEach((e) => e.removeAttribute(PROMO)); }
+      return;
+    }
+    if (!st) {
+      st = document.createElement("style");
+      st.id = "kee-hide-promos";
+      st.textContent = `[${PROMO}] { display: none !important; }`;
+      document.head.append(st);
+    }
+    for (const e of document.querySelectorAll("a, button")) {
+      if (e.hasAttribute(PROMO) || e.closest(`[${PROMO}], [${BOX}], [class*="landing"]`)) continue;
+      const t = e.textContent.replace(/\s+/g, " ").trim().toLowerCase();
+      if (!PROMO_TEXT.has(t)) continue;
+      const r = e.getBoundingClientRect();
+      if (!r.width || r.left > 340 || r.width > 340) continue;
+      const p = e.parentElement;
+      const solo = p && p.children.length === 1 && p.textContent.trim() === e.textContent.trim() && p.getBoundingClientRect().width <= 340;
+      (solo ? p : e).setAttribute(PROMO, "");
+    }
   }
 
   // ---------- premade frames on Karasu's own player rows ----------

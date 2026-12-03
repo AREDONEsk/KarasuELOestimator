@@ -181,9 +181,9 @@ $("acceptDelay").addEventListener("change", (e) => {
   e.target.value = Math.round(num(e.target.value, 0, 10, 2) * 2) / 2;
   chrome.storage.sync.set({ acceptDelay: Number(e.target.value) });
 });
-// Settings tab: feature switches; the page scripts read the same keys. FACEIT Elo is off by
-// default, the rest are on. Every other feature is always on.
-const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featFaceit: false, featTilt: true, featSynergy: true };
+// Settings tab: feature switches; the page scripts read the same keys. FACEIT Elo and hiding the
+// sidebar promos are off by default, the rest are on. Every other feature is always on.
+const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featFaceit: false, featTilt: true, featSynergy: true, featHidePromos: false };
 let tiltOn = true;
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
 function applyFeats(v) {
