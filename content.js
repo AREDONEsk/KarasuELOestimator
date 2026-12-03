@@ -20,6 +20,7 @@
   const RES_QUEUE_FOR = 20 * 60e3;
   let pageElo = null;           // your sidebar Elo as last read on this page
   let lastResult = null, resultCard = null, resultLater = false;
+  const QUEUE_COUNT_MS = 2600; // the queue strip's Elo count and the ladder slide (v3.6.8, Miroslav: slower than the card's 1.3 s)
   let ladderAnim = null; // queue ladder after-game slide { k, from, to, t0, sched } (v3.6.7)
   const resultViews = new Set(); // shown rows waiting for the form: { k, form }
   const liveSeen = new Set();    // match pages seen Live on this page
@@ -4382,7 +4383,7 @@
   function ladderRun(host, root, elo, ranked) {
     const a = ladderAnim;
     if (!a || a.to !== elo || lastResult?.k !== a.k || a.from === a.to) return false;
-    const dur = a.sched ? a.sched.total : 1300, start = a.t0 + 450;
+    const dur = a.sched ? a.sched.total : QUEUE_COUNT_MS, start = a.t0 + 450;
     if (performance.now() > start + dur) return false;
     const ease = (x) => 1 - Math.pow(1 - x, 3);
     const val = (t) => (t <= 0 ? a.from : a.sched ? a.sched.val(t) : a.from + (a.to - a.from) * ease(Math.min(1, t / dur)));
@@ -4910,7 +4911,7 @@
     }
     let sched = null;
     if (ultMoment && animate) { sched = ultSchedule(r.from, r.to); fx.sched = sched; }
-    if (animate) elo.set(r.to, 1300, sched); else elo.final(r.to);
+    if (animate) elo.set(r.to, wide ? QUEUE_COUNT_MS : 1300, sched); else elo.final(r.to);
     // Form waits until the Elo has had its moment.
     const formAfter = sched ? sched.total + 400 : 0;
     const formSet = (to) => (formAfter ? setTimeout(() => form.set(to, 1300), formAfter) : form.set(to, 1300));
