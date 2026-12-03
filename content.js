@@ -4087,7 +4087,7 @@
   // and up to three in front (cyan, above), on a bar zoomed around that stretch. Tags open profiles.
   const LADDER_CSS = `
     :host { all: initial; display: block; font-family: inherit; }
-    .lad { --c: #a1a1aa; position: relative; padding: 10px 14px 12px; border-radius: 10px; color: #e7e7ea;
+    .lad { --c: #a1a1aa; position: relative; padding: 8px 14px 6px; border-radius: 10px; color: #e7e7ea;
       background: linear-gradient(180deg, rgba(22,24,31,.92), rgba(15,17,22,.92)); border: 1px solid rgba(255,255,255,.07);
       box-shadow: 0 8px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04); font-size: 12px; font-weight: 600; line-height: 1.3; }
     .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -4098,8 +4098,8 @@
     .top .rk { color: var(--lc); font-weight: 800; margin-left: 8px; letter-spacing: 0; font-size: 12px; }
     .top .to { font-size: 11px; color: #a1a1aa; font-variant-numeric: tabular-nums; }
     .top .to b { color: #fff; font-weight: 800; }
-    .track { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-    .track.r1 { margin-top: 30px; } .track.r2 { margin-top: 52px; } .track.r3 { margin-top: 74px; }
+    .track { display: flex; align-items: center; gap: 10px; }
+    .track.r1 { margin-top: 22px; } .track.r2 { margin-top: 44px; } .track.r3 { margin-top: 66px; }
     .hex { --lc: #8a8b96; position: relative; width: 26px; height: 28px; flex: none; }
     .hex svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--lc) 45%, transparent)); }
     .hex path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3; }
@@ -4134,7 +4134,7 @@
       border: 1px solid rgba(34,211,238,.55); box-shadow: 0 0 10px rgba(34,211,238,.25); }
     .pin.b .chip { top: 14px; color: #fecaca; background: color-mix(in srgb, #f87171 12%, #14161c); border: 1px solid rgba(248,113,113,.5); }
     .pin.f .chip em { color: #22d3ee; } .pin.b .chip em { color: #f87171; }
-    .ends { display: flex; justify-content: space-between; margin-top: 5px; font-size: 10px; font-weight: 600; color: #8a8b96; font-variant-numeric: tabular-nums; }
+    .ends { display: flex; justify-content: space-between; margin-top: 2px; font-size: 10px; font-weight: 600; color: #8a8b96; font-variant-numeric: tabular-nums; }
     .ends.hasb { margin-top: 26px; margin-bottom: -16px; }
     .ends.hasb span { position: relative; top: -21px; }
     .ends span { width: 26px; display: flex; justify-content: center; white-space: nowrap; }
@@ -4177,17 +4177,7 @@
     const lv = M.level(elo);
     const box = h("div", "lad");
     box.style.setProperty("--lc", lv.color);
-    // Head: level and Elo on the left, what's left to the next level (or the leaderboard place) on the right.
-    const top = h("div", "top");
-    const left = h("span", "lv");
-    left.append(h("b", "", lv.label), h("span", "elo", elo.toLocaleString()));
-    left.querySelector(".elo").append(h("small", "", "ELO"));
-    if (ult) left.append(h("span", "rk", `#${ult.rank}`));
-    const right = h("span", "to");
-    if (lv.next) right.append(h("b", "", (lv.next.at - elo).toLocaleString()), ` to ${lv.next.label}`);
-    else if (ult?.above) right.append(h("b", "", Math.max(0, ult.above.elo - elo).toLocaleString()), ` to #${ult.above.rank}`);
-    else if (ult) right.append("#1 on the leaderboard");
-    top.append(left, right);
+    // No header row (v3.6.5, Miroslav: as thin as possible); your Elo is in the stat bar above.
     // Band: this level, or at Ultimate up to #1 (ranked) / open-ended.
     const lo = lv.min, hi = lv.next ? lv.next.at
       : ult?.top && ult.rank > 1 ? Math.max(ult.top.elo, elo + 1)
@@ -4271,7 +4261,7 @@
     track.append(hexOf(lv, false), rail, endMark);
     const ends = h("div", `ends${back ? " hasb" : ""}`);
     ends.append(h("span", "", lo.toLocaleString()), h("span", "", lv.next || (ult && ult.rank > 1) ? Math.round(hi).toLocaleString() : ""));
-    box.append(top, track, ends);
+    box.append(track, ends);
     return box;
   }
 
