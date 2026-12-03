@@ -5300,9 +5300,10 @@
 
   // ---------- Session tracker, floating at the bottom right (v3.9.3, moved out of the popup) ----------
   // Your current session (games started less than 3 hours apart, from session.js's cache): net Elo,
-  // W–L, average HLTV, the Elo graph and the tilt warning. Shown on every Karasu page while the
-  // session is from today or still going; "–" shrinks it to a small pill (remembered in
-  // chrome.storage.local "sessionWidgetMin", shared by all tabs), clicking the pill opens it again.
+  // W–L, average HLTV, the Elo graph and the tilt warning. Shown on every Karasu page: your last
+  // session when you're not playing (v3.9.5; only today's / a live one before that). "–" shrinks
+  // it to a small pill (remembered in chrome.storage.local "sessionWidgetMin", shared by all tabs),
+  // clicking the pill opens it again.
   // Switches: featSession (the whole card), featTilt (the warning). It moves up out of the way of
   // anything Karasu pins to the bottom right, and the post-match card floats above it.
   const SWBOX = "data-kee-session";
@@ -5422,7 +5423,7 @@
     const S = globalThis.KarasuSession;
     const c = feat("featSession") && S && swCache && settings.mySteam && String(swCache.steam) === String(settings.mySteam) ? swCache : null;
     const s = c && S.session(c.games);
-    if (!s || !(s.today || s.live)) { swHost?.remove(); swHost = null; swKey = ""; return; }
+    if (!s) { swHost?.remove(); swHost = null; swKey = ""; return; }
     const t = feat("featTilt") && s.live ? S.tilt(s) : null;
     const key = `${c.t}|${swMin}|${s.live}|${!!t}|${s.today}`;
     if (!force && key === swKey && swHost?.isConnected) { placeSession(); return; }
@@ -5449,7 +5450,7 @@
       const hd = h("div", "hd");
       if (s.live) hd.append(h("span", "live"));
       const day = new Date(s.games[0].t).toLocaleDateString([], { day: "numeric", month: "short" });
-      hd.append(h("span", "t", s.today ? "Today's session" : `Session · ${day}`), h("span", "ago", swAgo(c.t)));
+      hd.append(h("span", "t", s.today ? "Today's session" : `Last session · ${day}`), h("span", "ago", swAgo(c.t)));
       const mn = h("button", "mn");
       mn.title = "Minimise"; mn.setAttribute("aria-label", "Minimise the session tracker");
       const ic = swSvg("svg", { viewBox: "0 0 12 12", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round" });

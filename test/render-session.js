@@ -5,13 +5,13 @@ const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
 const ME = "76561198082306844";
-const shot = async (tag, { min = false, toast = false, games, extra } = {}) => {
+const shot = async (tag, { min = false, toast = false, games, extra, shift = 0 } = {}) => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 900, height: 560 }, deviceScaleFactor: 2 });
-  await page.addInitScript(({ ME, min, games }) => {
+  await page.addInitScript(({ ME, min, games, shift }) => {
     const ls = [];
     const now = Date.now();
-    const gs = games.map(([d, h], i) => ({ id: "g" + i, t: now - (games.length - i) * 40 * 60e3, win: d > 0, d, h, n: 24 }));
+    const gs = games.map(([d, h], i) => ({ id: "g" + i, t: now - shift - (games.length - i) * 40 * 60e3, win: d > 0, d, h, n: 24 }));
     let elo = 1420;
     for (const g of gs) { g.pre = elo; g.post = elo + g.d; elo = g.post; }
     gs.reverse();
@@ -19,7 +19,7 @@ const shot = async (tag, { min = false, toast = false, games, extra } = {}) => {
       set: (o) => { const c = {}; for (const [k, v] of Object.entries(o)) { c[k] = { oldValue: data[k], newValue: v }; data[k] = v; } ls.forEach((f) => f(c, name)); } });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area("sync", { mySteam: ME }),
       local: area("local", { sessionCache: { steam: ME, t: now - 60e3, games: gs }, sessionWidgetMin: min }), onChanged: { addListener: (f) => ls.push(f) } } };
-  }, { ME, min, games });
+  }, { ME, min, games, shift });
   await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html><body style="margin:0;background:#0a0a0c;color:#ccc;font-family:sans-serif">
     <div style="padding:30px">Karasu page</div>${toast ? '<div id="toast" style="position:fixed;right:16px;bottom:16px;width:300px;height:64px;background:#1e3a8a;color:#fff;display:grid;place-items:center;border-radius:8px">Karasu toast</div>' : ""}</body></html>` }));
   await page.route("https://api.karasu.live/**", (r) => r.fulfill({ contentType: "application/json", body: '{"data":{}}' }));
@@ -66,6 +66,8 @@ const goodGames = [[20, 1.3], [-18, 1.05], [22, 1.41], [19, 1.22]];
       chrome.storage.local.set({ sessionCache: { ...c, t: Date.now(), games: [ng, ...c.games] } }); res(); })));
     await p.waitForTimeout(1500); } });
   check("result above tracker", g && g.result !== null && g.result <= g.top && g.resultRight === g.right, g);
+  const old = await shot("last-session", { games: goodGames, shift: 2 * 86400e3 });
+  check("last session (2 days ago)", old && /Last session/.test(old.text) && !/class="live"/.test(old.text), old);
   const off = await shot("old", { games: goodGames, extra: async (p) => { await p.evaluate(() => chrome.storage.sync.set({ featSession: false })); await p.waitForTimeout(400); } });
   check("switch off", off === null, off);
   process.exit(fail ? 1 : 0);
