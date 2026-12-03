@@ -2775,10 +2775,12 @@
     .rail .pin.b::before { top: -8px; background: #f87171; box-shadow: 0 0 0 1px #0f1116, 0 0 8px rgba(248,113,113,.5); }
     .rail .chip { position: absolute; left: 0; transform: translateX(-50%); display: inline-flex; gap: 4px; align-items: center;
       white-space: nowrap; padding: 2px 6px; border-radius: 5px; font-size: 10px; font-weight: 600; line-height: 1.2; font-style: normal; }
-    .rail .pin.l .chip { transform: translateX(-12px); } .rail .pin.r .chip { transform: translateX(calc(-100% + 12px)); }
+    .rail .pin.l .chip { transform: translateX(-3px); } .rail .pin.r .chip { transform: translateX(calc(-100% + 3px)); }
     .rail .chip b { color: #fff; font-weight: 800; }
     .rail .chip .nm { max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
     .rail .chip em { font-style: normal; font-weight: 800; margin-left: 2px; }
+    .rail .chip .oa { font-weight: 800; font-size: 12px; line-height: 1; opacity: .8; }
+    .rail .pin.out::before { opacity: .6; }
     .rail .pin.f .chip { bottom: 14px; color: #cffafe; background: color-mix(in srgb, #22d3ee 14%, #14161c);
       border: 1px solid rgba(34,211,238,.55); box-shadow: 0 0 10px rgba(34,211,238,.25); }
     .rail .pin.b .chip { top: 14px; color: #fecaca; background: color-mix(in srgb, #f87171 12%, #14161c); border: 1px solid rgba(248,113,113,.5); }
@@ -3116,9 +3118,11 @@
       : Math.max(lv.min + 400, p.elo + 300, then + 150);
     // Zoom (v3.5.6): on the leaderboard, the stretch from the player behind to the player in front is widened to
     // ZOOM_SHARE of the bar so close races stay readable; the rest of the band shares what's left. One bar, no breaks.
-    const inBand = (o) => o && o.elo >= lo && o.elo <= hi;
-    const front = ult && inBand(ult.above) ? ult.above : null, back = ult && inBand(ult.below) ? ult.below : null;
-    let zlo = (back ? back.elo : p.elo) - 5, zhi = (front ? front.elo : p.elo) + 5;
+    // A neighbour outside this level's band (e.g. #2 below the level floor) still gets a tag, pinned to that end
+    // of the bar with an arrow (v3.5.9), and the zoom runs to that end.
+    const front = ult?.above || null, back = ult?.below || null;
+    const clampE = (e) => Math.max(lo, Math.min(hi, e));
+    let zlo = (back ? clampE(back.elo) : p.elo) - 5, zhi = (front ? clampE(front.elo) : p.elo) + 5;
     if (zhi - zlo < 20) { const m = (zhi + zlo) / 2; zlo = m - 10; zhi = m + 10; }
     zlo = Math.max(lo, zlo); zhi = Math.min(hi, zhi);
     const zoom = (front || back) && (zhi - zlo) / (hi - lo) < ZOOM_SHARE / 100;
@@ -3166,7 +3170,11 @@
       const pin = h("i", `pin ${cls}${x < 18 ? " l" : x > 82 ? " r" : ""}`);
       pin.style.left = `${x}%`;
       const chip = h("span", "chip");
+      const out = o.elo < lo || o.elo > hi;
+      if (out && o.elo < lo) chip.append(h("span", "oa", "‹"));
       chip.append(h("b", "", `#${o.rank}`), h("span", "nm", o.name), h("em", "", `${cls === "f" ? "+" : "−"}${gap.toLocaleString()}`));
+      if (out && o.elo > hi) chip.append(h("span", "oa", "›"));
+      if (out) pin.classList.add("out");
       pin.append(chip);
       pin.title = `#${o.rank} ${o.name}: ${o.elo.toLocaleString()} Elo (${cls === "f" ? "+" : "−"}${gap.toLocaleString()})`;
       rail.append(pin);

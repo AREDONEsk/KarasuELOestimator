@@ -11,6 +11,8 @@ const CASES = {
   ult: { elo: 4721, rating: "1.52", wl: "18 / 12", place: 3, near: [4890, 4733, 4715, 4709] },
   ult1: { elo: 4950, rating: "1.52", wl: "18 / 12", place: 1, near: [4931, 4920] },
   unranked: { elo: 1013, rating: "1.31", wl: "17 / 13", place: 0 },
+  floor1: { elo: 2004, rating: "1.65", wl: "20 / 10", place: 1, near: [1933] },
+  ceiling: { elo: 1590, rating: "1.40", wl: "18 / 12", place: 12, near: [1650, 1584] },
   page2: { elo: 1210, rating: "1.25", wl: "16 / 14", place: 50, near: [1214, 1211, 1207, 1203] },
 };
 const NAMES = ["input_lag", "Kovač", "frozen_tea", "sh1ro_fan", "dzeko", "NiKo_ultra", "zywOo_fan", "m0nesy_alt"];
