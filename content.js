@@ -2743,14 +2743,37 @@
     .rail .dot { position: absolute; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
       background: #fff; box-shadow: 0 0 0 2px #0f1116, 0 0 8px rgba(255,255,255,.6); }
     @keyframes pulse { 50% { opacity: .55; } }
-    .rail .rtk { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; z-index: 1;
-      background: rgba(255,255,255,.75); box-shadow: 0 0 0 1px #0f1116; cursor: help; }
-    .rail .rtk span { position: absolute; bottom: calc(100% + 1px); left: 50%; transform: translateX(-50%);
-      font-size: 9px; font-weight: 800; color: #d4d4d8; font-style: normal; white-space: nowrap; line-height: 1; }
-    .scale { display: flex; justify-content: space-between; margin: 3px 33px 0; font-size: 10px; font-weight: 600;
+    .track.hasf { margin-top: 26px; }
+    .rail .lens { position: absolute; top: -6px; bottom: -6px; border-radius: 7px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.07) 12%, rgba(255,255,255,.07) 88%, transparent); }
+    .rail .mtk { position: absolute; top: -4px; width: 1px; height: 3px; background: rgba(255,255,255,.28); }
+    .rail .mtk::after { content: ""; position: absolute; top: 9px; left: 0; width: 1px; height: 3px; background: rgba(255,255,255,.28); }
+    .rail .dot { z-index: 3; }
+    .rail .pin { position: absolute; top: 50%; width: 0; z-index: 2; cursor: help; }
+    .rail .pin::before { content: ""; position: absolute; left: -1.5px; width: 3px; height: 22px; border-radius: 2px; }
+    .rail .pin.f::before { bottom: -8px; background: #22d3ee; box-shadow: 0 0 0 1px #0f1116, 0 0 8px rgba(34,211,238,.6); }
+    .rail .pin.b::before { top: -8px; background: #f87171; box-shadow: 0 0 0 1px #0f1116, 0 0 8px rgba(248,113,113,.5); }
+    .rail .chip { position: absolute; left: 0; transform: translateX(-50%); display: inline-flex; gap: 4px; align-items: center;
+      white-space: nowrap; padding: 2px 6px; border-radius: 5px; font-size: 10px; font-weight: 600; line-height: 1.2; font-style: normal; }
+    .rail .pin.l .chip { transform: translateX(-12px); } .rail .pin.r .chip { transform: translateX(calc(-100% + 12px)); }
+    .rail .chip b { color: #fff; font-weight: 800; }
+    .rail .chip .nm { max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
+    .rail .chip em { font-style: normal; font-weight: 800; margin-left: 2px; }
+    .rail .pin.f .chip { bottom: 14px; color: #cffafe; background: color-mix(in srgb, #22d3ee 14%, #14161c);
+      border: 1px solid rgba(34,211,238,.55); box-shadow: 0 0 10px rgba(34,211,238,.25); }
+    .rail .pin.b .chip { top: 14px; color: #fecaca; background: color-mix(in srgb, #f87171 12%, #14161c); border: 1px solid rgba(248,113,113,.5); }
+    .rail .pin.f .chip em { color: #22d3ee; } .rail .pin.b .chip em { color: #f87171; }
+    .scale { display: flex; justify-content: space-between; align-items: center; margin: 10px 0 0; font-size: 10px; font-weight: 600;
       color: #6f707b; font-variant-numeric: tabular-nums; }
-    .scale .mid { color: #a1a1aa; }
-    .scale .mid i { font-style: normal; color: var(--c); }
+    .scale.hasb { margin-top: 26px; }
+    .scale .end { width: 24px; display: flex; justify-content: center; white-space: nowrap; color: #8a8b96; position: relative; top: -6px; }
+    .scale.hasb .end { top: -22px; }
+    .scale .mid.prj { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px 2px 5px; border-radius: 5px;
+      background: color-mix(in srgb, var(--c) 10%, transparent); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
+      color: #a1a1aa; font-size: 10.5px; }
+    .scale .mid.prj s { display: inline-block; width: 14px; height: 5px; border-radius: 3px; text-decoration: none;
+      background: repeating-linear-gradient(135deg, var(--c) 0 3px, color-mix(in srgb, var(--c) 35%, transparent) 3px 6px); }
+    .scale .mid.prj i { font-style: normal; font-weight: 800; font-size: 11.5px; color: var(--c); }
 
     .pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
     .pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 5px;
@@ -2962,30 +2985,28 @@
     return wrap;
   }
 
-  // Ladder chasing (v3.3.0 at Ultimate; v3.4.1 top 50 at every level, Miroslav): from Karasu's own /api/leaderboard (50 a page,
-  // up to 4 pages), only fetched once someone is at Ultimate. Steam ID -> { rank, elo, above, below }
-  // (above/below: { rank, name, elo } or null), false when not found, null while loading.
-  const ULT_PAGES = 1; // the top 50 only
+  // Ladder chasing (v3.3.0 at Ultimate; v3.4.1 at every level; top 100 since v3.5.6, Miroslav): from Karasu's own
+  // /api/leaderboard (50 a page). Steam ID -> { rank, elo, above, below, top } (above/below: the places right
+  // next to them, top: #1; each { rank, name, elo } or null), false when not found, null while loading.
+  const ULT_PAGES = 2; // the top 100
+  const ZOOM_SHARE = 62; // % of the outlook bar the zoomed stretch around you takes
   const ultRanks = new Map();
   async function loadUltRank(steam) {
     ultRanks.set(steam, null);
     try {
-      let prev = null;
+      const rows = [];
       for (let pg = 0; pg < ULT_PAGES; pg++) {
         const res = await fetch(`/api/leaderboard?page=${pg}`, { credentials: "omit" });
-        const rows = (await res.json())?.rows || [];
+        const got = (await res.json())?.rows || [];
+        rows.push(...got);
         const i = rows.findIndex((r) => String(r.steam_id) === steam);
-        if (i >= 0) {
-          const pick = (r) => (r ? { rank: r.rank, name: r.name || "", elo: Number(r.elo) } : null);
-          // Neighbours within two places either way, for the rank ticks on the bar (v3.3.2).
-          const near = [prev, ...rows].filter((r) => r && r !== rows[i] && Math.abs(r.rank - rows[i].rank) <= 2).map(pick);
-          ultRanks.set(steam, { rank: rows[i].rank, elo: Number(rows[i].elo), above: pick(i > 0 ? rows[i - 1] : prev), below: pick(rows[i + 1]), near });
-          return true;
-        }
-        if (rows.length < 50) break;
-        prev = rows[rows.length - 1];
+        // Found and not the last row we have (so the place below is known too), or nothing more to load.
+        if ((i >= 0 && i < rows.length - 1) || got.length < 50) break;
       }
-      ultRanks.set(steam, false);
+      const i = rows.findIndex((r) => String(r.steam_id) === steam);
+      if (i < 0) { ultRanks.set(steam, false); return true; }
+      const pick = (r) => (r ? { rank: r.rank, name: r.name || "", elo: Number(r.elo) } : null);
+      ultRanks.set(steam, { rank: rows[i].rank, elo: Number(rows[i].elo), above: pick(rows[i - 1]), below: pick(rows[i + 1]), top: pick(rows[0]) });
       return true;
     } catch { ultRanks.delete(steam); return false; }
   }
@@ -3067,13 +3088,28 @@
     const lv = t.level;
     const then = p.elo + t.perGame * PREVIEW_GAMES;
     // Ultimate is open-ended: the band runs past where they'll be in 10 games, ending in ∞ (v3.2.9).
-    // With a leaderboard place, the band runs to the player above them instead (v3.3.0).
+    // With a leaderboard place it runs to #1's Elo and ends in "#1" (v3.5.6; v3.3.0–v3.5.5 ran to the player above).
     const lo = lv.min, hi = lv.next ? lv.next.at
-      : ult?.above ? Math.max(ult.above.elo, p.elo + 1)
+      : ult?.top && ult.rank > 1 ? Math.max(ult.top.elo, p.elo + 1)
       // #1 has nobody to chase: the bar is (nearly) full, the dot just short of the end (v3.3.1).
       : ult ? p.elo + Math.max(15, (p.elo - lv.min) * 0.05)
       : Math.max(lv.min + 400, p.elo + 300, then + 150);
-    const at = (e) => Math.max(0, Math.min(100, ((e - lo) / (hi - lo)) * 100));
+    // Zoom (v3.5.6): on the leaderboard, the stretch from the player behind to the player in front is widened to
+    // ZOOM_SHARE of the bar so close races stay readable; the rest of the band shares what's left. One bar, no breaks.
+    const inBand = (o) => o && o.elo >= lo && o.elo <= hi;
+    const front = ult && inBand(ult.above) ? ult.above : null, back = ult && inBand(ult.below) ? ult.below : null;
+    let zlo = (back ? back.elo : p.elo) - 5, zhi = (front ? front.elo : p.elo) + 5;
+    if (zhi - zlo < 20) { const m = (zhi + zlo) / 2; zlo = m - 10; zhi = m + 10; }
+    zlo = Math.max(lo, zlo); zhi = Math.min(hi, zhi);
+    const zoom = (front || back) && (zhi - zlo) / (hi - lo) < ZOOM_SHARE / 100;
+    const zA = zoom ? (100 - ZOOM_SHARE) * (zlo - lo) / (hi - lo - (zhi - zlo)) : 0, zB = zA + ZOOM_SHARE;
+    const at = (e) => {
+      e = Math.max(lo, Math.min(hi, e));
+      if (!zoom) return ((e - lo) / (hi - lo)) * 100;
+      if (e <= zlo) return zlo > lo ? ((e - lo) / (zlo - lo)) * zA : 0;
+      if (e <= zhi) return zA + ((e - zlo) / (zhi - zlo)) * (zB - zA);
+      return zB + ((e - zhi) / (hi - zhi)) * (100 - zB);
+    };
     const hexOf = (l, dim, fs = 18.5) => {
       const x = h("span", `hex${dim ? " dim" : ""}`);
       x.style.setProperty("--lc", l.color);
@@ -3083,6 +3119,12 @@
     const track = h("div", "track");
     const rail = h("div", "rail");
     rail.style.setProperty("--lc", lv.color);
+    if (zoom) {
+      const lens = h("i", "lens");
+      lens.style.left = `${zA}%`;
+      lens.style.width = `${zB - zA}%`;
+      rail.append(lens);
+    }
     const now = h("i", "now");
     now.style.width = `${at(Math.min(p.elo, then))}%`;
     const ghost = h("i", "ghost");
@@ -3090,30 +3132,40 @@
     ghost.style.width = `${Math.abs(at(then) - at(p.elo))}%`;
     const dot = h("i", "dot");
     dot.style.left = `${at(p.elo)}%`;
-    rail.append(now, ghost, dot);
-    // Nearby leaderboard places that fall on the bar get a small tick and their #, so close races show (v3.3.2).
-    for (const o of ult?.near || []) {
-      // The player above is only skipped at Ultimate, where they are already the "#N" end mark (v3.4.2).
-      if (!(o.elo >= lo && o.elo < hi) || (!lv.next && ult.above && o.rank === ult.above.rank)) continue;
-      const tk = h("i", "rtk");
-      tk.style.left = `${at(o.elo)}%`;
-      tk.append(h("span", "", `#${o.rank}`));
-      tk.title = `#${o.rank} ${o.name}: ${o.elo.toLocaleString()} Elo (${o.elo >= p.elo ? "+" : "−"}${Math.abs(o.elo - p.elo).toLocaleString()})`;
-      rail.append(tk);
-      track.style.marginTop = "16px"; // room for the # labels
+    rail.append(now, ghost);
+    // Small ticks every 5 Elo show the zoomed stretch.
+    if (zoom) for (let e = Math.ceil(zlo / 5) * 5; e <= zhi; e += 5) {
+      const mk = h("i", "mtk");
+      mk.style.left = `${at(e)}%`;
+      rail.append(mk);
     }
+    // The player in front (cyan, above the bar) and behind (red, below), each a pin with a name tag (v3.5.6).
+    for (const [o, cls] of [[front, "f"], [back, "b"]]) {
+      if (!o) continue;
+      const x = at(o.elo), gap = Math.abs(o.elo - p.elo);
+      const pin = h("i", `pin ${cls}${x < 18 ? " l" : x > 82 ? " r" : ""}`);
+      pin.style.left = `${x}%`;
+      const chip = h("span", "chip");
+      chip.append(h("b", "", `#${o.rank}`), h("span", "nm", o.name), h("em", "", `${cls === "f" ? "+" : "−"}${gap.toLocaleString()}`));
+      pin.append(chip);
+      pin.title = `#${o.rank} ${o.name}: ${o.elo.toLocaleString()} Elo (${cls === "f" ? "+" : "−"}${gap.toLocaleString()})`;
+      rail.append(pin);
+    }
+    rail.append(dot);
+    if (front) track.classList.add("hasf");
     let endMark;
     if (lv.next) endMark = hexOf(M.level(lv.next.at), true);
     else {
-      endMark = h("span", ult ? "inf rk" : "inf", ult ? `#${ult.above ? ult.above.rank : ult.rank}` : "∞");
+      endMark = h("span", ult ? "inf rk" : "inf", ult ? "#1" : "∞");
       endMark.style.setProperty("--lc", lv.color);
-      endMark.title = ult?.above ? `#${ult.above.rank} ${ult.above.name}: ${ult.above.elo.toLocaleString()} Elo` : ult ? "#1 on the leaderboard" : "Ultimate is the top level: no ceiling";
+      endMark.title = ult?.top && ult.rank > 1 ? `#1 ${ult.top.name}: ${ult.top.elo.toLocaleString()} Elo` : ult ? "#1 on the leaderboard" : "Ultimate is the top level: no ceiling";
     }
     track.append(hexOf(lv, false), rail, endMark);
-    const scale = h("div", "scale");
-    const mid = h("span", "mid", `${p.elo.toLocaleString()} now `);
-    mid.append(h("i", "", `→ ${Math.max(0, Math.round(then)).toLocaleString()}`), ` in ${PREVIEW_GAMES} games`);
-    scale.append(h("span", "", lo.toLocaleString()), mid, h("span", "", lv.next || ult?.above ? hi.toLocaleString() : ""));
+    // Under the bar: the band's ends under the badges, and where 10 games take them as a striped tag (v3.5.6).
+    const scale = h("div", `scale${back ? " hasb" : ""}`);
+    const mid = h("span", "mid prj");
+    mid.append(h("s"), h("i", "", Math.max(0, Math.round(then)).toLocaleString()), ` in ${PREVIEW_GAMES} games`);
+    scale.append(h("span", "end", lo.toLocaleString()), mid, h("span", "end", lv.next || (ult && ult.rank > 1) ? Math.round(hi).toLocaleString() : ""));
 
     // Win / loss, like the match room: from their usual weak game to their usual strong game
     // (10th–90th percentile of the last 30, at an even match). Without the range yet, the average.
