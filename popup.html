@@ -236,6 +236,10 @@
   .opts .lbl { margin-bottom: 2px; }
   .card.mr { border-color: rgba(56,189,248,.35); box-shadow: 0 0 14px rgba(56,189,248,.08); }
   .card.mr .lbl { color: #7dd3fc; }
+  .card.xf { border-color: rgba(248,113,113,.35); box-shadow: 0 0 14px rgba(248,113,113,.08); }
+  .card.xf .lbl { color: #fca5a5; }
+  .card.mi { border-color: rgba(255,255,255,.3); box-shadow: 0 0 14px rgba(255,255,255,.05); }
+  .card.mi .lbl { color: #e5e7eb; }
   .opt { display: flex; align-items: center; gap: 12px; padding: 9px 0; }
   .opt + .opt { border-top: 1px solid var(--line); }
   .opt:last-child { padding-bottom: 0; }
@@ -342,7 +346,7 @@
       <label class="opt"><span class="tx">FACEIT Elo<small>More visible FACEIT Elo and level on match rows and the leaderboard.</small></span>
         <span class="sw"><input type="checkbox" data-feat="featFaceit"><span></span></span></label>
     </div>
-    <div class="card opts">
+    <div class="card opts xf">
       <div class="lbl">Extra features</div>
       <label class="opt"><span class="tx">Queue Level Bar<small>Your level bar under the queue cards, alongside the top 100 players on the leaderboard</small></span>
         <span class="sw"><input type="checkbox" data-feat="featLadder"><span></span></span></label>
@@ -351,7 +355,7 @@
       <label class="opt"><span class="tx">Teammate synergy<small>Your win rate with each party member, under their card in the queue</small></span>
         <span class="sw"><input type="checkbox" data-feat="featSynergy"><span></span></span></label>
     </div>
-    <div class="card opts">
+    <div class="card opts mi">
       <div class="lbl">Misc</div>
       <label class="opt"><span class="tx">Session tracker<small>Your current session in the Overview tab</small></span>
         <span class="sw"><input type="checkbox" data-feat="featSession"><span></span></span></label>
