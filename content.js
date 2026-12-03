@@ -2725,8 +2725,12 @@
     });
     if (on) table.dataset.keeSorted = "1"; else delete table.dataset.keeSorted;
     if (keyed.every((k, i) => k.tr === rows[i])) return;
+    // Move the rows only among themselves: Karasu's (Vue) row list is fenced by empty text anchors
+    // in the tbody, and a row appended after the closing anchor sits outside the list, so Karasu's
+    // next redraw (Global / Weekly / Country) put rows in the wrong places (fixed v3.7.2).
     const body = rows[0].parentElement;
-    for (const k of keyed) if (k.tr.parentElement === body) body.append(k.tr);
+    const end = rows[rows.length - 1].nextSibling;
+    for (const k of keyed) if (k.tr.parentElement === body) body.insertBefore(k.tr, end);
   }
 
   // ---------- profile page: where this player's form is taking them ----------
