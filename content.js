@@ -4099,7 +4099,7 @@
     .top .to { font-size: 11px; color: #a1a1aa; font-variant-numeric: tabular-nums; }
     .top .to b { color: #fff; font-weight: 800; }
     .track { display: flex; align-items: center; gap: 10px; }
-    .track.r1 { margin-top: 22px; } .track.r2 { margin-top: 44px; } .track.r3 { margin-top: 66px; }
+    .track.r1 { margin-top: 22px; }
     .hex { --lc: #8a8b96; position: relative; width: 26px; height: 28px; flex: none; }
     .hex svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--lc) 45%, transparent)); }
     .hex path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3; }
@@ -4120,8 +4120,13 @@
       background: linear-gradient(rgba(255,255,255,.5) 0 3px, rgba(15,17,22,.75) 3px calc(100% - 3px), rgba(255,255,255,.5) calc(100% - 3px)); }
     .rail .pin { position: absolute; top: 50%; width: 0; z-index: 2; }
     .rail .pin::before { content: ""; position: absolute; left: -1.5px; width: 3px; border-radius: 2px; }
-    .rail .pin.f::before { bottom: -8px; height: calc(22px + var(--row, 0) * 22px); background: #22d3ee; box-shadow: 0 0 0 1px #0f1116, 0 0 8px rgba(34,211,238,.6); }
-    .rail .pin.b::before { top: -8px; height: 22px; background: #f87171; box-shadow: 0 0 0 1px #0f1116, 0 0 8px rgba(248,113,113,.5); }
+    .rail .pin { --pc: 34,211,238; } .rail .pin.b { --pc: 248,113,113; }
+    .rail .pin::before { height: 22px; background: rgb(var(--pc)); box-shadow: 0 0 0 1px #0f1116, 0 0 8px rgba(var(--pc),.55); }
+    .rail .pin.up::before { bottom: -8px; } .rail .pin.dn::before { top: -8px; }
+    /* A tag slid sideways gets an elbow from the stem's end across to under (or over) its middle. */
+    .rail .pin::after { content: ""; position: absolute; left: var(--ex, 0); width: var(--ew, 0); height: 2px; border-radius: 1px;
+      background: rgba(var(--pc),.75); box-shadow: 0 0 6px rgba(var(--pc),.4); }
+    .rail .pin.up::after { bottom: 12px; } .rail .pin.dn::after { top: 12px; }
     .rail .pin.out::before { opacity: .6; }
     .chip { position: absolute; left: 0; transform: translateX(-50%); display: inline-flex; gap: 4px; align-items: center;
       white-space: nowrap; padding: 2px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 600; line-height: 1.2; font-style: normal;
@@ -4130,11 +4135,13 @@
     .pin.l .chip { transform: translateX(-3px); } .pin.r .chip { transform: translateX(calc(-100% + 3px)); }
     .chip b { color: #fff; font-weight: 800; }
     .chip .nm { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+    .rail.short .pin .chip .nm { display: none; }
     .chip em { font-style: normal; font-weight: 800; margin-left: 2px; }
     .chip .oa { font-weight: 800; font-size: 12px; line-height: 1; opacity: .8; }
-    .pin.f .chip { bottom: calc(14px + var(--row, 0) * 22px); color: #cffafe; background: color-mix(in srgb, #22d3ee 14%, #14161c);
+    .pin.up .chip { bottom: 14px; } .pin.dn .chip { top: 14px; }
+    .pin.f .chip { color: #cffafe; background: color-mix(in srgb, #22d3ee 14%, #14161c);
       border: 1px solid rgba(34,211,238,.55); box-shadow: 0 0 10px rgba(34,211,238,.25); }
-    .pin.b .chip { top: 14px; color: #fecaca; background: color-mix(in srgb, #f87171 12%, #14161c); border: 1px solid rgba(248,113,113,.5); }
+    .pin.b .chip { color: #fecaca; background: color-mix(in srgb, #f87171 12%, #14161c); border: 1px solid rgba(248,113,113,.5); }
     .pin.f .chip em { color: #22d3ee; } .pin.b .chip em { color: #f87171; }
     .ends { display: flex; justify-content: space-between; margin-top: 2px; font-size: 10px; font-weight: 600; color: #8a8b96; font-variant-numeric: tabular-nums; }
     .ends.hasb { margin-top: 26px; margin-bottom: -16px; }
@@ -4162,7 +4169,11 @@
     // As wide as the stat bar above (Your ELO … Your form), or the row of cards if that is wider (v3.6.5).
     const cardsW = sl.length ? Math.max(...sl.map((r) => r.right)) - Math.min(...sl.map((r) => r.left)) : 0;
     const width = Math.max(cardsW, document.querySelector("dl.queue-stats")?.getBoundingClientRect().width || 0);
-    if (old && old.dataset.key === key) { if (width) old.style.maxWidth = `${Math.round(width)}px`; return; }
+    if (old && old.dataset.key === key) {
+      const mw = `${Math.round(width)}px`;
+      if (width && old.style.maxWidth !== mw) { old.style.maxWidth = mw; requestAnimationFrame(() => ladderSpread(old.shadowRoot)); }
+      return;
+    }
     old?.remove();
     const host = document.createElement("div");
     host.setAttribute(QBOX, "ladder");
@@ -4173,6 +4184,47 @@
     st.textContent = LADDER_CSS;
     root.append(st, ladderBox(elo, ranked));
     party.after(host);
+    requestAnimationFrame(() => ladderSpread(root));
+  }
+  // Tags in front share one line: measured once drawn, overlapping ones slide apart (a stem from the
+  // pin stays on the player's spot), kept inside the bar; if that still doesn't fit, names are dropped.
+  function ladderSpread(root) {
+    const rail = root.querySelector(".rail");
+    if (!rail) return;
+    const lines = [[...rail.querySelectorAll(".pin.up")], [...rail.querySelectorAll(".pin.dn")]].filter((l) => l.length);
+    if (!lines.length) return;
+    const fit = (pins) => {
+      const rr = rail.getBoundingClientRect();
+      const items = pins.map((p) => {
+        const chip = p.querySelector(".chip");
+        chip.style.translate = "";
+        const r = chip.getBoundingClientRect();
+        return { p, chip, px: p.getBoundingClientRect().left - rr.left, left: r.left - rr.left, w: r.width, shift: 0 };
+      }).sort((a, b) => a.left - b.left);
+      const GAP = 6;
+      // Left to right: push each tag clear of the one before it; then right to left: keep inside the bar.
+      for (let i = 1; i < items.length; i++) {
+        const prev = items[i - 1], cur = items[i];
+        const min = prev.left + prev.shift + prev.w + GAP;
+        if (cur.left + cur.shift < min) cur.shift = min - cur.left;
+      }
+      let maxRight = rr.width + 20;
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        if (it.left + it.shift + it.w > maxRight) it.shift = maxRight - it.w - it.left;
+        maxRight = it.left + it.shift - GAP;
+      }
+      items.forEach((it) => {
+        it.chip.style.translate = it.shift ? `${Math.round(it.shift)}px 0` : "";
+        const cc = Math.round(it.left + it.shift + it.w / 2 - it.px);
+        const ew = Math.abs(it.shift) > 2 && Math.abs(cc) > 8 ? Math.abs(cc) : 0;
+        it.p.style.setProperty("--ex", `${Math.min(0, cc)}px`);
+        it.p.style.setProperty("--ew", `${ew}px`);
+      });
+      return items.every((it, i) => !i || items[i - 1].left + items[i - 1].shift + items[i - 1].w <= it.left + it.shift + 1)
+        && items[0].left + items[0].shift >= -20;
+    };
+    if (!lines.every((l) => fit(l))) { rail.classList.add("short"); lines.forEach((l) => fit(l)); }
   }
   const ladderMiss = new Map(); // steam -> Elo when last found outside the top 100
   let ladderTry = 0;
@@ -4231,12 +4283,10 @@
     now.style.width = `${at(elo)}%`;
     rail.prepend(now);
     // Tags: rows for the ones in front so close tags stack instead of overlapping (about 16% of the bar each).
-    const rows = [];
-    const pin = (o, cls, row) => {
+    const pin = (o, cls, side) => {
       const x = at(o.elo), gap = Math.abs(o.elo - elo), out = o.elo < lo || o.elo > hi;
-      const p = h("i", `pin ${cls}${x < 12 ? " l" : x > 88 ? " r" : ""}${out ? " out" : ""}`);
+      const p = h("i", `pin ${cls} ${side}${x < 12 ? " l" : x > 88 ? " r" : ""}${out ? " out" : ""}`);
       p.style.left = `${x}%`;
-      if (row) p.style.setProperty("--row", row);
       const chip = h(o.steam ? "a" : "span", "chip");
       if (o.steam) chip.href = `/players/${o.steam}`;
       if (out && o.elo < lo) chip.append(h("span", "oa", "‹"));
@@ -4246,17 +4296,11 @@
       p.append(chip);
       rail.append(p);
     };
-    let maxRow = -1;
-    for (const o of ahead) {
-      const x = at(o.elo);
-      let r = 0;
-      while (r < 3 && rows[r] != null && Math.abs(rows[r] - x) < 16) r++;
-      r = Math.min(r, 2);
-      rows[r] = x;
-      maxRow = Math.max(maxRow, r);
-      pin(o, "f", r);
-    }
-    if (back) pin(back, "b", 0);
+    // Tags in front take turns above and below the bar, nearest above (Miroslav: no stacked rows, long
+    // names back to back); the one behind is below. ladderSpread() slides tags on a line apart once drawn.
+    const maxRow = ahead.length ? 0 : -1;
+    ahead.forEach((o, i) => pin(o, "f", i % 2 ? "dn" : "up"));
+    if (back) pin(back, "b", "dn");
     const dot = h("i", "dot");
     dot.style.left = `${at(elo)}%`;
     rail.append(dot);
@@ -4268,7 +4312,7 @@
       endMark.style.setProperty("--lc", lv.color);
     }
     track.append(hexOf(lv, false), rail, endMark);
-    const ends = h("div", `ends${back ? " hasb" : ""}`);
+    const ends = h("div", `ends${back || ahead.length > 1 ? " hasb" : ""}`);
     ends.append(h("span", "", lo.toLocaleString()), h("span", "", lv.next || (ult && ult.rank > 1) ? Math.round(hi).toLocaleString() : ""));
     box.append(track, ends);
     return box;

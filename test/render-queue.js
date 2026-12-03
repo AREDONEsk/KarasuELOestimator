@@ -30,8 +30,9 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
   const LB = [];
   for (let r = 1; r <= 100; r++) LB.push({ rank: r, steam_id: `7656119922${String(r).padStart(7, "0")}`, name: `p${r}`, elo: 2100 - r * 23 });
   if (process.env.LADDER !== "off") {
-    Object.assign(LB[53], { name: "Shroud_jr", elo: 798 }); Object.assign(LB[54], { name: "ivanovic", elo: 791 });
-    Object.assign(LB[55], { name: "kebab_master", elo: 788 }); LB[56] = { rank: 57, steam_id: P.AREDONE[0], name: "AREDONE", elo: 785 };
+    const T = process.env.LADDER === "tight"; // LADDER=tight: all three within 4 Elo
+    Object.assign(LB[53], { name: "Shroud_jr", elo: T ? 789 : 798 }); Object.assign(LB[54], { name: "ivanovic", elo: T ? 787 : 791 });
+    Object.assign(LB[55], { name: "kebab_master", elo: T ? 786 : 788 }); LB[56] = { rank: 57, steam_id: P.AREDONE[0], name: "AREDONE", elo: 785 };
     Object.assign(LB[57], { name: "noob123", elo: 779 });
   }
   await page.route("https://karasu.live/**", (r) => {
