@@ -327,7 +327,18 @@
     .chip .cn { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 700; color: #e7e7ea; }
     .chip .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .chip .hr { display: flex; align-items: center; gap: 4px; }
-    .chip .hr .ht { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chip .hr .ht { flex: none; white-space: nowrap; }
+    .chip .hr .flag { min-width: 0; overflow: hidden; }
+    /* Narrow chips (Karasu's chat panel open, players in a stack): keep the HLTV number whole and
+       shrink or drop the "HLTV" word and the flag instead of cutting the number to "HLTV 1...". */
+    .chip { container-type: inline-size; }
+    @container (max-width: 84px) {
+      .chip .hr { gap: 3px; } .chip .hr .hk { font-size: 8px; letter-spacing: -.01em; } .chip .flag { font-size: 10px; }
+      .chip .ce, .chip .cn { font-size: 9.5px; } .chip .cn { gap: 4px; }
+    }
+    @container (max-width: 74px) { .chip .hr .hk { display: none; } }
+    @container (max-width: 56px) { .chip .ce .ek { display: none; } }
+    @container (max-width: 46px) { .chip .flag { display: none; } }
     .chip .flag { margin-left: auto; flex: none; font-size: 12px; line-height: 1;
       font-family: "Twemoji Country Flags", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
     .chip .ce { font-size: 9.5px; font-weight: 600; color: #7a7b86; margin-top: 1px; line-height: 1.35; }
@@ -547,13 +558,14 @@
       const n = h("div", "cn");
       n.append(miniHex(lv), h("span", "nm", p.name));
       const party = partyOf(p.name);
-      const e = h("div", "ce", `${Math.round(p.pre).toLocaleString()} Elo`);
+      const e = h("div", "ce", `${Math.round(p.pre).toLocaleString()}`);
+      e.append(h("span", "ek", " Elo"));
       // HLTV row, with the country flag at its right end.
       const hr = h("div", "hr");
       const ht = h("span", "ht");
       if (Number.isFinite(p.rating)) {
-        ht.append("HLTV ", h("b", `hl ${hltvTone(p.rating)}`, p.rating.toFixed(2)));
-      } else ht.append("HLTV –");
+        ht.append(h("span", "hk", "HLTV "), h("b", `hl ${hltvTone(p.rating)}`, p.rating.toFixed(2)));
+      } else ht.append(h("span", "hk", "HLTV "), "–");
       hr.append(ht);
       const cc = lineupInfo(p.name)?.country;
       if (cc) {
