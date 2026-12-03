@@ -675,9 +675,7 @@
       const d = pct - eloPct;
       const sub = h("div", "sub", `Elo only ${eloPct}% · ${form.map ? `${form.map} form` : "HLTV form"} `);
       sub.append(h("b", d >= 0 ? "up-t" : "dn-t", `${d >= 0 ? "+" : "−"}${Math.abs(d)}%`));
-      sub.title = form.map
-        ? `Win chance with each player's Elo adjusted for their HLTV on ${form.map}, blended with their last-30 form (0.10 HLTV ≈ 50 Elo)`
-        : "Win chance with each player's Elo adjusted for their last-30 HLTV rating (0.10 HLTV ≈ 50 Elo)";
+      sub.title = `${eloPct}% on Elo alone. Counting how each player has been playing${form.map ? ` on ${form.map}` : " lately"} moves it ${d >= 0 ? "up" : "down"} ${Math.abs(d)}%.`;
       left.append(sub);
     }
     const avg = h("div", "avg");
@@ -1256,7 +1254,7 @@
     pct.append(h("b", "", `${Math.round(e.chance)}%`));
     const d = Math.round(e.chance - ctx.base);
     pct.append(h("small", d > 0 ? "up-t" : d < 0 ? "dn-t" : "", d === 0 ? "same as overall" : `${d > 0 ? "+" : "−"}${Math.abs(d)}% vs overall`));
-    pct.title = `${ctx.teamName} win chance on ${map.label} with each player's HLTV on this map blended into their form (overall: ${Math.round(ctx.base)}%)`;
+    pct.title = `${ctx.teamName}'s win chance on ${map.label}, counting how each player does on this map (${Math.round(ctx.base)}% on any map)`;
     const bar = h("div", "mt-bar");
     const fill = h("i");
     fill.style.width = `${Math.round(e.chance)}%`;
@@ -1756,9 +1754,7 @@
         f.append(x, h("span", "fl", "Form"), v);
         if (tr) f.append(trendArrow(tr));
         if (!hasForm) { f.title = `No rated games yet, so form = their Elo (${elo.toLocaleString()}) · ${lv.label}`; return f; }
-        f.title = `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${rating.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.50, −400 × the part below 1.00`
-          + (Number.isFinite(games) && games < M.FORM_FULL_GAMES ? `, damped for only ${games} game${games === 1 ? "" : "s"}` : "")
-          + ` · would be ${M.level(fe).label}`;
+        f.title = formPlain(elo, fe, rating, games);
         return f;
       });
     }
@@ -2449,7 +2445,7 @@
       ths[after].after(th);
     }
     sortHead(th, "Form", lbSort);
-    th.title = "Form Elo: Elo + 700 × (last-30 HLTV − 1.10), +400 × the part above 1.30, +900 × the part above 1.50, −400 × the part below 1.00, badged by the level it would be (Karasu ELO Estimator). "
+    th.title = "Form: the Elo each player's last-30 HLTV plays like, and the level that would be. A 1.10 HLTV plays like their own Elo. "
       + (lbSort ? "Sorted by form on this page; click to go back to Karasu's order." : "Click to sort this page by form.");
     const missing = [];
     for (const tr of table.querySelectorAll("tr.leaderboard-row")) {
@@ -2502,9 +2498,7 @@
         const tr = trendOf(c);
         if (tr) box.append(trendArrow(tr));
         root.append(style, box);
-        td.title = (tier ? `${hot ? "Overperforming" : "Strong form"}: +${gap.toLocaleString()} above their Elo · ` : "") + `Form Elo: ${elo.toLocaleString()} Elo + 700 × (HLTV ${c.r.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.50, −400 × the part below 1.00`
-          + (c.n < M.FORM_FULL_GAMES ? `, damped for only ${c.n} game${c.n === 1 ? "" : "s"}` : ` over the last ${c.n} games`)
-          + ` · would be ${lv.label}`;
+        td.title = (tier ? `${hot ? "Overperforming" : "Strong form"}. ` : "") + formPlain(elo, fe, c.r, c.n);
       }
       td.append(host);
       cells[after].after(td);
@@ -2912,6 +2906,16 @@
   // that team's chance in an even match is what their form "should" win. Win/loss sizes stay at an
   // even match at their average rating.
   const OUTLOOK_FORM_SHARE = 0.5;
+  // Plain-language form tooltip (v3.6.0, Miroslav: no formula walls): what Elo their HLTV plays like, and why.
+  function formPlain(elo, fe, rating, games) {
+    const d = Math.round(fe - elo);
+    return `Plays like ${Math.round(fe).toLocaleString()} Elo (${M.level(fe).label}): `
+      + (Math.abs(d) < 5 ? `about their own Elo` : `${d > 0 ? "+" : "−"}${Math.abs(d).toLocaleString()} for`)
+      + ` a ${rating.toFixed(2)} HLTV` + (Number.isFinite(games) ? ` over the last ${games} games` : "") + `.`
+      + (Number.isFinite(games) && games < M.FORM_FULL_GAMES ? ` Only ${games} game${games === 1 ? "" : "s"}, so pulled toward average.` : "")
+      + ` (1.10 HLTV is par.)`;
+  }
+
   function profileTrend(elo, rating, winRate, games) {
     // An average can't be a flame game, so keep it just under the flame line.
     const e = M.estimate(elo, elo, Math.min(rating, M.FLAME_RATING - 0.01));
@@ -3226,11 +3230,15 @@
     const ftr = steam ? playerTrends.get(steam) : null;
     if (few) pills.append(Object.assign(pill(`Only ${oGames} game${oGames === 1 ? "" : "s"} · damped`), { className: "pill warn" }));
 
-    box.title = `Estimate from a ${oRating.toFixed(2)} HLTV rating (last ${oGames} games) and the win rate of the last ${wlGames} games, an even match each game: `
-      + `expected to win ${Math.round(t.chance * 100)}% (half their ${Math.round(winRate * 100)}% win rate over the last ${wlGames}, half the ${Math.round(t.formChance * 100)}% their form predicts)`
-      + (few ? ` (few games, so counted as ${useRating.toFixed(2)} and ${Math.round(useWin * 100)}%)` : "")
-      + `. Striped bar: where ${PREVIEW_GAMES} more games at this pace would take you.`
-      + ` Form Elo = Elo + 700 × (HLTV − 1.10), plus 400 × the part above 1.30, 900 × the part above 1.50, and minus 400 × the part below 1.00, the same form the match-room win chance uses.`;
+    // Hover (v3.6.0): the pace in plain words, and what drives it, instead of the formula.
+    const wonPct = Math.round(winRate * 100), formPct = Math.round(t.formChance * 100);
+    const why = formPct >= wonPct + 6 ? `Their play says they should win more than they have, so the pace may pick up.`
+      : formPct <= wonPct - 6 ? `They're winning more than their play suggests, so the pace may slow down.`
+      : `Their wins match how they play.`;
+    box.title = `${signed(pg)} Elo a game: about ${Math.round(t.chance * 10)} wins in 10 even games, +${Math.round(t.win)} a win and −${Math.round(t.loss)} a loss.\n`
+      + `From the last ${wlGames} games: ${wonPct}% won, ${oRating.toFixed(2)} HLTV. ${why}`
+      + (few ? `\nOnly ${oGames} game${oGames === 1 ? "" : "s"}, so pulled toward average.` : "")
+      + `\nStriped: where ${PREVIEW_GAMES} more games at this pace land.`;
     box.append(head, ...(lbRow ? [lbRow] : []), track, scale, pills);
 
     // "Plays like": their form Elo (Elo + 700 x (HLTV − 1.10), the number the match-room win chance
@@ -3285,10 +3293,8 @@
       pl.classList.add("sided");
     }
     if (hist?.length >= 2) pl.append(formSpark(hist, fe, p.elo));
-    pl.title = `Form Elo = ${p.elo.toLocaleString()} Elo + 700 × (HLTV ${p.rating.toFixed(2)} − 1.10), +400 × the part above 1.30, +900 × the part above 1.50, −400 × the part below 1.00`
-      + (games < M.FORM_FULL_GAMES ? `, damped for only ${games} game${games === 1 ? "" : "s"}` : "")
-      + `: the Elo their last ${games} games play like, and the level that would be.`
-      + (ftr && ftr.dir !== "few" ? ` Arrow: last 10 games ${ftr.last10.toFixed(2)} vs ${ftr.last30.toFixed(2)} over the last 30.` : "");
+    pl.title = formPlain(p.elo, fe, p.rating, games)
+      + (ftr && ftr.dir !== "few" ? ` Lately ${ftr.last10 > ftr.last30 + 0.02 ? "better" : ftr.last10 < ftr.last30 - 0.02 ? "worse" : "steady"}: ${ftr.last10.toFixed(2)} over the last 10.` : "");
     root.append(style, pl, box);
     p.standing.append(host);
   }
@@ -3846,8 +3852,7 @@
     const fe = Math.max(0, Math.round(M.formElo(elo, c.r ?? NaN, c.n)));
     return { elo, fe, gap: fe - elo, lv: M.level(fe), c };
   }
-  const formWhy = (f) => `Form Elo ${f.fe.toLocaleString()}: ${f.elo.toLocaleString()} Elo adjusted for `
-    + (f.c.r != null ? `last-30 HLTV ${f.c.r.toFixed(2)} (${f.c.n} game${f.c.n === 1 ? "" : "s"})` : "no rated games yet") + ` · would be ${f.lv.label}`;
+  const formWhy = (f) => f.c.r != null ? formPlain(f.elo, f.fe, f.c.r, f.c.n) : `No rated games yet, so they play like their own ${f.elo.toLocaleString()} Elo.`;
   function formValue(f, cls) {
     const v = h("span", cls);
     v.style.setProperty("--lc", f.lv.color);
