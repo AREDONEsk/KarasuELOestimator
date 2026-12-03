@@ -25,7 +25,21 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
       : { k: "1", from: 1394, to: 1415, at: now - 60e3, id: "m0", ff: 1588, ft: 1636, fs: "ok", floatDone: true, queueDone: false, closed: false };
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844" }), local: area(local), onChanged: { addListener() {} } } };
   }, [TILT, RESULT, ULT]);
-  await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: fs.readFileSync(path.join(__dirname, "queue.html")) }));
+  // Leaderboard (Queue Ladder Chase bar, v3.6.5): AREDONE (785) is #57 with #58 just behind and #54–56 ahead.
+  // LADDER=off leaves AREDONE out of the top 100.
+  const LB = [];
+  for (let r = 1; r <= 100; r++) LB.push({ rank: r, steam_id: `7656119922${String(r).padStart(7, "0")}`, name: `p${r}`, elo: 2100 - r * 23 });
+  if (process.env.LADDER !== "off") {
+    const T = process.env.LADDER === "tight"; // LADDER=tight: all three within 4 Elo
+    Object.assign(LB[53], { name: "Shroud_jr", elo: T ? 789 : 798 }); Object.assign(LB[54], { name: "ivanovic", elo: T ? 787 : 791 });
+    Object.assign(LB[55], { name: "kebab_master", elo: T ? 786 : 788 }); LB[56] = { rank: 57, steam_id: P.AREDONE[0], name: "AREDONE", elo: 785 };
+    Object.assign(LB[57], { name: "noob123", elo: 779 });
+  }
+  await page.route("https://karasu.live/**", (r) => {
+    const u = new URL(r.request().url());
+    if (u.pathname === "/api/leaderboard") { const pg = +u.searchParams.get("page") || 0; return r.fulfill({ contentType: "application/json", body: JSON.stringify({ rows: LB.slice(pg * 50, pg * 50 + 50) }) }); }
+    r.fulfill({ contentType: "text/html", body: fs.readFileSync(path.join(__dirname, "queue.html")) });
+  });
   await page.route("https://api.karasu.live/**", (r) => {
     const body = JSON.parse(r.request().postData() || "{}");
     const data = {};

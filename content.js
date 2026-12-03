@@ -7,7 +7,7 @@
   // FEATURES can be switched off; every other feature is always on, so an "off" value stored by an
   // older version (featPanel, featRows, featParties, featLeaderboard, featClashes, featOverviewElo,
   // featQueue, or the old master "on" key) is ignored.
-  const FEATURES = { featProfile: true, featMaps: true, featHideWL: true, featFaceit: false, featSynergy: true, featTilt: true };
+  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featFaceit: false, featSynergy: true, featTilt: true };
   let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => !(k in FEATURES) || settings[k] !== false;
   let lastKey = "";
@@ -3036,7 +3036,9 @@
       const i = rows.findIndex((r) => String(r.steam_id) === steam);
       if (i < 0) { ultRanks.set(steam, false); return true; }
       const pick = (r) => (r ? { rank: r.rank, name: r.name || "", elo: Number(r.elo), steam: r.steam_id ? String(r.steam_id) : null } : null);
-      ultRanks.set(steam, { rank: rows[i].rank, elo: Number(rows[i].elo), above: pick(rows[i - 1]), below: pick(rows[i + 1]), top: pick(rows[0]) });
+      // ahead: up to three places above, nearest first (queue page ladder, v3.6.5).
+      ultRanks.set(steam, { rank: rows[i].rank, elo: Number(rows[i].elo), above: pick(rows[i - 1]), below: pick(rows[i + 1]), top: pick(rows[0]),
+        ahead: rows.slice(Math.max(0, i - 3), i).reverse().map(pick), at: Date.now() });
       return true;
     } catch { ultRanks.delete(steam); return false; }
   }
@@ -4076,6 +4078,265 @@
     } else { bar.style.removeProperty("grid-template-columns"); bar.style.removeProperty("max-width"); }
     decorateTilt(bar);
     decorateResult(bar);
+    decorateLadder(players.find((p) => p.own) || null);
+  }
+
+  // ---------- Level ladder under the queue page's party cards (v3.6.5) ----------
+  // Like the profile's Level outlook bar, but real Elo only: your level badge, Elo, a bar in your
+  // level's colour to the next level's badge and, in the top 100, the player behind you (red, below)
+  // and up to three in front (cyan, above), on a bar zoomed around that stretch. Tags open profiles.
+  const LADDER_CSS = `
+    :host { all: initial; display: block; font-family: inherit; }
+    .lad { --c: #a1a1aa; position: relative; padding: 8px 14px 6px; border-radius: 10px; color: #e7e7ea;
+      background: linear-gradient(180deg, rgba(22,24,31,.92), rgba(15,17,22,.92)); border: 1px solid rgba(255,255,255,.07);
+      box-shadow: 0 8px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04); font-size: 12px; font-weight: 600; line-height: 1.3; }
+    .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .top .lv { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #8a8b96; font-weight: 700; }
+    .top .lv b { color: var(--lc); font-weight: 800; }
+    .top .elo { font-size: 15px; font-weight: 800; color: #fff; margin-left: 8px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+    .top .elo small { font-size: 10px; color: #8a8b96; font-weight: 700; margin-left: 3px; letter-spacing: .1em; }
+    .top .rk { color: var(--lc); font-weight: 800; margin-left: 8px; letter-spacing: 0; font-size: 12px; }
+    .top .to { font-size: 11px; color: #a1a1aa; font-variant-numeric: tabular-nums; }
+    .top .to b { color: #fff; font-weight: 800; }
+    .track { display: flex; align-items: center; gap: 10px; }
+    .track.r1 { margin-top: 22px; }
+    .hex { --lc: #8a8b96; position: relative; width: 26px; height: 28px; flex: none; }
+    .hex svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--lc) 45%, transparent)); }
+    .hex path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3; }
+    .hex.dim { opacity: .45; }
+    .inf { --lc: #8a8b96; min-width: 26px; height: 28px; flex: none; display: grid; place-items: center; font-size: 15px; font-weight: 800; line-height: 1;
+      color: var(--lc); text-shadow: 0 0 8px color-mix(in srgb, var(--lc) 60%, transparent); font-variant-numeric: tabular-nums; }
+    .inf.oo { font-size: 24px; font-weight: 700; }
+    .rail { position: relative; flex: 1; height: 7px; border-radius: 4px; background: rgba(255,255,255,.07); }
+    .rail .now { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--lc); opacity: .9;
+      box-shadow: 0 0 10px color-mix(in srgb, var(--lc) 40%, transparent); }
+    .rail .dot { position: absolute; top: 50%; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; z-index: 3;
+      background: #fff; box-shadow: 0 0 0 2px #0f1116, 0 0 8px rgba(255,255,255,.6); }
+    .rail .lens { position: absolute; top: -6px; bottom: -6px; border-radius: 7px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.07) 8%, rgba(255,255,255,.07) 92%, transparent); }
+    .rail .mtk { position: absolute; top: -4px; width: 1px; height: 3px; background: rgba(255,255,255,.28); }
+    .rail .mtk::after { content: ""; position: absolute; top: 10px; left: 0; width: 1px; height: 3px; background: rgba(255,255,255,.28); }
+    .rail .mjt { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; z-index: 1;
+      background: linear-gradient(rgba(255,255,255,.5) 0 3px, rgba(15,17,22,.75) 3px calc(100% - 3px), rgba(255,255,255,.5) calc(100% - 3px)); }
+    .rail .pin { position: absolute; top: 50%; width: 0; z-index: 2; }
+    .rail .pin::before { content: ""; position: absolute; left: -1.5px; width: 3px; border-radius: 2px; }
+    .rail .pin { --pc: 34,211,238; } .rail .pin.b { --pc: 248,113,113; }
+    .rail .pin::before { height: 22px; background: rgb(var(--pc)); box-shadow: 0 0 0 1px #0f1116, 0 0 8px rgba(var(--pc),.55); }
+    .rail .pin.up::before { bottom: -8px; } .rail .pin.dn::before { top: -8px; }
+    /* A tag slid sideways gets an elbow from the stem's end across to under (or over) its middle. */
+    .rail .pin::after { content: ""; position: absolute; left: var(--ex, 0); width: var(--ew, 0); height: 2px; border-radius: 1px;
+      background: rgba(var(--pc),.75); box-shadow: 0 0 6px rgba(var(--pc),.4); }
+    .rail .pin.up::after { bottom: 12px; } .rail .pin.dn::after { top: 12px; }
+    .rail .pin.out::before { opacity: .6; }
+    .chip { position: absolute; left: 0; transform: translateX(-50%); display: inline-flex; gap: 4px; align-items: center;
+      white-space: nowrap; padding: 2px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 600; line-height: 1.2; font-style: normal;
+      text-decoration: none; transition: filter .15s; }
+    a.chip { cursor: pointer; } a.chip:hover { filter: brightness(1.25); } a.chip:hover .nm { text-decoration: underline; text-underline-offset: 2px; }
+    .pin.l .chip { transform: translateX(-3px); } .pin.r .chip { transform: translateX(calc(-100% + 3px)); }
+    .chip b { color: #fff; font-weight: 800; }
+    .chip .nm { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+    .rail.short .pin .chip .nm { display: none; }
+    .chip em { font-style: normal; font-weight: 800; margin-left: 2px; padding: 0 4px; border-radius: 3px; background: rgba(var(--pc),.16); }
+    .chip em small { font-size: 9.5px; font-weight: 700; margin-left: 3px; opacity: .85; letter-spacing: .02em; }
+    .chip .oa { font-weight: 800; font-size: 12px; line-height: 1; opacity: .8; }
+    .pin.up .chip { bottom: 14px; } .pin.dn .chip { top: 14px; }
+    .pin.f .chip { color: #cffafe; background: color-mix(in srgb, #22d3ee 14%, #14161c);
+      border: 1px solid rgba(34,211,238,.55); box-shadow: 0 0 10px rgba(34,211,238,.25); }
+    .pin.b .chip { color: #fecaca; background: color-mix(in srgb, #f87171 12%, #14161c); border: 1px solid rgba(248,113,113,.5); }
+    .pin.f .chip em { color: #22d3ee; } .pin.b .chip em { color: #f87171; }
+    .ends { display: flex; justify-content: space-between; margin-top: 2px; font-size: 10px; font-weight: 600; color: #8a8b96; font-variant-numeric: tabular-nums; }
+    .ends.hasb { margin-top: 26px; margin-bottom: -16px; }
+    .ends.hasb span { position: relative; top: -21px; }
+    .ends span { width: 26px; display: flex; justify-content: center; white-space: nowrap; }
+  `;
+  function decorateLadder(own) {
+    const party = document.querySelector(".queue-party");
+    const old = document.querySelector(`[${QBOX}="ladder"]`);
+    const steam = own?.steam || null;
+    const elo = own?.card ? elosIn(own.card.querySelector(".bottom-0.text-center") || own.card)[0] : undefined;
+    if (!party || !steam || !Number.isFinite(elo) || !feat("featLadder")) { old?.remove(); return; }
+    let ult = ultRanks.get(steam);
+    // Load (or reload once your Elo moved, or after 5 minutes) the top 100; redraw when it arrives.
+    const stale = ult === undefined || (ult && (ult.elo !== elo || Date.now() - ult.at > 5 * 60e3)) || (ult === false && ladderMiss.get(steam) !== elo);
+    if (stale && Date.now() - ladderTry > 30e3) {
+      ladderTry = Date.now(); // at most one leaderboard load every 30 s, even when it fails
+      if (ult === false) ladderMiss.set(steam, elo);
+      loadUltRank(steam).then((got) => { if (got && alive()) decorateLadder(own); });
+      if (ult === undefined) ult = null;
+    }
+    const ranked = ult && ult.elo === elo ? ult : null;
+    const key = `${steam}|${elo}|${ranked ? `${ranked.rank}|${ranked.below?.elo}|${(ranked.ahead || []).map((o) => o.elo).join(",")}` : "-"}`;
+    const sl = [...party.querySelectorAll(".party-slots > div")].map((x) => x.getBoundingClientRect()).filter((r) => r.width);
+    // As wide as the stat bar above (Your ELO … Your form), or the row of cards if that is wider (v3.6.5).
+    const cardsW = sl.length ? Math.max(...sl.map((r) => r.right)) - Math.min(...sl.map((r) => r.left)) : 0;
+    const width = Math.max(cardsW, document.querySelector("dl.queue-stats")?.getBoundingClientRect().width || 0);
+    if (old && old.dataset.key === key) {
+      const mw = `${Math.round(width)}px`;
+      if (width && old.style.maxWidth !== mw) { old.style.maxWidth = mw; requestAnimationFrame(() => ladderSpread(old.shadowRoot)); }
+      return;
+    }
+    old?.remove();
+    const host = document.createElement("div");
+    host.setAttribute(QBOX, "ladder");
+    host.dataset.key = key;
+    host.style.cssText = `display:block;margin:-28px auto 26px;max-width:${Math.round(width) || 880}px;position:relative;z-index:2;`;
+    const root = host.attachShadow({ mode: "open" });
+    const st = document.createElement("style");
+    st.textContent = LADDER_CSS;
+    root.append(st, ladderBox(elo, ranked));
+    party.after(host);
+    requestAnimationFrame(() => ladderSpread(root));
+  }
+  // Tags in front share one line: measured once drawn, overlapping ones slide apart (a stem from the
+  // pin stays on the player's spot), kept inside the bar; if that still doesn't fit, names are dropped.
+  function ladderSpread(root) {
+    const rail = root.querySelector(".rail");
+    if (!rail) return;
+    const lines = [[...rail.querySelectorAll(".pin.up")], [...rail.querySelectorAll(".pin.dn")]].filter((l) => l.length);
+    if (!lines.length) return;
+    const fit = (pins) => {
+      const rr = rail.getBoundingClientRect();
+      const items = pins.map((p) => {
+        const chip = p.querySelector(".chip");
+        chip.style.translate = "";
+        const r = chip.getBoundingClientRect();
+        return { p, chip, px: p.getBoundingClientRect().left - rr.left, left: r.left - rr.left, w: r.width, shift: 0 };
+      }).sort((a, b) => a.left - b.left);
+      const GAP = 14;
+      // Left to right: push each tag clear of the one before it; then right to left: keep inside the bar.
+      for (let i = 1; i < items.length; i++) {
+        const prev = items[i - 1], cur = items[i];
+        const min = prev.left + prev.shift + prev.w + GAP;
+        if (cur.left + cur.shift < min) cur.shift = min - cur.left;
+      }
+      let maxRight = rr.width + 20;
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        if (it.left + it.shift + it.w > maxRight) it.shift = maxRight - it.w - it.left;
+        maxRight = it.left + it.shift - GAP;
+      }
+      items.forEach((it) => {
+        it.chip.style.translate = it.shift ? `${Math.round(it.shift)}px 0` : "";
+        const cc = Math.round(it.left + it.shift + it.w / 2 - it.px);
+        const ew = Math.abs(it.shift) > 2 && Math.abs(cc) > 8 ? Math.abs(cc) : 0;
+        it.p.style.setProperty("--ex", `${Math.min(0, cc)}px`);
+        it.p.style.setProperty("--ew", `${ew}px`);
+      });
+      return items.every((it, i) => !i || items[i - 1].left + items[i - 1].shift + items[i - 1].w <= it.left + it.shift + 1)
+        && items[0].left + items[0].shift >= -20;
+    };
+    if (!lines.every((l) => fit(l))) { rail.classList.add("short"); lines.forEach((l) => fit(l)); }
+  }
+  const ladderMiss = new Map(); // steam -> Elo when last found outside the top 100
+  let ladderTry = 0;
+  function ladderBox(elo, ult) {
+    const lv = M.level(elo);
+    const box = h("div", "lad");
+    box.style.setProperty("--lc", lv.color);
+    // No header row (v3.6.5, Miroslav: as thin as possible); your Elo is in the stat bar above.
+    // Band: this level, or at Ultimate up to #1 (ranked) / open-ended.
+    const lo = lv.min, hi = lv.next ? lv.next.at
+      : ult?.top && ult.rank > 1 ? Math.max(ult.top.elo, elo + 1)
+      : ult ? elo + Math.max(15, (elo - lv.min) * 0.05)
+      : Math.max(lv.min + 400, elo + 300);
+    const ahead = ult ? (ult.ahead || []).filter(Boolean) : [];
+    const back = ult?.below || null;
+    const clampE = (e) => Math.max(lo, Math.min(hi, e));
+    const far = ahead.length ? clampE(ahead[ahead.length - 1].elo) : elo;
+    let zlo = (back ? clampE(back.elo) : elo) - 5, zhi = Math.max(far, elo) + 5;
+    if (zhi - zlo < 20) { const m = (zhi + zlo) / 2; zlo = m - 10; zhi = m + 10; }
+    zlo = Math.max(lo, zlo); zhi = Math.min(hi, zhi);
+    const SHARE = 70;
+    const zoom = (ahead.length || back) && (zhi - zlo) / (hi - lo) < SHARE / 100;
+    const zA = zoom ? (100 - SHARE) * (zlo - lo) / (hi - lo - (zhi - zlo)) : 0, zB = zA + SHARE;
+    // Inside the zoom, markers only a few Elo apart get a minimum spacing (v3.6.5, Miroslav): the stretch
+    // between two neighbouring markers is at least MIN_GAP of the window, the rest shrinks to make room.
+    const MIN_GAP = 0.16;
+    const knots = [...new Set([elo, ...(back ? [back.elo] : []), ...ahead.map((o) => o.elo)]
+      .map(clampE).filter((e) => e > zlo && e < zhi))].sort((a, b) => a - b);
+    const kx = [zlo, ...knots, zhi];
+    const kw = kx.slice(1).map((e, i) => (i && i < kx.length - 2 ? Math.max(e - kx[i], (zhi - zlo) * MIN_GAP) : e - kx[i]));
+    const kSum = kw.reduce((a, b) => a + b, 0) || 1;
+    const warp = (e) => {
+      let acc = 0;
+      for (let i = 0; i < kw.length; i++) {
+        if (e <= kx[i + 1] || i === kw.length - 1) return acc + kw[i] * Math.min(1, (e - kx[i]) / ((kx[i + 1] - kx[i]) || 1));
+        acc += kw[i];
+      }
+      return acc;
+    };
+    const at = (e) => {
+      e = clampE(e);
+      if (!zoom) return ((e - lo) / (hi - lo)) * 100;
+      if (e <= zlo) return zlo > lo ? ((e - lo) / (zlo - lo)) * zA : 0;
+      if (e <= zhi) return zA + (warp(e) / kSum) * (zB - zA);
+      return zB + ((e - zhi) / (hi - zhi)) * (100 - zB);
+    };
+    const hexOf = (l, dim) => {
+      const x = h("span", `hex${dim ? " dim" : ""}`);
+      x.style.setProperty("--lc", l.color);
+      x.append(hexSvg(l, 18.5));
+      return x;
+    };
+    const rail = h("div", "rail");
+    if (zoom) {
+      const lens = h("i", "lens");
+      lens.style.left = `${zA}%`;
+      lens.style.width = `${zB - zA}%`;
+      rail.append(lens);
+      for (let e = Math.ceil(zlo / 5) * 5; e <= zhi; e += 5) {
+        const mk = h("i", "mtk");
+        mk.style.left = `${at(e)}%`;
+        rail.append(mk);
+      }
+    }
+    // Tick every 50 Elo of the band (v3.6.5), drawn over the fill.
+    for (let e = Math.ceil((lo + 1) / 50) * 50; e < hi; e += 50) {
+      const mk = h("i", "mjt");
+      mk.style.left = `${at(e)}%`;
+      rail.append(mk);
+    }
+    const now = h("i", "now");
+    now.style.width = `${at(elo)}%`;
+    rail.prepend(now);
+    // Tags: rows for the ones in front so close tags stack instead of overlapping (about 16% of the bar each).
+    const pin = (o, cls, side, words) => {
+      const x = at(o.elo), gap = Math.abs(o.elo - elo), out = o.elo < lo || o.elo > hi;
+      const p = h("i", `pin ${cls} ${side}${x < 12 ? " l" : x > 88 ? " r" : ""}${out ? " out" : ""}`);
+      p.style.left = `${x}%`;
+      const chip = h(o.steam ? "a" : "span", "chip");
+      if (o.steam) chip.href = `/players/${o.steam}`;
+      if (out && o.elo < lo) chip.append(h("span", "oa", "‹"));
+      // The gap in a tinted badge (v3.6.5, Miroslav): words only on the nearest tags, "+3 to pass" for the
+      // next one up and "−6 behind you" for the one chasing you; the further ones just "+6", "+13".
+      const em = h("em", "", `${cls === "f" ? "+" : "−"}${gap.toLocaleString()}`);
+      if (words) em.append(h("small", "", cls === "f" ? "to pass" : "behind you"));
+      chip.append(h("b", "", `#${o.rank}`), h("span", "nm", o.name), em);
+      if (out && o.elo > hi) chip.append(h("span", "oa", "›"));
+      p.title = `#${o.rank} ${o.name}: ${o.elo.toLocaleString()} Elo (${cls === "f" ? "+" : "−"}${gap.toLocaleString()})${o.steam ? " · click to open their profile" : ""}`;
+      p.append(chip);
+      rail.append(p);
+    };
+    // Tags in front take turns above and below the bar, nearest above (Miroslav: no stacked rows, long
+    // names back to back); the one behind is below. ladderSpread() slides tags on a line apart once drawn.
+    const maxRow = ahead.length ? 0 : -1;
+    ahead.forEach((o, i) => pin(o, "f", i % 2 ? "dn" : "up", i === 0));
+    if (back) pin(back, "b", "dn", true);
+    const dot = h("i", "dot");
+    dot.style.left = `${at(elo)}%`;
+    rail.append(dot);
+    const track = h("div", `track${maxRow >= 0 ? ` r${maxRow + 1}` : ""}`);
+    let endMark;
+    if (lv.next) endMark = hexOf(M.level(lv.next.at), true);
+    else {
+      endMark = h("span", ult ? "inf" : "inf oo", ult ? "#1" : "∞");
+      endMark.style.setProperty("--lc", lv.color);
+    }
+    track.append(hexOf(lv, false), rail, endMark);
+    const ends = h("div", `ends${back || ahead.length > 1 ? " hasb" : ""}`);
+    ends.append(h("span", "", lo.toLocaleString()), h("span", "", lv.next || (ult && ult.rank > 1) ? Math.round(hi).toLocaleString() : ""));
+    box.append(track, ends);
+    return box;
   }
 
   // ---------- Your map stats on the queue page's map preference cards (v3.6.2) ----------
