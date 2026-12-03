@@ -29,7 +29,11 @@
   .party-slots[data-v-07141458]{padding-bottom:52px;padding-top:72px}
   .party-card-own[data-v-07141458]{transform:scale(1.08);transform-origin:bottom center;z-index:1}
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
-  .queue-elo-delta { display: inline-block; vertical-align: top; margin-left: 4px; padding: 1px 5px; font-size: 12px; border-radius: 3px; color: #4ade80; background: rgba(74,222,128,.12); }
+  /* Karasu's real delta CSS (read live 2026-12-03, v4.0.2): absolute chip, a win on the right, a loss on the LEFT. */
+  .queue-elo-figure[data-v-07141458] { display: inline-block; position: relative; }
+  .queue-elo-delta[data-v-07141458] { clip-path: polygon(4px 0px, 100% 0px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0px 100%, 0px 4px); font-size: 11px; font-weight: 700; letter-spacing: .02em; line-height: 1.2; padding: 2px 6px; position: absolute; top: -2px; white-space: nowrap; }
+  .queue-elo-delta.is-win[data-v-07141458] { background: rgba(74,222,128,.14); color: #4ade80; left: calc(100% + 6px); }
+  .queue-elo-delta.is-loss[data-v-07141458] { background: rgba(239,68,68,.14); color: #ef4444; right: calc(100% + 6px); }
   .maps-grid { display: grid; grid-template-columns: repeat(7, 170px); gap: 8px; margin: 0 0 20px 240px; }
   .maps-grid button { position: relative; aspect-ratio: 16/9; overflow: hidden; border-radius: 4px; border: 2px solid #0ea5e9; padding: 0; background: #333; }
   .maps-grid button[aria-pressed="false"] { border-color: rgba(255,255,255,.1); opacity: .55; }

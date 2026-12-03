@@ -40,7 +40,10 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
   await page.route("https://karasu.live/**", (r) => {
     const u = new URL(r.request().url());
     if (u.pathname === "/api/leaderboard") { const pg = +u.searchParams.get("page") || 0; return r.fulfill({ contentType: "application/json", body: JSON.stringify({ rows: LB.slice(pg * 50, pg * 50 + 50) }) }); }
-    r.fulfill({ contentType: "text/html", body: fs.readFileSync(path.join(__dirname, "queue.html")) });
+    // LOSS=1: the last match was a loss ("-22", which Karasu puts left of the figure; v4.0.2 moves it right).
+    let html = fs.readFileSync(path.join(__dirname, "queue.html"), "utf8");
+    if (process.env.LOSS) html = html.replace('queue-elo-delta is-win', 'queue-elo-delta is-loss').replace(/Last match: \+12/, "Last match: -22").replace('aria-hidden="true">+12', 'aria-hidden="true">-22');
+    r.fulfill({ contentType: "text/html", body: html });
   });
   await page.route("https://api.karasu.live/**", (r) => {
     const body = JSON.parse(r.request().postData() || "{}");

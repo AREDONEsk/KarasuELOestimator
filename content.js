@@ -3964,7 +3964,11 @@
       100% { opacity: 0; transform: translate(calc(var(--sx) * -.5), -28px) scale(.3); } }
     [${QBOX}="card"] { position: absolute; left: 50%; top: calc(50% - 94px); transform: translateX(-50%); z-index: 25; pointer-events: auto; }
     [${QBOX}="syn"] { position: absolute; left: 50%; top: 100%; transform: translate(-50%, -50%); z-index: 25; pointer-events: auto; }
-    @media (prefers-reduced-motion: reduce) { [${QSLOT}], [${QBOX}="glow"] { animation: none !important; } [${QBOX}="embers"] { display: none; } }`;
+    @media (prefers-reduced-motion: reduce) { [${QSLOT}], [${QBOX}="glow"] { animation: none !important; } [${QBOX}="embers"] { display: none; } }
+    /* Karasu puts a loss's "-22" chip to the LEFT of Your ELO (right: calc(100% + 6px)), where it covered
+       our level hex; with the hex there it goes on the right like a win's "+12" (v4.0.2, Miroslav). */
+    .queue-stat-value:has(> [${QBOX}="myhex"]) .queue-elo-delta.is-loss { left: calc(100% + 6px); right: auto; }
+    @media (max-width: 480px) { .queue-stat-value:has(> [${QBOX}="myhex"]) .queue-elo-delta.is-loss { left: auto; right: -6px; } }`;
   // Shadow-root styles: the card label reuses the match rows' Form pill; the stat bar's value is
   // drawn at the bar's own font size (the hex and chevron scale with it).
   const QCSS = RCSS + `
