@@ -66,6 +66,10 @@ const goodGames = [[20, 1.3], [-18, 1.05], [22, 1.41], [19, 1.22]];
       chrome.storage.local.set({ sessionCache: { ...c, t: Date.now(), games: [ng, ...c.games] } }); res(); })));
     await p.waitForTimeout(1500); } });
   check("result above tracker", g && g.result !== null && g.result <= g.top && g.resultRight === g.right, g);
+  for (const [tag, gs] of [["pill-up", goodGames], ["pill-down", [[-20, 0.9], [-18, 0.85]]], ["pill-even", [[20, 1.1], [-20, 0.95]]]]) {
+    const r = await shot(tag, { min: true, games: gs });
+    check(tag, r && /\dW–\dL/.test(r.text), r);
+  }
   const old = await shot("last-session", { games: goodGames, shift: 2 * 86400e3 });
   check("last session (2 days ago)", old && /Last session/.test(old.text) && !/class="live"/.test(old.text), old);
   const off = await shot("old", { games: goodGames, extra: async (p) => { await p.evaluate(() => chrome.storage.sync.set({ featSession: false })); await p.waitForTimeout(400); } });
