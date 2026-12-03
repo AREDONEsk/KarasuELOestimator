@@ -4144,6 +4144,13 @@
       border: 1px solid rgba(34,211,238,.55); box-shadow: 0 0 10px rgba(34,211,238,.25); }
     .pin.b .chip { color: #fecaca; background: color-mix(in srgb, #f87171 12%, #14161c); border: 1px solid rgba(248,113,113,.5); }
     .pin.f .chip em { color: #22d3ee; } .pin.b .chip em { color: #f87171; }
+    .rail .pin.me { --pc: 255,255,255; z-index: 2; } .rail .pin.me::before { display: none; }
+    .pin.me .chip { top: 11px; padding: 1px 7px; gap: 3px; align-items: baseline; color: #111319; font-size: 11.5px; font-variant-numeric: tabular-nums;
+      background: #fff; border-radius: 9px; box-shadow: 0 0 0 2px #0f1116, 0 0 8px rgba(255,255,255,.45); }
+    .pin.me .chip b { color: #111319; }
+    .pin.me .chip::before { content: ""; position: absolute; left: 50%; top: -3px; width: 6px; height: 6px; margin-left: -3px; background: #fff; transform: rotate(45deg); }
+    .pin.l.me .chip::before { left: 9px; } .pin.r.me .chip::before { left: calc(100% - 9px); }
+    .pin.me .chip small { font-size: 8.5px; font-weight: 800; letter-spacing: .1em; color: #52525b; }
     .ends { display: flex; justify-content: space-between; margin-top: 2px; font-size: 10px; font-weight: 600; color: #8a8b96; font-variant-numeric: tabular-nums; }
     .ends.hasb { margin-top: 26px; margin-bottom: -16px; }
     .ends.hasb span { position: relative; top: -21px; }
@@ -4203,8 +4210,15 @@
         return { p, chip, px: p.getBoundingClientRect().left - rr.left, left: r.left - rr.left, w: r.width, shift: 0 };
       }).sort((a, b) => a.left - b.left);
       const GAP = 14;
+      // Your own Elo label stays put under the dot (v3.6.6): tags before it slide left, tags after it slide right.
+      const a = items.findIndex((it) => it.p.classList.contains("me"));
+      for (let i = a - 1; i >= 0; i--) {
+        const nx = items[i + 1], cur = items[i];
+        const max = nx.left + nx.shift - GAP - cur.w;
+        if (cur.left + cur.shift > max) cur.shift = max - cur.left;
+      }
       // Left to right: push each tag clear of the one before it; then right to left: keep inside the bar.
-      for (let i = 1; i < items.length; i++) {
+      for (let i = Math.max(1, a + 1); i < items.length; i++) {
         const prev = items[i - 1], cur = items[i];
         const min = prev.left + prev.shift + prev.w + GAP;
         if (cur.left + cur.shift < min) cur.shift = min - cur.left;
@@ -4325,6 +4339,13 @@
     const dot = h("i", "dot");
     dot.style.left = `${at(elo)}%`;
     rail.append(dot);
+    // Your Elo right under the dot (v3.6.6, Miroslav).
+    const me = h("i", `pin me dn${at(elo) < 6 ? " l" : at(elo) > 94 ? " r" : ""}`);
+    me.style.left = `${at(elo)}%`;
+    const mc = h("span", "chip");
+    mc.append(h("b", "", Math.round(elo).toLocaleString()), h("small", "", "ELO"));
+    me.append(mc);
+    rail.append(me);
     const track = h("div", `track${maxRow >= 0 ? ` r${maxRow + 1}` : ""}`);
     let endMark;
     if (lv.next) endMark = hexOf(M.level(lv.next.at), true);
@@ -4333,7 +4354,7 @@
       endMark.style.setProperty("--lc", lv.color);
     }
     track.append(hexOf(lv, false), rail, endMark);
-    const ends = h("div", `ends${back || ahead.length > 1 ? " hasb" : ""}`);
+    const ends = h("div", "ends hasb");
     ends.append(h("span", "", lo.toLocaleString()), h("span", "", lv.next || (ult && ult.rank > 1) ? Math.round(hi).toLocaleString() : ""));
     box.append(track, ends);
     return box;
