@@ -4138,6 +4138,7 @@
     .chip b { color: #fff; font-weight: 800; }
     .chip .nm { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
     .rail.short .pin .chip .nm { display: none; }
+    .rail .pin.tight .chip em small { display: none; }
     .chip em { font-style: normal; font-weight: 800; margin-left: 2px; padding: 0 4px; border-radius: 3px; background: rgba(var(--pc),.16); }
     .chip em small { font-size: 9.5px; font-weight: 700; margin-left: 3px; opacity: .85; letter-spacing: .02em; }
     .chip .oa { font-weight: 800; font-size: 12px; line-height: 1; opacity: .8; }
@@ -4246,10 +4247,18 @@
         it.p.style.setProperty("--ex", `${Math.min(0, cc)}px`);
         it.p.style.setProperty("--ew", `${ew}px`);
       });
-      return items.every((it, i) => !i || items[i - 1].left + items[i - 1].shift + items[i - 1].w <= it.left + it.shift + 1)
+      return (a < 0 || Math.abs(items[a].shift) < 2) // your Elo bubble stayed under the dot
+        && items.every((it, i) => !i || items[i - 1].left + items[i - 1].shift + items[i - 1].w <= it.left + it.shift + 1)
         && items[0].left + items[0].shift >= -20;
     };
-    if (!lines.every((l) => fit(l))) { rail.classList.add("short"); lines.forEach((l) => fit(l)); }
+    // Crowded: first drop the words ("to pass", "behind you"), then the names.
+    rail.classList.remove("short");
+    lines.flat().forEach((p) => p.classList.remove("tight"));
+    const bad = lines.filter((l) => !fit(l));
+    if (!bad.length) return;
+    bad.forEach((l) => l.forEach((p) => p.classList.add("tight")));
+    if (bad.every((l) => fit(l))) return;
+    rail.classList.add("short"); lines.forEach((l) => fit(l));
   }
   const ladderMiss = new Map(); // steam -> Elo when last found outside the top 100
   let ladderTry = 0;

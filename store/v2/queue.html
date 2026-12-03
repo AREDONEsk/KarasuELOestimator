@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- v2 store graphic: the queue page — Ladder Chase bar, Last match strip, form on party cards. Render: node store/v2/render.js -->
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
+  body { background: radial-gradient(60% 80% at 100% 100%, rgba(168,85,247,.16), transparent 60%),
+                     radial-gradient(55% 70% at 0% 0%, rgba(34,211,238,.10), transparent 60%), #0d0f13; }
+  .text { position: absolute; left: 64px; top: 0; bottom: 0; width: 330px; display: flex; flex-direction: column; justify-content: center; }
+  h1 { font-size: 38px; }
+  ul.pts { margin-top: 30px; gap: 16px; }
+  ul.pts b { font-size: 17px; } ul.pts span { font-size: 14px; }
+  .shot { position: absolute; right: 48px; top: 50%; transform: translateY(-50%); width: 820px; background: #07080b; }
+</style></head><body>
+  <div class="text">
+    <div class="tag">ON THE QUEUE PAGE</div>
+    <h1>Know who you're <em>chasing</em> before you queue.</h1>
+    <ul class="pts">
+      <li style="--c:#22d3ee"><b>Ladder Chase bar <span class="new">NEW</span></b><span>Your level bar with the leaderboard players just ahead and behind, and the Elo to pass them.</span></li>
+      <li style="--c:#4ade80"><b>Last match</b><span>Elo and form count up or down after every game, and the ladder dot slides with them.</span></li>
+      <li style="--c:#a855f7"><b>Your form</b><span>The level you're playing at, from your recent HLTV rating.</span></li>
+      <li style="--c:#fbbf24"><b>Party in form colours</b><span>Every card in its form level colour, with a cap and embers for Strong form or Overperforming.</span></li>
+    </ul>
+  </div>
+  <div class="shot"><img src="shots/queue-ladder.png" alt=""></div>
+</body></html>

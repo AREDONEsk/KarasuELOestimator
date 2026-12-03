@@ -138,6 +138,18 @@ function ladder() {
   return { total: 1200, page: 0, pageSize: 50, rows };
 }
 
+// Queue page ladder (Queue Ladder Chase bar, v3.6.5+): you (Nightjar, 1,646) at #31, a close race ahead, one behind.
+function queueLadder() {
+  const named = { 28: ["Glacier", 1689], 29: ["Kestrel", 1661], 30: ["Halcyon", 1651], 31: ["Nightjar", 1646, ME], 32: ["Mantis", 1631] };
+  const rows = Array.from({ length: 50 }, (_, i) => {
+    const rank = i + 1, n = named[rank];
+    return n ? { rank, steam_id: n[2] || `7656119800000${2000 + rank}`, name: n[0], elo: n[1], wins: 60, losses: 50 }
+      : { rank, steam_id: `7656119800000${2000 + rank}`, name: `Player${rank}`, elo: rank < 28 ? 2004 - (rank - 1) * 11 : 1631 - (rank - 32) * 9, wins: 60, losses: 50 };
+  });
+  return { total: 1200, page: 0, pageSize: 50, rows };
+}
+let ladderFor = ladder;
+
 async function open(browser, url, html, sync, local, viewport, clock) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 3 });
   if (clock) await page.clock.setFixedTime(new Date(clock));
@@ -151,7 +163,7 @@ async function open(browser, url, html, sync, local, viewport, clock) {
     if (art) return r.fulfill({ contentType: "image/svg+xml", body: mapSvg(decodeURIComponent(art[1])) });
     // Karasu's own leaderboard (first page): the demo profile player sits at #38, 44 Elo behind #37 Driftwood,
     // so the profile's ladder-chasing line and rank ticks show.
-    if (/\/api\/leaderboard/.test(r.request().url())) return r.fulfill({ contentType: "application/json", body: JSON.stringify(ladder()) });
+    if (/\/api\/leaderboard/.test(r.request().url())) return r.fulfill({ contentType: "application/json", body: JSON.stringify(ladderFor()) });
     if (r.request().resourceType() !== "document") return r.abort();
     return r.fulfill({ contentType: "text/html", body: html });
   });
@@ -230,6 +242,24 @@ async function open(browser, url, html, sync, local, viewport, clock) {
   await qu.waitForTimeout(200);
   await qu.locator("body").screenshot({ path: path.join(OUT, "queue.png") });
   await qu.close();
+
+  // Queue page with the Queue Ladder Chase bar under the party (its own store image, v3.6.8).
+  ladderFor = queueLadder;
+  const ql = await open(browser, "https://karasu.live/play", F.queue(), { on: true, mySteam: ME }, { lastResult }, { width: 860, height: 760 });
+  await ql.waitForFunction(() => document.querySelectorAll("[data-kee-qform]").length === 5, null, { timeout: 10000 });
+  // The demo party's "First game together" pills sit lower than Karasu's own; give them the room the real page has.
+  await ql.addStyleTag({ content: ".queue-party { padding-bottom: 30px; }" });
+  await ql.locator('[data-kee-queue="ladder"]').waitFor({ timeout: 10000 });
+  await ql.waitForFunction(() => !!document.querySelector('[data-kee-queue="ladder"]')?.shadowRoot.querySelector(".pin.f"), null, { timeout: 10000 });
+  await ql.waitForTimeout(1500);
+  await ql.evaluate(() => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 2000 + (a.effect?.getTiming().delay || 0); }));
+  await ql.waitForTimeout(200);
+  {
+    const b = await ql.locator('[data-kee-queue="ladder"]').boundingBox();
+    await ql.screenshot({ path: path.join(OUT, "queue-ladder.png"), clip: { x: 0, y: 0, width: 860, height: Math.ceil(b.y + b.height + 22) } });
+  }
+  await ql.close();
+  ladderFor = ladder;
 
   // Matches page: the Match overview drawer with each player's Elo change.
   const dr = await open(browser, "https://karasu.live/matches", F.drawer(DRAWER), { on: true }, {}, { width: 600, height: 500 });
