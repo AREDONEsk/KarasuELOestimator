@@ -4167,7 +4167,7 @@
     num.before(hx);
   }
 
-  // ---------- Friend lists: level, form and HLTV (v3.7.6) ----------
+  // ---------- Friend lists: level, form and HLTV (v3.7.7) ----------
   // The queue page's "Invite friends" dialog (li.invite-friend, Elo in .invite-friend-meta) and the
   // Social side panel (.friend-card, Elo in .friend-meta) show each friend's Elo. In front of it goes
   // the level hexagon for that Elo, and after it their Form pill (form Elo, coloured and badged by the
