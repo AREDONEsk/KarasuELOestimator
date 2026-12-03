@@ -5324,14 +5324,16 @@
       font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea; }
     * { box-sizing: border-box; }
     .c { width: 284px; padding: 11px 13px 11px; border-radius: 12px; position: relative;
-      background: linear-gradient(180deg, #1a1c24, #121319); border: 1px solid #2a2d38;
-      box-shadow: 0 14px 38px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.4); animation: swin .3s cubic-bezier(.2,.9,.25,1.1) both; }
+      background: linear-gradient(180deg, #1a1c24, #121319); border: 1px solid rgba(56,189,248,.35);
+      box-shadow: 0 14px 38px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.4), 0 0 14px rgba(56,189,248,.12); animation: swin .3s cubic-bezier(.2,.9,.25,1.1) both; }
     @keyframes swin { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
     .hd { display: flex; align-items: center; gap: 6px; font: 700 10px/1 Oxanium, "Segoe UI", system-ui, sans-serif;
-      letter-spacing: .12em; text-transform: uppercase; color: #8a8b96; white-space: nowrap; }
-    .hd .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+      letter-spacing: .1em; text-transform: uppercase; color: #8a8b96; white-space: nowrap; }
+    /* v3.9.9: the title never clips (it used to ellipsis-cut "Today's session"); cyan like the pill's SESSION label. */
+    .hd .t { flex: 1 0 auto; padding: 2px 0; line-height: 1.2; color: #38bdf8; text-shadow: 0 0 6px rgba(56,189,248,.45); }
+    .hd .ago { margin-left: auto; }
     .hd .ago { letter-spacing: .04em; text-transform: none; font-weight: 600; color: #62636e; }
-    .live { width: 6px; height: 6px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 6px #4ade80; flex: none;
+    .live { width: 6px; height: 6px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 6px #38bdf8; flex: none;
       animation: pulse 1.8s ease-in-out infinite; }
     @keyframes pulse { 50% { opacity: .35; } }
     button { all: unset; cursor: pointer; }
@@ -5401,7 +5403,7 @@
     if (hi - lo < 20) { const m = (hi + lo) / 2; lo = m - 10; hi = m + 10; }
     const X = (i) => PX + (i / (ys.length - 1)) * (W - 2 * PX);
     const Y = (v) => PT + (1 - (v - lo) / (hi - lo)) * (H - PT - PB);
-    const col = s.net > 0 ? "#4ade80" : s.net < 0 ? "#f87171" : "#8a8b96";
+    const col = "#38bdf8"; // v3.9.9: cyan line and fill; the dots still show each win / loss
     const grad = swSvg("linearGradient", { id: "swFill", x1: 0, y1: 0, x2: 0, y2: 1 });
     grad.append(swSvg("stop", { offset: 0, "stop-color": col, "stop-opacity": 0.28 }), swSvg("stop", { offset: 1, "stop-color": col, "stop-opacity": 0 }));
     const defs = swSvg("defs", {}); defs.append(grad); g.append(defs);
