@@ -3950,6 +3950,20 @@
     .syn.few .sp { opacity: .7; }
     .sv { --lc: #8a8b96; display: inline-flex; align-items: center; gap: .22em; font: inherit; line-height: inherit; min-height: 1lh; }
     .sv .hx { width: .62em; height: .68em; margin-right: .06em; }
+    /* Level 10 / Ultimate hexes glow like the popup's level list and the friend lists (v3.8.9), glows
+       scaled to this bigger hex: a flickering warm flame for Level 10, an electric pulse with two flashes for Ultimate. */
+    .sv.l10 .hx { animation: keeQFlame 2.6s ease-in-out infinite; }
+    .sv.ult .hx { animation: keeQZap 3.4s infinite; }
+    @keyframes keeQFlame {
+      0%, 100% { filter: drop-shadow(0 0 6px rgba(245,158,11,.45)); }
+      30% { filter: drop-shadow(0 0 10px rgba(249,115,22,.6)); }
+      55% { filter: drop-shadow(0 0 7px rgba(245,158,11,.45)); }
+      75% { filter: drop-shadow(0 0 11px rgba(251,191,36,.55)); } }
+    @keyframes keeQZap {
+      0%, 84%, 100% { filter: drop-shadow(0 0 7px rgba(14,165,201,.5)); }
+      86%, 90% { filter: drop-shadow(0 0 14px #67e8f9) brightness(1.6); }
+      88% { filter: drop-shadow(0 0 4px rgba(14,165,201,.3)); } }
+    @media (prefers-reduced-motion: reduce) { .sv .hx { animation: none; } }
     .sv b { font: inherit; font-weight: 700; }
     .sv .hotv { gap: .14em; }
     .sv .hotv svg { width: .26em; height: .32em; } .sv .hotv.warm svg { height: .2em; }`;
@@ -3970,8 +3984,9 @@
     return { elo, fe, gap: fe - elo, lv: M.level(fe), c };
   }
   const formWhy = (f) => f.c.r != null ? formPlain(f.elo, f.fe, f.c.r, f.c.n) : `No rated games yet, so they play like their own ${f.elo.toLocaleString()} Elo.`;
+  const glowCls = (lv) => (!lv.next ? " ult" : lv.label === "Level 10" ? " l10" : "");
   function formValue(f, cls) {
-    const v = h("span", cls);
+    const v = h("span", cls + (cls === "sv" ? glowCls(f.lv) : ""));
     v.style.setProperty("--lc", f.lv.color);
     const x = h("span", "hx");
     x.style.setProperty("--lc", f.lv.color);
@@ -4229,7 +4244,7 @@
     const ch = raw.trim()[0];
     if (!(hx?.dataset.key === lv.label && hx.nextElementSibling === num)) {
       hx?.remove();
-      hx = shadowHost("span", "myhex", lv.label, () => { const v = h("span", "sv"); v.style.setProperty("--lc", lv.color); const x = h("span", "hx"); x.style.setProperty("--lc", lv.color); x.append(hexSvg(lv, 22)); v.append(x); return v; });
+      hx = shadowHost("span", "myhex", lv.label, () => { const v = h("span", "sv" + glowCls(lv)); v.style.setProperty("--lc", lv.color); const x = h("span", "hx"); x.style.setProperty("--lc", lv.color); x.append(hexSvg(lv, 22)); v.append(x); return v; });
       hx.title = `${lv.label} (${lv.min.toLocaleString()}${lv.next ? `–${(lv.next.at - 1).toLocaleString()}` : "+"} Elo)`;
       num.before(hx);
     }
@@ -4287,7 +4302,7 @@
       const root = lh.attachShadow({ mode: "open" });
       const style = document.createElement("style");
       style.textContent = FCSS;
-      const x = h("span", `lvx${!lv.next ? " ult" : lv.label === "Level 10" ? " l10" : ""}`);
+      const x = h("span", "lvx" + glowCls(lv));
       const hx = h("span", "hx");
       x.style.setProperty("--lc", lv.color);
       hx.style.setProperty("--lc", lv.color);
