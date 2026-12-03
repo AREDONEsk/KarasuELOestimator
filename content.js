@@ -4884,8 +4884,8 @@
   // red for a loss) with the change beside them. Where it shows:
   //   - On the queue page: a strip under the stat bar, kept for 20 minutes after the game (× hides
   //     it). It counts the first time you see it there.
-  //   - Anywhere else: a floating card above your sidebar block (bottom right when the sidebar is
-  //     hidden), ~9 s, hover keeps it, × closes.
+  //   - Anywhere else: a floating card at the bottom right, just above the session tracker (v3.9.4),
+  //     ~9 s, hover keeps it, × closes.
   // How a finished game is noticed:
   //   - Your sidebar Elo moves while the page is open (instant).
   //   - Without the sidebar (narrow / zoomed window): a new game turns up in the session cache.
@@ -5248,10 +5248,8 @@
     let timer = 0, closed = false, hover = false;
     const box = resultBox(r, "Match result", true, () => arm());
     root.append(box.c);
-    // Above your sidebar block when it's on screen, else bottom right.
-    const rc = meBlock?.isConnected && visible(meBlock) ? meBlock.getBoundingClientRect() : null;
-    if (rc && rc.width) { host.style.left = `${Math.max(8, rc.left)}px`; host.style.bottom = `${Math.max(8, innerHeight - rc.top + 10)}px`; }
-    else { host.style.right = "20px"; host.style.bottom = `${Math.max(20, sessionTop())}px`; }
+    // Bottom right, just above the session tracker (v3.9.4; above your sidebar block before that).
+    host.style.right = `${sessionRight()}px`; host.style.bottom = `${Math.max(20, sessionTop())}px`;
     document.body.append(host);
     const close = (now) => {
       if (closed) return;
@@ -5520,6 +5518,7 @@
   }
   // The post-match card floats above the tracker when both sit bottom right.
   const sessionTop = () => (swHost?.isConnected ? innerHeight - swHost.getBoundingClientRect().top + 10 : 20);
+  const sessionRight = () => (swHost?.isConnected ? Math.round(innerWidth - swHost.getBoundingClientRect().right) : 20);
 
   // ---------- The Ultimate moment (v3.4.5) ----------
   // Reaching Ultimate (4,500 Elo) for real, on the queue strip: the count slows to single points as a

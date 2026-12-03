@@ -1,4 +1,4 @@
-// Renders the floating session tracker (v3.9.3) on a stand-in Karasu page: open with a tilt warning,
+// Renders the floating session tracker (v3.9.3; post-match card right above it, v3.9.4) on a stand-in Karasu page: open with a tilt warning,
 // minimised to the pill, lifted above a fixed toast of Karasu's in the corner, and with the post-match
 // card floating above it. Saves test/session-*.png. Usage: node test/render-session.js
 const { chromium } = require("playwright");
@@ -33,7 +33,8 @@ const shot = async (tag, { min = false, toast = false, games, extra } = {}) => {
     if (!h) return null;
     const r = h.getBoundingClientRect();
     return { text: h.shadowRoot.textContent.replace(/\s+/g, " "), right: innerWidth - r.right, bottom: innerHeight - r.bottom, top: r.top,
-      min: !!h.shadowRoot.querySelector(".pill"), result: document.querySelector("[data-kee-result]")?.getBoundingClientRect().bottom ?? null };
+      min: !!h.shadowRoot.querySelector(".pill"), result: document.querySelector("[data-kee-result]")?.getBoundingClientRect().bottom ?? null,
+      resultRight: (() => { const x = document.querySelector("[data-kee-result]")?.getBoundingClientRect(); return x ? innerWidth - x.right : null; })() };
   });
   await browser.close();
   return out;
@@ -64,7 +65,7 @@ const goodGames = [[20, 1.3], [-18, 1.05], [22, 1.41], [19, 1.22]];
       const ng = { ...g0, id: "new", t: Date.now(), pre: g0.post, d: 23, post: g0.post + 23, win: true };
       chrome.storage.local.set({ sessionCache: { ...c, t: Date.now(), games: [ng, ...c.games] } }); res(); })));
     await p.waitForTimeout(1500); } });
-  check("result above tracker", g && g.result !== null && g.result <= g.top, g);
+  check("result above tracker", g && g.result !== null && g.result <= g.top && g.resultRight === g.right, g);
   const off = await shot("old", { games: goodGames, extra: async (p) => { await p.evaluate(() => chrome.storage.sync.set({ featSession: false })); await p.waitForTimeout(400); } });
   check("switch off", off === null, off);
   process.exit(fail ? 1 : 0);
