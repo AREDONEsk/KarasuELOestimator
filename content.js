@@ -895,6 +895,13 @@
       rating: mapRating(p.name, playing.name, M.formRating(p.rating, p.games)), games: undefined })) })) : teams;
     const forms = teamForms(formTeams, avg, sb);
     if (forms && rated) forms.forEach((f) => { f.map = playing.label; });
+    // Cap how far the map moves the win chance (MAP_CAP) against the usual-form chance.
+    const usualForms = forms && rated ? teamForms(teams, avg, sb) : null;
+    if (usualForms) {
+      const c = capMapForm(avg[0], avg[1], usualForms[0], forms[0]);
+      forms[0].own = c.own; forms[0].enemy = c.enemy;
+      forms[1].own = c.enemy; forms[1].enemy = c.own;
+    }
     const meMap = rated ? forms.flatMap((f) => f.players).find((p) => p.name === myName()) : null;
     myMapRating = meMap ? r2(meMap.rating) : null;
     loadLineup();
@@ -1205,6 +1212,21 @@
   // Veto tiles show the win chance and each team's map win rate; once the map is picked, the same
   // map ratings feed the team cards instead (chips, win chance, win/lose tiles).
   const MAP_BLEND = 10;
+  // v3.9.9 (Miroslav's call): the map can move the win chance at most 5% either way from the
+  // usual-form chance, so a few hot or cold games on one map can't swing the estimate.
+  const MAP_CAP = 0.05;
+  // Shift a map-form pair { own, enemy } so its shown chance stays within MAP_CAP of the usual one.
+  function capMapForm(ownElo, enemyElo, usual, map) {
+    const pu = M.shownChance(ownElo, enemyElo, usual.own, usual.enemy);
+    const pm = M.shownChance(ownElo, enemyElo, map.own, map.enemy);
+    const target = Math.min(pu + MAP_CAP, Math.max(pu - MAP_CAP, pm));
+    if (target === pm) return { own: map.own, enemy: map.enemy };
+    const k = 1 - M.ELO_SCALE;
+    const gap = 400 * Math.log10(target / (1 - target));
+    const now = (map.own - k * ownElo) - (map.enemy - k * enemyElo);
+    const d = gap - now;
+    return { own: map.own + d / 2, enemy: map.enemy - d / 2 };
+  }
   const mapArt = (name) => `https://karasu.live/_ipx/s_480x270/img/maps/screenshots/${encodeURIComponent(name)}.webp`;
   function mapRating(name, map, base) {
     const r = mapData.get(pageMatchId())?.recs.get(String(lineupInfo(name)?.steam))?.get(map);
@@ -1216,10 +1238,17 @@
     const own = teams.map((team, i) => {
       const ps = forms?.[i]?.players?.length ? forms[i].players : team.players.map((p) => ({ ...p, pre: p.elo }));
       if (!ps.length) return avg[i];
-      return ps.reduce((sum, p) => sum + (p.pre ?? p.elo) + M.formElo(0, mapRating(p.name, map, M.formRating(p.rating, p.games))), 0) / ps.length;
+      return ps.reduce((sum, p) => sum + (p.pre ?? p.elo) + M.formElo(0, mapRating(p.name, map, M.formRating(p.usual ?? p.rating, p.usualGames ?? p.games))), 0) / ps.length;
+    });
+    const usual = teams.map((team, i) => {
+      const ps = forms?.[i]?.players?.length ? forms[i].players : team.players.map((p) => ({ ...p, pre: p.elo }));
+      if (!ps.length) return avg[i];
+      return ps.reduce((sum, p) => sum + (p.pre ?? p.elo) + M.formElo(0, M.formRating(p.usual ?? p.rating, p.usualGames ?? p.games)), 0) / ps.length;
     });
     const t = who.team;
-    const chance = M.shownChance(avg[t], avg[1 - t], own[t], own[1 - t]) * 100;
+    const base = M.shownChance(avg[t], avg[1 - t], usual[t], usual[1 - t]) * 100;
+    const raw = M.shownChance(avg[t], avg[1 - t], own[t], own[1 - t]) * 100;
+    const chance = Math.min(base + MAP_CAP * 100, Math.max(base - MAP_CAP * 100, raw));
     return { chance, recs: [mapRec(ctx.names[t], map), mapRec(ctx.names[1 - t], map)] };
   }
 
