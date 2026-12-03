@@ -196,7 +196,7 @@
     .kee-hl-gold, [data-kee-hl="gold"] { color: #fbbf24 !important; -webkit-text-fill-color: transparent !important;
       background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) 0 0 / 200% 100% !important;
       -webkit-background-clip: text !important; background-clip: text !important; animation: keeHlGlaze 2.2s linear infinite; }
-    [data-kee-hl] * { -webkit-text-fill-color: currentColor !important; }
+    [data-kee-hl] .profile-form-tile-sub { -webkit-text-fill-color: currentColor !important; }
     @keyframes keeHlGlaze { to { background-position: -200% 0; } }
     @media (prefers-reduced-motion: reduce) { .kee-hl-gold, [data-kee-hl="gold"] { animation: none; } }`;
   // Mark (or unmark) one of Karasu's own rating numbers with our tier.
@@ -1683,6 +1683,12 @@
       if (dt.textContent.trim().toLowerCase() !== "rating") continue;
       const dd = dt.parentElement.querySelector("dd");
       if (dd) markHltv(dd, num(dd));
+    }
+    // The match page's Match Stats scoreboard (v3.5.5): HLTV column = .match-scoreboard__rating with the
+    // number in a .flip-stat (one span per character, coloured inline by the site).
+    for (const r of document.querySelectorAll(".match-scoreboard__rating")) {
+      const v = r.querySelector(".flip-stat") || r;
+      markHltv(v, parseFloat(v.textContent.replace(",", ".")));
     }
     // The profile's Matches tab (v3.5.4): a Tailwind grid table with an "HLTV Rating" header cell and no
     // semantic classes. Find the header grid, take that column's index, and mark the same cell in every
