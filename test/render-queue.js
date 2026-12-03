@@ -11,7 +11,7 @@ const path = require("path");
 const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["76561198000000001", 1.75, 1.8], vex: ["76561198000000002", 1.55, 1.5], mls: ["76561198000000003", 0.98, 1.0] };
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1480, height: 560 }, deviceScaleFactor: 2 });
+  const page = await browser.newPage({ viewport: { width: 1480, height: 720 }, deviceScaleFactor: 2 });
   const TILT = process.argv[2] === "tilt", ULT = process.argv[2] === "ultimate", RESULT = process.argv[2] === "result" || ULT;
   await page.addInitScript(([tilt, result, ult]) => {
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...data }), set: () => {} });
@@ -36,6 +36,18 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
       const wl = { [P.Kowal[0]]: [23, 9], "76561198000000002": [4, 2], [P.mls[0]]: [11, 16] }[v] || [0, 0];
       data[k.replace("b", "s")] = [...Array(wl[0]).fill({ winning_lineup_id: "L1", lineup_1_id: "L1", lineup_2_id: "L2", lineup_1: { lineup_players: [{}] } }),
         ...Array(wl[1]).fill({ winning_lineup_id: "L2", lineup_1_id: "L1", lineup_2_id: "L2", lineup_1: { lineup_players: [{}] } })];
+    }
+    // Your map records (decorateMapPrefs): AREDONE's real numbers on 2026-12-03; none on Cbble.
+    else if (/v_player_map_wins/.test(body.query)) {
+      const R = { de_ancient: [2, 1, 1.41], de_anubis: [4, 2, 0.85], de_cache: [3, 4, 1.07], de_dust2: [7, 6, 1.08], de_inferno: [1, 3, 0.54],
+        de_mirage: [3, 7, 0.87], de_nuke: [3, 1, 1.13], de_train: [4, 4, 1.06] };
+      const map = (n) => ({ name: n, label: n === "de_train" ? "OG Train" : null });
+      data.w = []; data.l = []; data.h = [];
+      for (const [n, [w, l, hl]] of Object.entries(R)) {
+        for (let i = 0; i < w; i++) data.w.push({ map: map(n) });
+        for (let i = 0; i < l; i++) data.l.push({ map: map(n) });
+        for (let i = 0; i < w + l; i++) data.h.push({ hltv_rating: hl, adr: 70, kpr: 0.7, dpr: 0.7, rounds_played: 22, match_map: { map: map(n) } });
+      }
     }
     else if (/players\(/.test(body.query)) for (const [k, n] of Object.entries(body.variables || {}))
       data[k.replace("n", "p")] = n === "vex" ? [] : n === "mls" ? [{ steam_id: "76561198000000009" }, { steam_id: P.mls[0] }] : P[n] ? [{ steam_id: P[n][0] }] : [];
@@ -62,6 +74,7 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
   await page.waitForTimeout(ULT ? 500 : RESULT ? 8000 : 9000);
   console.log(await page.evaluate(() => ({ stats: [...document.querySelectorAll("[data-kee-queue=me],[data-kee-queue=party]")].map((x) => x.innerText.replace(/\n/g, " / ")),
     cards: [...document.querySelectorAll("[data-kee-qform]")].map((w) => w.getAttribute("data-kee-qform")),
+    mapPrefs: [...document.querySelectorAll("[data-kee-mappref]")].map((x) => x.shadowRoot.querySelector(".top").textContent),
     tilt: document.querySelector("[data-kee-queue=tilt]")?.shadowRoot.textContent.replace(/\s+/g, " ").trim() || null,
     result: document.querySelector("[data-kee-queue=result]")?.shadowRoot.querySelector(".c").textContent || null,
     ult: !!document.querySelector("[data-kee-queue=result]")?.shadowRoot.querySelector(".c.cel.rim") })));
