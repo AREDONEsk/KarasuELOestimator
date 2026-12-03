@@ -13,18 +13,20 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1480, height: 720 }, deviceScaleFactor: 2 });
   const TILT = process.argv[2] === "tilt", ULT = process.argv[2] === "ultimate", RESULT = process.argv[2] === "result" || ULT;
-  await page.addInitScript(([tilt, result, ult]) => {
+  // PREVIEW=<nickname|#rank|Steam ID>: the Queue Level Bar drawn as that top-100 player (v3.7.4).
+  await page.addInitScript(([tilt, result, ult, preview]) => {
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...data }), set: () => {} });
     // A live session: 3 wins, then 3 losses with a falling HLTV (newest first).
     const now = Date.now();
     const games = [[false, -21, 0.72], [false, -22, 0.81], [false, -20, 0.94], [true, 22, 1.18], [true, 17, 1.21], [true, 19, 1.32]]
       .map(([win, d, h], i) => ({ id: "m" + i, t: now - (i + 1) * 28 * 60e3, win, d, pre: 800, post: 800 + d, h, n: 24 }));
     const local = tilt ? { sessionCache: { steam: "76561198082306844", t: now, games } } : {};
+    if (preview) local.ladderPreview = preview;
     if (result) local.lastResult = ult
       ? { k: "1", from: 4458, to: 4507, at: now - 60e3, id: "m0", ff: 4410, ft: 4515, fs: "ok", cel: "ult", floatDone: true, queueDone: false, closed: false }
       : { k: "1", from: 1394, to: 1415, at: now - 60e3, id: "m0", ff: 1588, ft: 1636, fs: "ok", floatDone: true, queueDone: false, closed: false };
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844" }), local: area(local), onChanged: { addListener() {} } } };
-  }, [TILT, RESULT, ULT]);
+  }, [TILT, RESULT, ULT, process.env.PREVIEW || ""]);
   // Leaderboard (Queue Ladder Chase bar, v3.6.5): AREDONE (785) is #57 with #58 just behind and #54–56 ahead.
   // LADDER=off leaves AREDONE out of the top 100.
   const LB = [];
