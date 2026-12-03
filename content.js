@@ -5366,7 +5366,7 @@
       background: linear-gradient(180deg, #1a1c24, #121319); border: 1px solid #2a2d38;
       box-shadow: 0 8px 24px rgba(0,0,0,.5); font: 700 12px/1 Oxanium, "Segoe UI", system-ui, sans-serif;
       font-variant-numeric: tabular-nums; white-space: nowrap; animation: swin .25s ease-out both; }
-    .pill .k { font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: #8a8b96; }
+    .pill .k { font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: #38bdf8; text-shadow: 0 0 6px rgba(56,189,248,.45); }
     /* v3.9.6: the pill's rim glows with your net Elo: green up, red down, white even. */
     .pill { --g: 255,255,255; border-color: rgba(var(--g),.5); box-shadow: 0 8px 24px rgba(0,0,0,.5), 0 0 12px rgba(var(--g),.3), inset 0 0 8px rgba(var(--g),.08); }
     .pill.up { --g: 74,222,128; } .pill.dn { --g: 248,113,113; } .pill.even { --g: 255,255,255; }
