@@ -3175,7 +3175,7 @@
     const then = p.elo + t.perGame * PREVIEW_GAMES;
     const in10 = Math.max(0, Math.round(then)) - p.elo;
     const pace = h("div", "pace");
-    pace.append(h("b", "", signed(in10, 0)), h("small", "", `Elo in ${PREVIEW_GAMES} games`));
+    pace.append(h("b", "", signed(in10, 0)), h("small", "", `Estimated Elo in ${PREVIEW_GAMES} games`));
     pace.title = `${signed(pg)} Elo a game: ${signed(in10, 0)} over the next ${PREVIEW_GAMES} games at this pace (the striped part of the bar), landing at ${(p.elo + in10).toLocaleString()} Elo.`;
     head.append(left, pace);
 
