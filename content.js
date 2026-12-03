@@ -4355,62 +4355,12 @@
     .ends.hasb { margin-top: 26px; margin-bottom: -16px; }
     .ends.hasb span { position: relative; top: -21px; }
     .ends span { width: 26px; display: flex; justify-content: center; white-space: nowrap; }
-    .pvt { position: absolute; top: -10px; right: 14px; z-index: 5; display: inline-flex; align-items: center; gap: 6px; padding: 2px 3px 2px 8px;
-      border-radius: 6px; font-size: 10.5px; line-height: 1.3; color: #e7e7ea; background: #14161c; border: 1px solid rgba(251,191,36,.6);
-      box-shadow: 0 0 10px rgba(251,191,36,.2); }
-    .pvt b { color: #fbbf24; font-weight: 800; letter-spacing: .12em; font-size: 9.5px; }
-    .pvt.miss span { color: #a1a1aa; }
-    .pvt button { all: unset; cursor: pointer; padding: 0 5px; border-radius: 4px; font-size: 13px; line-height: 1.1; color: #a1a1aa; }
-    .pvt button:hover { color: #fff; background: rgba(255,255,255,.08); }
   `;
-  // Preview as another player (v3.7.4, Miroslav: he's outside the top 100, so he never sees the chase tags).
-  // The popup's "Preview as" box saves a nickname, #rank or Steam ID in chrome.storage.local; the bar is then
-  // drawn for that top-100 player, with a PREVIEW tag on top whose × clears it. Only in this browser.
-  let ladderPv = "", pvHit = null; // pvHit: { q, steam, elo, name, rank } | { q, miss: true } | { q, busy: true }
-  chrome.storage.local.get({ ladderPreview: "" }, (v) => { ladderPv = String(v.ladderPreview || "").trim(); if (ladderPv) setTimeout(() => { if (alive()) decorateQueue(); }); });
-  chrome.storage.onChanged.addListener((c, area) => {
-    if (area === "local" && c.ladderPreview) { ladderPv = String(c.ladderPreview.newValue || "").trim(); pvHit = null; if (alive()) decorateQueue(); }
-  });
-  async function loadPreview(q) {
-    pvHit = { q, busy: true };
-    try {
-      const rows = [];
-      for (let pg = 0; pg < ULT_PAGES; pg++) {
-        const got = (await (await fetch(`/api/leaderboard?page=${pg}`, { credentials: "omit" })).json())?.rows || [];
-        rows.push(...got);
-        if (got.length < 50) break;
-      }
-      const k = q.toLowerCase().replace(/^#(?=\d)/, "");
-      const r = /^#\d+$/.test(q) ? rows.find((x) => String(x.rank) === k)
-        : rows.find((x) => String(x.steam_id) === q) || rows.find((x) => (x.name || "").toLowerCase() === k)
-          || rows.find((x) => (x.name || "").toLowerCase().includes(k));
-      if (!r) { pvHit = { q, miss: true }; return; }
-      const steam = String(r.steam_id);
-      ultRanks.delete(steam);
-      await loadUltRank(steam);
-      pvHit = { q, steam, elo: Number(r.elo), name: r.name || "", rank: r.rank };
-    } catch { pvHit = { q, miss: true }; }
-  }
-  function ladderPvTag(root, text, miss) {
-    const t = h("div", `pvt${miss ? " miss" : ""}`);
-    t.append(h("b", "", "PREVIEW"), h("span", "", text));
-    const x = h("button", "", "×");
-    x.title = "Back to your own bar";
-    x.addEventListener("click", () => chrome.storage.local.set({ ladderPreview: "" }));
-    t.append(x);
-    root.querySelector(".lad")?.append(t);
-  }
   function decorateLadder(own) {
     const party = document.querySelector(".queue-party");
     const old = document.querySelector(`[${QBOX}="ladder"]`);
-    let steam = own?.steam || null;
-    let elo = own?.card ? elosIn(own.card.querySelector(".bottom-0.text-center") || own.card)[0] : undefined;
-    // Previewing another player: their Steam ID and Elo instead of yours (no slide after a game).
-    let pv = null;
-    if (ladderPv && feat("featLadder") && party) {
-      if (!pvHit || pvHit.q !== ladderPv) loadPreview(ladderPv).then(() => { if (alive()) decorateLadder(own); });
-      else if (pvHit.steam) { pv = pvHit; steam = pv.steam; elo = pv.elo; }
-    }
+    const steam = own?.steam || null;
+    const elo = own?.card ? elosIn(own.card.querySelector(".bottom-0.text-center") || own.card)[0] : undefined;
     if (!party || !steam || !Number.isFinite(elo) || !feat("featLadder")) { old?.remove(); return; }
     let ult = ultRanks.get(steam);
     // Load (or reload once your Elo moved, or after 5 minutes) the top 100; redraw when it arrives.
@@ -4422,8 +4372,7 @@
       if (ult === undefined) ult = null;
     }
     const ranked = ult && ult.elo === elo ? ult : null;
-    const pvNote = ladderPv ? (pv ? `#${pv.rank} ${pv.name}` : pvHit?.miss ? `"${ladderPv}" isn't in the top 100` : "") : "";
-    const key = `${pvNote}|${steam}|${elo}|${ranked ? `${ranked.rank}|${ranked.below?.elo}|${(ranked.ahead || []).map((o) => o.elo).join(",")}` : "-"}`;
+    const key = `${steam}|${elo}|${ranked ? `${ranked.rank}|${ranked.below?.elo}|${(ranked.ahead || []).map((o) => o.elo).join(",")}` : "-"}`;
     const sl = [...party.querySelectorAll(".party-slots > div")].map((x) => x.getBoundingClientRect()).filter((r) => r.width);
     // As wide as the stat bar above (Your ELO … Your form), or the row of cards if that is wider (v3.6.5).
     const cardsW = sl.length ? Math.max(...sl.map((r) => r.right)) - Math.min(...sl.map((r) => r.left)) : 0;
@@ -4443,10 +4392,9 @@
     const st = document.createElement("style");
     st.textContent = LADDER_CSS;
     root.append(st, ladderBox(elo, ranked));
-    if (pvNote) ladderPvTag(root, pvNote, !pv);
     party.after(host);
     requestAnimationFrame(() => ladderSpread(root));
-    if (!pv) ladderRun(host, root, elo, ranked);
+    ladderRun(host, root, elo, ranked);
   }
   // Tags in front share one line: measured once drawn, overlapping ones slide apart (a stem from the
   // pin stays on the player's spot), kept inside the bar; if that still doesn't fit, names are dropped.
