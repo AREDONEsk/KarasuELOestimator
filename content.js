@@ -5372,7 +5372,9 @@
     .pill.up { --g: 74,222,128; } .pill.dn { --g: 248,113,113; } .pill.even { --g: 255,255,255; }
     .pill:hover, .pill:focus-visible { border-color: rgba(var(--g),.8); }
     .pill .pw { display: inline-flex; align-items: baseline; gap: 4px; }
-    .pill .pw small { font-size: 9.5px; font-weight: 700; letter-spacing: .06em; color: #8a8b96; margin-left: 2px; }
+    .pill .pw small { font-size: 9.5px; font-weight: 700; letter-spacing: .06em; color: #8a8b96; margin-left: 4px; }
+    .pill .pe::after { content: "ELO"; margin-left: 4px; font-size: 9.5px; font-weight: 700; letter-spacing: .06em; color: #8a8b96; }
+    .pill .bar { width: 2px; height: 14px; border-radius: 1px; background: #38bdf8; box-shadow: 0 0 6px rgba(56,189,248,.6); }
     .pill .pw i { font-style: normal; color: #62636e; }
     .pill .wa { width: 12px; height: 12px; color: #f87171; }
     @media (prefers-reduced-motion: reduce) { .c, .pill, .live, .hl-gold { animation: none; } }`;
@@ -5444,8 +5446,8 @@
       const p = h("button", "pill " + (s.net > 0 ? "up" : s.net < 0 ? "dn" : "even") + (t ? " tilt" : ""));
       p.setAttribute("aria-label", `Session: ${signed(s.net)} Elo, ${s.w} wins ${s.l} losses${t ? ", tilt warning" : ""}. Open the session tracker`);
       if (s.live) p.append(h("span", "live"));
-      p.append(h("span", "k", "Session"), h("span", s.net > 0 ? "pos" : s.net < 0 ? "neg" : "", signed(s.net)));
-      // "2 W – 0 L" (v3.9.6)
+      p.append(h("span", "k", "Session"), h("span", "pe " + (s.net > 0 ? "pos" : s.net < 0 ? "neg" : ""), signed(s.net)), h("span", "bar"));
+      // "+42 ELO | 2 W – 0 L" (v3.9.7; the ELO label is added in CSS)
       const pw = h("span", "pw");
       const w = h("span", "pos", String(s.w)); w.append(h("small", "", "W"));
       const l = h("span", "neg", String(s.l)); l.append(h("small", "", "L"));
