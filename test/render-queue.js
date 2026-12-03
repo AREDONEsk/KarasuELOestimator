@@ -36,6 +36,8 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
     Object.assign(LB[53], { name: "Shroud_jr", elo: T ? 789 : 798 }); Object.assign(LB[54], { name: "ivanovic", elo: T ? 787 : 791 });
     Object.assign(LB[55], { name: "kebab_master", elo: T ? 786 : 788 }); LB[56] = { rank: 57, steam_id: P.AREDONE[0], name: "AREDONE", elo: 785 };
     Object.assign(LB[57], { name: "noob123", elo: 779 });
+    // LONG=1: very long names on all four tags.
+    if (process.env.LONG) [53, 54, 55, 57].forEach((i, k) => { LB[i].name = ["xX_TheVeryLongNickname_Xx", "SomeoneWithAReallyLongName", "ProbablyTheLongestNameHere", "AnotherExtremelyLongNick99"][k]; });
   }
   await page.route("https://karasu.live/**", (r) => {
     const u = new URL(r.request().url());
