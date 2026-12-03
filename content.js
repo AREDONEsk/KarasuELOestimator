@@ -865,6 +865,7 @@
     decorateLeaderboard();
     decorateOverviewDrawer();
     decorateQueue();
+    decorateMapPrefs();
     const dropVeto = () => document.querySelectorAll(`[${VBOX}]`).forEach((x) => x.remove());
     if (!feat("featPanel")) { old.forEach((b) => b.remove()); dropVeto(); lastKey = ""; return; }
     rememberScoreboard();
@@ -4070,6 +4071,104 @@
     } else { bar.style.removeProperty("grid-template-columns"); bar.style.removeProperty("max-width"); }
     decorateTilt(bar);
     decorateResult(bar);
+  }
+
+  // ---------- Your map stats on the queue page's map preference cards (v3.6.2) ----------
+  // Karasu's MapPreferences grid (button[aria-pressed] > span.map-poster-name) gets a small badge
+  // top left, like the veto cards: your win % on that map and your average HLTV there.
+  // All your finished games count (any mode). One request, refreshed every MP_TTL or after a game.
+  // Under the Map estimates switch (featMaps).
+  const MPBOX = "data-kee-mappref";
+  const MP_TTL = 5 * 60e3;
+  // Which extras show after the win %: "games", "wl", "hltv", "adr", "kd". Miroslav picked win % +
+  // map HLTV on one line from a mockup (no W–L); the rest stay available.
+  const MP_STATS = ["hltv"];
+  const MP_QUERY = `query ($s: bigint!) {
+    w: v_player_map_wins(where: { steam_id: { _eq: $s } }) { map { name label } }
+    l: v_player_map_losses(where: { steam_id: { _eq: $s } }) { map { name label } }
+    h: v_player_match_map_hltv(where: { steam_id: { _eq: $s } }) { hltv_rating adr kpr dpr rounds_played match_map { map { name label } } } }`;
+  let mpData = null; // { steam, t, recs: Map(card label -> { w, l, hs, hn, adr, kills, deaths, r }) }, busy while loading
+  let mpBusy = false;
+  // The name Karasu prints on the card, so records and cards meet on the same key.
+  const mpKey = (m) => (m?.label || m?.name || "").replace(/^de_/i, "").replace(/_/g, " ").toUpperCase();
+  async function loadMapPrefs(steam) {
+    if (mpBusy) return;
+    mpBusy = true;
+    try {
+      const d = await api(MP_QUERY, { s: steam });
+      const recs = new Map();
+      const at = (m) => { const k = mpKey(m); if (!recs.has(k)) recs.set(k, { w: 0, l: 0, hs: 0, hn: 0, adr: 0, kills: 0, deaths: 0, r: 0 }); return recs.get(k); };
+      for (const x of d.w || []) if (x.map) at(x.map).w++;
+      for (const x of d.l || []) if (x.map) at(x.map).l++;
+      for (const x of d.h || []) {
+        const m = x.match_map?.map, r = Number(x.hltv_rating), n = Number(x.rounds_played) || 0;
+        if (!m || !Number.isFinite(r)) continue;
+        const o = at(m);
+        o.hs += r; o.hn++;
+        if (n) { o.r += n; o.adr += (Number(x.adr) || 0) * n; o.kills += (Number(x.kpr) || 0) * n; o.deaths += (Number(x.dpr) || 0) * n; }
+      }
+      mpData = { steam, t: Date.now(), recs, k: lastResult?.k ?? null };
+    } catch { mpData = { steam, t: Date.now() - MP_TTL + 30e3, recs: mpData?.steam === steam ? mpData.recs : new Map(), k: lastResult?.k ?? null }; }
+    mpBusy = false;
+    if (alive()) decorateMapPrefs();
+  }
+  const MP_CSS = `
+    :host { all: initial; position: absolute; left: 4px; top: 4px; z-index: 2; pointer-events: auto; cursor: help; max-width: calc(100% - 30px);
+      font: 700 11px/1.15 Oxanium, "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea; font-variant-numeric: tabular-nums; }
+    .top { box-sizing: border-box; padding: 2px 5px; border-radius: 4px; background: rgba(0,0,0,.74); box-shadow: 0 1px 6px rgba(0,0,0,.4); }
+    .row { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+    .pct { font-size: 13px; font-weight: 800; } .good { color: #4ade80; } .bad { color: #f87171; } .dim { color: #9ca3af; }
+    .wl { font-size: 10px; color: #d4d4d8; }
+    .row i { font-style: normal; font-size: 8px; color: rgba(255,255,255,.55); margin-left: 2px; } .row .hl { font-size: 11px; margin-left: -2px; }
+    .sub { font-size: 9px; color: rgba(255,255,255,.6); text-transform: uppercase; letter-spacing: .02em; }
+    .st { display: flex; align-items: baseline; gap: 3px; font-size: 9.5px; white-space: nowrap; }
+    .st i { font-style: normal; font-size: 8px; color: rgba(255,255,255,.55); margin-left: 3px; } .st i:first-child { margin-left: 0; }
+    ${HL_CSS}
+    @media (prefers-reduced-motion: no-preference) { .top { animation: in .3s ease-out both; } }
+    @keyframes in { from { opacity: 0; transform: translateY(-2px); } }`;
+  function decorateMapPrefs() {
+    const cards = [...document.querySelectorAll("button[aria-pressed]")].filter((b) => b.querySelector(":scope > .map-poster-name"));
+    const steam = karasuMe() || (settings.mySteam ? String(settings.mySteam) : null);
+    if (!cards.length || !steam || !feat("featMaps")) { document.querySelectorAll(`[${MPBOX}]`).forEach((x) => x.remove()); return; }
+    if (!mpData || mpData.steam !== steam || Date.now() - mpData.t > MP_TTL || (lastResult?.k ?? null) !== mpData.k) loadMapPrefs(steam);
+    if (!mpData || mpData.steam !== steam) return;
+    for (const btn of cards) {
+      const label = btn.querySelector(":scope > .map-poster-name").textContent.trim();
+      const o = mpData.recs.get(label.toUpperCase()) || { w: 0, l: 0, hn: 0, r: 0 };
+      const n = o.w + o.l, pct = n ? Math.round((o.w / n) * 100) : null;
+      const hl = o.hn ? o.hs / o.hn : null;
+      const key = `${o.w}|${o.l}|${hl?.toFixed(2)}|${o.r}|${MP_STATS}`;
+      const old = btn.querySelector(`:scope > [${MPBOX}]`);
+      if (old?.dataset.k === key) continue;
+      old?.remove();
+      const host = document.createElement("span");
+      host.setAttribute(MPBOX, "");
+      host.dataset.k = key;
+      const root = host.attachShadow({ mode: "open" });
+      const top = h("div", "top"), row = h("div", "row");
+      const name = label.charAt(0) + label.slice(1).toLowerCase();
+      if (!n) {
+        row.append(h("b", "pct dim", "?"));
+        host.title = `You haven't played ${name} yet.`;
+      } else {
+        const t = n >= MAP_MIN ? winTone(pct) : "";
+        row.append(h("b", `pct ${t}`, `${pct}%`));
+        if (MP_STATS.includes("games")) row.append(h("span", "sub", `${n} game${n === 1 ? "" : "s"}`));
+        if (MP_STATS.includes("wl")) row.append(h("span", "wl", `${o.w}–${o.l}`));
+        if (MP_STATS.includes("hltv") && hl !== null) row.append(h("i", "", "HLTV"), h("span", `hl ${hltvTone(hl)}`, hl.toFixed(2)));
+        let tip = `Your record on ${name}: ${o.w} win${o.w === 1 ? "" : "s"}, ${o.l} loss${o.l === 1 ? "" : "es"}.`;
+        if (hl !== null) tip += ` Average HLTV ${hl.toFixed(2)} over ${o.hn} game${o.hn === 1 ? "" : "s"}.`;
+        if (n < MAP_MIN) tip += ` Fewer than ${MAP_MIN} games, so it isn't coloured.`;
+        host.title = tip;
+      }
+      top.append(row);
+      const st = h("div", "st");
+      if (n && MP_STATS.includes("adr") && o.r) st.append(h("i", "", "ADR"), h("span", "", String(Math.round(o.adr / o.r))));
+      if (n && MP_STATS.includes("kd") && o.deaths) st.append(h("i", "", "K/D"), h("span", "", (o.kills / o.deaths).toFixed(2)));
+      if (st.childElementCount) top.append(st);
+      root.append(h("style", "", MP_CSS), top);
+      btn.append(host);
+    }
   }
 
   // ---------- Tilt warning under the queue stat bar (v3.1.6) ----------

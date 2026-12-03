@@ -27,6 +27,11 @@
   .party-card-surface[data-v-07141458]{background:linear-gradient(hsl(var(--foreground)/.025),hsl(var(--foreground)/.025)),hsl(var(--background));clip-path:polygon(13.5px 0,calc(100% - 13.5px) 0,100% 13.5px,100% calc(100% - 13.5px),calc(100% - 13.5px) 100%,13.5px 100%,0 calc(100% - 13.5px),0 13.5px);inset:1px;overflow:hidden;position:absolute}
   .party-slots[data-v-07141458]{padding-bottom:52px;padding-top:72px}
   .party-card-own[data-v-07141458]{transform:scale(1.08);transform-origin:bottom center;z-index:1}
+  .maps-grid { display: grid; grid-template-columns: repeat(7, 170px); gap: 8px; margin: 0 0 20px 240px; }
+  .maps-grid button { position: relative; aspect-ratio: 16/9; overflow: hidden; border-radius: 4px; border: 2px solid #0ea5e9; padding: 0; background: #333; }
+  .maps-grid button[aria-pressed="false"] { border-color: rgba(255,255,255,.1); opacity: .55; }
+  .maps-grid .art { position: absolute; inset: 0; } .maps-grid .sh { position: absolute; inset: 0; background: linear-gradient(to top,rgba(0,0,0,.72) 0%,transparent 55%); }
+  .map-poster-name { position: absolute; bottom: 0; left: 0; right: 0; padding: 8px 12px; text-align: left; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: #fff; }
   .sidebar { position: fixed; left: 10px; bottom: 20px; }
 </style></head><body>
 <div class="sidebar"><div class="min-w-0"><div class="truncate min-w-0"><span>AREDONE</span></div><button aria-label="ELO, primary Level 2 785"><span>785</span></button></div></div>
@@ -39,7 +44,12 @@
 <div class="queue-party" data-v-07141458><div class="party-strip" data-v-07141458>
 <div class="party-slots grid items-end justify-center gap-6" data-v-07141458 id="slots" style="grid-template-columns: repeat(5, minmax(0, 156px)); --party-slot-count: 5"></div>
 </div></div></div>
+<!-- Karasu's MapPreferences grid (data-v-75098c2a): a button per map with the name in span.map-poster-name. -->
+<div class="maps-grid" id="maps" data-v-75098c2a></div>
 <script>
+  const MAPS = [["ANCIENT", "#3d5a3a,#a5b89e"], ["ANUBIS", "#a8744a,#e0b48a"], ["CACHE", "#3a4048,#9aa4af"], ["CBBLE", "#6d6450,#c9bd9a"], ["DUST2", "#9c7f57,#d8c095"],
+    ["INFERNO", "#6b3b26,#c88c62"], ["MIRAGE", "#9a7448,#e6c28d"], ["NUKE", "#5c7690,#c7d9e8"], ["OG TRAIN", "#3e4436,#a3a585"]];
+  document.getElementById("maps").innerHTML = MAPS.map(([n, c], i) => `<button type="button" aria-pressed="${i !== 3}" data-v-75098c2a><span class="art" style="background:linear-gradient(135deg,${c})"></span><span aria-hidden="true" class="sh"></span><span class="map-poster-name" data-v-75098c2a>${n}</span></button>`).join("");
   const P = [["Kowal", 1180], ["vex", 1320], ["AREDONE", 785, true], ["mls", 940], null];
   document.getElementById("slots").innerHTML = P.map((p) => !p
     ? `<div class="relative aspect-[3/4] min-w-0" data-v-07141458><div class="party-card absolute inset-0 overflow-hidden" data-v-07141458><div class="party-card-surface" data-v-07141458><div class="plus">+</div></div></div></div>`
