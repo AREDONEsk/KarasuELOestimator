@@ -4083,6 +4083,7 @@
   // Which extras show after the win %: "games", "wl", "hltv", "adr", "kd". Miroslav picked win % +
   // map HLTV on one line from a mockup (no W–L); the rest stay available.
   const MP_STATS = ["hltv"];
+  // Maps you haven't played: "– No games" (Miroslav tried "?" in v3.6.2 and preferred this).
   const MP_QUERY = `query ($s: bigint!) {
     w: v_player_map_wins(where: { steam_id: { _eq: $s } }) { map { name label } }
     l: v_player_map_losses(where: { steam_id: { _eq: $s } }) { map { name label } }
@@ -4148,7 +4149,7 @@
       const top = h("div", "top"), row = h("div", "row");
       const name = label.charAt(0) + label.slice(1).toLowerCase();
       if (!n) {
-        row.append(h("b", "pct dim", "?"));
+        row.append(h("b", "pct dim", "–"), h("span", "sub", "no games"));
         host.title = `You haven't played ${name} yet.`;
       } else {
         const t = n >= MAP_MIN ? winTone(pct) : "";
