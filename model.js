@@ -36,16 +36,16 @@ globalThis.KarasuEloModel = (() => {
   const MIN_CHANGE = 3;
   const atLeastMin = (x) => Math.max(MIN_CHANGE, Math.round(x));
 
-  function estimate(ownAvg, enemyAvg, rating) {
+  // elo (optional): the player's own pre-match Elo. Karasu never takes Elo below 0, so the loss is
+  // capped at what the player has (a player on 0 Elo loses nothing). v4.0.0.
+  function estimate(ownAvg, enemyAvg, rating, elo) {
     const chance = winChance(ownAvg, enemyAvg);
     const winAt = (r) => K * (1 - chance) * (0.08 + 0.79 * r);
     const flame = rating >= FLAME_RATING;
     const win = Math.min(flame ? FLAME_WIN_CAP : WIN_CAP, winAt(flame ? FLAME_AS : rating));
-    return {
-      chance,
-      win: atLeastMin(win),
-      loss: atLeastMin(Math.min(LOSS_CAP, K * chance * (1.94 - 0.81 * rating))),
-    };
+    let loss = atLeastMin(Math.min(LOSS_CAP, K * chance * (1.94 - 0.81 * rating)));
+    if (Number.isFinite(elo)) loss = Math.min(loss, Math.max(0, Math.round(elo)));
+    return { chance, win: atLeastMin(win), loss };
   }
 
   // Finished match: the Elo Karasu shows already includes the result (e.g. "1 001 Elo ▼ -24").

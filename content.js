@@ -612,17 +612,22 @@
   function rangeParts(ownAvg, enemyAvg, finished, who, meIn = true) {
     const other = who && Number.isFinite(who.rating) ? who.rating : 1;
     const r = who ? r2(other) : (myMapRating ?? settings.rating);
-    const now = M.estimate(ownAvg, enemyAvg, r);
+    // Pre-match Elo of whoever the tiles are for, so the loss never goes below 0 Elo. On a finished
+    // match your sidebar Elo already includes the result, so it is only used before the end.
+    const elo = who ? (Number.isFinite(who.pre) ? Math.round(who.pre) : null) : myElo();
+    const capElo = who ? elo : finished ? undefined : elo ?? undefined;
+    const est = (a, b, x) => M.estimate(a, b, x, capElo ?? undefined);
+    const now = est(ownAvg, enemyAvg, r);
     const theirs = who && playerRanges.get(lineupInfo(who.name)?.steam);
     const range = who ? (theirs && Number.isFinite(who.rating) ? [Math.min(theirs[0], r), Math.max(theirs[1], r)] : null) : usualRange();
     // Bar ends: a 0.6 and a 1.69 game, widened to take in the range and average, so the
     // range in the big number never sits outside the bar.
     const lowR = Math.min(RANGE.bad, r, ...(range ? [range[0]] : []));
     const highR = Math.max(RANGE.great, r, ...(range ? [range[1]] : []));
-    const bad = M.estimate(ownAvg, enemyAvg, lowR);
-    const great = M.estimate(ownAvg, enemyAvg, highR);
-    const lo = range && M.estimate(ownAvg, enemyAvg, range[0]);
-    const hi = range && M.estimate(ownAvg, enemyAvg, range[1]);
+    const bad = est(ownAvg, enemyAvg, lowR);
+    const great = est(ownAvg, enemyAvg, highR);
+    const lo = range && est(ownAvg, enemyAvg, range[0]);
+    const hi = range && est(ownAvg, enemyAvg, range[1]);
 
     const tiles = h("div", "tiles");
     // Win: a bad game gains least, a great game most. Loss: a great game loses least.
@@ -632,7 +637,6 @@
     const tw = tile("w", `If ${nm} win${who ? "s" : ""}`, "+", now.win, bad.win, great.win, range && { lo: lo.win, hi: hi.win }, flame);
     const tl = tile("l", `If ${nm} lose${who ? "s" : ""}`, "−", now.loss, bad.loss, great.loss, range && { lo: lo.loss, hi: hi.loss });
     if (who) [tw, tl].forEach((t) => t.querySelector("b").title = `At ${who.name}'s ${r.toFixed(2)} average`);
-    const elo = who ? Math.round(who.pre) : myElo();
     if (elo !== null && !finished) { tw.append(proj(elo, now.win)); tl.append(proj(elo, -now.loss)); }
     tiles.append(tw, tl);
 
