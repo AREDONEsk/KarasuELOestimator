@@ -2870,7 +2870,7 @@
        upward and burn out before they reach the text. Nothing covers the card. (v2.5.4; v2.5.3
        had big soft flames, v2.5.0 a heartbeat.) */
     .pl.warm { border-color: rgba(239,68,68,.4); }
-    .pl.warm > :not(.flames) { position: relative; z-index: 1; }
+    .pl.warm > :not(.flames):not(.side) { position: relative; z-index: 1; } /* .side stays absolute, top right (v3.6.1) */
     .pl .flames { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; pointer-events: none; z-index: 0; }
     .pl .flames::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1.5px;
       background: linear-gradient(90deg, #b91c1c, #dc2626 12%, #f97316 35%, #fde68a 50%, #f97316 65%, #dc2626 88%, #b91c1c);
