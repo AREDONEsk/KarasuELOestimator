@@ -868,6 +868,7 @@
     decorateLeaderboard();
     decorateOverviewDrawer();
     decorateQueue();
+    decorateFriends();
     decorateMapPrefs();
     const dropVeto = () => document.querySelectorAll(`[${VBOX}]`).forEach((x) => x.remove());
     if (!feat("featPanel")) { old.forEach((b) => b.remove()); dropVeto(); lastKey = ""; return; }
@@ -2428,7 +2429,7 @@
       // Keep the stored cache small: drop anything older than a day.
       for (const [s, v] of Object.entries(lbCache)) if (now - v.t > 24 * 3600000) delete lbCache[s];
       save("local", { [LB_KEY]: lbCache });
-      if (alive()) { decorateLeaderboard(); decorateRows(); decorateQueue(); }
+      if (alive()) { decorateLeaderboard(); decorateRows(); decorateQueue(); decorateFriends(); }
     } catch { lbFailedAt = Date.now(); } finally { want.forEach((s) => lbAsking.delete(s)); }
   }
 
@@ -3844,7 +3845,8 @@
           if (hit.length === 1) steamByName.set(p.key, hit[0]);
         }
       }
-      if (alive()) decorateQueue();
+      rememberFriendSteam();
+      if (alive()) { decorateQueue(); decorateFriends(); }
     } catch { want.forEach((p) => steamByName.delete(p.key)); }
   }
 
@@ -4164,6 +4166,143 @@
     hx.title = `${lv.label} (${lv.min.toLocaleString()}${lv.next ? `–${(lv.next.at - 1).toLocaleString()}` : "+"} Elo)`;
     num.before(hx);
   }
+
+  // ---------- Friend lists: level, form and HLTV (v3.7.6) ----------
+  // The queue page's "Invite friends" dialog (li.invite-friend, Elo in .invite-friend-meta) and the
+  // Social side panel (.friend-card, Elo in .friend-meta) show each friend's Elo. In front of it goes
+  // the level hexagon for that Elo, and after it their Form pill (form Elo, coloured and badged by the
+  // level it would be) and last-30 HLTV in the shared HLTV colours. Neither list carries a Steam ID in
+  // its markup, so friends are looked up by name + Elo (loadSteamIds, up to 10 names a request,
+  // remembered for a week in chrome.storage.local) and their forms come from the shared 30-minute
+  // form cache (loadForms, up to 50 players a request). 19 friends ≈ 2 name requests + 1 form request,
+  // and nothing again on the next open.
+  const FBOX = "data-kee-friend";
+  const FS_KEY = "friendSteam";
+  const FS_TTL = 7 * 24 * 3600000;
+  let friendSteam = null; // "name|elo" -> [steam, saved at]
+  function rememberFriendSteam() {
+    if (!friendSteam) return;
+    const now = Date.now();
+    let changed = false;
+    for (const [k, v] of steamByName) {
+      if (v && friendSteam[k]?.[0] !== v) { friendSteam[k] = [v, now]; changed = true; }
+    }
+    if (!changed) return;
+    for (const [k, v] of Object.entries(friendSteam)) if (now - v[1] > FS_TTL) delete friendSteam[k];
+    save("local", { [FS_KEY]: friendSteam });
+  }
+  const FCSS = RCSS + HL_CSS + `
+    :host { margin: 0; font-family: inherit; line-height: 1; }
+    :host([${FBOX}="lv"]) { margin-right: -2px; }
+    .lvx { --lc: #8a8b96; display: inline-flex; }
+    .lvx .hx { width: 14px; height: 15px; }
+    .fr { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .fr .f { padding: 1px 6px 1px 5px; gap: 4px; border-radius: 5px; background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.08);
+      font-size: 10.5px; line-height: 1.45; }
+    .fr .f b { font-size: 11.5px; }
+    .fr .f .fl { font-size: 8px; }
+    .fr .f .hx { width: 13px; height: 14px; margin: -1px 0 -1px -1px; }
+    .fr .hl { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .fr .hll { font-size: 8px; font-weight: 700; letter-spacing: .1em; color: #8a8b96; margin-left: 3px; -webkit-text-fill-color: #8a8b96; }`;
+  function friendHost(kind, key, build) {
+    const host = document.createElement("span");
+    host.setAttribute(FBOX, kind);
+    host.dataset.key = key;
+    const root = host.attachShadow({ mode: "open" });
+    const style = document.createElement("style");
+    style.textContent = FCSS;
+    root.append(style, build());
+    return host;
+  }
+  // First real piece of text under `el`, skipping an avatar's initials fallback ("ST" before "stanly").
+  function firstText(el, skip) {
+    const out = [];
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n && out.length < 2; n = w.nextNode()) {
+      if (skip && n.parentElement?.closest(skip)) continue;
+      if (n.parentElement?.closest(`[${FBOX}]`)) continue;
+      const t = n.textContent.trim();
+      if (t) out.push(t);
+    }
+    if (out.length > 1 && out[1].length >= 2 && out[0] === out[1].slice(0, 2).toUpperCase()) return out[1];
+    return out[0] || "";
+  }
+  const eloOf = (el) => {
+    const m = (el?.textContent || "").match(/\d{1,3}(?:[\s,.  ]\d{3})+|\d+/);
+    const v = m ? parseInt(m[0].replace(/\D/g, ""), 10) : NaN;
+    return Number.isFinite(v) && v < 10000 ? v : null;
+  };
+  let friendRetry = 0;
+  function decorateFriends() {
+    const rows = [];
+    for (const li of document.querySelectorAll("li.invite-friend")) {
+      const meta = li.querySelector(".invite-friend-meta");
+      const eloEl = meta && [...meta.children].find((c) => !c.hasAttribute(FBOX) && /^elo$/i.test(c.lastElementChild?.textContent.trim() || ""));
+      rows.push({ row: li, meta, eloEl, name: firstText(li.querySelector(".invite-friend-name") || li) });
+    }
+    for (const card of document.querySelectorAll(".friend-card")) {
+      const meta = card.querySelector(".friend-meta");
+      const eloEl = meta && [...meta.children].find((c) => !c.hasAttribute(FBOX) && c.classList.contains("shrink-0"));
+      rows.push({ row: card, meta, eloEl, name: firstText(card.querySelector(".friend-player") || card, ".friend-meta") });
+    }
+    if (!rows.length) return;
+    const people = [], steams = [];
+    for (const r of rows) {
+      const elo = eloOf(r.eloEl);
+      const drop = () => r.meta?.querySelectorAll(`:scope > [${FBOX}]`).forEach((x) => x.remove());
+      if (!r.meta || !r.eloEl || elo == null || !r.name) { drop(); continue; }
+      const nk = `${r.name}|${elo}`;
+      let steam = cardSteam(r.row) || steamByName.get(nk) || friendSteam?.[nk]?.[0] || null;
+      if (!steam && !steamByName.has(nk) && friendSteam) people.push({ name: r.name, elo, key: nk });
+      if (steam && !lbFresh(steam)) steams.push(steam);
+      // Level hexagon in front of the Elo (from the Elo alone, so it shows straight away).
+      const lv = M.level(elo);
+      let lh = r.meta.querySelector(`:scope > [${FBOX}="lv"]`);
+      if (!lh || lh.dataset.key !== lv.label || lh.nextElementSibling !== r.eloEl) {
+        lh?.remove();
+        lh = friendHost("lv", lv.label, () => {
+          const x = h("span", "lvx");
+          const hx = h("span", "hx");
+          x.style.setProperty("--lc", lv.color);
+          hx.style.setProperty("--lc", lv.color);
+          hx.append(hexSvg(lv, 22));
+          x.append(hx);
+          return x;
+        });
+        lh.title = `${lv.label} · ${elo.toLocaleString()} Elo · Karasu Elo Estimator`;
+        r.eloEl.before(lh);
+      }
+      // Form pill + HLTV after the Elo, once their games are known.
+      const f = steam ? queueForm(elo, steam) : null;
+      let fh = r.meta.querySelector(`:scope > [${FBOX}="form"]`);
+      if (!f) { fh?.remove(); continue; }
+      const key = `${f.fe}|${f.gap}|${f.c.r}`;
+      if (fh && fh.dataset.key === key && fh.previousElementSibling === r.eloEl) continue;
+      fh?.remove();
+      fh = friendHost("form", key, () => {
+        const w = h("span", "fr");
+        w.append(formValue(f, "f"));
+        if (f.c.r != null) {
+          const v = h("span", `hl ${hltvTone(f.c.r)}`, f.c.r.toFixed(2));
+          v.title = `Last ${f.c.n} game${f.c.n === 1 ? "" : "s"} average HLTV rating`;
+          w.append(v);
+          v.after(h("span", "hll", "HLTV"));
+        }
+        return w;
+      });
+      fh.title = formWhy(f) + (formTier(f.gap) ? ` · ${f.gap >= HOT_FORM ? "Overperforming" : "Strong form"}` : "")
+        + (f.c.r != null ? ` · last ${f.c.n} games ${f.c.r.toFixed(2)} HLTV` : "") + " · Karasu Elo Estimator";
+      r.eloEl.after(fh);
+    }
+    if (people.length) {
+      loadSteamIds(people);
+      // Names are asked 10 at a time, at most every 3 s: come back for the rest.
+      if (!friendRetry) friendRetry = setTimeout(() => { friendRetry = 0; if (alive()) decorateFriends(); }, 3200);
+    }
+    if (steams.length && lbCache) loadForms(steams);
+  }
+
+  chrome.storage.local.get({ [FS_KEY]: {} }, (v) => { friendSteam = v[FS_KEY] || {}; if (alive()) decorateFriends(); });
 
   // ---------- Level ladder under the queue page's party cards (v3.6.5) ----------
   // Like the profile's Level outlook bar, but real Elo only: your level badge, Elo, a bar in your
@@ -5284,7 +5423,7 @@
   const watcher = new MutationObserver((records) => {
     if (!alive()) { watcher.disconnect(); return; }
     // Ignore changes inside our own boxes and the row decorations being added or removed.
-    const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX) || n.hasAttribute(PFBOX) || n.hasAttribute(DBOX) || n.hasAttribute(QBOX) || n.hasAttribute(XBOX));
+    const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX) || n.hasAttribute(PFBOX) || n.hasAttribute(DBOX) || n.hasAttribute(QBOX) || n.hasAttribute(XBOX) || n.hasAttribute(FBOX));
     if (records.every((r) => (r.target.closest && r.target.closest(`[${BOX}]`))
       || ((r.addedNodes.length || r.removedNodes.length) && [...r.addedNodes, ...r.removedNodes].every(ours)))) return;
     if (pending) return;
