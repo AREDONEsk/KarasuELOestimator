@@ -4210,7 +4210,7 @@
     num.before(hx);
   }
 
-  // ---------- Friend lists: level badge (v3.7.7, trimmed in v3.8.1) ----------
+  // ---------- Friend lists: level badge (v3.7.7, trimmed in v3.8.1, Level 10 / Ultimate glow v3.8.4) ----------
   // The queue page's "Invite friends" dialog (li.invite-friend, Elo in .invite-friend-meta) and the
   // Social side panel (.friend-card, Elo in .friend-meta): the level hexagon for each friend's Elo goes
   // in front of the Elo. Worked out from the Elo on the row alone, so no API calls. (v3.7.7 also showed
@@ -4219,7 +4219,21 @@
   const FCSS = RCSS + `
     :host { margin: 0 -2px 0 0; font-family: inherit; line-height: 1; }
     .lvx { --lc: #8a8b96; display: inline-flex; }
-    .lvx .hx { width: 14px; height: 15px; }`;
+    .lvx .hx { width: 14px; height: 15px; }
+    /* Level 10 and Ultimate badges glow like the popup's level list (v3.8.4): a flickering warm
+       flame for Level 10, an electric pulse with two quick flashes for Ultimate; glows sized for the 14px badge. */
+    .lvx.l10 .hx { animation: keeFlameB 2.6s ease-in-out infinite; }
+    .lvx.ult .hx { animation: keeZapB 3.4s infinite; }
+    @keyframes keeFlameB {
+      0%, 100% { filter: drop-shadow(0 0 4px rgba(245,158,11,.45)); }
+      30% { filter: drop-shadow(0 0 7px rgba(249,115,22,.6)); }
+      55% { filter: drop-shadow(0 0 5px rgba(245,158,11,.45)); }
+      75% { filter: drop-shadow(0 0 8px rgba(251,191,36,.55)); } }
+    @keyframes keeZapB {
+      0%, 84%, 100% { filter: drop-shadow(0 0 5px rgba(14,165,201,.5)); }
+      86%, 90% { filter: drop-shadow(0 0 10px #67e8f9) brightness(1.6); }
+      88% { filter: drop-shadow(0 0 3px rgba(14,165,201,.3)); } }
+    @media (prefers-reduced-motion: reduce) { .lvx .hx { animation: none; } }`;
   const eloOf = (el) => {
     const m = (el?.textContent || "").match(/\d{1,3}(?:[\s,.  ]\d{3})+|\d+/);
     const v = m ? parseInt(m[0].replace(/\D/g, ""), 10) : NaN;
@@ -4246,13 +4260,16 @@
       const root = lh.attachShadow({ mode: "open" });
       const style = document.createElement("style");
       style.textContent = FCSS;
-      const x = h("span", "lvx");
+      const x = h("span", `lvx${!lv.next ? " ult" : lv.label === "Level 10" ? " l10" : ""}`);
       const hx = h("span", "hx");
       x.style.setProperty("--lc", lv.color);
       hx.style.setProperty("--lc", lv.color);
       hx.append(hexSvg(lv, 22));
       x.append(hx);
       root.append(style, x);
+      // hexSvg centres the digit by measuring it in the page's own font, so draw it in that font too: the
+      // Social panel sets a different font, which left the digit ~0.5px low (v3.8.4).
+      lh.style.fontFamily = getComputedStyle(document.body).fontFamily;
       lh.title = `${lv.label} · ${elo.toLocaleString()} Elo · Karasu Elo Estimator`;
       eloEl.before(lh);
     }
