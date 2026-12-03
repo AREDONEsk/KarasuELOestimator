@@ -1,5 +1,6 @@
 <!doctype html>
-<!-- A copy of Karasu's queue page (/play) markup: the stat bar and the party cards, with Karasu's
+<!-- Your ELO uses Karasu's real figure markup (number + "+12" delta in span.queue-elo-figure, v3.8.6).
+     A copy of Karasu's queue page (/play) markup: the stat bar and the party cards, with Karasu's
      scoped CSS (data-v-07141458) and the few Tailwind utilities they use. Used by render-queue.js. -->
 <html><head><meta charset="utf-8"><title>Karasu queue</title>
 <style>
@@ -27,6 +28,8 @@
   .party-card-surface[data-v-07141458]{background:linear-gradient(hsl(var(--foreground)/.025),hsl(var(--foreground)/.025)),hsl(var(--background));clip-path:polygon(13.5px 0,calc(100% - 13.5px) 0,100% 13.5px,100% calc(100% - 13.5px),calc(100% - 13.5px) 100%,13.5px 100%,0 calc(100% - 13.5px),0 13.5px);inset:1px;overflow:hidden;position:absolute}
   .party-slots[data-v-07141458]{padding-bottom:52px;padding-top:72px}
   .party-card-own[data-v-07141458]{transform:scale(1.08);transform-origin:bottom center;z-index:1}
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  .queue-elo-delta { display: inline-block; vertical-align: top; margin-left: 4px; padding: 1px 5px; font-size: 12px; border-radius: 3px; color: #4ade80; background: rgba(74,222,128,.12); }
   .maps-grid { display: grid; grid-template-columns: repeat(7, 170px); gap: 8px; margin: 0 0 20px 240px; }
   .maps-grid button { position: relative; aspect-ratio: 16/9; overflow: hidden; border-radius: 4px; border: 2px solid #0ea5e9; padding: 0; background: #333; }
   .maps-grid button[aria-pressed="false"] { border-color: rgba(255,255,255,.1); opacity: .55; }
@@ -37,7 +40,7 @@
 <div class="sidebar"><div class="min-w-0"><div class="truncate min-w-0"><span>AREDONE</span></div><button aria-label="ELO, primary Level 2 785"><span>785</span></button></div></div>
 <div style="padding: 20px 0 0 240px">
 <dl class="queue-stats" data-v-07141458>
-  <div class="queue-stat" data-v-07141458><dt class="queue-stat-label" data-v-07141458>Your ELO</dt><dd class="queue-stat-value" data-v-07141458><span>785</span></dd><dd class="queue-stat-detail" data-v-07141458>5v5</dd></div>
+  <div class="queue-stat" data-v-07141458><dt class="queue-stat-label" data-v-07141458>Your ELO</dt><dd class="queue-stat-value" data-v-07141458><span class="queue-elo-figure" data-v-07141458>785 <span class="queue-elo-delta is-win" data-v-07141458><span class="sr-only">Last match: +12</span><span aria-hidden="true">+12</span></span></span></dd><dd class="queue-stat-detail" data-v-07141458>5v5</dd></div>
   <div class="queue-stat" data-v-07141458><dt class="queue-stat-label" data-v-07141458>Players queued</dt><dd class="queue-stat-value" data-v-07141458>10</dd><dd class="queue-stat-detail" data-v-07141458>2 matches live</dd></div>
   <div class="queue-stat" data-v-07141458><dt class="queue-stat-label" data-v-07141458>Elapsed</dt><dd class="queue-stat-value" data-v-07141458>--:--</dd><dd class="queue-stat-detail" data-v-07141458>5v5</dd></div>
 </dl>

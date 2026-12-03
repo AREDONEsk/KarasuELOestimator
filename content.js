@@ -4197,8 +4197,13 @@
       .find((c) => /your\s*elo/i.test(c.querySelector(".queue-stat-label")?.textContent || ""));
     const dd = col?.querySelector(".queue-stat-value");
     if (!dd) return;
-    const num = [...dd.querySelectorAll("span, b, strong")].find((x) => !x.closest(`[${QBOX}]`) && !x.children.length && /^\d[\d,.\s\u00a0\u202f]*$/.test(x.textContent.trim()));
-    const elo = num ? toInt(num.textContent.trim().replace(/[\s\u00a0\u202f]/g, "")) : NaN;
+    // Karasu's markup: dd > span.queue-elo-figure holding the Elo as its first text node, then (after a
+    // game) its "+12" delta spans. With the delta in there the figure has children, which the plain
+    // "leaf element with only digits" search missed, so the badge vanished after a game (v3.8.6).
+    const fig = dd.querySelector(":scope > .queue-elo-figure");
+    const num = fig || [...dd.querySelectorAll("span, b, strong")].find((x) => !x.closest(`[${QBOX}]`) && !x.children.length && /^\d[\d,.\s\u00a0\u202f]*$/.test(x.textContent.trim()));
+    const raw = fig ? ([...fig.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim())?.textContent || "") : num?.textContent || "";
+    const elo = /^\d[\d,.\s\u00a0\u202f]*$/.test(raw.trim()) ? toInt(raw.trim().replace(/[\s\u00a0\u202f]/g, "")) : NaN;
     let hx = dd.querySelector(`:scope > [${QBOX}="myhex"]`);
     if (!num || !Number.isFinite(elo)) { hx?.remove(); return; }
     const lv = M.level(elo);
