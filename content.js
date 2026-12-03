@@ -20,6 +20,7 @@
   const RES_QUEUE_FOR = 20 * 60e3;
   let pageElo = null;           // your sidebar Elo as last read on this page
   let lastResult = null, resultCard = null, resultLater = false;
+  let ladderAnim = null; // queue ladder after-game slide { k, from, to, t0, sched } (v3.6.7)
   const resultViews = new Set(); // shown rows waiting for the form: { k, form }
   const liveSeen = new Set();    // match pages seen Live on this page
 
@@ -4144,6 +4145,11 @@
       border: 1px solid rgba(34,211,238,.55); box-shadow: 0 0 10px rgba(34,211,238,.25); }
     .pin.b .chip { color: #fecaca; background: color-mix(in srgb, #f87171 12%, #14161c); border: 1px solid rgba(248,113,113,.5); }
     .pin.f .chip em { color: #22d3ee; } .pin.b .chip em { color: #f87171; }
+    .rail .pin:not(.me) { transition: opacity .35s; }
+    .lad.anim .rail .pin:not(.me) { opacity: 0; transition: none; }
+    .lad.pop > .track > .hex:first-child { animation: ladPop .5s ease-out; }
+    @keyframes ladPop { 0% { transform: scale(.6); filter: brightness(2); } 60% { transform: scale(1.18); } 100% { transform: none; } }
+    .rail .now { transition: background-color .3s; }
     .rail .pin.me { --pc: 255,255,255; z-index: 2; } .rail .pin.me::before { display: none; }
     .pin.me .chip { top: 11px; padding: 1px 7px; gap: 3px; align-items: baseline; color: #111319; font-size: 11.5px; font-variant-numeric: tabular-nums;
       background: #fff; border-radius: 9px; box-shadow: 0 0 0 2px #0f1116, 0 0 8px rgba(255,255,255,.45); }
@@ -4193,6 +4199,7 @@
     root.append(st, ladderBox(elo, ranked));
     party.after(host);
     requestAnimationFrame(() => ladderSpread(root));
+    ladderRun(host, root, elo, ranked);
   }
   // Tags in front share one line: measured once drawn, overlapping ones slide apart (a stem from the
   // pin stays on the player's spot), kept inside the bar; if that still doesn't fit, names are dropped.
@@ -4217,8 +4224,10 @@
         const max = nx.left + nx.shift - GAP - cur.w;
         if (cur.left + cur.shift > max) cur.shift = max - cur.left;
       }
-      // Left to right: push each tag clear of the one before it; then right to left: keep inside the bar.
-      for (let i = Math.max(1, a + 1); i < items.length; i++) {
+      // Nothing past the bar's left end (it would sit on the band's start number under the badge); then
+      // left to right: push each tag clear of the one before it; then right to left: keep inside the bar.
+      if (items[0].left + items[0].shift < -4) items[0].shift = -4 - items[0].left;
+      for (let i = 1; i < items.length; i++) {
         const prev = items[i - 1], cur = items[i];
         const min = prev.left + prev.shift + prev.w + GAP;
         if (cur.left + cur.shift < min) cur.shift = min - cur.left;
@@ -4357,7 +4366,56 @@
     const ends = h("div", "ends hasb");
     ends.append(h("span", "", lo.toLocaleString()), h("span", "", lv.next || (ult && ult.rank > 1) ? Math.round(hi).toLocaleString() : ""));
     box.append(track, ends);
+    // For the after-game slide (v3.6.7): move the dot, fill and Elo bubble to any Elo in this band.
+    box._move = (e) => {
+      const x = at(e);
+      now.style.width = `${x}%`; dot.style.left = `${x}%`; me.style.left = `${x}%`;
+      me.classList.toggle("l", x < 6); me.classList.toggle("r", x > 94);
+      mc.firstChild.textContent = Math.round(e).toLocaleString();
+    };
+    box._lv = lv;
     return box;
+  }
+  // After a game the queue page's Last match strip counts your Elo old → new; the ladder dot slides
+  // along with it (v3.6.7, Miroslav), same clock and easing. Crossing a level swaps the bar to that
+  // level's band and colour and carries on from its edge. Tags wait (faded out) until the dot lands.
+  function ladderRun(host, root, elo, ranked) {
+    const a = ladderAnim;
+    if (!a || a.to !== elo || lastResult?.k !== a.k || a.from === a.to) return false;
+    const dur = a.sched ? a.sched.total : 1300, start = a.t0 + 450;
+    if (performance.now() > start + dur) return false;
+    const ease = (x) => 1 - Math.pow(1 - x, 3);
+    const val = (t) => (t <= 0 ? a.from : a.sched ? a.sched.val(t) : a.from + (a.to - a.from) * ease(Math.min(1, t / dur)));
+    const fin = root.querySelector(".lad");
+    const tall = fin.querySelector(".track")?.classList.contains("r1");
+    fin.classList.add("anim");
+    let cur = fin;
+    const boxFor = (e) => {
+      const lv = M.level(e);
+      if (lv.min === fin._lv.min) return fin;
+      const b = ladderBox(lv.min === M.level(a.from).min ? a.from : e, null);
+      b.classList.add("anim", "pop");
+      if (tall) b.querySelector(".track")?.classList.add("r1");
+      return b;
+    };
+    const step = () => {
+      if (!host.isConnected) return;
+      const t = performance.now() - start, e = val(t);
+      const want = M.level(e).min === cur._lv.min ? cur : boxFor(e);
+      if (want !== cur) {
+        if (want === fin) fin.classList.add("pop");
+        cur.replaceWith(want);
+        cur = want;
+      }
+      cur._move(e);
+      if (t < dur) { requestAnimationFrame(step); return; }
+      if (cur !== fin) cur.replaceWith(fin);
+      fin._move(a.to);
+      fin.classList.remove("anim");
+      requestAnimationFrame(() => ladderSpread(root));
+    };
+    step();
+    return true;
   }
 
   // ---------- Your map stats on the queue page's map preference cards (v3.6.2) ----------
@@ -4927,7 +4985,10 @@
       box.x.title = "Hide until your next game";
       box.x.addEventListener("click", () => { if (lastResult?.k === r.k) { lastResult.closed = true; saveResult(); } host.remove(); });
       if (r.cel === "ult" || r.cel === "back") ultimateMoment(made.root, box, r, animate, host);
-      if (animate) { r.queueDone = true; r.floatDone = true; saveResult(); }
+      if (animate) {
+        r.queueDone = true; r.floatDone = true; saveResult();
+        ladderAnim = { k: r.k, from: r.from, to: r.to, t0: performance.now(), sched: box.fx.sched || null };
+      }
     }
     if (host.previousElementSibling !== bar) bar.after(host);
   }
