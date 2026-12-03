@@ -1684,6 +1684,20 @@
       const dd = dt.parentElement.querySelector("dd");
       if (dd) markHltv(dd, num(dd));
     }
+    // The profile's Matches tab (v3.5.4): a Tailwind grid table with an "HLTV Rating" header cell and no
+    // semantic classes. Find the header grid, take that column's index, and mark the same cell in every
+    // row grid that shares its grid-cols-[…] template.
+    for (const hdr of document.querySelectorAll("div.grid")) {
+      if (!hdr.textContent.includes("HLTV Rating")) continue;
+      const idx = [...hdr.children].findIndex((c) => c.textContent.trim() === "HLTV Rating");
+      const tok = [...hdr.classList].find((c) => c.startsWith("grid-cols-["));
+      if (idx < 0 || !tok) continue;
+      for (const row of hdr.parentElement?.parentElement?.querySelectorAll("div.grid") || []) {
+        if (row === hdr || !row.classList.contains(tok)) continue;
+        const cell = row.children[idx];
+        if (cell && /^\d+[.,]\d+$/.test(cell.textContent.trim())) markHltv(cell, num(cell));
+      }
+    }
   }
 
   function decorateRows() {
