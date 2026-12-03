@@ -4136,7 +4136,8 @@
     .chip b { color: #fff; font-weight: 800; }
     .chip .nm { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
     .rail.short .pin .chip .nm { display: none; }
-    .chip em { font-style: normal; font-weight: 800; margin-left: 2px; }
+    .chip em { font-style: normal; font-weight: 800; margin-left: 2px; padding: 0 4px; border-radius: 3px; background: rgba(var(--pc),.16); }
+    .chip em small { font-size: 9.5px; font-weight: 700; margin-left: 3px; opacity: .85; letter-spacing: .02em; }
     .chip .oa { font-weight: 800; font-size: 12px; line-height: 1; opacity: .8; }
     .pin.up .chip { bottom: 14px; } .pin.dn .chip { top: 14px; }
     .pin.f .chip { color: #cffafe; background: color-mix(in srgb, #22d3ee 14%, #14161c);
@@ -4201,7 +4202,7 @@
         const r = chip.getBoundingClientRect();
         return { p, chip, px: p.getBoundingClientRect().left - rr.left, left: r.left - rr.left, w: r.width, shift: 0 };
       }).sort((a, b) => a.left - b.left);
-      const GAP = 6;
+      const GAP = 14;
       // Left to right: push each tag clear of the one before it; then right to left: keep inside the bar.
       for (let i = 1; i < items.length; i++) {
         const prev = items[i - 1], cur = items[i];
@@ -4248,11 +4249,27 @@
     const SHARE = 70;
     const zoom = (ahead.length || back) && (zhi - zlo) / (hi - lo) < SHARE / 100;
     const zA = zoom ? (100 - SHARE) * (zlo - lo) / (hi - lo - (zhi - zlo)) : 0, zB = zA + SHARE;
+    // Inside the zoom, markers only a few Elo apart get a minimum spacing (v3.6.5, Miroslav): the stretch
+    // between two neighbouring markers is at least MIN_GAP of the window, the rest shrinks to make room.
+    const MIN_GAP = 0.16;
+    const knots = [...new Set([elo, ...(back ? [back.elo] : []), ...ahead.map((o) => o.elo)]
+      .map(clampE).filter((e) => e > zlo && e < zhi))].sort((a, b) => a - b);
+    const kx = [zlo, ...knots, zhi];
+    const kw = kx.slice(1).map((e, i) => (i && i < kx.length - 2 ? Math.max(e - kx[i], (zhi - zlo) * MIN_GAP) : e - kx[i]));
+    const kSum = kw.reduce((a, b) => a + b, 0) || 1;
+    const warp = (e) => {
+      let acc = 0;
+      for (let i = 0; i < kw.length; i++) {
+        if (e <= kx[i + 1] || i === kw.length - 1) return acc + kw[i] * Math.min(1, (e - kx[i]) / ((kx[i + 1] - kx[i]) || 1));
+        acc += kw[i];
+      }
+      return acc;
+    };
     const at = (e) => {
       e = clampE(e);
       if (!zoom) return ((e - lo) / (hi - lo)) * 100;
       if (e <= zlo) return zlo > lo ? ((e - lo) / (zlo - lo)) * zA : 0;
-      if (e <= zhi) return zA + ((e - zlo) / (zhi - zlo)) * (zB - zA);
+      if (e <= zhi) return zA + (warp(e) / kSum) * (zB - zA);
       return zB + ((e - zhi) / (hi - zhi)) * (100 - zB);
     };
     const hexOf = (l, dim) => {
@@ -4290,7 +4307,10 @@
       const chip = h(o.steam ? "a" : "span", "chip");
       if (o.steam) chip.href = `/players/${o.steam}`;
       if (out && o.elo < lo) chip.append(h("span", "oa", "‹"));
-      chip.append(h("b", "", `#${o.rank}`), h("span", "nm", o.name), h("em", "", `${cls === "f" ? "+" : "−"}${gap.toLocaleString()}`));
+      // The gap in words (v3.6.5, Miroslav): "+6 to pass" in front, "−6 behind" for the one chasing you.
+      const em = h("em", "", `${cls === "f" ? "+" : "−"}${gap.toLocaleString()}`);
+      em.append(h("small", "", cls === "f" ? "to pass" : "behind"));
+      chip.append(h("b", "", `#${o.rank}`), h("span", "nm", o.name), em);
       if (out && o.elo > hi) chip.append(h("span", "oa", "›"));
       p.title = `#${o.rank} ${o.name}: ${o.elo.toLocaleString()} Elo (${cls === "f" ? "+" : "−"}${gap.toLocaleString()})${o.steam ? " · click to open their profile" : ""}`;
       p.append(chip);
