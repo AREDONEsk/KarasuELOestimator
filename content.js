@@ -4300,16 +4300,17 @@
     now.style.width = `${at(elo)}%`;
     rail.prepend(now);
     // Tags: rows for the ones in front so close tags stack instead of overlapping (about 16% of the bar each).
-    const pin = (o, cls, side) => {
+    const pin = (o, cls, side, words) => {
       const x = at(o.elo), gap = Math.abs(o.elo - elo), out = o.elo < lo || o.elo > hi;
       const p = h("i", `pin ${cls} ${side}${x < 12 ? " l" : x > 88 ? " r" : ""}${out ? " out" : ""}`);
       p.style.left = `${x}%`;
       const chip = h(o.steam ? "a" : "span", "chip");
       if (o.steam) chip.href = `/players/${o.steam}`;
       if (out && o.elo < lo) chip.append(h("span", "oa", "‹"));
-      // The gap in words (v3.6.5, Miroslav): "+6 to pass" in front, "−6 behind" for the one chasing you.
+      // The gap in a tinted badge (v3.6.5, Miroslav): words only on the nearest tags, "+3 to pass" for the
+      // next one up and "−6 behind you" for the one chasing you; the further ones just "+6", "+13".
       const em = h("em", "", `${cls === "f" ? "+" : "−"}${gap.toLocaleString()}`);
-      em.append(h("small", "", cls === "f" ? "to pass" : "behind"));
+      if (words) em.append(h("small", "", cls === "f" ? "to pass" : "behind you"));
       chip.append(h("b", "", `#${o.rank}`), h("span", "nm", o.name), em);
       if (out && o.elo > hi) chip.append(h("span", "oa", "›"));
       p.title = `#${o.rank} ${o.name}: ${o.elo.toLocaleString()} Elo (${cls === "f" ? "+" : "−"}${gap.toLocaleString()})${o.steam ? " · click to open their profile" : ""}`;
@@ -4319,8 +4320,8 @@
     // Tags in front take turns above and below the bar, nearest above (Miroslav: no stacked rows, long
     // names back to back); the one behind is below. ladderSpread() slides tags on a line apart once drawn.
     const maxRow = ahead.length ? 0 : -1;
-    ahead.forEach((o, i) => pin(o, "f", i % 2 ? "dn" : "up"));
-    if (back) pin(back, "b", "dn");
+    ahead.forEach((o, i) => pin(o, "f", i % 2 ? "dn" : "up", i === 0));
+    if (back) pin(back, "b", "dn", true);
     const dot = h("i", "dot");
     dot.style.left = `${at(elo)}%`;
     rail.append(dot);
