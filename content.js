@@ -5362,7 +5362,7 @@
     @keyframes swin { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
     .hd { display: flex; align-items: center; gap: 6px; font: 700 10px/1 Oxanium, "Segoe UI", system-ui, sans-serif;
       letter-spacing: .1em; text-transform: uppercase; color: #8a8b96; white-space: nowrap; }
-    /* v3.9.9: the title never clips (it used to ellipsis-cut "Today's session"); cyan like the pill's SESSION label. */
+    /* v3.9.9: the title never clips (it used to ellipsis-cut "Today's session"); cyan like the pill's SESSION label (the graph line stays green / red by direction, v4.0.1). */
     .hd .t { flex: 1 0 auto; padding: 2px 0; line-height: 1.2; color: #38bdf8; text-shadow: 0 0 6px rgba(56,189,248,.45); }
     .hd .ago { margin-left: auto; }
     .hd .ago { letter-spacing: .04em; text-transform: none; font-weight: 600; color: #62636e; }
@@ -5436,20 +5436,31 @@
     if (hi - lo < 20) { const m = (hi + lo) / 2; lo = m - 10; hi = m + 10; }
     const X = (i) => PX + (i / (ys.length - 1)) * (W - 2 * PX);
     const Y = (v) => PT + (1 - (v - lo) / (hi - lo)) * (H - PT - PB);
-    const col = "#38bdf8"; // v3.9.9: cyan line and fill; the dots still show each win / loss
-    const grad = swSvg("linearGradient", { id: "swFill", x1: 0, y1: 0, x2: 0, y2: 1 });
-    grad.append(swSvg("stop", { offset: 0, "stop-color": col, "stop-opacity": 0.28 }), swSvg("stop", { offset: 1, "stop-color": col, "stop-opacity": 0 }));
-    const defs = swSvg("defs", {}); defs.append(grad); g.append(defs);
+    // v4.0.1: each section of the line is coloured by its direction: rising green, falling red (flat grey).
+    const segCol = (a, b) => b > a ? "#4ade80" : b < a ? "#f87171" : "#8a8b96";
+    const defs = swSvg("defs", {});
+    for (const [id, c] of [["swUp", "#4ade80"], ["swDn", "#f87171"], ["swEv", "#8a8b96"]]) {
+      const grad = swSvg("linearGradient", { id, x1: 0, y1: 0, x2: 0, y2: 1 });
+      grad.append(swSvg("stop", { offset: 0, "stop-color": c, "stop-opacity": 0.28 }), swSvg("stop", { offset: 1, "stop-color": c, "stop-opacity": 0 }));
+      defs.append(grad);
+    }
+    g.append(defs);
     const tn = t ? Math.max(t.streak, t.drop ? 3 : 0) : 0;
     if (tn) {
       const x0 = X(Math.max(0, ys.length - 1 - tn)), x1 = X(ys.length - 1);
       g.append(swSvg("rect", { class: "tz", x: x0, y: 0, width: Math.max(0, x1 - x0) + PX, height: H, rx: 4 }));
     }
     const pts = ys.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`);
-    g.append(swSvg("line", { class: "base", x1: PX, x2: W - PX, y1: Y(s.start), y2: Y(s.start) }),
-      swSvg("path", { d: `M${pts[0]} L${pts.slice(1).join(" L")} L${X(ys.length - 1)},${H} L${X(0)},${H}Z`, fill: "url(#swFill)" }),
-      swSvg("polyline", { class: "ln", points: pts.join(" "), stroke: col, style: `filter: drop-shadow(0 0 4px ${col}80)` }),
-      swSvg("circle", { cx: X(0), cy: Y(s.start), r: 2.5, fill: "#62636e" }));
+    g.append(swSvg("line", { class: "base", x1: PX, x2: W - PX, y1: Y(s.start), y2: Y(s.start) }));
+    for (let i = 1; i < ys.length; i++) {
+      const c = segCol(ys[i - 1], ys[i]), id = c === "#4ade80" ? "swUp" : c === "#f87171" ? "swDn" : "swEv";
+      g.append(swSvg("path", { d: `M${pts[i - 1]} L${pts[i]} L${X(i).toFixed(1)},${H} L${X(i - 1).toFixed(1)},${H}Z`, fill: `url(#${id})` }));
+    }
+    for (let i = 1; i < ys.length; i++) {
+      const c = segCol(ys[i - 1], ys[i]);
+      g.append(swSvg("polyline", { class: "ln", points: `${pts[i - 1]} ${pts[i]}`, stroke: c, style: `filter: drop-shadow(0 0 4px ${c}80)` }));
+    }
+    g.append(swSvg("circle", { cx: X(0), cy: Y(s.start), r: 2.5, fill: "#62636e" }));
     s.games.forEach((x, i) => {
       const c = swSvg("circle", { cx: X(i + 1), cy: Y(ys[i + 1]), r: 3.5, fill: x.win ? "#4ade80" : "#f87171" });
       const tip = swSvg("title", {});
