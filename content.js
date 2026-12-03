@@ -2843,7 +2843,7 @@
     .rail .pin.f .chip em { color: #22d3ee; } .rail .pin.b .chip em { color: #f87171; }
     .scale { display: flex; justify-content: space-between; align-items: center; margin: 10px 0 0; font-size: 10px; font-weight: 600;
       color: #6f707b; font-variant-numeric: tabular-nums; }
-    .scale.hasb { margin-top: 26px; }
+    .scale.hasb { margin-top: 26px; margin-bottom: -12px; }
     .scale .end { width: 24px; display: flex; justify-content: center; white-space: nowrap; color: #8a8b96; position: relative; top: -6px; }
     .scale.hasb .end { top: -22px; }
     .scale .mid.prj { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px 2px 5px; border-radius: 5px;
@@ -3176,7 +3176,7 @@
     const in10 = Math.max(0, Math.round(then)) - p.elo;
     const pace = h("div", "pace");
     pace.append(h("b", "", signed(in10, 0)), h("small", "", `Elo in ${PREVIEW_GAMES} games`));
-    pace.title = `${signed(pg)} Elo a game: ${signed(in10, 0)} over the next ${PREVIEW_GAMES} games at this pace, landing at ${(p.elo + in10).toLocaleString()} Elo.`;
+    pace.title = `${signed(pg)} Elo a game: ${signed(in10, 0)} over the next ${PREVIEW_GAMES} games at this pace (the striped part of the bar), landing at ${(p.elo + in10).toLocaleString()} Elo.`;
     head.append(left, pace);
 
     // Track: this level's band, with where they are now and (striped) where 10 games take them.
@@ -3262,10 +3262,10 @@
       endMark.title = ult?.top && ult.rank > 1 ? `#1 ${ult.top.name}: ${ult.top.elo.toLocaleString()} Elo` : ult ? "#1 on the leaderboard" : "Ultimate is the top level: no ceiling";
     }
     track.append(hexOf(lv, false), rail, endMark);
-    // Under the bar: the band's ends under the badges, and where 10 games take them as a striped tag (v3.5.6).
+    // Under the bar: the band's ends under the badges.
     const scale = h("div", `scale${back ? " hasb" : ""}`);
-    const mid = h("span", "mid prj");
-    mid.append(h("s"), h("i", "", Math.max(0, Math.round(then)).toLocaleString()), ` in ${PREVIEW_GAMES} games`);
+    // The striped "X in 10 games" tag that sat here was dropped in v3.7.6 (Miroslav): the head shows the change.
+    const mid = h("span", "mid");
     scale.append(h("span", "end", lo.toLocaleString()), mid, h("span", "end", lv.next || (ult && ult.rank > 1) ? Math.round(hi).toLocaleString() : ""));
 
     // Win / loss, like the match room: from their usual weak game to their usual strong game
