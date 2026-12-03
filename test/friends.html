@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- A copy of Karasu's two friend lists: the queue page's "Invite friends" dialog (InviteFriendsDialog,
+     data-v-bbaa8b41) and the Social side panel (FriendListItem, data-v-4d399702), with their scoped
+     CSS taken from Karasu's bundle. Used by render-friends.js. -->
+<html><head><meta charset="utf-8"><title>Karasu friends</title>
+<style>
+  :root { --foreground: 0 0% 98%; --muted-foreground: 240 5% 65%; --tac-amber: 192 85% 52%; --background: 0 0% 4%; --success: 152 69% 45%; }
+  body { margin: 0; background: #000; color: #fafafa; font-family: Oxanium, "Segoe UI", system-ui, sans-serif; display: flex; gap: 40px; padding: 24px; align-items: flex-start; }
+  .dialog { width: 476px; background: #0b0b0d; border: 1px solid #222; padding: 24px 12px; }
+  .dialog h2 { font-family: Quantico, sans-serif; margin: 0 0 16px 8px; }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .av { width: 52px; height: 52px; background: #445; display: grid; place-items: center; font-weight: 700; }
+  .invite-friend[data-v-bbaa8b41]{background:hsl(var(--foreground)/.08);clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 7px,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px),0 7px);padding:1px;position:relative}
+  .invite-friend-surface[data-v-bbaa8b41]{align-items:center;background:linear-gradient(hsl(var(--foreground)/.025),hsl(var(--foreground)/.025)),hsl(var(--background));clip-path:inherit;display:flex;gap:10px;min-height:68px;padding:10px 10px;position:relative}
+  .invite-friend-avatar[data-v-bbaa8b41]{flex-shrink:0;position:relative}
+  .invite-friend-identity[data-v-bbaa8b41]{flex:1;min-width:0;position:relative}
+  .invite-friend-name[data-v-bbaa8b41]{font-family:Quantico,sans-serif;font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .invite-friend-meta[data-v-bbaa8b41]{align-items:center;color:hsl(var(--foreground)/.7);display:flex;font-size:11px;font-variant-numeric:tabular-nums;gap:7px;margin-top:5px}
+  .invite-friend-meta>span>span[data-v-bbaa8b41]{color:hsl(var(--muted-foreground));font-size:8px;letter-spacing:.08em}
+  .invite-friend-action[data-v-bbaa8b41]{align-items:flex-end;display:flex;flex-direction:column;flex-shrink:0;gap:4px;position:relative;color:#22c3e6;font-size:13px;font-weight:700}
+  .hub { width: 430px; background: #0d0d0f; padding: 16px 8px; font-family: "Segoe UI", Arial, sans-serif; container: right-hub / inline-size; }
+  .hub h3 { margin: 0 0 12px 8px; font-size: 13px; color: #aaa; }
+  .friend-identity-row { display: flex; align-items: center; gap: 8px; padding: 10px 8px; min-width: 0; }
+  .friend-player[data-v-4d399702]{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;min-height:40px;flex:1;min-width:0}
+  .friend-player .sav { width: 32px; height: 32px; background: #445; border-radius: 4px; align-self: center; display: grid; place-items: center; font-size: 10px; }
+  .friend-player[data-v-4d399702]>div:nth-child(2){align-items:center;display:flex;min-width:0}
+  .friend-player[data-v-4d399702] .text-left{font-size:13px;font-weight:500;line-height:16px;width:100%;min-width:0}
+  .friend-meta[data-v-4d399702]{align-items:center;color:hsl(var(--muted-foreground));display:flex;font-size:10px;font-weight:400;gap:8px;line-height:14px;margin-top:4px;min-width:0}
+  .friend-meta .st { display: flex; align-items: center; gap: 6px; min-width: 0; } .friend-meta .st i { width: 6px; height: 6px; border-radius: 50%; background: #666; flex: none; }
+  .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .shrink-0 { flex-shrink: 0; }
+  .elo { font-family: ui-monospace, monospace; font-weight: 700; }
+  .acts { display: flex; gap: 12px; color: #888; flex: none; } 
+</style></head><body>
+<div class="dialog"><h2>Invite friends</h2><ul class="invite-list" data-v-bbaa8b41 id="inv"></ul></div>
+<div class="hub"><h3>● Offline</h3><div id="soc"></div></div>
+<script>
+  const F = [["stanly", 524, "SK"], ["ervin", 1258, "SK"], ["rdo1337", 1525, "SK"], ["Radex", 871, "RO"], ["YnoX", 535, "SK"], ["Jerry_7", 472, "SK"], ["Levii", 665, "SK"], ["newbie", 1000, "CZ"]];
+  const col = { 524: "#9ca3af", 1258: "#22c55e", 1525: "#22c55e", 871: "#a3e635" };
+  const fmt = (n) => n.toLocaleString("sk-SK");
+  inv.innerHTML = F.map(([n, e, c]) => `<li class="invite-friend" data-v-bbaa8b41><div class="invite-friend-surface relative isolate overflow-hidden" data-v-bbaa8b41>
+    <span class="invite-friend-avatar" data-v-bbaa8b41><span class="av">${n.slice(0, 2).toUpperCase()}</span></span>
+    <div class="invite-friend-identity" data-v-bbaa8b41><div class="invite-friend-name" data-v-bbaa8b41><span>${n}</span></div>
+    <div class="invite-friend-meta" data-v-bbaa8b41><span>🇸🇰</span><span data-v-bbaa8b41>${fmt(e)} <span data-v-bbaa8b41>ELO</span></span></div></div>
+    <div class="invite-friend-action" data-v-bbaa8b41><span>+ Invite</span></div></div></li>`).join("");
+  soc.innerHTML = F.map(([n, e]) => `<div class="grid"><div><div class="friend-card"><div class="friend-identity-row">
+    <div class="friend-player" data-v-4d399702><div><span class="sav">${n.slice(0, 2).toUpperCase()}</span></div><div><div class="text-left"><div><span>${n}</span></div>
+    <div class="friend-meta" data-v-4d399702><span class="flex min-w-0 items-center gap-1.5 st" title="Offline"><i></i><span class="truncate">Offline</span></span>
+    <span class="shrink-0"><span class="group/elo elo" style="color:${col[e] || "#a1a1aa"}">${e}</span></span></div></div></div></div>
+    <div class="acts">⛺ 💬 ⋯</div></div></div></div></div>`).join("");
+</script>
+</body></html>
