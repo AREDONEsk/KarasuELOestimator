@@ -70,7 +70,7 @@ exports.match = () => `<!doctype html><html><head><meta charset="utf-8"><link re
 <section class="match-overview">${D.teams.map((t) => `<article class="match-overview__team">
   <header class="match-overview__heading"><div><h2>${t.name}</h2><p>5 players · Last 30 matches</p></div></header>
   <ul class="match-overview__roster">${t.players.map(row).join("")}</ul></article>`).join("")}</section>
-${meBlock(1646)}</body></html>`;
+${meBlock(3346)}</body></html>`;
 
 const avData = (n, i) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="hsl(${i * 37} 60% 40%)"/><text x="32" y="43" font-family="Inter" font-weight="800" font-size="30" fill="#fff" text-anchor="middle">${n[0]}</text></svg>`);
 const pct = (wl) => { const [w, l] = wl.split("/").map((x) => parseInt(x, 10)); return Math.round((w / (w + l)) * 100) + "%"; };
@@ -109,7 +109,7 @@ ${D.board.map(([n, elo, , , wl], i) => `<tr class="leaderboard-row"><td class="r
   <td>${fmt(elo)}</td><td class="lv"><span style="--lc:${M.level(elo).color}">${elo >= 4500 ? "U" : "10"}</span></td><td class="wl">${pct(wl)}</td></tr>`).join("")}
 </tbody></table></body></html>`;
 
-// A profile with a strong recent run: Level 4 by Elo, plays like Level 6. The ⋮ menu is where the
+// A profile with a strong recent run: Level 9 by Elo, plays like Level 10. The ⋮ menu is where the
 // Clashes button goes; the clashes list opens to the right of the card.
 exports.profile = () => `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700;800&display=swap"><style>${BASE}
   body { width: 880px; }
@@ -123,7 +123,7 @@ exports.profile = () => `<!doctype html><html><head><meta charset="utf-8"><link 
   .profile-identity-standing { margin-top: 14px; }
   .profile-identity-elo { font-size: 22px; font-weight: 800; } .profile-identity-elo small { font-size: 12px; color: #6b7280; margin-left: 4px; }
   .lvl { display: flex; justify-content: space-between; color: #9ca3af; margin-top: 4px; }
-  .bar { height: 5px; border-radius: 3px; background: #1f222b; margin-top: 6px; } .bar i { display: block; height: 100%; width: 87%; border-radius: 3px; background: #22c55e; }
+  .bar { height: 5px; border-radius: 3px; background: #1f222b; margin-top: 6px; } .bar i { display: block; height: 100%; width: 90%; border-radius: 3px; background: #22c55e; }
   .form { margin-top: 14px; } .form h3 { margin: 0 0 8px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #6b7280; }
   .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
   .profile-form-tile { background: #0c0e13; border: 1px solid #1a1d25; border-radius: 8px; padding: 8px 10px; }
@@ -133,15 +133,15 @@ exports.profile = () => `<!doctype html><html><head><meta charset="utf-8"><link 
   <div class="profile-identity-top"><div class="av">Q</div><div class="who"><h1 class="profile-identity-name" title="Quillon">Quillon</h1><p>🇸🇰 Slovakia · Member since 2025</p></div>
     <button class="profile-identity-menu" aria-label="More actions">⋮</button></div>
   <div class="profile-identity-standing">
-    <div class="profile-identity-elo">1,548<small>Elo</small></div>
-    <div class="lvl"><span>Level 4</span><span>52 to next</span></div><div class="bar"><i></i></div>
+    <div class="profile-identity-elo">3,560<small>Elo</small></div>
+    <div class="lvl"><span>Level 9</span><span>40 to next</span></div><div class="bar"><i></i></div>
   </div>
   <div class="form"><h3>Last 30 games</h3><dl class="tiles">
     <div class="profile-form-tile"><dt>Wins / Losses</dt><dd>20 / 10</dd></div>
     <div class="profile-form-tile"><dt>ELO gained</dt><dd>+352</dd></div>
     <div class="profile-form-tile"><dt>Rating</dt><dd>1.66 <span>Average</span></dd></div>
   </dl></div>
-</div></div>${meBlock(1646)}</body></html>`;
+</div></div>${meBlock(3346)}</body></html>`;
 
 // Karasu's queue page (/play): the stat bar and a full party, own card in the middle. Markup and
 // scoped classes as on karasu.live (data-v-07141458); see test/queue.html.
@@ -186,10 +186,10 @@ exports.queue = () => {
   .maps-grid .art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .maps-grid .sh { position: absolute; inset: 0; background: linear-gradient(to top,rgba(0,0,0,.72) 0%,transparent 55%); }
   .map-poster-name { position: absolute; bottom: 0; left: 0; right: 0; padding: 6px 8px; text-align: left; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; color: #fff; }
 </style></head><body>
-<div class="sidebar"><div class="min-w-0"><div class="truncate min-w-0"><span>${D.viewer}</span></div><button aria-label="ELO, primary 1646"><span>1,646</span></button></div></div>
+<div class="sidebar"><div class="min-w-0"><div class="truncate min-w-0"><span>${D.viewer}</span></div><button aria-label="ELO, primary 3346"><span>3,346</span></button></div></div>
 <div style="padding: 20px 30px 0">
 <dl class="queue-stats" ${QV}>
-  <div class="queue-stat" ${QV}><dt class="queue-stat-label" ${QV}>Your ELO</dt><dd class="queue-stat-value" ${QV}><span>1,646</span></dd><dd class="queue-stat-detail" ${QV}>5v5</dd></div>
+  <div class="queue-stat" ${QV}><dt class="queue-stat-label" ${QV}>Your ELO</dt><dd class="queue-stat-value" ${QV}><span>3,346</span></dd><dd class="queue-stat-detail" ${QV}>5v5</dd></div>
   <div class="queue-stat" ${QV}><dt class="queue-stat-label" ${QV}>Players queued</dt><dd class="queue-stat-value" ${QV}>38</dd><dd class="queue-stat-detail" ${QV}>4 matches live</dd></div>
   <div class="queue-stat" ${QV}><dt class="queue-stat-label" ${QV}>Elapsed</dt><dd class="queue-stat-value" ${QV}>00:42</dd><dd class="queue-stat-detail" ${QV}>5v5</dd></div>
 </dl>

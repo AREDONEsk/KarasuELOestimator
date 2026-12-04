@@ -30,12 +30,12 @@ async function page(browser, viewport, init, html) {
     const MAPS = ["Mirage", "Ancient", "Dust2", "Mirage", "Nuke", "Anubis"];
     const gs = NIGHT.map(([d, h], i) => ({ id: "g" + i, t: now - (NIGHT.length - i) * 38 * 60e3, win: d > 0, d, h, n: 24,
       k: Math.round(h * 17), x: Math.round(17 / h), a: Math.round(h * 72), m: MAPS[i] }));
-    const old = Array.from({ length: 20 }, (_, i) => ({ id: "o" + i, t: now - NIGHT.length * 38 * 60e3 - 6 * 3600e3 - i * 40 * 60e3, win: i % 2 === 0, d: i % 2 ? -18 : 20, h: 1.08, n: 24, pre: 1573, post: 1573 }));
-    let elo = 1646 - NIGHT.reduce((a, g) => a + g[0], 0);
+    const old = Array.from({ length: 20 }, (_, i) => ({ id: "o" + i, t: now - NIGHT.length * 38 * 60e3 - 6 * 3600e3 - i * 40 * 60e3, win: i % 2 === 0, d: i % 2 ? -18 : 20, h: 1.08, n: 24, pre: 3273, post: 3273 }));
+    let elo = 3346 - NIGHT.reduce((a, g) => a + g[0], 0);
     for (const g of gs) { g.pre = elo; g.post = elo + g.d; elo = g.post; }
     gs.reverse(); gs.push(...old);
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {}, remove: () => {} });
-    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ mySteam: ME, myElo: 1646 }),
+    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ mySteam: ME, myElo: 3346 }),
       local: area({ sessionCache: { steam: ME, t: now - 60e3, games: gs }, sessionWidgetMin: false, sessionWidgetDetail: true }), onChanged: { addListener() {} } } };
   } }, `<!doctype html><html><head><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700;800&display=swap"></head><body style="margin:0;background:#07080b"></body></html>`);
   await s.goto("https://karasu.live/play-demo");
@@ -47,8 +47,8 @@ async function page(browser, viewport, init, html) {
   await s.close();
 
   // Friend lists: Karasu's Social panel with level hexes (Level 10 and Ultimate glow).
-  const FR = [["PixelFox", 1722, "Online"], ["Wren", 4691, "In match"], ["Saffron", 1390, "Online"], ["Juniper", 3712, "Online"], ["Brindle", 1530, "Offline"],
-    ["Ospreys", 2855, "Offline"], ["Moth", 1150, "Offline"], ["Tern", 640, "Offline"]];
+  const FR = [["PixelFox", 3622, "Online"], ["Wren", 4691, "In match"], ["Saffron", 3780, "Online"], ["Juniper", 3712, "Online"], ["Brindle", 3420, "Offline"],
+    ["Ospreys", 2855, "Offline"], ["Moth", 2850, "Offline"], ["Tern", 2960, "Offline"]];
   const html = fs.readFileSync(path.join(ROOT, "test", "friends.html"), "utf8")
     .replace(/const F = \[.*?\];/s, `const F = ${JSON.stringify(FR)};`)
     .replace("<h3>● Offline</h3>", "<h3>● Friends · 8</h3>")
