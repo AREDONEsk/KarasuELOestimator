@@ -2181,10 +2181,11 @@
   // ---------- Misbehaviour: players' past conduct sanctions (v4.1.3; all 10 players + switch featSanctions in v4.1.4) ----------
   // Karasu's sanction history is public (GraphQL player_sanctions, since Aug 2026). One request per match for
   // all 10 players, under the Extra features switch "Show players' sanctions" (on by default). Only the four conduct
-  // reasons Miroslav picked count: Toxicity, Griefing, Ghosting, Hate speech (staff types them as free text,
-  // sometimes combined like "Toxicity & Griefing", which counts once). Missed accepts, leaving, cheating bans etc.
+  // reasons Miroslav picked count: Toxicity, Griefing, Ghosting, Hate speech, and (v4.1.5) the automatic
+  // "Left a match before it ended" (staff types them as free text,
+  // sometimes combined like "Toxicity & Griefing", which counts once). Missed accepts, cheating bans etc.
   // are ignored. At rest a bare red triangle after the name; on hover it opens into "Misbehaviour ×N".
-  const SC_RE = /toxic|grief|ghost|hate\s*speech/i;
+  const SC_RE = /toxic|grief|ghost|hate\s*speech|left a match/i;
   const scCache = new Map(); // matchId -> Map(steam -> [{ reason, type, at, until }]) | null while loading
   async function loadSanctions(key, ids) {
     scCache.set(key, null);

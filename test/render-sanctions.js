@@ -1,6 +1,6 @@
 // Renders test/match-finished.html viewed as AREDONE (Steam 2, #kee-as hook) with mocked sanction history for all 10 players:
 // xBUGx (enemy) toxicity, Sannis only a cheating ban (no pill), Killua 3 (toxicity, "Toxicity & Griefing" counted once, a warning), Hrdina hate speech + griefing, Vlasticekk ghosting,
-// rdo1337 only missed accepts / leaving (no pill). Then switches featSanctions off and checks the pills go. Saves test/sanctions.png (rest)
+// rdo1337 a missed accept (ignored) + leaving early (counts). Then switches featSanctions off and checks the pills go. Saves test/sanctions.png (rest)
 // and test/sanctions-hover.png (Killua's triangle hovered).
 // Usage: node test/render-sanctions.js
 const { chromium } = require("playwright");
