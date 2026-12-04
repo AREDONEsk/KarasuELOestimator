@@ -32,7 +32,7 @@
 - **Optional auto-accept** with an adjustable delay. It is off until you turn it on.
 - **Last-5 W/L strip hidden** on Karasu's player rows by default, since it mostly fuels blaming (switch it back on in Settings). "Matches played" (each player's total Karasu matches) has its own switch and works with the strip hidden.
 - **FACEIT Elo** (off by default, switch it on in Settings): each player's FACEIT Elo and level on Karasu's match rows, right-aligned between Form and Rating, taken from the FACEIT account Karasu has linked (a dash when there's none). The same switch adds a FACEIT column to the leaderboard, after Form; click its header to sort the page by FACEIT Elo.
-- **Settings tab in the popup**: switches for auto-accept, hide last-5 results, matches played, map estimates, FACEIT Elo, profile level outlook, session tracker, tilt warning, teammate synergy and hide nemeses on profiles (off by default), the Level Bar (queue page and match room), hiding the sidebar's "Join our Discord" / "Install App" (off by default). Everything else is always on.
+- **Settings tab in the popup**: switches for auto-accept, hide last-5 results, matches played, map estimates, FACEIT Elo, profile level outlook, session tracker, tilt warning, teammate synergy and show nemeses on profiles, the Level Bar (queue page and match room), hiding the sidebar's "Join our Discord" / "Install App" (off by default). Everything else is always on.
 
 ## How the estimate works
 

@@ -7,7 +7,7 @@
   // FEATURES can be switched off; every other feature is always on, so an "off" value stored by an
   // older version (featPanel, featRows, featParties, featLeaderboard, featClashes, featOverviewElo,
   // featQueue, or the old master "on" key) is ignored.
-  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: false, featSynergy: true, featTilt: true, featHidePromos: false, featHideNemeses: false, featSession: true };
+  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: false, featSynergy: true, featTilt: true, featHidePromos: false, featNemeses: true, featSession: true };
   let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => !(k in FEATURES) || settings[k] !== false;
   let lastKey = "";
@@ -3563,8 +3563,8 @@
     const old = document.querySelectorAll(`[${RIVAL_BOX}]`);
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
     const standing = document.querySelector(".profile-identity-standing");
-    // "Hide nemeses" switch (featHideNemeses, v4.0.6, off by default): no block and no request.
-    if (!steam || !standing || feat("featHideNemeses")) { old.forEach((x) => x.remove()); rivalKey = ""; return; }
+    // "Show nemeses" switch (featNemeses, v4.0.8, on by default; was "Hide nemeses" in v4.0.6–4.0.7): off = no block and no request.
+    if (!steam || !standing || !feat("featNemeses")) { old.forEach((x) => x.remove()); rivalKey = ""; return; }
     const got = rivals.get(steam);
     if (!got || (got.r && Date.now() - got.t > 5 * 60000)) loadRivals(steam);
     const r = got?.r;
@@ -5800,8 +5800,10 @@
 
   chrome.storage.local.get({ [SB_KEY]: {}, [LB_KEY]: {}, [LB_SORT]: false, [LB_SORT_FC]: false }, (v) => { saved = v[SB_KEY] || {}; lbCache = v[LB_KEY] || {}; lbSort = !!v[LB_SORT]; lbSortFc = !lbSort && !!v[LB_SORT_FC]; refresh(true); });
   // featMatches (v4.0.5) starts as whatever the last-5 switch was, since "Matches played" used to follow it.
-  chrome.storage.sync.get({ ...FEATURES, featMatches: null, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => {
+  // featNemeses (v4.0.8) starts as the opposite of v4.0.6's "Hide nemeses" (featHideNemeses).
+  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => {
     if (typeof v.featMatches !== "boolean") v.featMatches = v.featHideWL === false;
+    if (typeof v.featNemeses !== "boolean") v.featNemeses = v.featHideNemeses !== true;
     settings = v; refresh(true);
   });
   chrome.storage.onChanged.addListener((c, area) => {
