@@ -1,0 +1,22 @@
+/* v3 store screenshots (1280x800, v4.2.9): the v2 look plus the logo and the level-colour bands. */
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 1280px; height: 800px; overflow: hidden; }
+body { color: #e7e7ea; font-family: "Segoe UI", Inter, system-ui, sans-serif; position: relative; background: #0d0f13; }
+.brand { position: absolute; left: 64px; top: 36px; display: flex; align-items: center; gap: 12px; z-index: 5; }
+.brand img { width: 44px; height: 44px; border-radius: 22%; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+.brand b { display: block; font-size: 17px; font-weight: 800; letter-spacing: -.01em; color: #f4f4f5; }
+.brand small { display: block; font-size: 12px; color: #8a8b96; margin-top: 1px; }
+.tag { font-size: 14px; letter-spacing: .16em; font-weight: 800; color: #22c5e8; }
+h1 { margin-top: 12px; font-size: 40px; line-height: 1.12; font-weight: 800; letter-spacing: -.015em; }
+h1 em { font-style: normal; color: #22c5e8; }
+.shot { border-radius: 16px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.07); }
+.shot img { display: block; width: 100%; }
+ul.pts { list-style: none; padding: 0; display: grid; gap: 15px; margin-top: 26px; }
+ul.pts li { padding-left: 14px; border-left: 3px solid var(--c); }
+ul.pts b { display: block; font-size: 16.5px; color: #f4f4f5; }
+ul.pts span { display: block; margin-top: 3px; font-size: 13.5px; color: #8a8b96; line-height: 1.4; }
+ul.pts span.new, .new { display: inline-block; margin-top: 0; margin-left: 8px; padding: 1px 7px; border-radius: 5px; font-size: 10.5px; letter-spacing: .08em; vertical-align: 2px; font-weight: 800;
+  color: #22c5e8; background: rgba(34,197,232,.1); border: 1px solid rgba(34,197,232,.35); }
+/* level colours 1–10 + Ultimate, as the logo's graph */
+.levels { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; display: flex; }
+.levels i { flex: 1; }

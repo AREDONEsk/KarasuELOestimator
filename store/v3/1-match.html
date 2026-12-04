@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- v3 store screenshot 1: match room team cards (win chance, win/lose Elo with the Streak tag, chips with HLTV and form). Render: node store/v3/render.js -->
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
+  body { background: radial-gradient(55% 70% at 0% 0%, rgba(248,113,113,.12), transparent 60%),
+                     radial-gradient(55% 70% at 100% 0%, rgba(74,222,128,.14), transparent 60%), #0d0f13; }
+  .head { position: absolute; left: 64px; right: 64px; top: 100px; display: flex; justify-content: space-between; align-items: flex-end; }
+  h1 { font-size: 38px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 380px; }
+  .chips span { font-size: 12.5px; font-weight: 700; color: #d4d4d8; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
+  .chips span.hot { color: #fbbf24; border-color: rgba(251,191,36,.4); background: rgba(251,191,36,.08); }
+  .shot { position: absolute; left: 64px; top: 222px; width: 1152px; }
+</style></head><body>
+  <div class="head">
+    <div><div class="tag">IN THE MATCH ROOM</div><h1>Win chance, and <em>the Elo on the line</em>.</h1></div>
+    <div class="chips"><span>Win chance from Elo + form</span><span class="hot">🔥 Win-streak bonus</span><span>HLTV on every player</span><span>Premade stacks</span></div>
+  </div>
+  <div class="shot"><img src="../v2/shots/cards.png" alt=""></div>
+  <script src="levels.js"></script>
+</body></html>

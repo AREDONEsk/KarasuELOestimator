@@ -23,7 +23,7 @@ const row = (p) => `
     <div class="match-overview__identity">
       <div class="match-overview__name"><button class="match-overview__player-name" type="button"><span><!---->${p.name}</span></button></div>
       <div class="match-overview__meta"><span class="match-overview__rank"><span>${fmt(p.elo)} <span>Elo</span></span></span>
-        <button class="match-overview__form">${[...p.form].map((c) => `<span class="${c === "W" ? "is-win" : "is-loss"}">${c}</span>`).join("")}</button></div>
+        <span style="display:contents"><button class="match-overview__form">${[...p.form].map((c) => `<span class="${c === "W" ? "is-win" : "is-loss"}">${c}</span>`).join("")}</button></span></div>
     </div>
     <dl class="match-overview__history" aria-label="Based on ${p.games} completed matches">
       <div class="match-overview__rating"><dt>Rating</dt><dd>${p.r.toFixed(2)}</dd></div>
@@ -45,7 +45,7 @@ exports.match = () => `<!doctype html><html><head><meta charset="utf-8"><link re
   .match-overview__player { position: relative; display: grid; grid-template-columns: 40px 1fr; column-gap: 10px; padding: 10px 12px; border-top: 1px solid #1a1d25; }
   .av { width: 40px; height: 40px; border-radius: 7px; display: grid; place-items: center; font: 800 17px Inter; color: #fff; grid-row: span 2; }
   .match-overview__name { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 700; font-size: 12.5px; color: #fff; }
-  .match-overview__meta { display: flex; align-items: center; margin-top: 3px; color: #9ca3af; font-size: 11px; }
+  .match-overview__meta { display: flex; flex-wrap: wrap; column-gap: 10px; align-items: center; margin-top: 3px; color: #9ca3af; font-size: 11px; }
   .match-overview__rank > span > span { color: #6b7280; }
   .match-overview__form { display: inline-flex; gap: 3px; }
   .match-overview__form span { width: 15px; height: 15px; border-radius: 3px; display: grid; place-items: center; font-size: 8.5px; font-weight: 800; }
@@ -180,6 +180,11 @@ exports.queue = () => {
   .party-slots[${QV}]{padding-bottom:36px;padding-top:64px}
   .party-card-own[${QV}]{transform:scale(1.08);transform-origin:bottom center;z-index:1}
   .sidebar { position: fixed; left: 0; bottom: 0; opacity: .01; }
+  .maps-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; margin: 18px 0 20px; }
+  .maps-grid button { position: relative; aspect-ratio: 16/10; overflow: hidden; border-radius: 4px; border: 2px solid #0ea5e9; padding: 0; background: #333; }
+  .maps-grid button[aria-pressed="false"] { border-color: rgba(255,255,255,.1); opacity: .55; }
+  .maps-grid .art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .maps-grid .sh { position: absolute; inset: 0; background: linear-gradient(to top,rgba(0,0,0,.72) 0%,transparent 55%); }
+  .map-poster-name { position: absolute; bottom: 0; left: 0; right: 0; padding: 6px 8px; text-align: left; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; color: #fff; }
 </style></head><body>
 <div class="sidebar"><div class="min-w-0"><div class="truncate min-w-0"><span>${D.viewer}</span></div><button aria-label="ELO, primary 1646"><span>1,646</span></button></div></div>
 <div style="padding: 20px 30px 0">
@@ -190,7 +195,9 @@ exports.queue = () => {
 </dl>
 <div class="queue-party" ${QV}><div class="party-strip" ${QV}>
 <div class="party-slots grid items-end justify-center gap-6" ${QV} style="grid-template-columns: repeat(5, minmax(0, 138px)); --party-slot-count: 5">${cards}</div>
-</div></div></div></body></html>`;
+</div></div>
+<div class="maps-grid" data-v-75098c2a>${D.veto.pool.map((m) => `<button type="button" aria-pressed="${m !== "de_train"}" data-v-75098c2a><img class="art" src="/_ipx/s_240x135/img/maps/screenshots/${m}.webp" alt=""><span aria-hidden="true" class="sh"></span><span class="map-poster-name" data-v-75098c2a>${m.replace(/^de_/, "").toUpperCase()}</span></button>`).join("")}</div>
+</div></body></html>`;
 };
 
 // The Matches page "Match overview" drawer of a finished match (see test/overview-drawer.html).
