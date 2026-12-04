@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- v3 store screenshot 5: the session tracker's detailed view, popup Settings, and level badges on friend lists. Render: node store/v3/render.js -->
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
+  body { background: radial-gradient(60% 80% at 0% 0%, rgba(74,222,128,.14), transparent 60%),
+                     radial-gradient(55% 70% at 100% 100%, rgba(249,115,22,.10), transparent 60%), #0d0f13; }
+  .head { position: absolute; left: 64px; top: 100px; }
+  h1 { font-size: 36px; }
+  .col { position: absolute; top: 196px; }
+  .col p { font-size: 13px; color: #8a8b96; margin-bottom: 10px; } .col p b { color: #f4f4f5; font-size: 15px; margin-right: 6px; }
+  .s { left: 64px; width: 292px; } .s .shot { border-radius: 16px; }
+  .p { left: 392px; width: 330px; } .p .shot { height: 562px; position: relative; background: #0d0f13; }
+  .p .shot::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 80px; background: linear-gradient(transparent, #0d0f13); }
+  .f { left: 758px; width: 458px; } .f .shot { height: 470px; position: relative; background: #0d0d0f; }
+  .f .shot::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 60px; background: linear-gradient(transparent, #0d0d0f); }
+  .f .shot img { width: 458px; }
+</style></head><body>
+  <div class="head"><div class="tag">TRACKER · POPUP · FRIENDS</div><h1>Your night, your rank, <em>your way</em>.</h1></div>
+  <div class="col s"><p><b>Session tracker</b>Detailed view, on any page</p><div class="shot"><img src="../v2/shots/session-detail.png" alt=""></div></div>
+  <div class="col p"><p><b>Settings</b>Auto-accept and a switch per feature</p><div class="shot"><img src="../v2/shots/popup-settings.png" alt=""></div></div>
+  <div class="col f"><p><b>Friend lists</b>Every friend's level, Level 10 and Ultimate glow</p><div class="shot"><img src="../v2/shots/friends.png" alt=""></div></div>
+  <script src="levels.js"></script>
+</body></html>

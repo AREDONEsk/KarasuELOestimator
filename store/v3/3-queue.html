@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- v3 store screenshot 3: the queue page (Your form, Last match, party form, Level bar with the ladder chase, map preference stats). Render: node store/v3/render.js -->
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
+  body { background: radial-gradient(60% 80% at 100% 100%, rgba(168,85,247,.16), transparent 60%),
+                     radial-gradient(55% 70% at 0% 0%, rgba(34,211,238,.10), transparent 60%), #0d0f13; }
+  .text { position: absolute; left: 64px; top: 124px; width: 330px; }
+  h1 { font-size: 36px; }
+  .shot { position: absolute; right: 48px; top: 64px; width: 810px; background: #07080b; }
+</style></head><body>
+  <div class="text">
+    <div class="tag">ON THE QUEUE PAGE</div>
+    <h1>Know who you're <em>chasing</em> before you queue.</h1>
+    <ul class="pts">
+      <li style="--c:#22c5e8"><b>Level bar + Ladder Chase</b><span>The leaderboard players just ahead and behind, and the Elo to pass them.</span></li>
+      <li style="--c:#a855f7"><b>Your form, party form</b><span>Every card in its form level colour, with embers for Strong form.</span></li>
+      <li style="--c:#4ade80"><b>Last match</b><span>Elo and form count up after every game.</span></li>
+      <li style="--c:#fbbf24"><b>Your maps</b><span>Win % and HLTV on each map preference card.</span></li>
+    </ul>
+  </div>
+  <div class="shot"><img src="../v2/shots/queue-maps.png" alt=""></div>
+  <script src="levels.js"></script>
+</body></html>

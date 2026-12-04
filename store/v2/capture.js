@@ -73,6 +73,15 @@ function clashData() {
   });
   return { m, h, e };
 }
+function rivalMatches() {
+  const P = (steam, name, elo) => ({ steam_id: steam, player: { name, elo: { competitive: elo } } });
+  const me = P(PROFILE.steam, "Quillon", 1548), out = [];
+  const add = (opp, win) => out.push({ created_at: new Date(NOW - out.length * 7 * 3600e3).toISOString(), winning_lineup_id: win ? "A" : "B",
+    lineup_1_id: "A", lineup_2_id: "B", lineup_1: { lineup_players: [me] }, lineup_2: { lineup_players: [opp] } });
+  const opp = (n) => { const p = everyone.find((x) => x.name === n); return P(F.steamOf(n), n, p.elo); };
+  [["Mantis", "LLLLLL"], ["Kestrel", "LLLWL"], ["Vortex", "LLWL"], ["Glacier", "WWLWW"], ["Ember", "WLW"]].forEach(([n, rs]) => [...rs].forEach((c) => add(opp(n), c === "W")));
+  return out.sort((a, b) => 0);
+}
 // Elo change per player in the finished match shown in the Match overview drawer (team 0 won).
 const DRAWER = [[24, 15, 4, 96.2, 21], [27, 14, 3, 104.8, 26], [12, 17, 6, 61.4, 9], [16, 16, 7, 78.3, 14], [22, 12, 5, 91.7, 19]];
 // FACEIT level from Elo (FACEIT's CS2 bands).
@@ -82,7 +91,29 @@ const nameBySteam = new Map(everyone.map((p) => [F.steamOf(p.name), p.name]));
 function api(body) {
   const q = JSON.parse(body || "{}");
   const text = q.query || "";
+  // Hot streak before this match (v4.2.7+): you (Nightjar) won your last 3, each above your team's average.
+  if (text.includes("performance_multiplier")) return { data: { v_player_elo: String(q.variables?.s) === ME
+    ? ["win", "win", "win", "loss", "win"].map((r, i) => ({ match_id: "h" + i, type: "Competitive", match_result: r, performance_multiplier: i < 3 ? "1.18" : "0.9" })) : [] } };
+  // Made-up sanction history (never real players'): Mantis a few conduct sanctions, Vortex one ghosting.
+  if (text.includes("player_sanctions")) {
+    const S = (n, type, reason, day, min) => ({ player_steam_id: F.steamOf(n), type, reason, created_at: new Date(Date.UTC(2026, 10, day, 20)).toISOString(),
+      remove_sanction_date: min == null ? null : new Date(Date.UTC(2026, 10, day, 20) + min * 60000).toISOString() });
+    return { data: { player_sanctions: [S("Mantis", "queue_restriction", "Toxicity", 28, 1440), S("Mantis", "queue_restriction", "Left a match before it ended", 22, 15),
+      S("Mantis", "warn", "Griefing", 9, null), S("Vortex", "queue_restriction", "Ghosting", 19, 720)] } };
+  }
+  // Archenemy: you lost your last 5 against Driftwood; a mixed record against the others.
+  if (/p0: matches\(/.test(text)) {
+    const data = {};
+    for (const [k, s] of Object.entries(q.variables || {})) if (/^p\d+$/.test(k)) {
+      const ae = s === F.steamOf("Driftwood"), n = ae ? 5 : 3;
+      data[k] = Array.from({ length: n }, (_, i) => ({ created_at: new Date(Date.UTC(2026, 10, 30 - i * 3)).toISOString(),
+        winning_lineup_id: ae || i === 1 ? "B" : "A", lineup_1_id: "A", lineup_2_id: "B", lineup_1: { lineup_players: [{ steam_id: ME }] } }));
+    }
+    return { data };
+  }
   if (text.includes("winning_lineup_id") && text.includes("v_player_elo")) return { data: clashData() };
+  // Profile nemeses (Rivals, v3.1.5+): Quillon lost the last 6 to Mantis (Archenemy), and keeps losing to Kestrel and Vortex.
+  if (text.includes("lineup_2 { lineup_players { steam_id player")) return { data: { m: rivalMatches() } };
   // This match's ratings, for the MVP pill (v3.2.1+): the demo MVP is the first player.
   if (/v_player_match_map_hltv\(where: \{ match_id/.test(text)) return { data: { v_player_match_map_hltv: [{ steam_id: F.steamOf(D.teams[0].players[0].name), hltv_rating: "1.48", rounds_played: 24 }] } };
   if (/v_player_elo\(where: \{ match_id/.test(text)) return { data: { v_player_elo: D.teams[0].players.map((p, i) => ({ player_steam_id: F.steamOf(p.name), elo_change: DRAWER[i][4] })) } };
@@ -92,6 +123,18 @@ function api(body) {
     return { data };
   }
   if (/players\(where: \{ steam_id: \{ _in/.test(text)) return { data: { players: (q.variables?.s || []).map((s) => ({ steam_id: s, ...fcOf(nameBySteam.get(String(s))) })) } };
+  // Your own map records on the queue page's map preference cards (v3.6.3+); none on Train.
+  if (/v_player_map_wins\(where: \{ steam_id: \{ _eq/.test(text)) {
+    const R = { de_ancient: [14, 8, 1.24], de_anubis: [9, 11, 0.98], de_inferno: [6, 9, 0.91], de_mirage: [12, 7, 1.19], de_nuke: [5, 3, 1.32], de_dust2: [10, 10, 1.06] };
+    const data = { w: [], l: [], h: [] };
+    for (const [n, [w, l, hl]] of Object.entries(R)) {
+      const map = { name: n, label: null };
+      for (let i = 0; i < w; i++) data.w.push({ map });
+      for (let i = 0; i < l; i++) data.l.push({ map });
+      for (let i = 0; i < w + l; i++) data.h.push({ hltv_rating: (hl + ((i % 3) - 1) * 0.05).toFixed(2), adr: 78, kpr: 0.72, dpr: 0.66, rounds_played: 22, match_map: { map } });
+    }
+    return { data };
+  }
   if (text.includes("v_player_map_wins")) return { data: { ...mapRecords(), s: VETO } };
   if (text.includes("map_veto_picks")) return { data: { s: VETO } };
   if (text.includes("lineup_1")) {
@@ -168,15 +211,51 @@ async function open(browser, url, html, sync, local, viewport, clock) {
     return r.fulfill({ contentType: "text/html", body: html });
   });
   await page.route("https://api.karasu.live/**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(api(r.request().postData())) }));
+  // Karasu badges (REST): Kestrel Verified, Glacier PC checked.
+  const BADGES = { Kestrel: [["Verified", "verified"]], Glacier: [["Verified by Karasu Staff", "pc_checked"]] };
+  await page.route("https://api.karasu.live/identity/**", (r) => {
+    const n = nameBySteam.get(r.request().url().split("/").pop());
+    r.fulfill({ contentType: "application/json", body: JSON.stringify((BADGES[n] || []).map(([name, key]) => ({ name, description: name, system_key: key }))) });
+  });
   await page.goto(url);
   await page.addStyleTag({ content: "*, *::before, *::after { animation-play-state: paused !important; }" });
   for (const f of ["model.js", "session.js", "content.js"]) await page.addScriptTag({ path: path.join(ROOT, f) });
   return page;
 }
 
+async function queueShots(browser) {
+  const lastResult = { k: "1", from: 1624, to: 1646, at: Date.now() - 60e3, id: "m0", ff: 1641, ft: 1674, fs: "ok", cel: null, floatDone: true, queueDone: true, closed: false };
+  // Queue page with the Queue Ladder Chase bar under the party (its own store image, v3.6.8).
+  ladderFor = queueLadder;
+  const ql = await open(browser, "https://karasu.live/play", F.queue(), { on: true, mySteam: ME }, { lastResult }, { width: 860, height: 760 });
+  await ql.waitForFunction(() => document.querySelectorAll("[data-kee-qform]").length === 5, null, { timeout: 10000 });
+  // The demo party's "First game together" pills sit lower than Karasu's own; give them the room the real page has.
+  await ql.addStyleTag({ content: ".queue-party { padding-bottom: 30px; }" });
+  await ql.locator('[data-kee-queue="ladder"]').waitFor({ timeout: 10000 });
+  await ql.waitForFunction(() => !!document.querySelector('[data-kee-queue="ladder"]')?.shadowRoot.querySelector(".pin.f"), null, { timeout: 10000 });
+  await ql.waitForTimeout(1500);
+  await ql.evaluate(() => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 2000 + (a.effect?.getTiming().delay || 0); }));
+  await ql.waitForTimeout(200);
+  {
+    const b = await ql.locator('[data-kee-queue="ladder"]').boundingBox();
+    await ql.screenshot({ path: path.join(OUT, "queue-ladder.png"), clip: { x: 0, y: 0, width: 860, height: Math.ceil(b.y + b.height + 22) } });
+  }
+  // The same page down to the map preference cards with your win % and map HLTV (v4.2.9 store set).
+  await ql.setViewportSize({ width: 860, height: 1000 });
+  await ql.locator("[data-kee-mappref]").first().waitFor({ timeout: 10000 }).catch(() => console.error("no map prefs"));
+  await ql.waitForTimeout(600);
+  {
+    const g = await ql.locator(".maps-grid").boundingBox();
+    await ql.screenshot({ path: path.join(OUT, "queue-maps.png"), clip: { x: 0, y: 0, width: 860, height: Math.ceil(g.y + g.height + 22) } });
+  }
+  await ql.close();
+  ladderFor = ladder;
+}
+
+const ONLY = process.env.ONLY;
 (async () => {
   const browser = await chromium.launch();
-  const me = { on: true, featFaceit: true, rating: 1.14, ratingAuto: true, myElo: 1646, ratingLow: 0.86, ratingHigh: 1.74 };
+  const me = { on: true, featFaceit: true, featHideWL: false, mySteam: ME, rating: 1.14, ratingAuto: true, myElo: 1646, ratingLow: 0.86, ratingHigh: 1.74 };
 
   // Match room: the team cards and Karasu's own rows.
   const m = await open(browser, `https://karasu.live/matches/${D.matchId}`, F.match(), me, {}, { width: 1140, height: 1400 });
@@ -189,6 +268,23 @@ async function open(browser, url, html, sync, local, viewport, clock) {
   }
   await m.locator("[data-kee-box]").screenshot({ path: path.join(OUT, "cards.png") });
   await m.locator("article.match-overview__team").first().screenshot({ path: path.join(OUT, "rows.png") });
+  // The enemy team's rows (v4.2.9 store set): FACEIT Elo, form, last-5 strip, Verified / PC checked, Archenemy, Misbehaviour.
+  await m.locator('[data-kee-row="ae"]').first().waitFor({ timeout: 8000 }).catch(() => console.error("no Archenemy pill"));
+  await m.locator('[data-kee-row="sc"]').first().waitFor({ timeout: 8000 }).catch(() => console.error("no sanctions pill"));
+  await m.locator('[data-kee-row="vb"]').first().waitFor({ timeout: 8000 }).catch(() => console.error("no badges"));
+  await m.waitForTimeout(800);
+  await m.locator("article.match-overview__team").nth(1).screenshot({ path: path.join(OUT, "rows-enemy.png") });
+  // Mantis's triangle hovered: it opens into "Misbehaviour ×N" with the card of their latest sanctions.
+  await m.setViewportSize({ width: 1140, height: 2400 });
+  await m.locator('li:has-text("Mantis") [data-kee-row="sc"] .sc').hover();
+  await m.waitForTimeout(600);
+  {
+    const t = await m.locator("article.match-overview__team").nth(1).boundingBox();
+    const a = await m.locator('li.match-overview__player:has-text("Mantis")').boundingBox();
+    const c = await m.evaluate(() => { const r = document.querySelector('[data-kee-row="sc-card"]').shadowRoot.querySelector(".dd.on").getBoundingClientRect(); return { y: r.y, h: r.height }; });
+    await m.screenshot({ path: path.join(OUT, "rows-enemy-hover.png"), clip: { x: t.x, y: a.y - 4, width: t.width, height: c.y + c.h + 10 - a.y + 4 } });
+  }
+  await m.mouse.move(0, 0);
   // Karasu's rows with the FACEIT Elo switch on: the duo and a player with no linked FACEIT account.
   // The first player is the match MVP (Karasu marks the row li.is-mvp), so the cyan MVP pill and row light show.
   await m.evaluate(() => document.querySelector("article.match-overview__team li.match-overview__player").classList.add("is-mvp"));
@@ -208,6 +304,8 @@ async function open(browser, url, html, sync, local, viewport, clock) {
   await m.locator("[data-kee-box]").screenshot({ path: path.join(OUT, "cards-picked.png") });
   await m.close();
 
+  if (ONLY === "match") { await browser.close(); return; }
+  if (ONLY === "queue") { await queueShots(browser); await browser.close(); return; }
   // Leaderboard with the FACEIT column, sorted by FACEIT Elo (Form and FACEIT sort pills in the header).
   const lb = await open(browser, "https://karasu.live/leaderboard", F.leaderboard(), { on: true, featFaceit: true }, { lbSortFaceit: true }, { width: 680, height: 800 });
   await lb.waitForTimeout(2500);
@@ -243,23 +341,7 @@ async function open(browser, url, html, sync, local, viewport, clock) {
   await qu.locator("body").screenshot({ path: path.join(OUT, "queue.png") });
   await qu.close();
 
-  // Queue page with the Queue Ladder Chase bar under the party (its own store image, v3.6.8).
-  ladderFor = queueLadder;
-  const ql = await open(browser, "https://karasu.live/play", F.queue(), { on: true, mySteam: ME }, { lastResult }, { width: 860, height: 760 });
-  await ql.waitForFunction(() => document.querySelectorAll("[data-kee-qform]").length === 5, null, { timeout: 10000 });
-  // The demo party's "First game together" pills sit lower than Karasu's own; give them the room the real page has.
-  await ql.addStyleTag({ content: ".queue-party { padding-bottom: 30px; }" });
-  await ql.locator('[data-kee-queue="ladder"]').waitFor({ timeout: 10000 });
-  await ql.waitForFunction(() => !!document.querySelector('[data-kee-queue="ladder"]')?.shadowRoot.querySelector(".pin.f"), null, { timeout: 10000 });
-  await ql.waitForTimeout(1500);
-  await ql.evaluate(() => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 2000 + (a.effect?.getTiming().delay || 0); }));
-  await ql.waitForTimeout(200);
-  {
-    const b = await ql.locator('[data-kee-queue="ladder"]').boundingBox();
-    await ql.screenshot({ path: path.join(OUT, "queue-ladder.png"), clip: { x: 0, y: 0, width: 860, height: Math.ceil(b.y + b.height + 22) } });
-  }
-  await ql.close();
-  ladderFor = ladder;
+  await queueShots(browser);
 
   // Matches page: the Match overview drawer with each player's Elo change.
   const dr = await open(browser, "https://karasu.live/matches", F.drawer(DRAWER), { on: true }, {}, { width: 600, height: 500 });
