@@ -1,6 +1,6 @@
-// Renders test/match-finished.html viewed as AREDONE (Steam 2, #kee-as hook) with mocked sanction history for teammates only:
-// Killua 3 (toxicity, "Toxicity & Griefing" counted once, a warning), Hrdina hate speech + griefing, Vlasticekk ghosting,
-// rdo1337 only missed accepts / leaving (no pill); enemies and you are never asked. Saves test/sanctions.png (rest)
+// Renders test/match-finished.html viewed as AREDONE (Steam 2, #kee-as hook) with mocked sanction history for all 10 players:
+// xBUGx (enemy) toxicity, Sannis only a cheating ban (no pill), Killua 3 (toxicity, "Toxicity & Griefing" counted once, a warning), Hrdina hate speech + griefing, Vlasticekk ghosting,
+// rdo1337 only missed accepts / leaving (no pill). Then switches featSanctions off and checks the pills go. Saves test/sanctions.png (rest)
 // and test/sanctions-hover.png (Killua's triangle hovered).
 // Usage: node test/render-sanctions.js
 const { chromium } = require("playwright");
@@ -20,7 +20,7 @@ const lineup = { data: { matches_by_pk: {
   await page.addInitScript(() => {
     const sync = { featFaceit: true, mySteam: "999", rating: 1.02, ratingAuto: true, myElo: null, ratingLow: 0.52, ratingHigh: 1.41 };
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {} });
-    window.chrome = { runtime: { id: "demo" }, storage: { sync: area(sync), local: area({}), onChanged: { addListener() {} } } };
+    window.chrome = { runtime: { id: "demo" }, storage: { sync: area(sync), local: area({}), onChanged: { addListener(f) { (window.__kl = window.__kl || []).push(f); } } } };
   });
   await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: fs.readFileSync(path.join(__dirname, "match-finished.html")) }));
   const BADGES = { 1: ["verified"], 8: ["pc_checked", "karasu_plus"], 3: ["verified", "pc_checked"] };
@@ -35,12 +35,12 @@ const lineup = { data: { matches_by_pk: {
     const body = r.request().postData() || "";
     if (body.includes("player_sanctions")) {
       const { variables } = JSON.parse(body);
-      if (variables.ids.join() !== "1,3,4,5") console.error("FAIL: expected teammates 1,3,4,5, got " + variables.ids);
+      if (variables.ids.length !== 10) console.error("FAIL: expected all 10 players, got " + variables.ids);
       const S = (id, type, reason, day, min) => ({ player_steam_id: id, type, reason, created_at: new Date(Date.UTC(2026, 10, day, 20)).toISOString(),
         remove_sanction_date: min == null ? null : new Date(Date.UTC(2026, 10, day, 20) + min * 60000).toISOString() });
       const list = [S(4, "queue_restriction", "Toxicity", 28, 1440), S(4, "queue_restriction", "Toxicity & Griefing", 12, 4320), S(4, "warn", "Toxicity", 2, null),
         S(3, "queue_restriction", "Hate speech", 20, 10080), S(3, "queue_restriction", "Griefing", 10, 1440), S(5, "queue_restriction", "Ghosting", 25, 2880),
-        S(1, "queue_restriction", "Did not accept a match", 29, 5), S(1, "queue_restriction", "Left a match before it ended", 26, 15), S(7, "ban", "Cheating", 3, null)];
+        S(1, "queue_restriction", "Did not accept a match", 29, 5), S(1, "queue_restriction", "Left a match before it ended", 26, 15), S(7, "ban", "Cheating", 3, null), S(8, "queue_restriction", "Toxicity", 27, 720)];
       return r.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { player_sanctions: list } }) });
     }
     if (body.includes("p0: matches")) {
@@ -70,5 +70,12 @@ const lineup = { data: { matches_by_pk: {
   await page.locator('li:has-text("Killua") [data-kee-row="sc"] .sc').hover();
   await page.waitForTimeout(500);
   await team.screenshot({ path: path.join(__dirname, "sanctions-hover.png") });
+  await page.locator("section.match-overview").screenshot({ path: path.join(__dirname, "sanctions-all.png") });
+  const off = await page.evaluate(async () => {
+    window.__kl.forEach((f) => f({ featSanctions: { newValue: false } }, "sync"));
+    await new Promise((r) => setTimeout(r, 600));
+    return document.querySelectorAll('[data-kee-row="sc"]').length;
+  });
+  console.log(off ? "FAIL: " + off + " pills left with the switch off" : "switch off: no pills");
   await browser.close();
 })();

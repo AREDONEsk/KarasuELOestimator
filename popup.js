@@ -182,7 +182,7 @@ $("acceptDelay").addEventListener("change", (e) => {
 });
 // Settings tab: feature switches; the page scripts read the same keys. FACEIT Elo and hiding the
 // sidebar promos are off by default, the rest are on. Every other feature is always on.
-const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: false, featTilt: true, featSynergy: true, featHidePromos: false, featNemeses: true };
+const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: false, featTilt: true, featSynergy: true, featHidePromos: false, featNemeses: true, featSanctions: true };
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
 function applyFeats(v) {
   for (const b of featBoxes) b.checked = v[b.dataset.feat] !== false;
