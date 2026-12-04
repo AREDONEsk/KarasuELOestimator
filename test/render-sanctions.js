@@ -64,13 +64,14 @@ const lineup = { data: { matches_by_pk: {
   await page.locator('[data-kee-row="sc"]').first().waitFor();
   await page.waitForTimeout(800);
   console.log(await page.evaluate(() => [...document.querySelectorAll('[data-kee-row="sc"]')].map((x) =>
-    x.closest("li").querySelector(".match-overview__player-name").textContent.trim() + ": " + x.shadowRoot.querySelector(".sc").textContent + " / " + [...x.shadowRoot.querySelector(".dd").children].map((c) => c.textContent).join(" | ")
+    x.closest("li").querySelector(".match-overview__player-name").textContent.trim() + ": " + x.shadowRoot.querySelector(".sc").textContent
     + " · after " + (x.previousElementSibling?.getAttribute("data-kee-row") || x.previousElementSibling?.className)).join("\n")));
   const team = page.locator("article.match-overview__team").first();
   await team.screenshot({ path: path.join(__dirname, "sanctions.png") });
   if (await page.locator('li:has-text("Killua") [data-kee-row="sc"]').count()) console.error("FAIL: your party member Killua has a pill");
   await page.locator('li:has-text("rdo1337") [data-kee-row="sc"] .sc').hover();
   await page.waitForTimeout(500);
+  console.log("card: " + await page.evaluate(() => { const d = document.querySelector('[data-kee-row="sc-card"]')?.shadowRoot.querySelector(".dd.on"); return d ? [...d.children].map((c) => c.textContent).join(" | ") : "MISSING"; }));
   await team.screenshot({ path: path.join(__dirname, "sanctions-hover.png") });
   await page.locator("section.match-overview").screenshot({ path: path.join(__dirname, "sanctions-all.png") });
   console.log("striped rows: " + await page.evaluate(() => [...document.querySelectorAll("[data-kee-sc-row]")].map((li) => li.querySelector(".match-overview__player-name").textContent.trim()).join(", ")));
