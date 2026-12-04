@@ -495,7 +495,7 @@
     const lbl = h("div", "lbl", label);
     if (flame) {
       const f = h("span", "fire", "🔥");
-      f.title = `Flame game (HLTV ${M.FLAME_RATING}+): the win is worked out as a 2.00 rating`;
+      f.title = `Flame game (HLTV ${M.FLAME_RATING}+): Karasu's bonus tops out around here (1.5x)`;
       lbl.append(f);
     }
     t.append(lbl, big);

@@ -37,15 +37,15 @@
 
 ## How the estimate works
 
-Karasu does not publish its Elo formula. This model was fitted across 25 real matches and is usually within 1–2 Elo.
+Karasu does not publish its Elo formula. This model was refitted (v4.2.6) on 9,846 real Competitive results and is within 1 Elo on about 86% of them.
 
 ```
 chance = 1 / (1 + 10 ^ ((enemyAvg - teamAvg) / 400))      // standard Elo win chance
-win    = 44 × (1 − chance) × (0.08 + 0.79 × rating)
-loss   = 44 × chance       × (1.94 − 0.81 × rating)
+win    = 44 × (1 − chance) × clamp(0.87 × rating, 0.5, 1.5)
+loss   = 44 × chance       × clamp(1.98 − 0.84 × rating, 0.5, 1.5)
 ```
 
-`rating` is the player's HLTV rating in the match. A standout game (rating of 1.69 or more, the flame icon on Karasu) counts as a 2.00 rating for the win. Wins are capped at 40 (48 for a flame game) and losses at 40, and every change is at least 3.
+`rating` is the player's HLTV rating in the match. Karasu keeps its performance multiplier between 0.5 and 1.5, so a huge game (the flame icon at 1.69+) can't earn more than 1.5×. Wins and losses are capped at 40, and every change is at least 3.
 Your own Elo does not change the result; only the two team averages and how you play do.
 
 The model is in [`model.js`](model.js).
