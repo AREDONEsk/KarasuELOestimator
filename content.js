@@ -2234,6 +2234,7 @@
     .dd .why { color: #fff; font-weight: 600; overflow-wrap: anywhere; }
     .dd .ln { font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 3px; white-space: nowrap; background: rgba(239,68,68,.14); color: #fca5a5; }
     .dd .ln.w { background: rgba(245,158,11,.16); color: #fcd34d; } /* warnings amber (v4.1.7) */
+    .dd .ln.ab { background: rgba(245,158,11,.08); color: #fcd34d; box-shadow: inset 0 0 0 1px rgba(245,158,11,.7); } /* abandons: amber stroke (v4.1.8) */
     .dd .more { padding: 5px 0 0; border-top: 1px solid rgba(255,255,255,.06); color: #a1a1aa; font-weight: 600; }
     .dd .ft { margin-top: 6px; font-size: 10px; color: #71717a; }
     @media (prefers-reduced-motion: reduce) { .sc, .sc .lbl { transition: none; } }
@@ -2254,8 +2255,9 @@
         len = m >= 2880 ? `${Math.round(m / 1440)} days` : m >= 120 ? `${Math.round(m / 60)} h` : `${m} min`;
       }
       const r = h("div", "r");
+      const ab = /left a match/i.test(e.reason); // shown as "Abandoned match" (v4.1.8, Miroslav's wording)
       r.append(h("span", "d", new Date(e.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })),
-        h("span", "why", e.reason), h("span", "ln" + (e.type === "warn" ? " w" : ""), len));
+        h("span", "why", ab ? "Abandoned match" : e.reason), h("span", "ln" + (e.type === "warn" ? " w" : ab ? " ab" : ""), len));
       dd.append(r);
     }
     if (list.length > SC_SHOW) dd.append(h("div", "more", `+${list.length - SC_SHOW} more`));
