@@ -1,26 +1,25 @@
-// Elo model for karasu.live, fitted to 89 players across 9 real matches
-// (average error about 1 Elo). Karasu does not publish its formula; this is an estimate.
+// Elo model for karasu.live. Karasu does not publish its formula; this is an estimate.
 //
 //   chance = your team's win chance, from the two teams' average Elo
-//   win    = 44 x (1 - chance) x (0.08 + 0.79 x HLTV rating)
-//   loss   = 44 x chance       x (1.94 - 0.81 x HLTV rating)
-//   standout game (HLTV >= 1.69, the flame icon on Karasu): the win counts as a 2.00 rating,
-//   whatever the real rating was. Fits every flame game seen: 1.81 and 2.51 both +33 (2.00 gives
-//   33), 1.87 got +44 (2.00 gives 44), and two +48s where 2.00 gives 65 but wins are capped.
-//   The flame starts at 1.69. MVP adds nothing extra.
-//   losses are capped at 40, normal wins at 40 and flame wins at 48. Every change is at least 3 (lopsided matches show +3/-3 at any rating).
-//   Refitted (v1.9.1) on 7,584 real Karasu results (Nov 2026). The old flat +3 on losses was right in
-//   even matches but too much in lopsided ones (a 6% underdog lost -3, we said -6), so the loss now
-//   scales with the win chance instead. Losses within ±1 Elo: 84% (was 63%); wins: 67% (was 53%).
+//   win    = 44 x (1 - chance) x clamp(0.87 x HLTV rating, 0.5, 1.5)
+//   loss   = 44 x chance       x clamp(1.98 - 0.84 x HLTV rating, 0.5, 1.5)
+//   Karasu's own performance multiplier is kept between 0.5 and 1.5, so a huge game can't earn
+//   more than 1.5x (that ends at about HLTV 1.72). Wins and losses are capped at 40, and every
+//   change is at least 3.
+//   Refitted (v4.2.6) on 9,846 Competitive results (Nov 30 - Dec 4, 2026), fitted on Nov 30 - Dec 2
+//   and checked on Dec 3-4: wins within ±1 Elo 66% -> 79% (mean error 1.74 -> 1.31), losses
+//   87% -> 93% (1.32 -> 1.00). Flame games (HLTV 1.69+) were the big miss: the old rule counted
+//   them as a 2.00 rating with a 48 cap and ran +2.3 Elo high; now within ±1 on 76% (was 17%).
+//   History: v1.9.1 fit was win (0.08 + 0.79r), loss (1.94 - 0.81r), flame win as 2.00 capped at 48.
 //
 // Averages must be PRE-match Elo. On a finished match use preMatchAvg() first.
 globalThis.KarasuEloModel = (() => {
   const K = 44;
   const LOSS_CAP = 40;
-  const WIN_CAP = 40;       // normal win
-  const FLAME_WIN_CAP = 48; // flame win
-  const FLAME_RATING = 1.69; // flame icon from 1.69
-  const FLAME_AS = 2.0;     // a flame game's win is worked out as if the rating were this
+  const WIN_CAP = 40;
+  const FLAME_RATING = 1.69; // Karasu's flame icon from 1.69 (display only since v4.2.6)
+  const PERF_MIN = 0.5, PERF_MAX = 1.5; // Karasu clamps its performance multiplier to this
+  const perf = (x) => Math.min(PERF_MAX, Math.max(PERF_MIN, x));
 
   const winChance = (ownAvg, enemyAvg) => 1 / (1 + 10 ** ((enemyAvg - ownAvg) / 400));
   // The win chance we SHOW (v2.7.4). Karasu's expected score (winChance above) is what it uses for
@@ -40,10 +39,8 @@ globalThis.KarasuEloModel = (() => {
   // capped at what the player has (a player on 0 Elo loses nothing). v4.0.0.
   function estimate(ownAvg, enemyAvg, rating, elo) {
     const chance = winChance(ownAvg, enemyAvg);
-    const winAt = (r) => K * (1 - chance) * (0.08 + 0.79 * r);
-    const flame = rating >= FLAME_RATING;
-    const win = Math.min(flame ? FLAME_WIN_CAP : WIN_CAP, winAt(flame ? FLAME_AS : rating));
-    let loss = atLeastMin(Math.min(LOSS_CAP, K * chance * (1.94 - 0.81 * rating)));
+    const win = Math.min(WIN_CAP, K * (1 - chance) * perf(0.87 * rating));
+    let loss = atLeastMin(Math.min(LOSS_CAP, K * chance * perf(1.98 - 0.84 * rating)));
     if (Number.isFinite(elo)) loss = Math.min(loss, Math.max(0, Math.round(elo)));
     return { chance, win: atLeastMin(win), loss };
   }

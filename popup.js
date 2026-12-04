@@ -17,12 +17,12 @@ function amount(el, sign, a, b) {
 // range = [low, high] of your usual HLTV rating (10th–90th percentile of your last 30 games),
 // or null when it isn't known (then one number and the slider, as before).
 const MIN_R = 0.3, MAX_R = 2.5;
-// A small 🔥 (Karasu's flame: a win at HLTV 1.69+ counts as a 2.00 rating).
+// A small 🔥 (Karasu's flame icon at HLTV 1.69+; the win multiplier tops out at 1.5x near there).
 function fire(el) {
   const f = document.createElement("span");
   f.className = "fire";
   f.textContent = "🔥";
-  f.title = `Flame game (HLTV ${M.FLAME_RATING}+): the win is worked out as a 2.00 rating`;
+  f.title = `Flame game (HLTV ${M.FLAME_RATING}+): Karasu's bonus tops out around here (1.5x)`;
   el.append(f);
 }
 const at = (x) => `${((x - MIN_R) / (MAX_R - MIN_R)) * 100}%`;
