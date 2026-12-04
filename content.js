@@ -5448,8 +5448,9 @@
     .hl-bad { color: #f87171; } .hl-low { color: #fb7a3c; } .hl-mid { color: #fff; } .hl-good { color: #4ade80; }
     .hl-gold { width: fit-content; color: #fbbf24; -webkit-text-fill-color: transparent;
       background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) 0 0 / 200% 100%;
-      -webkit-background-clip: text; background-clip: text; animation: glaze 2.2s linear infinite; }
-    @keyframes glaze { to { background-position: -200% 0; } }
+      -webkit-background-clip: text; background-clip: text; }
+    /* v4.1.2: still gold like the shared HLTV tiers elsewhere (no sweep); right-aligned in the games list. */
+    .rt.hl-gold { justify-self: end; }
     .tl { display: flex; gap: 9px; align-items: flex-start; margin-top: 9px; padding: 8px 10px; border-radius: 9px;
       background: linear-gradient(90deg, rgba(248,113,113,.13), rgba(248,113,113,.04)); border: 1px solid rgba(248,113,113,.32);
       box-shadow: inset 3px 0 0 #f87171; }
