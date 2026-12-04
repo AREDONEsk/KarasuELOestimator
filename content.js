@@ -73,7 +73,30 @@
     }
     return out;
   }
-  const elosIn = (root) => valuesIn(root, ELO_INLINE, (m) => { const v = toInt(m[1]); return v < 10000 ? v : null; });
+  // Elo values, read first from the element that holds the "Elo" word itself (v4.0.4): its own text
+  // nodes plus a child that is just "Elo", as in Karasu's <span>921 <span>Elo</span></span>. Anything
+  // another extension puts in there (e.g. Ravenwatch's level hex "3") is skipped, so "3 921 Elo" can no
+  // longer read as 3,921. Falls back to the whole-text search when nothing is laid out that way.
+  const ownElo = (el) => {
+    let t = "";
+    for (const n of el.childNodes) {
+      if (n.nodeType === 3) t += n.nodeValue;
+      else if (n.nodeType === 1 && /^\s*elo\s*$/i.test(n.textContent)) t += " " + n.textContent;
+    }
+    return t.replace(/\s+/g, " ").trim();
+  };
+  const eloFrom = (m) => { const v = toInt(m[1]); return v < 10000 ? v : null; };
+  function elosIn(root) {
+    const out = [];
+    for (const el of root.querySelectorAll("*")) {
+      if (el.closest(`[${BOX}]`)) continue;
+      const m = ownElo(el).match(ELO_INLINE);
+      if (!m || !visible(el)) continue;
+      const v = eloFrom(m);
+      if (v !== null) out.push(v);
+    }
+    return out.length ? out : valuesIn(root, ELO_INLINE, eloFrom);
+  }
 
   // Player names in one overview card: the first piece of text in each player's identity block.
   function namesIn(card) {
