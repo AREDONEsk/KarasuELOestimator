@@ -2278,6 +2278,20 @@
     dd.style.left = left + "px";
     dd.style.top = (below ? r.bottom + 6 : Math.max(8, r.top - 6 - hgt)) + "px";
   }
+  // Red striped row for sanctioned teammates outside your party (v4.2.3, Miroslav's pick "subtle"): faint diagonal
+  // stripes + a red left edge, inset like the premade frame. MVP rows keep their own fill (their ::after is taken).
+  const SC_ROW_CSS = `
+    .match-overview__player[data-kee-sc-row]:not(.is-mvp) { position: relative; isolation: isolate; }
+    .match-overview__player[data-kee-sc-row]:not(.is-mvp)::after { content: ""; position: absolute; inset: 3px; z-index: -1; pointer-events: none; border-radius: 10px;
+      background: repeating-linear-gradient(135deg, rgba(239,68,68,.10) 0 6px, rgba(239,68,68,.035) 6px 12px);
+      box-shadow: inset 3px 0 0 rgba(239,68,68,.9); }`;
+  function scRowCss() {
+    if (document.getElementById("kee-sc-row-css")) return;
+    const st = document.createElement("style");
+    st.id = "kee-sc-row-css";
+    st.textContent = SC_ROW_CSS;
+    (document.head || document.documentElement).append(st);
+  }
   function decorateSanctions(rows) {
     rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
     const matchId = pageMatchId();
@@ -2299,7 +2313,12 @@
       const nameBtn = li.querySelector(".match-overview__player-name");
       const name = nameBtn?.textContent.trim();
       const steam = name ? lineupInfo(name)?.steam : null;
-      const list = on && res && steam && !known(lineupInfo(name)) ? res.get(String(steam)) : null;
+      const info = lineupInfo(name);
+      const list = on && res && steam && !known(info) ? res.get(String(steam)) : null;
+      // Stripes only on your teammates (same team, not your party); never enemies, never when you're not in the match.
+      const stripe = !!(list && list.length && mine && info && info.team === mine.team);
+      if (stripe) scRowCss();
+      if (li.hasAttribute("data-kee-sc-row") !== stripe) li.toggleAttribute("data-kee-sc-row", stripe);
       let host = li.querySelector(`[${RBOX}="sc"]`);
       if (!list || !list.length) { host?.remove(); continue; }
       const key = list.map((e) => e.at).join(",");

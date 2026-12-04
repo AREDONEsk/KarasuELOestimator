@@ -73,10 +73,11 @@ const lineup = { data: { matches_by_pk: {
   await page.waitForTimeout(500);
   await team.screenshot({ path: path.join(__dirname, "sanctions-hover.png") });
   await page.locator("section.match-overview").screenshot({ path: path.join(__dirname, "sanctions-all.png") });
+  console.log("striped rows: " + await page.evaluate(() => [...document.querySelectorAll("[data-kee-sc-row]")].map((li) => li.querySelector(".match-overview__player-name").textContent.trim()).join(", ")));
   const off = await page.evaluate(async () => {
     window.__kl.forEach((f) => f({ featSanctions: { newValue: false } }, "sync"));
     await new Promise((r) => setTimeout(r, 600));
-    return document.querySelectorAll('[data-kee-row="sc"]').length;
+    return document.querySelectorAll('[data-kee-row="sc"], [data-kee-sc-row]').length;
   });
   console.log(off ? "FAIL: " + off + " pills left with the switch off" : "switch off: no pills");
   await browser.close();
