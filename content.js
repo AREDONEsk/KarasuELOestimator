@@ -694,10 +694,20 @@
     const left = h("div");
     left.append(h("div", "lbl", "Win chance"), h("div", "pct", `${pct}%`));
     if (form) {
-      const d = pct - eloPct;
-      const sub = h("div", "sub", `Elo only ${eloPct}% · ${form.map ? `${form.map} form` : "HLTV form"} `);
-      sub.append(h("b", d >= 0 ? "up-t" : "dn-t", `${d >= 0 ? "+" : "−"}${Math.abs(d)}%`));
-      sub.title = `${eloPct}% on Elo alone. Counting how each player has been playing${form.map ? ` on ${form.map}` : " lately"} moves it ${d >= 0 ? "up" : "down"} ${Math.abs(d)}%.`;
+      const sign = (x) => h("b", x >= 0 ? "up-t" : "dn-t", `${x >= 0 ? "+" : "−"}${Math.abs(x)}%`);
+      // Map picked (v4.2.5): split the shift into usual HLTV form and the map's own part, so the
+      // map number is the one capped at ±5% (MAP_CAP). Before, "<Map> form" showed both together.
+      const usualPct = form.map && form.usual ? Math.round(M.shownChance(ownAvg, enemyAvg, form.usual.own, form.usual.enemy) * 100) : null;
+      const d = (usualPct ?? pct) - eloPct;
+      const sub = h("div", "sub", `Elo only ${eloPct}% · ${form.map && usualPct === null ? `${form.map} form` : "HLTV form"} `);
+      sub.append(sign(d));
+      if (usualPct !== null) {
+        const md = pct - usualPct;
+        sub.append(` · ${form.map} `, sign(md));
+        sub.title = `${eloPct}% on Elo alone. Each player's usual last-30 HLTV form moves it ${d >= 0 ? "up" : "down"} ${Math.abs(d)}%, and how they play on ${form.map} moves it ${md >= 0 ? "up" : "down"} ${Math.abs(md)}% more (the map counts for at most ${MAP_CAP * 100}% either way).`;
+      } else if (form.map) {
+        sub.title = `${eloPct}% on Elo alone. Counting how each player has been playing on ${form.map} moves it ${d >= 0 ? "up" : "down"} ${Math.abs(d)}%.`;
+      } else sub.title = `${eloPct}% on Elo alone. Counting how each player has been playing lately moves it ${d >= 0 ? "up" : "down"} ${Math.abs(d)}%.`;
       left.append(sub);
     }
     const avg = h("div", "avg");
@@ -922,6 +932,8 @@
       const c = capMapForm(avg[0], avg[1], usualForms[0], forms[0]);
       forms[0].own = c.own; forms[0].enemy = c.enemy;
       forms[1].own = c.enemy; forms[1].enemy = c.own;
+      // Keep the usual-form pair too, so the card can show the map's own (capped) share apart.
+      forms.forEach((f, i) => { f.usual = { own: usualForms[i].own, enemy: usualForms[i].enemy }; });
     }
     const meMap = rated ? forms.flatMap((f) => f.players).find((p) => p.name === myName()) : null;
     myMapRating = meMap ? r2(meMap.rating) : null;
