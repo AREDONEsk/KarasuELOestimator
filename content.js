@@ -5507,7 +5507,6 @@
     .tb .r > * { overflow: hidden; text-overflow: ellipsis; }
     .tb .r .mu { color: #7a7b86; }
     .tb .r .rt { text-align: right; }
-    .mp .r { grid-template-columns: 1fr 44px 44px 40px; }
     .gl { max-height: 150px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(56,189,248,.35) transparent; }
     .gl .r { grid-template-columns: 58px 10px 1fr 36px 34px; }
     .dt .st small { white-space: nowrap; }
@@ -5574,7 +5573,7 @@
   const swSetDet = (v) => { swDet = v; save("local", { [SW_DET]: v }); decorateSession(true); };
 
   // v4.0.9: the DETAILED VIEW: K/D, ADR, avg kills; form Elo at the start of the session → now; streaks;
-  // best and worst game (by HLTV); results per map; and every game with its Elo change and HLTV.
+  // best and worst game (by HLTV); and every game (maps section removed in v4.1.0) with its Elo change and HLTV.
   // Kills, deaths, ADR and maps come with session.js's cache from v4.0.9 on ("–" until it refreshes).
   function swDetail(s, all) {
     const dt = h("div", "dt");
@@ -5625,26 +5624,6 @@
       bw.append(box(best, "bst", "Best game"), box(worst, "wst", "Worst game"));
       dt.append(h("div", "sec", "Best and worst"), bw);
     }
-    // Per map: W–L, net Elo, average HLTV.
-    const maps = new Map();
-    for (const g of s.games) {
-      const k = g.m || "Unknown";
-      const o = maps.get(k) || { w: 0, l: 0, d: 0, hs: 0, hn: 0 };
-      if (g.win) o.w++; else o.l++;
-      o.d += g.d;
-      if (g.h !== null) { o.hs += g.h; o.hn++; }
-      maps.set(k, o);
-    }
-    const mp = h("div", "tb mp");
-    for (const [k, o] of [...maps].sort((a, b) => b[1].w + b[1].l - (a[1].w + a[1].l) || b[1].d - a[1].d)) {
-      const r = h("div", "r");
-      const wl = h("span", "");
-      wl.append(h("span", "pos", String(o.w)), h("span", "mu", "–"), h("span", "neg", String(o.l)));
-      const hv = o.hn ? o.hs / o.hn : null;
-      r.append(h("span", "", k), wl, h("span", "rt " + (o.d > 0 ? "pos" : o.d < 0 ? "neg" : "mu"), signed(o.d)), h("span", "rt " + swHl(hv), hv === null ? "–" : hv.toFixed(2)));
-      mp.append(r);
-    }
-    dt.append(h("div", "sec", "Maps"), mp);
     // Every game, newest first.
     const gl = h("div", "tb gl");
     for (const g of [...s.games].reverse()) {

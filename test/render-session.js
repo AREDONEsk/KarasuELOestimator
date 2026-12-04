@@ -66,7 +66,7 @@ const goodGames = [[20, 1.3], [-18, 1.05], [22, 1.41], [19, 1.22]];
   check("detailed view", dg && /Detailed view/i.test(dg.text) && /K\/D/.test(dg.text) && /Best game/.test(dg.text) && /Games \(7\)/.test(dg.text) && /Form Elo/.test(dg.text) && dg.top > 0, dg);
   const k = await shot("detail-click", { games: goodGames, height: 900, extra: async (p) => {
     await p.evaluate(() => document.querySelector("[data-kee-session]").shadowRoot.querySelector(".dv").click()); await p.waitForTimeout(400); } });
-  check("detail click", k && /ADR/.test(k.text) && /Maps/.test(k.text), k);
+  check("detail click", k && /ADR/.test(k.text) && !/>Maps</.test(k.text) && !/Maps<\/div>|Maps\s*Mirage/.test(k.text), k);
   const g = await shot("with-result", { min: true, games: goodGames, extra: async (p) => {
     await p.evaluate(() => { const s = JSON.parse(JSON.stringify(0)); });
     await p.evaluate(() => new Promise((res) => chrome.storage.local.get({ sessionCache: null }, (v) => {
