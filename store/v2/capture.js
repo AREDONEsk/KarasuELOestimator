@@ -75,7 +75,7 @@ function clashData() {
 }
 function rivalMatches() {
   const P = (steam, name, elo) => ({ steam_id: steam, player: { name, elo: { competitive: elo } } });
-  const me = P(PROFILE.steam, "Quillon", 1548), out = [];
+  const me = P(PROFILE.steam, "Quillon", 3560), out = [];
   const add = (opp, win) => out.push({ created_at: new Date(NOW - out.length * 7 * 3600e3).toISOString(), winning_lineup_id: win ? "A" : "B",
     lineup_1_id: "A", lineup_2_id: "B", lineup_1: { lineup_players: [me] }, lineup_2: { lineup_players: [opp] } });
   const opp = (n) => { const p = everyone.find((x) => x.name === n); return P(F.steamOf(n), n, p.elo); };
@@ -100,6 +100,16 @@ function api(body) {
       remove_sanction_date: min == null ? null : new Date(Date.UTC(2026, 10, day, 20) + min * 60000).toISOString() });
     return { data: { player_sanctions: [S("Mantis", "queue_restriction", "Toxicity", 28, 1440), S("Mantis", "queue_restriction", "Left a match before it ended", 22, 15),
       S("Mantis", "warn", "Griefing", 9, null), S("Vortex", "queue_restriction", "Ghosting", 19, 720)] } };
+  }
+  // Teammate synergy under the queue cards ("With you N%"): Moth has never played with you.
+  if (/ s0: matches\(/.test(text)) {
+    const WL = { Brindle: [23, 9], Tern: [9, 13], Saffron: [14, 6], Moth: [0, 0] }, data = {};
+    for (const [k, v] of Object.entries(q.variables || {})) if (k !== "a") {
+      const [w, l] = WL[nameBySteam.get(String(v))] || [0, 0];
+      const g = (win) => ({ winning_lineup_id: win ? "L1" : "L2", lineup_1_id: "L1", lineup_2_id: "L2", lineup_1: { lineup_players: [{ steam_id: ME }] } });
+      data[k.replace("b", "s")] = [...Array.from({ length: w }, () => g(true)), ...Array.from({ length: l }, () => g(false))];
+    }
+    return { data };
   }
   // Archenemy: you lost your last 5 against Driftwood; a mixed record against the others.
   if (/p0: matches\(/.test(text)) {
@@ -158,7 +168,7 @@ function api(body) {
       .map((h, i) => ({ match_id: `pm${i}`, hltv_rating: h }));
     const res = "WWLWWWLWWWWLWLWWLWWLLWLWWLWLLW"; // newest first
     const elo = [];
-    let e = 1548;
+    let e = 3560;
     for (let i = 0; i < 30; i++) { const win = res[i] === "W"; elo.push({ match_id: `pm${i}`, match_result: win ? "win" : "loss", updated_elo: e }); e -= win ? 23 : -18; }
     return { data: { v_player_match_map_hltv: hl.slice(0, n), v_player_elo: text.includes("updated_elo") ? elo : elo.slice(0, 15) } };
   }
@@ -172,22 +182,22 @@ function api(body) {
 }
 
 function ladder() {
-  const named = { 36: ["Halcyon", 1612], 37: ["Driftwood", 1592], 38: ["Quillon", 1548, PROFILE.steam], 39: ["Brindle", 1462], 40: ["Tern", 1410] };
+  const named = { 36: ["Ibis", 3612], 37: ["Petrel", 3604], 38: ["Quillon", 3560, PROFILE.steam], 39: ["Shrike", 3474], 40: ["Rook", 3422] };
   const rows = Array.from({ length: 50 }, (_, i) => {
     const rank = i + 1, n = named[rank];
     return n ? { rank, steam_id: n[2] || `7656119800000${1000 + rank}`, name: n[0], elo: n[1], wins: 60, losses: 50 }
-      : { rank, steam_id: `7656119800000${1000 + rank}`, name: `Player${rank}`, elo: rank < 36 ? 2004 - (rank - 1) * 11 : 1410 - (rank - 40) * 8, wins: 60, losses: 50 };
+      : { rank, steam_id: `7656119800000${1000 + rank}`, name: `Player${rank}`, elo: rank < 36 ? 4980 - (rank - 1) * 40 : 3422 - (rank - 40) * 8, wins: 60, losses: 50 };
   });
   return { total: 1200, page: 0, pageSize: 50, rows };
 }
 
-// Queue page ladder (Queue Ladder Chase bar, v3.6.5+): you (Nightjar, 1,646) at #31, a close race ahead, one behind.
+// Queue page ladder (Queue Ladder Chase bar, v3.6.5+): you (Nightjar, 3,346) at #31, a close race ahead, one behind.
 function queueLadder() {
-  const named = { 28: ["Glacier", 1689], 29: ["Kestrel", 1661], 30: ["Halcyon", 1651], 31: ["Nightjar", 1646, ME], 32: ["Mantis", 1631] };
+  const named = { 28: ["Corvid", 3389], 29: ["Larkspur", 3361], 30: ["Sable", 3351], 31: ["Nightjar", 3346, ME], 32: ["Pinion", 3331] };
   const rows = Array.from({ length: 50 }, (_, i) => {
     const rank = i + 1, n = named[rank];
     return n ? { rank, steam_id: n[2] || `7656119800000${2000 + rank}`, name: n[0], elo: n[1], wins: 60, losses: 50 }
-      : { rank, steam_id: `7656119800000${2000 + rank}`, name: `Player${rank}`, elo: rank < 28 ? 2004 - (rank - 1) * 11 : 1631 - (rank - 32) * 9, wins: 60, losses: 50 };
+      : { rank, steam_id: `7656119800000${2000 + rank}`, name: `Player${rank}`, elo: rank < 28 ? 3389 + (28 - rank) * 48 : 3331 - (rank - 32) * 9, wins: 60, losses: 50 };
   });
   return { total: 1200, page: 0, pageSize: 50, rows };
 }
@@ -224,7 +234,7 @@ async function open(browser, url, html, sync, local, viewport, clock) {
 }
 
 async function queueShots(browser) {
-  const lastResult = { k: "1", from: 1624, to: 1646, at: Date.now() - 60e3, id: "m0", ff: 1641, ft: 1674, fs: "ok", cel: null, floatDone: true, queueDone: true, closed: false };
+  const lastResult = { k: "1", from: 3324, to: 3346, at: Date.now() - 60e3, id: "m0", ff: 3383, ft: 3416, fs: "ok", cel: null, floatDone: true, queueDone: true, closed: false };
   // Queue page with the Queue Ladder Chase bar under the party (its own store image, v3.6.8).
   ladderFor = queueLadder;
   const ql = await open(browser, "https://karasu.live/play", F.queue(), { on: true, mySteam: ME }, { lastResult }, { width: 860, height: 760 });
@@ -255,7 +265,7 @@ async function queueShots(browser) {
 const ONLY = process.env.ONLY;
 (async () => {
   const browser = await chromium.launch();
-  const me = { on: true, featFaceit: true, featHideWL: false, mySteam: ME, rating: 1.14, ratingAuto: true, myElo: 1646, ratingLow: 0.86, ratingHigh: 1.74 };
+  const me = { on: true, featFaceit: true, featHideWL: false, mySteam: ME, rating: 1.14, ratingAuto: true, myElo: 3346, ratingLow: 0.86, ratingHigh: 1.74 };
 
   // Match room: the team cards and Karasu's own rows.
   const m = await open(browser, `https://karasu.live/matches/${D.matchId}`, F.match(), me, {}, { width: 1140, height: 1400 });
@@ -331,7 +341,7 @@ const ONLY = process.env.ONLY;
 
   // Queue page: Your form in the stat bar, form colours and tier caps on the party cards.
   // v3.5.0: the Last match strip under the stat bar, after a +22 win (shown in its end state).
-  const lastResult = { k: "1", from: 1624, to: 1646, at: Date.now() - 60e3, id: "m0", ff: 1641, ft: 1674, fs: "ok", cel: null, floatDone: true, queueDone: true, closed: false };
+  const lastResult = { k: "1", from: 3324, to: 3346, at: Date.now() - 60e3, id: "m0", ff: 3383, ft: 3416, fs: "ok", cel: null, floatDone: true, queueDone: true, closed: false };
   const qu = await open(browser, "https://karasu.live/play", F.queue(), { on: true, mySteam: ME }, { lastResult }, { width: 860, height: 590 });
   await qu.waitForFunction(() => document.querySelectorAll("[data-kee-qform]").length === 5, null, { timeout: 10000 });
   await qu.waitForTimeout(1500);

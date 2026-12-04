@@ -15,13 +15,13 @@ const NIGHT = [[true, 24, 1.31], [false, -17, 0.92], [true, 28, 1.46], [true, 21
   await page.clock.setFixedTime(new Date("2026-11-28T21:40:00Z"));
   await page.addInitScript((night) => {
     const now = Date.now();
-    let elo = 1646 - night.reduce((s, g) => s + g[1], 0);
+    let elo = 3346 - night.reduce((s, g) => s + g[1], 0);
     const games = night.map(([win, d, h], i) => {
       const g = { id: "g" + i, t: now - (night.length - i) * 35 * 60000, win, d, pre: elo, post: elo + d, h, n: 24 };
       elo += d;
       return g;
     }).reverse();
-    const sync = { myElo: 1646, rating: 1.14, ratingAuto: true, ratingLow: 0.86, ratingHigh: 1.74, autoAccept: true, acceptDelay: 2, featFaceit: true, featHideWL: false, mySteam: "76561198000000001" };
+    const sync = { myElo: 3346, rating: 1.14, ratingAuto: true, ratingLow: 0.86, ratingHigh: 1.74, autoAccept: true, acceptDelay: 2, featFaceit: true, featHideWL: false, mySteam: "76561198000000001" };
     const local = { myEloSeen: now - 60000, ratingSeen: now - 60000, sessionCache: { steam: "76561198000000001", t: now, games } };
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {}, remove: () => {} });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area(sync), local: area(local), onChanged: { addListener() {} } } };
