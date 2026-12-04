@@ -45,7 +45,7 @@ win    = 44 × (1 − chance) × clamp(0.87 × rating, 0.5, 1.5)
 loss   = 44 × chance       × clamp(1.98 − 0.84 × rating, 0.5, 1.5)
 ```
 
-`rating` is the player's HLTV rating in the match. Karasu keeps its performance multiplier between 0.5 and 1.5, so a huge game (the flame icon at 1.69+) can't earn more than 1.5×. Wins and losses are capped at 40, and every change is at least 3.
+`rating` is the player's HLTV rating in the match. Karasu keeps its performance multiplier between 0.5 and 1.5, so a huge game (the flame icon at 1.69+) can't earn more than 1.5×. Wins and losses are capped at 40, and every change is at least 3. Hot streak: when a player won their last 2 Competitive games above their team's average (performance 1.0+, about HLTV 1.15) and does it again, Karasu multiplies the win by ×1.15 (×1.2 after 3+) after the cap, which is where +46 and +48 come from. The win tile shows a "Streak" tag then.
 Your own Elo does not change the result; only the two team averages and how you play do.
 
 The model is in [`model.js`](model.js).

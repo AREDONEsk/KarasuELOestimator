@@ -333,6 +333,8 @@
     .w .meter i { background: #4ade80; box-shadow: 0 0 10px rgba(74,222,128,.55); }
     .l .meter i { background: #f87171; box-shadow: 0 0 10px rgba(248,113,113,.55); }
     .meter.rng b { width: 6px; height: 6px; margin: -3px 0 0 -3px; box-shadow: 0 0 0 2px #0f1116; }
+    .streak { margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: 9px; letter-spacing: .04em; color: #fbbf24;
+      background: rgba(251,191,36,.12); border: 1px solid rgba(251,191,36,.35); vertical-align: 1px; }
     .fire { margin-left: 5px; letter-spacing: 0; font-size: 11px; filter: drop-shadow(0 0 4px rgba(251,146,60,.7)); }
     .big .to { font-size: 14px; font-weight: 700; color: #7a7b86; margin: 0 4px; }
     .ends { display: flex; justify-content: space-between; font-size: 10px; font-weight: 500; color: #7a7b86;
@@ -632,7 +634,16 @@
     // match your sidebar Elo already includes the result, so it is only used before the end.
     const elo = who ? (Number.isFinite(who.pre) ? Math.round(who.pre) : null) : myElo();
     const capElo = who ? elo : finished ? undefined : elo ?? undefined;
-    const est = (a, b, x) => M.estimate(a, b, x, capElo ?? undefined);
+    // Hot streak (v4.2.7): yours from your Steam ID, a picked player's from their lineup entry.
+    const steam = who ? lineupInfo(who.name)?.steam : settings.mySteam;
+    // Yours is reloaded once per match room, so a game you just finished counts toward the next one.
+    if (!who && steam && hotLoadedFor.get(String(steam)) !== pageMatchId()) {
+      hotLoadedFor.set(String(steam), pageMatchId());
+      playerRanges.delete(String(steam));
+      loadPlayerRange(String(steam)).then(() => alive() && refresh(true));
+    } else if (who && steam && !playerRanges.has(String(steam))) loadPlayerRange(String(steam)).then((got) => got && alive() && refresh(true));
+    const hot = steam ? hotStreak(String(steam)) : 0;
+    const est = (a, b, x) => M.estimate(a, b, x, capElo ?? undefined, hot);
     const now = est(ownAvg, enemyAvg, r);
     const theirs = who && playerRanges.get(lineupInfo(who.name)?.steam);
     const range = who ? (theirs && Number.isFinite(who.rating) ? [Math.min(theirs[0], r), Math.max(theirs[1], r)] : null) : usualRange();
@@ -652,6 +663,12 @@
     const nm = who ? who.name : "you";
     const tw = tile("w", `If ${nm} win${who ? "s" : ""}`, "+", now.win, bad.win, great.win, range && { lo: lo.win, hi: hi.win }, flame);
     const tl = tile("l", `If ${nm} lose${who ? "s" : ""}`, "−", now.loss, bad.loss, great.loss, range && { lo: lo.loss, hi: hi.loss });
+    if (hot >= 2) {
+      const x = M.streakBonus(hot, 9);
+      const sk = h("span", "streak", `Streak ×${x.toFixed(2).replace(/0$/, "")}`);
+      sk.title = `${who ? who.name : "You"} won the last ${hot} games above the team's average. Karasu multiplies a win by ×${x.toFixed(2).replace(/0$/, "")} (after the 40 cap) when this game is above the team's average too, about HLTV 1.15+. Below that the win is normal.`;
+      tw.querySelector(".lbl").append(sk);
+    }
     if (who) [tw, tl].forEach((t) => t.querySelector("b").title = `At ${who.name}'s ${r.toFixed(2)} average`);
     if (elo !== null && !finished) { tw.append(proj(elo, now.win)); tl.append(proj(elo, -now.loss)); }
     tiles.append(tw, tl);
@@ -1496,7 +1513,19 @@
   const playerRecords = new Map(); // Steam ID -> { wins, losses, rating, rn } over the last OUTLOOK_GAMES (rating: HLTV average, v3.2.8)
   const PLAYER_QUERY = `query ($s: bigint!) { v_player_match_map_hltv(where: { steam_id: { _eq: $s } },
     order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { hltv_rating }
-    v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: ${OUTLOOK_GAMES}) { match_result } }`;
+    v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: ${OUTLOOK_GAMES}) { match_result match_id type performance_multiplier } }`;
+  // Hot streak (v4.2.7): their latest Competitive games, newest first, for M.streakBonus.
+  const playerHot = new Map(); // Steam ID -> [{ id, win, pm }]
+  const hotLoadedFor = new Map(); // your Steam ID -> match room it was last loaded in
+  // How many Competitive wins in a row, each above their team's average, they had before this match.
+  function hotStreak(steam) {
+    const rows = playerHot.get(steam);
+    if (!rows) return 0;
+    const at = rows.findIndex((x) => x.id === pageMatchId());
+    let k = 0;
+    for (const x of rows.slice(at + 1)) { if (x.win && x.pm >= 1) k++; else break; }
+    return k;
+  }
   async function loadPlayerRange(steam) {
     if (!steam || playerRanges.has(steam)) return false;
     playerRanges.set(steam, null);
@@ -1505,6 +1534,8 @@
         body: JSON.stringify({ query: PLAYER_QUERY, variables: { s: steam } }) });
       const data = (await res.json())?.data || {};
       const results = (data.v_player_elo || []).map((r) => r.match_result);
+      playerHot.set(steam, (data.v_player_elo || []).filter((r) => r.type === "Competitive")
+        .map((r) => ({ id: r.match_id, win: r.match_result === "win", pm: Number(r.performance_multiplier) })));
       const wins = results.filter((r) => r === "win").length, losses = results.filter((r) => r === "loss").length;
       const rows = data.v_player_match_map_hltv || [];
       const recent = rows.map((r) => Number(r.hltv_rating)).filter(Number.isFinite); // newest first
