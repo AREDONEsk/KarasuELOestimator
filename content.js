@@ -2184,7 +2184,8 @@
   // reasons Miroslav picked count: Toxicity, Griefing, Ghosting, Hate speech, and (v4.1.5) the automatic
   // "Left a match before it ended" (staff types them as free text,
   // sometimes combined like "Toxicity & Griefing", which counts once). Missed accepts, cheating bans etc.
-  // are ignored. At rest a bare red triangle after the name; on hover it opens into "Misbehaviour ×N".
+  // are ignored. At rest a bare red triangle after the name; on hover it opens into "Misbehaviour ×N" with a card
+  // listing the latest 5 (date, reason, length) and "+N more" (v4.1.6).
   const SC_RE = /toxic|grief|ghost|hate\s*speech|left a match/i;
   const scCache = new Map(); // matchId -> Map(steam -> [{ reason, type, at, until }]) | null while loading
   async function loadSanctions(key, ids) {
@@ -2202,6 +2203,7 @@
         if (!out.has(id)) out.set(id, []);
         out.get(id).push({ reason: s.reason, type: s.type, at: Date.parse(s.created_at), until: s.remove_sanction_date ? Date.parse(s.remove_sanction_date) : null });
       }
+      for (const l of out.values()) l.sort((a, b) => b.at - a.at); // newest first
       scCache.set(key, out);
       if (alive()) decorateSanctions();
     } catch { setTimeout(() => scCache.delete(key), 60000); }
@@ -2217,19 +2219,58 @@
     .sc .lbl b { font-weight: 800; color: #fff; }
     .sc:hover { padding: 0 6px 0 3px; background: rgba(239,68,68,.16); border-color: rgba(239,68,68,.45); }
     .sc:hover .lbl { max-width: 140px; opacity: 1; margin-left: 4px; }
+    .sc.open { padding: 0 6px 0 3px; background: rgba(239,68,68,.16); border-color: rgba(239,68,68,.45); }
+    .sc.open .lbl { max-width: 140px; opacity: 1; margin-left: 4px; }
+    /* Hover card (v4.1.6): fixed so Karasu's row/card overflow can't clip it; placed by scOpen(). */
+    .dd { position: fixed; z-index: 2147483000; width: 320px; box-sizing: border-box; display: none;
+      background: #16171d; border: 1px solid rgba(239,68,68,.45); border-radius: 8px; padding: 8px 10px 9px;
+      box-shadow: 0 10px 28px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.4); font: 500 11px/1.3 Inter, "Segoe UI", system-ui, sans-serif;
+      color: #d4d4d8; text-align: left; white-space: normal; pointer-events: none; }
+    .dd.on { display: block; }
+    .dd .hd { font-size: 9px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #fca5a5; margin-bottom: 6px; }
+    .dd .r { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; align-items: baseline; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.06); }
+    .dd .r:first-of-type { border-top: 0; }
+    .dd .d { color: #8a8b96; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .dd .why { color: #fff; font-weight: 600; overflow-wrap: anywhere; }
+    .dd .ln { font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 3px; white-space: nowrap; background: rgba(239,68,68,.14); color: #fca5a5; }
+    .dd .ln.w { background: rgba(255,255,255,.07); color: #a1a1aa; }
+    .dd .more { padding: 5px 0 0; border-top: 1px solid rgba(255,255,255,.06); color: #a1a1aa; font-weight: 600; }
+    .dd .ft { margin-top: 6px; font-size: 10px; color: #71717a; }
     @media (prefers-reduced-motion: reduce) { .sc, .sc .lbl { transition: none; } }
   `;
+  const SC_SHOW = 5; // latest 5 in the hover card, then "+N more" (Miroslav)
   // A red warning triangle.
   const SC_SVG = `<svg viewBox="0 0 24 24"><path d="M12 2.2 23 21.3H1z" fill="#ef4444" stroke="#fca5a5" stroke-width="1" stroke-linejoin="round"/><path d="M12 8.6v6" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="18" r="1.5" fill="#fff"/></svg>`;
-  const SC_TYPE = { ban: "Ban", queue_restriction: "Queue restriction", warn: "Warning", mute: "Mute", gag: "Gag", silence: "Silence" };
-  function scLine(e) {
-    const d = (t) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-    let len = "permanent";
-    if (e.until) {
-      const m = Math.round((e.until - e.at) / 60000);
-      len = m >= 2880 ? `${Math.round(m / 1440)} days` : m >= 120 ? `${Math.round(m / 60)} h` : `${m} min`;
+  // Hover card rows: date, reason, length (or Warning / Ban / permanent). The latest SC_SHOW, then "+N more".
+  function scCard(list) {
+    const dd = h("div", "dd");
+    dd.append(h("div", "hd", `Karasu sanctions · ${list.length}`));
+    for (const e of list.slice(0, SC_SHOW)) {
+      let len;
+      if (e.type === "warn") len = "Warning";
+      else if (!e.until) len = e.type === "ban" ? "Ban" : "Permanent";
+      else {
+        const m = Math.round((e.until - e.at) / 60000);
+        len = m >= 2880 ? `${Math.round(m / 1440)} days` : m >= 120 ? `${Math.round(m / 60)} h` : `${m} min`;
+      }
+      const r = h("div", "r");
+      r.append(h("span", "d", new Date(e.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })),
+        h("span", "why", e.reason), h("span", "ln" + (e.type === "warn" ? " w" : ""), len));
+      dd.append(r);
     }
-    return `${d(e.at)}: ${e.reason} (${SC_TYPE[e.type] || e.type}${e.type === "warn" ? "" : ", " + len})`;
+    if (list.length > SC_SHOW) dd.append(h("div", "more", `+${list.length - SC_SHOW} more`));
+    dd.append(h("div", "ft", "Queue restrictions unless marked otherwise · since Aug 2026"));
+    return dd;
+  }
+  function scOpen(p, dd, on) {
+    p.classList.toggle("open", on);
+    dd.classList.toggle("on", on);
+    if (!on) return;
+    const r = p.getBoundingClientRect(), w = dd.offsetWidth, hgt = dd.offsetHeight;
+    const left = Math.max(8, Math.min(r.left, innerWidth - w - 8));
+    const below = r.bottom + 6 + hgt <= innerHeight - 8;
+    dd.style.left = left + "px";
+    dd.style.top = (below ? r.bottom + 6 : Math.max(8, r.top - 6 - hgt)) + "px";
   }
   function decorateSanctions(rows) {
     rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
@@ -2268,8 +2309,10 @@
       const lbl = h("span", "lbl", "Misbehaviour");
       if (list.length > 1) lbl.append(" ", h("b", "", "×" + list.length));
       p.append(lbl);
-      p.title = `Karasu sanctioned this player for misbehaviour ${list.length === 1 ? "once" : list.length + " times"}:\n` + list.map(scLine).join("\n");
-      root.append(st, p);
+      const dd = scCard(list);
+      p.addEventListener("mouseenter", () => scOpen(p, dd, true));
+      p.addEventListener("mouseleave", () => scOpen(p, dd, false));
+      root.append(st, p, dd);
       anchor.after(host);
     }
   }
