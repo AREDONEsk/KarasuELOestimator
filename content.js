@@ -2178,18 +2178,14 @@
     }
   }
 
-  // ---------- Conduct sanctions: past Toxicity / Griefing / Ghosting / Hate speech (v4.1.3) ----------
+  // ---------- Misbehaviour: teammates' past conduct sanctions (v4.1.3) ----------
   // Karasu's sanction history is public (GraphQL player_sanctions, since Aug 2026). One request per match for
-  // your 4 teammates (never enemies, never you; nothing when you're not in the match). Only the four conduct reasons Miroslav picked are shown (staff types them as free text,
-  // sometimes combined like "Toxicity & Griefing"); missed accepts, leaving, cheating bans etc. are ignored.
-  // One pill per reason, "×N" when there is more than one, after the name (after Archenemy when that is there).
-  const SC_KINDS = [
-    { k: "hate", re: /hate\s*speech/i, label: "Hate speech" },
-    { k: "tox", re: /toxic/i, label: "Toxicity" },
-    { k: "grief", re: /grief/i, label: "Griefing" },
-    { k: "ghost", re: /ghost/i, label: "Ghosting" },
-  ];
-  const scCache = new Map(); // "matchId|me" -> Map(steam -> [{ kind, reason, type, at, until }]) | null while loading
+  // your 4 teammates (never enemies, never you; nothing when you're not in the match). Only the four conduct
+  // reasons Miroslav picked count: Toxicity, Griefing, Ghosting, Hate speech (staff types them as free text,
+  // sometimes combined like "Toxicity & Griefing", which counts once). Missed accepts, leaving, cheating bans etc.
+  // are ignored. At rest a bare red triangle after the name; on hover it opens into "Misbehaviour ×N".
+  const SC_RE = /toxic|grief|ghost|hate\s*speech/i;
+  const scCache = new Map(); // "matchId|me" -> Map(steam -> [{ reason, type, at, until }]) | null while loading
   async function loadSanctions(key, ids) {
     scCache.set(key, null);
     const query = `query ($ids: [bigint!]!) { player_sanctions(where: { player_steam_id: { _in: $ids }, deleted_at: { _is_null: true } },
@@ -2200,28 +2196,30 @@
       if (!Array.isArray(list)) throw new Error("no data");
       const out = new Map();
       for (const s of list) {
-        const kinds = SC_KINDS.filter((x) => x.re.test(s.reason || ""));
-        if (!kinds.length) continue;
+        if (!SC_RE.test(s.reason || "")) continue;
         const id = String(s.player_steam_id);
         if (!out.has(id)) out.set(id, []);
-        for (const x of kinds) out.get(id).push({ kind: x.k, reason: s.reason, type: s.type, at: Date.parse(s.created_at), until: s.remove_sanction_date ? Date.parse(s.remove_sanction_date) : null });
+        out.get(id).push({ reason: s.reason, type: s.type, at: Date.parse(s.created_at), until: s.remove_sanction_date ? Date.parse(s.remove_sanction_date) : null });
       }
       scCache.set(key, out);
       if (alive()) decorateSanctions();
     } catch { setTimeout(() => scCache.delete(key), 60000); }
   }
   const SCCSS = `
-    :host { display: inline-flex; align-items: center; flex: none; gap: 4px; margin-left: 4px; font-family: inherit; }
-    .sc { display: inline-flex; align-items: center; gap: 3px; font-size: 9px; font-weight: 600; line-height: 1; border-radius: 4px;
-      padding: 2px 5px 2px 3px; min-height: 18px; box-sizing: border-box; white-space: nowrap; cursor: help;
-      background: rgba(249,115,22,.13); border: 1px solid rgba(249,115,22,.4); color: #fdba74; }
-    .sc.hate { background: rgba(239,68,68,.13); border-color: rgba(239,68,68,.4); color: #fca5a5; }
-    .sc svg { display: block; flex: none; filter: drop-shadow(0 0 3px rgba(249,115,22,.6)); }
-    .sc.hate svg { filter: drop-shadow(0 0 3px rgba(239,68,68,.65)); }
-    .sc b { font-weight: 800; color: #fff; opacity: .85; }
+    :host { display: inline-flex; align-items: center; flex: none; margin-left: 4px; font-family: inherit; }
+    .sc { display: inline-flex; align-items: center; height: 18px; box-sizing: border-box; padding: 0 2px; border-radius: 4px;
+      font-size: 9px; font-weight: 700; line-height: 1; white-space: nowrap; cursor: help; color: #fecaca;
+      border: 1px solid transparent; background: transparent; transition: background-color .2s ease, border-color .2s ease, padding .25s ease; }
+    .sc svg { display: block; flex: none; width: 16px; height: 16px; filter: drop-shadow(0 0 3px rgba(239,68,68,.7)); }
+    .sc .lbl { display: inline-block; max-width: 0; opacity: 0; overflow: hidden; margin-left: 0;
+      transition: max-width .25s ease, opacity .2s ease, margin-left .25s ease; }
+    .sc .lbl b { font-weight: 800; color: #fff; }
+    .sc:hover { padding: 0 6px 0 3px; background: rgba(239,68,68,.16); border-color: rgba(239,68,68,.45); }
+    .sc:hover .lbl { max-width: 140px; opacity: 1; margin-left: 4px; }
+    @media (prefers-reduced-motion: reduce) { .sc, .sc .lbl { transition: none; } }
   `;
-  // A small warning triangle.
-  const SC_SVG = `<svg viewBox="0 0 24 24" width="11" height="11"><path d="M12 2.5 22.5 21h-21z" fill="currentColor"/><path d="M12 9v5.5" stroke="#1a1208" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.7" r="1.4" fill="#1a1208"/></svg>`;
+  // A red warning triangle.
+  const SC_SVG = `<svg viewBox="0 0 24 24"><path d="M12 2.2 23 21.3H1z" fill="#ef4444" stroke="#fca5a5" stroke-width="1" stroke-linejoin="round"/><path d="M12 8.6v6" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="18" r="1.5" fill="#fff"/></svg>`;
   const SC_TYPE = { ban: "Ban", queue_restriction: "Queue restriction", warn: "Warning", mute: "Mute", gag: "Gag", silence: "Silence" };
   function scLine(e) {
     const d = (t) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -2230,7 +2228,7 @@
       const m = Math.round((e.until - e.at) / 60000);
       len = m >= 2880 ? `${Math.round(m / 1440)} days` : m >= 120 ? `${Math.round(m / 60)} h` : `${m} min`;
     }
-    return `${d(e.at)}: ${SC_TYPE[e.type] || e.type}${e.type === "warn" ? "" : ", " + len} (${e.reason})`;
+    return `${d(e.at)}: ${e.reason} (${SC_TYPE[e.type] || e.type}${e.type === "warn" ? "" : ", " + len})`;
   }
   function decorateSanctions(rows) {
     rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
@@ -2253,7 +2251,7 @@
       const list = res && steam && mates.has(String(steam)) ? res.get(String(steam)) : null;
       let host = li.querySelector(`[${RBOX}="sc"]`);
       if (!list || !list.length) { host?.remove(); continue; }
-      const key = list.map((e) => e.kind + e.at).join(",");
+      const key = list.map((e) => e.at).join(",");
       const next = (el) => el?.nextElementSibling;
       let anchor = nameBtn;
       for (const k of ["lv", "vb", "ae"]) if (next(anchor)?.getAttribute?.(RBOX) === k) anchor = next(anchor);
@@ -2265,17 +2263,13 @@
       const root = host.attachShadow({ mode: "open" });
       const st = document.createElement("style");
       st.textContent = SCCSS;
-      root.append(st);
-      for (const x of SC_KINDS) {
-        const mine = list.filter((e) => e.kind === x.k);
-        if (!mine.length) continue;
-        const p = h("span", "sc " + x.k);
-        p.innerHTML = SC_SVG;
-        p.append(x.label);
-        if (mine.length > 1) p.append(h("b", "", "×" + mine.length));
-        p.title = `Karasu sanctioned this player for ${x.label.toLowerCase()} ${mine.length === 1 ? "once" : mine.length + " times"}:\n` + mine.map(scLine).join("\n");
-        root.append(p);
-      }
+      const p = h("span", "sc");
+      p.innerHTML = SC_SVG;
+      const lbl = h("span", "lbl", "Misbehaviour");
+      if (list.length > 1) lbl.append(" ", h("b", "", "×" + list.length));
+      p.append(lbl);
+      p.title = `Karasu sanctioned this player for misbehaviour ${list.length === 1 ? "once" : list.length + " times"}:\n` + list.map(scLine).join("\n");
+      root.append(st, p);
       anchor.after(host);
     }
   }
