@@ -2185,7 +2185,7 @@
   // "Left a match before it ended" (staff types them as free text,
   // sometimes combined like "Toxicity & Griefing", which counts once). Missed accepts, cheating bans etc.
   // are ignored. At rest a bare red triangle after the name; on hover it opens into "Misbehaviour ×N" with a card
-  // listing the latest 5 (date, reason, length) and "+N more" (v4.1.6).
+  // listing the latest 5 (date, reason, length) and "+N more" (v4.1.6). Hidden on you and your own party (v4.1.9).
   const SC_RE = /toxic|grief|ghost|hate\s*speech|left a match/i;
   const scCache = new Map(); // matchId -> Map(steam -> [{ reason, type, at, until }]) | null while loading
   async function loadSanctions(key, ids) {
@@ -2279,6 +2279,10 @@
     const matchId = pageMatchId();
     const lu = matchId ? lineups.get(matchId) : null;
     const on = feat("featSanctions");
+    // Never on you or the friends you queued with (v4.1.9, Miroslav): you know them. Other stacks still show.
+    const me = aeViewAs() || (settings.mySteam ? String(settings.mySteam) : null);
+    const mine = lu && me ? [...lu.values()].find((v) => String(v.steam) === me) : null;
+    const known = (info) => !!mine && (info === mine || (!!mine.party && info?.party === mine.party));
     let res;
     if (lu && on) {
       res = scCache.get(matchId);
@@ -2291,7 +2295,7 @@
       const nameBtn = li.querySelector(".match-overview__player-name");
       const name = nameBtn?.textContent.trim();
       const steam = name ? lineupInfo(name)?.steam : null;
-      const list = on && res && steam ? res.get(String(steam)) : null;
+      const list = on && res && steam && !known(lineupInfo(name)) ? res.get(String(steam)) : null;
       let host = li.querySelector(`[${RBOX}="sc"]`);
       if (!list || !list.length) { host?.remove(); continue; }
       const key = list.map((e) => e.at).join(",");
