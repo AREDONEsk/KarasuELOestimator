@@ -2233,7 +2233,7 @@
     .dd .d { color: #8a8b96; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .dd .why { color: #fff; font-weight: 600; overflow-wrap: anywhere; }
     .dd .ln { font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 3px; white-space: nowrap; background: rgba(239,68,68,.14); color: #fca5a5; }
-    .dd .ln.w { background: rgba(255,255,255,.07); color: #a1a1aa; }
+    .dd .ln.w { background: rgba(245,158,11,.16); color: #fcd34d; } /* warnings amber (v4.1.7) */
     .dd .more { padding: 5px 0 0; border-top: 1px solid rgba(255,255,255,.06); color: #a1a1aa; font-weight: 600; }
     .dd .ft { margin-top: 6px; font-size: 10px; color: #71717a; }
     @media (prefers-reduced-motion: reduce) { .sc, .sc .lbl { transition: none; } }
