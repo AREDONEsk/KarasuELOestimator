@@ -5404,13 +5404,15 @@
   // anything Karasu pins to the bottom right, and the post-match card floats above it.
   const SWBOX = "data-kee-session";
   const SW_MIN = "sessionWidgetMin";
-  let swCache = null, swMin = false, swHost = null, swKey = "";
-  chrome.storage.local.get({ sessionCache: null, [SW_MIN]: false }, (v) => { swCache = v.sessionCache; swMin = !!v[SW_MIN]; if (alive()) decorateSession(); });
+  const SW_DET = "sessionWidgetDetail"; // v4.0.9: the DETAILED VIEW is open (shared by all tabs, like SW_MIN)
+  let swCache = null, swMin = false, swDet = false, swHost = null, swKey = "";
+  chrome.storage.local.get({ sessionCache: null, [SW_MIN]: false, [SW_DET]: false }, (v) => { swCache = v.sessionCache; swMin = !!v[SW_MIN]; swDet = !!v[SW_DET]; if (alive()) decorateSession(); });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "local" || !alive()) return;
     if (c.sessionCache) swCache = c.sessionCache.newValue || null;
     if (c[SW_MIN]) swMin = !!c[SW_MIN].newValue;
-    if (c.sessionCache || c[SW_MIN]) decorateSession();
+    if (c[SW_DET]) swDet = !!c[SW_DET].newValue;
+    if (c.sessionCache || c[SW_MIN] || c[SW_DET]) decorateSession();
   });
   setInterval(() => { if (alive() && swHost) decorateSession(); }, 60e3); // "live" ends 3 h after your last game
   addEventListener("resize", () => { if (swHost) placeSession(); });
@@ -5422,6 +5424,7 @@
     .c { width: 284px; padding: 11px 13px 11px; border-radius: 12px; position: relative;
       background: linear-gradient(180deg, #1a1c24, #121319); border: 1px solid rgba(56,189,248,.35);
       box-shadow: 0 14px 38px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.4), 0 0 14px rgba(56,189,248,.12); animation: swin .3s cubic-bezier(.2,.9,.25,1.1) both; }
+    .c { max-height: calc(100vh - 40px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(56,189,248,.35) transparent; } /* v4.0.9: tall detailed view scrolls */
     @keyframes swin { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
     .hd { display: flex; align-items: center; gap: 6px; font: 700 10px/1 Oxanium, "Segoe UI", system-ui, sans-serif;
       letter-spacing: .1em; text-transform: uppercase; color: #8a8b96; white-space: nowrap; }
@@ -5475,7 +5478,41 @@
     .pill .bar { width: 2px; height: 14px; border-radius: 1px; background: #38bdf8; box-shadow: 0 0 6px rgba(56,189,248,.6); }
     .pill .pw i { font-style: normal; color: #62636e; }
     .pill .wa { width: 12px; height: 12px; color: #f87171; }
-    @media (prefers-reduced-motion: reduce) { .c, .pill, .live, .hl-gold { animation: none; } }`;
+    /* v4.0.9: DETAILED VIEW button and the extended stats under the graph. */
+    .dv { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 9px; padding: 6px 0;
+      border-radius: 8px; border: 1px solid rgba(56,189,248,.28); background: rgba(56,189,248,.06);
+      font: 700 9.5px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase;
+      color: #38bdf8; text-shadow: 0 0 6px rgba(56,189,248,.45); }
+    .dv:hover, .dv:focus-visible { background: rgba(56,189,248,.13); border-color: rgba(56,189,248,.55); }
+    .dv svg { width: 10px; height: 10px; transition: transform .2s; }
+    .dv.on svg { transform: rotate(180deg); }
+    .dt { margin-top: 9px; animation: dtin .25s ease-out both; }
+    @keyframes dtin { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    .dt .st { margin-top: 0; }
+    .dt .st + .st { margin-top: 6px; }
+    .dt .st b { font-size: 14px; }
+    .dt .st b em { font-style: normal; font-size: 10px; font-weight: 700; margin-left: 3px; }
+    .sec { margin-top: 10px; font: 700 9px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase;
+      color: #38bdf8; opacity: .85; display: flex; align-items: center; gap: 6px; }
+    .sec::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(56,189,248,.35), transparent); }
+    .bw { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+    .bw > div { padding: 6px 8px; border-radius: 9px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.07); min-width: 0; }
+    .bw .bst { box-shadow: inset 2px 0 0 #4ade80; } .bw .wst { box-shadow: inset 2px 0 0 #f87171; }
+    .bw small { display: block; font-size: 9px; letter-spacing: .06em; text-transform: uppercase; color: #8a8b96; font-weight: 700; }
+    .bw b { display: block; margin-top: 2px; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .bw span { display: block; margin-top: 1px; font-size: 10px; color: #8a8b96; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+    .tb { margin-top: 5px; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .tb .r { display: grid; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 5px; white-space: nowrap; }
+    .tb .r:nth-child(odd) { background: rgba(255,255,255,.025); }
+    .tb .r > * { overflow: hidden; text-overflow: ellipsis; }
+    .tb .r .mu { color: #7a7b86; }
+    .tb .r .rt { text-align: right; }
+    .mp .r { grid-template-columns: 1fr 44px 44px 40px; }
+    .gl { max-height: 150px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(56,189,248,.35) transparent; }
+    .gl .r { grid-template-columns: 58px 10px 1fr 36px 34px; }
+    .dt .st small { white-space: nowrap; }
+    .gl .wd { width: 8px; height: 8px; border-radius: 2px; } .gl .wd.w { background: #4ade80; } .gl .wd.l { background: #f87171; }
+    @media (prefers-reduced-motion: reduce) { .c, .pill, .live, .hl-gold, .dt { animation: none; } }`;
 
   const swSvg = (tag, attrs) => {
     const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -5534,6 +5571,93 @@
   }
 
   const swSetMin = (v) => { swMin = v; save("local", { [SW_MIN]: v }); decorateSession(true); };
+  const swSetDet = (v) => { swDet = v; save("local", { [SW_DET]: v }); decorateSession(true); };
+
+  // v4.0.9: the DETAILED VIEW: K/D, ADR, avg kills; form Elo at the start of the session → now; streaks;
+  // best and worst game (by HLTV); results per map; and every game with its Elo change and HLTV.
+  // Kills, deaths, ADR and maps come with session.js's cache from v4.0.9 on ("–" until it refreshes).
+  function swDetail(s, all) {
+    const dt = h("div", "dt");
+    const cell = (b, lbl) => { const d = h("div"); d.append(b, h("small", "", lbl)); return d; };
+    const st = s.games.filter((g) => g.k !== null && g.k !== undefined && g.n);
+    const kills = st.reduce((t, g) => t + g.k, 0), deaths = st.reduce((t, g) => t + g.x, 0), rounds = st.reduce((t, g) => t + g.n, 0);
+    const kd = st.length && deaths ? kills / deaths : null;
+    const adr = st.length && rounds ? st.reduce((t, g) => t + g.a * g.n, 0) / rounds : null;
+    const ak = st.length ? kills / st.length : null;
+    const r1 = h("div", "st");
+    r1.append(cell(h("b", kd === null ? "" : kd >= 1.1 ? "pos" : kd < 0.9 ? "neg" : "", kd === null ? "–" : kd.toFixed(2)), "K/D"),
+      cell(h("b", adr === null ? "" : adr >= 85 ? "pos" : adr < 65 ? "neg" : "", adr === null ? "–" : String(Math.round(adr))), "ADR"),
+      cell(h("b", "", ak === null ? "–" : ak.toFixed(1)), "Avg kills"));
+    // Form Elo (your Elo plus the last-30 HLTV form, as everywhere else) before the session's first game and now.
+    const form = (elo, games) => {
+      const r = games.filter((g) => g.h !== null).slice(0, 30);
+      return r.length ? Math.max(0, Math.round(M.formElo(elo, r.reduce((t, g) => t + g.h, 0) / r.length, r.length))) : null;
+    };
+    const newest = [...all].sort((a, b) => b.t - a.t);
+    const first = s.games[0].t;
+    const f0 = form(s.start, newest.filter((g) => g.t < first)), f1 = form(s.end, newest);
+    const fb = h("b", "");
+    if (f0 !== null && f1 !== null) { fb.textContent = f1.toLocaleString(); fb.append(h("em", f1 > f0 ? "pos" : f1 < f0 ? "neg" : "", signed(f1 - f0))); }
+    else fb.textContent = f1 !== null ? f1.toLocaleString() : "–";
+    // Streaks: now (W/L in a row at the end), best win run and worst loss run of the session.
+    let cur = 0, bestW = 0, worstL = 0, run = 0, last = null;
+    for (const g of s.games) { run = g.win === last ? run + 1 : 1; last = g.win; if (g.win) bestW = Math.max(bestW, run); else worstL = Math.max(worstL, run); }
+    cur = run;
+    const sb = h("b", last ? "pos" : "neg", `${cur}${last ? "W" : "L"}`);
+    const lb = h("b", "");
+    lb.append(h("span", "pos", `${bestW}W`), h("i", "", " / "), h("span", "neg", `${worstL}L`));
+    lb.querySelector("i").style.cssText = "font-style:normal;color:#62636e";
+    const r2 = h("div", "st");
+    r2.append(cell(fb, "Form Elo"), cell(sb, "Streak"), cell(lb, "Longest"));
+    dt.append(r1, r2);
+    // Best and worst game by HLTV.
+    const rated = s.games.filter((g) => g.h !== null);
+    if (rated.length >= 2) {
+      const best = rated.reduce((a, b) => (b.h > a.h ? b : a)), worst = rated.reduce((a, b) => (b.h < a.h ? b : a));
+      const bw = h("div", "bw");
+      const box = (g, cls, lbl) => {
+        const d = h("div", cls);
+        d.append(h("small", "", lbl), h("b", swHl(g.h), g.h.toFixed(2)),
+          h("span", "", `${g.m || "Map ?"} · ${g.win ? "W" : "L"} ${signed(g.d)}`));
+        if (g.k !== null && g.k !== undefined) d.title = `${g.k} kills, ${g.x} deaths, ${g.a} ADR`;
+        return d;
+      };
+      bw.append(box(best, "bst", "Best game"), box(worst, "wst", "Worst game"));
+      dt.append(h("div", "sec", "Best and worst"), bw);
+    }
+    // Per map: W–L, net Elo, average HLTV.
+    const maps = new Map();
+    for (const g of s.games) {
+      const k = g.m || "Unknown";
+      const o = maps.get(k) || { w: 0, l: 0, d: 0, hs: 0, hn: 0 };
+      if (g.win) o.w++; else o.l++;
+      o.d += g.d;
+      if (g.h !== null) { o.hs += g.h; o.hn++; }
+      maps.set(k, o);
+    }
+    const mp = h("div", "tb mp");
+    for (const [k, o] of [...maps].sort((a, b) => b[1].w + b[1].l - (a[1].w + a[1].l) || b[1].d - a[1].d)) {
+      const r = h("div", "r");
+      const wl = h("span", "");
+      wl.append(h("span", "pos", String(o.w)), h("span", "mu", "–"), h("span", "neg", String(o.l)));
+      const hv = o.hn ? o.hs / o.hn : null;
+      r.append(h("span", "", k), wl, h("span", "rt " + (o.d > 0 ? "pos" : o.d < 0 ? "neg" : "mu"), signed(o.d)), h("span", "rt " + swHl(hv), hv === null ? "–" : hv.toFixed(2)));
+      mp.append(r);
+    }
+    dt.append(h("div", "sec", "Maps"), mp);
+    // Every game, newest first.
+    const gl = h("div", "tb gl");
+    for (const g of [...s.games].reverse()) {
+      const r = h("div", "r");
+      r.title = `${g.win ? "Win" : "Loss"} ${signed(g.d)} Elo` + (g.h !== null ? ` · HLTV ${g.h.toFixed(2)}` : "")
+        + (g.k !== null && g.k !== undefined ? ` · ${g.k} kills, ${g.x} deaths, ${g.a} ADR` : "");
+      r.append(h("span", "mu", swTime(g.t)), h("span", "wd " + (g.win ? "w" : "l")), h("span", "", g.m || "–"),
+        h("span", "rt " + (g.d > 0 ? "pos" : g.d < 0 ? "neg" : "mu"), signed(g.d)), h("span", "rt " + swHl(g.h), g.h === null ? "–" : g.h.toFixed(2)));
+      gl.append(r);
+    }
+    dt.append(h("div", "sec", `Games (${s.games.length})`), gl);
+    return dt;
+  }
 
   function decorateSession(force) {
     const S = globalThis.KarasuSession;
@@ -5541,10 +5665,10 @@
     const s = c && S.session(c.games);
     if (!s) { swHost?.remove(); swHost = null; swKey = ""; return; }
     const t = feat("featTilt") && s.live ? S.tilt(s) : null;
-    const key = `${c.t}|${swMin}|${s.live}|${!!t}|${s.today}`;
+    const key = `${c.t}|${swMin}|${swDet}|${s.live}|${!!t}|${s.today}`;
     if (!force && key === swKey && swHost?.isConnected) { placeSession(); return; }
     swKey = key;
-    const focused = swHost?.shadowRoot?.activeElement ? true : false;
+    const focused = swHost?.shadowRoot?.activeElement?.classList?.[0] || ""; // keep focus on the same button (v4.0.9)
     swHost?.remove();
     const host = document.createElement("div");
     host.setAttribute(SWBOX, "");
@@ -5599,12 +5723,21 @@
       ft.append(h("span", "", `${s.games.length} game${s.games.length === 1 ? "" : "s"} · ${swTime(s.games[0].t)}–${swTime(s.games[s.games.length - 1].t)}`),
         h("span", "", `${s.start.toLocaleString()} → ${s.end.toLocaleString()} Elo`));
       card.append(swGraph(s, t), ft);
+      const dv = h("button", "dv" + (swDet ? " on" : ""));
+      dv.setAttribute("aria-expanded", String(swDet));
+      dv.title = swDet ? "Hide the detailed view" : "Show K/D, ADR, form Elo, maps and every game";
+      dv.append(document.createTextNode("Detailed view"));
+      const ch = swSvg("svg", { viewBox: "0 0 10 10", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" });
+      ch.append(swSvg("path", { d: "M2 3.5 5 6.5 8 3.5" })); dv.append(ch);
+      dv.addEventListener("click", () => swSetDet(!swDet));
+      card.append(dv);
+      if (swDet) card.append(swDetail(s, c.games));
       root.append(card);
     }
     document.body.append(host);
     swHost = host;
     placeSession();
-    if (focused) root.querySelector("button")?.focus();
+    if (focused) (root.querySelector(`button.${focused}`) || root.querySelector("button"))?.focus();
   }
 
   // Bottom right, lifted above anything of Karasu's pinned there (a toast, a chat or invite popup):

@@ -4,33 +4,39 @@
 (() => {
   const API = "https://api.karasu.live/v1/graphql";
   const QUERY = `query ($s: bigint!) {
-    e: v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 30) {
+    e: v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 60) {
       match_id match_created_at match_result elo_change current_elo updated_elo }
-    h: v_player_match_map_hltv(where: { steam_id: { _eq: $s } }, order_by: { match: { started_at: desc_nulls_last } }, limit: 60) {
-      match_id hltv_rating rounds_played } }`;
+    h: v_player_match_map_hltv(where: { steam_id: { _eq: $s } }, order_by: { match: { started_at: desc_nulls_last } }, limit: 90) {
+      match_id hltv_rating rounds_played adr kpr dpr match_map { map { name label } } } }`;
   const KEY = "sessionCache";  // chrome.storage.local: { steam, t: fetched at, games }
   const GAP = 3 * 3600e3;      // games started less than 3 hours apart belong to the same session
   const FRESH = 2 * 60e3;      // refetch at most every 2 minutes
 
-  // Newest first: [{ id, t, win, d, pre, post, h (HLTV or null), n (rounds) }]
+  // Newest first: [{ id, t, win, d, pre, post, h (HLTV or null), n (rounds), k (kills), x (deaths),
+  // a (ADR), m (map label; "A / B" for several maps) }]. k / x / a / m since v4.0.9 (detailed view).
   async function fetchGames(steam) {
     const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ query: QUERY, variables: { s: String(steam) } }) });
     const data = (await res.json())?.data;
     if (!data?.e) throw new Error("no data");
-    const maps = new Map(); // match ID -> [rating × rounds, rounds] (a match can have several maps)
+    const maps = new Map(); // match ID -> [rating × rounds, rounds, kills, deaths, ADR × rounds, map labels] (a match can have several maps)
     for (const m of data.h || []) {
       const r = Number(m.hltv_rating), n = Number(m.rounds_played) || 1;
       if (!Number.isFinite(r)) continue;
-      const a = maps.get(m.match_id) || [0, 0];
+      const a = maps.get(m.match_id) || [0, 0, 0, 0, 0, []];
       a[0] += r * n; a[1] += n;
+      a[2] += (Number(m.kpr) || 0) * n; a[3] += (Number(m.dpr) || 0) * n; a[4] += (Number(m.adr) || 0) * n;
+      const lb = m.match_map?.map?.label || m.match_map?.map?.name;
+      if (lb) a[5].unshift(String(lb).replace(/^de_/, "").replace(/^./, (c) => c.toUpperCase())); // oldest map first
       maps.set(m.match_id, a);
     }
     return data.e.filter((g) => Number.isFinite(g.elo_change) && g.match_created_at).map((g) => {
       const m = maps.get(g.match_id);
       return { id: g.match_id, t: Date.parse(g.match_created_at), win: g.match_result === "win",
         d: g.elo_change, pre: g.current_elo, post: g.updated_elo,
-        h: m ? Math.round((m[0] / m[1]) * 100) / 100 : null, n: m ? m[1] : 0 };
+        h: m ? Math.round((m[0] / m[1]) * 100) / 100 : null, n: m ? m[1] : 0,
+        k: m ? Math.round(m[2]) : null, x: m ? Math.round(m[3]) : null, a: m ? Math.round(m[4] / m[1]) : null,
+        m: m && m[5].length ? m[5].join(" / ") : null };
     });
   }
 
