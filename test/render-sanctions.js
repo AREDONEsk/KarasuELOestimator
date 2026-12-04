@@ -1,7 +1,8 @@
 // Renders test/match-finished.html viewed as AREDONE (Steam 2, #kee-as hook) with mocked sanction history for all 10 players:
 // xBUGx (enemy) toxicity, Sannis only a cheating ban (no pill), Killua 3 (toxicity, "Toxicity & Griefing" counted once, a warning), Hrdina hate speech + griefing, Vlasticekk ghosting,
+// Killua is in your party (AREDONE + Killua), so no pill; Hrdina + Vlasticekk are another stack and still show;
 // rdo1337 a missed accept (ignored) + leaving early (counts). Then switches featSanctions off and checks the pills go. Saves test/sanctions.png (rest)
-// and test/sanctions-hover.png (Killua's triangle hovered).
+// and test/sanctions-hover.png (Hrdina's triangle hovered).
 // Usage: node test/render-sanctions.js
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -10,7 +11,7 @@ const MATCH = "https://karasu.live/matches/ae894e7f-0000-4000-8000-000000000000"
 const FC = [[1916, 9], [730, 2], [null, null], [1386, 7], [2159, 10], [872, 3], [1141, 5], [1618, 8], [1748, 8], [1001, 4]];
 let k = 0;
 const team = (names) => ({ lineup_players: names.map((name, i) => { const [e, l] = FC[k++];
-  return { party_id: null, player: { name, country: "SK", steam_id: String(k), faceit_elo: e, faceit_skill_level: l, faceit_nickname: e ? name + "_fc" : null } }; }) });
+  return { party_id: ({ 2: "P1", 4: "P1", 3: "P2", 5: "P2" })[k] || null, player: { name, country: "SK", steam_id: String(k), faceit_elo: e, faceit_skill_level: l, faceit_nickname: e ? name + "_fc" : null } }; }) });
 const lineup = { data: { matches_by_pk: {
   lineup_1: team(["rdo1337", "AREDONE", "Hrdina", "Killua", "Vlasticekk"]),
   lineup_2: team(["hidan", "Sannis Livisa enjoyer", "xBUGx", "Sevollta", "Torturak"]) } } };
@@ -67,7 +68,8 @@ const lineup = { data: { matches_by_pk: {
     + " · after " + (x.previousElementSibling?.getAttribute("data-kee-row") || x.previousElementSibling?.className)).join("\n")));
   const team = page.locator("article.match-overview__team").first();
   await team.screenshot({ path: path.join(__dirname, "sanctions.png") });
-  await page.locator('li:has-text("Killua") [data-kee-row="sc"] .sc').hover();
+  if (await page.locator('li:has-text("Killua") [data-kee-row="sc"]').count()) console.error("FAIL: your party member Killua has a pill");
+  await page.locator('li:has-text("Hrdina") [data-kee-row="sc"] .sc').hover();
   await page.waitForTimeout(500);
   await team.screenshot({ path: path.join(__dirname, "sanctions-hover.png") });
   await page.locator("section.match-overview").screenshot({ path: path.join(__dirname, "sanctions-all.png") });
