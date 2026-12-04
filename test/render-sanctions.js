@@ -2,7 +2,7 @@
 // xBUGx (enemy) toxicity, Sannis only a cheating ban (no pill), Killua 3 (toxicity, "Toxicity & Griefing" counted once, a warning), Hrdina hate speech + griefing, Vlasticekk ghosting,
 // Killua is in your party (AREDONE + Killua), so no pill; Hrdina + Vlasticekk are another stack and still show;
 // rdo1337 a missed accept (ignored) + leaving early (counts). Then switches featSanctions off and checks the pills go. Saves test/sanctions.png (rest)
-// and test/sanctions-hover.png (Hrdina's triangle hovered).
+// and test/sanctions-hover.png (rdo1337's triangle hovered: Abandoned match).
 // Usage: node test/render-sanctions.js
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -69,7 +69,7 @@ const lineup = { data: { matches_by_pk: {
   const team = page.locator("article.match-overview__team").first();
   await team.screenshot({ path: path.join(__dirname, "sanctions.png") });
   if (await page.locator('li:has-text("Killua") [data-kee-row="sc"]').count()) console.error("FAIL: your party member Killua has a pill");
-  await page.locator('li:has-text("Hrdina") [data-kee-row="sc"] .sc').hover();
+  await page.locator('li:has-text("rdo1337") [data-kee-row="sc"] .sc').hover();
   await page.waitForTimeout(500);
   await team.screenshot({ path: path.join(__dirname, "sanctions-hover.png") });
   await page.locator("section.match-overview").screenshot({ path: path.join(__dirname, "sanctions-all.png") });
