@@ -38,7 +38,7 @@ const lineup = { data: { matches_by_pk: {
       if (variables.ids.length !== 10) console.error("FAIL: expected all 10 players, got " + variables.ids);
       const S = (id, type, reason, day, min) => ({ player_steam_id: id, type, reason, created_at: new Date(Date.UTC(2026, 10, day, 20)).toISOString(),
         remove_sanction_date: min == null ? null : new Date(Date.UTC(2026, 10, day, 20) + min * 60000).toISOString() });
-      const list = [S(4, "queue_restriction", "Toxicity", 28, 1440), S(4, "queue_restriction", "Toxicity & Griefing", 12, 4320), S(4, "warn", "Toxicity", 2, null),
+      const list = [S(4, "queue_restriction", "Toxicity", 28, 1440), S(4, "queue_restriction", "Toxicity & Griefing", 12, 4320), S(4, "warn", "Toxicity", 2, null), S(4, "queue_restriction", "Left a match before it ended", 26, 15), S(4, "queue_restriction", "Ghosting", 24, 1440), S(4, "queue_restriction", "Griefing", 8, 4320), S(4, "queue_restriction", "Toxicity", 5, 720),
         S(3, "queue_restriction", "Hate speech", 20, 10080), S(3, "queue_restriction", "Griefing", 10, 1440), S(5, "queue_restriction", "Ghosting", 25, 2880),
         S(1, "queue_restriction", "Did not accept a match", 29, 5), S(1, "queue_restriction", "Left a match before it ended", 26, 15), S(7, "ban", "Cheating", 3, null), S(8, "queue_restriction", "Toxicity", 27, 720)];
       return r.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { player_sanctions: list } }) });
@@ -63,7 +63,7 @@ const lineup = { data: { matches_by_pk: {
   await page.locator('[data-kee-row="sc"]').first().waitFor();
   await page.waitForTimeout(800);
   console.log(await page.evaluate(() => [...document.querySelectorAll('[data-kee-row="sc"]')].map((x) =>
-    x.closest("li").querySelector(".match-overview__player-name").textContent.trim() + ": " + x.shadowRoot.querySelector(".sc").textContent + " / " + x.shadowRoot.querySelector(".sc").title
+    x.closest("li").querySelector(".match-overview__player-name").textContent.trim() + ": " + x.shadowRoot.querySelector(".sc").textContent + " / " + [...x.shadowRoot.querySelector(".dd").children].map((c) => c.textContent).join(" | ")
     + " · after " + (x.previousElementSibling?.getAttribute("data-kee-row") || x.previousElementSibling?.className)).join("\n")));
   const team = page.locator("article.match-overview__team").first();
   await team.screenshot({ path: path.join(__dirname, "sanctions.png") });
