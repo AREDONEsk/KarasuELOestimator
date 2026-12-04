@@ -7,7 +7,7 @@
   // FEATURES can be switched off; every other feature is always on, so an "off" value stored by an
   // older version (featPanel, featRows, featParties, featLeaderboard, featClashes, featOverviewElo,
   // featQueue, or the old master "on" key) is ignored.
-  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: false, featSynergy: true, featTilt: true, featHidePromos: false, featSession: true };
+  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: false, featSynergy: true, featTilt: true, featHidePromos: false, featHideNemeses: false, featSession: true };
   let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => !(k in FEATURES) || settings[k] !== false;
   let lastKey = "";
@@ -853,7 +853,7 @@
     const meIn = !forms || !forms.some((f) => f && f.players.length) || (!!me && forms.some((f) => f?.players.some((p) => p.name === me)));
     grid.append(buildCard(teams[0], avg[0], avg[1], finished, approx, forms && forms[0], 0, meIn),
                 buildCard(teams[1], avg[1], avg[0], finished, approx, forms && forms[1], 1, meIn));
-    if (myElo() !== null) root.append(meStrip(myElo()));
+    if (myElo() !== null) root.append(feat("featLadder") ? matchLadder(myElo()) : meStrip(myElo()));
     root.append(grid);
     const maps = mapStrip(teams, avg, forms, meIn);
     if (maps) root.append(maps);
@@ -3581,7 +3581,8 @@
     const old = document.querySelectorAll(`[${RIVAL_BOX}]`);
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
     const standing = document.querySelector(".profile-identity-standing");
-    if (!steam || !standing) { old.forEach((x) => x.remove()); rivalKey = ""; return; }
+    // "Hide nemeses" switch (featHideNemeses, v4.0.6, off by default): no block and no request.
+    if (!steam || !standing || feat("featHideNemeses")) { old.forEach((x) => x.remove()); rivalKey = ""; return; }
     const got = rivals.get(steam);
     if (!got || (got.r && Date.now() - got.t > 5 * 60000)) loadRivals(steam);
     const r = got?.r;
@@ -4550,16 +4551,7 @@
     const steam = own?.steam || null;
     const elo = own?.card ? elosIn(own.card.querySelector(".bottom-0.text-center") || own.card)[0] : undefined;
     if (!party || !steam || !Number.isFinite(elo) || !feat("featLadder")) { old?.remove(); return; }
-    let ult = ultRanks.get(steam);
-    // Load (or reload once your Elo moved, or after 5 minutes) the top 100; redraw when it arrives.
-    const stale = ult === undefined || (ult && (ult.elo !== elo || Date.now() - ult.at > 5 * 60e3)) || (ult === false && ladderMiss.get(steam) !== elo);
-    if (stale && Date.now() - ladderTry > 30e3) {
-      ladderTry = Date.now(); // at most one leaderboard load every 30 s, even when it fails
-      if (ult === false) ladderMiss.set(steam, elo);
-      loadUltRank(steam).then((got) => { if (got && alive()) decorateLadder(own); });
-      if (ult === undefined) ult = null;
-    }
-    const ranked = ult && ult.elo === elo ? ult : null;
+    const ranked = ladderRanked(steam, elo, () => decorateLadder(own));
     const key = `${steam}|${elo}|${ranked ? `${ranked.rank}|${ranked.below?.elo}|${(ranked.ahead || []).map((o) => o.elo).join(",")}` : "-"}`;
     const sl = [...party.querySelectorAll(".party-slots > div")].map((x) => x.getBoundingClientRect()).filter((r) => r.width);
     // As wide as the stat bar above (Your ELO … Your form), or the row of cards if that is wider (v3.6.5).
@@ -4643,6 +4635,44 @@
   }
   const ladderMiss = new Map(); // steam -> Elo when last found outside the top 100
   let ladderTry = 0;
+  // Your top-100 neighbours for the ladder, or null while unknown / not in the top 100. Loads (or
+  // reloads once your Elo moved, or after 5 minutes) the top 100 and calls redraw when it arrives.
+  function ladderRanked(steam, elo, redraw) {
+    if (!steam) return null;
+    let ult = ultRanks.get(steam);
+    const stale = ult === undefined || (ult && (ult.elo !== elo || Date.now() - ult.at > 5 * 60e3)) || (ult === false && ladderMiss.get(steam) !== elo);
+    if (stale && Date.now() - ladderTry > 30e3) {
+      ladderTry = Date.now(); // at most one leaderboard load every 30 s, even when it fails
+      if (ult === false) ladderMiss.set(steam, elo);
+      loadUltRank(steam).then((got) => { if (got && alive()) redraw(); });
+      if (ult === undefined) ult = null;
+    }
+    return ult && ult.elo === elo ? ult : null;
+  }
+  // The same Level Bar at the top of the match room's Elo estimation (v4.0.6, Miroslav), in place of
+  // the plain "Level 3 · You · 850 Elo" strip; under the same switch (featLadder, "Level Bar").
+  function matchLadder(elo) {
+    const host = document.createElement("div");
+    host.setAttribute("data-kee-ladder", "match");
+    host.style.cssText = "display:block;margin:0 0 12px;";
+    const root = host.attachShadow({ mode: "open" });
+    const st = document.createElement("style");
+    st.textContent = LADDER_CSS + " .lad { padding-top: 10px; padding-bottom: 8px; }";
+    const steam = settings.mySteam ? String(settings.mySteam) : null;
+    let key = "";
+    const draw = () => {
+      const ranked = ladderRanked(steam, elo, () => { if (host.isConnected) draw(); });
+      const k = ranked ? `${ranked.rank}|${ranked.below?.elo}|${(ranked.ahead || []).map((o) => o.elo).join(",")}` : "-";
+      if (k === key) return;
+      key = k;
+      root.replaceChildren(st, ladderBox(elo, ranked));
+      requestAnimationFrame(() => ladderSpread(root));
+    };
+    draw();
+    // Tags are measured once the bar is on the page (and again if its width changes).
+    new ResizeObserver(() => { if (host.isConnected) ladderSpread(root); }).observe(host);
+    return host;
+  }
   function ladderBox(elo, ult) {
     const lv = M.level(elo);
     const box = h("div", "lad");
