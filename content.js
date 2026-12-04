@@ -2231,11 +2231,12 @@
     .dd .r { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; align-items: baseline; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.06); }
     .dd .r:first-of-type { border-top: 0; }
     .dd .d { color: #8a8b96; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .dd .why { color: #fff; font-weight: 600; overflow-wrap: anywhere; }
+    .dd .why { justify-self: start; padding: 1px 6px; border-radius: 4px; color: #fecaca; font-weight: 600; overflow-wrap: anywhere;
+      background: rgba(239,68,68,.08); box-shadow: inset 0 0 0 1px rgba(239,68,68,.7); } /* reasons in a red stroke (v4.2.1) */
     .dd .ln { font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 3px; white-space: nowrap; background: rgba(239,68,68,.14); color: #fca5a5; }
     .dd .ln.w { background: rgba(245,158,11,.16); color: #fcd34d; } /* warnings amber (v4.1.7) */
     /* "Abandoned match" itself gets an amber stroke (v4.2.0; v4.1.8 had it on the length tag by mistake). */
-    .dd .why.ab { justify-self: start; padding: 1px 6px; border-radius: 4px; color: #fcd34d; background: rgba(245,158,11,.08); box-shadow: inset 0 0 0 1px rgba(245,158,11,.7); }
+    .dd .why.ab { color: #fcd34d; background: rgba(245,158,11,.08); box-shadow: inset 0 0 0 1px rgba(245,158,11,.7); }
     .dd .more { padding: 5px 0 0; border-top: 1px solid rgba(255,255,255,.06); color: #a1a1aa; font-weight: 600; }
     .dd .ft { margin-top: 6px; font-size: 10px; color: #71717a; }
     @media (prefers-reduced-motion: reduce) { .sc, .sc .lbl { transition: none; } }
