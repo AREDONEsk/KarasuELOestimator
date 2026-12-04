@@ -35,14 +35,26 @@ globalThis.KarasuEloModel = (() => {
   const MIN_CHANGE = 3;
   const atLeastMin = (x) => Math.max(MIN_CHANGE, Math.round(x));
 
+  // Hot-streak bonus (v4.2.7), found on 9,846 results (Nov 30 - Dec 4, 2026): when a player's last
+  // two Competitive games were wins in which they beat their team's average (Karasu performance
+  // multiplier 1.0+), and they beat it again in this win, the win is multiplied AFTER the 40 cap:
+  // x1.15 after two such wins (+46 max), x1.20 after three or more (+48 max). Every one of the 74
+  // wins above +40 in the sample was one of these; no win without such a streak was boosted.
+  // A multiplier of 1.0 is about HLTV 1.15 (perf ~ 0.87 x rating).
+  const STREAK_BONUS = [1, 1, 1, 1.15, 1.2]; // by hot streak length (0, 1, 2 -> index 3, 3+ -> index 4)
+  const streakBonus = (hot, rating) =>
+    hot >= 2 && 0.87 * rating >= 1 ? STREAK_BONUS[hot >= 3 ? 4 : 3] : 1;
+
   // elo (optional): the player's own pre-match Elo. Karasu never takes Elo below 0, so the loss is
   // capped at what the player has (a player on 0 Elo loses nothing). v4.0.0.
-  function estimate(ownAvg, enemyAvg, rating, elo) {
+  // hot (optional): the player's hot streak going in (see streakBonus).
+  function estimate(ownAvg, enemyAvg, rating, elo, hot = 0) {
     const chance = winChance(ownAvg, enemyAvg);
     const win = Math.min(WIN_CAP, K * (1 - chance) * perf(0.87 * rating));
     let loss = atLeastMin(Math.min(LOSS_CAP, K * chance * perf(1.98 - 0.84 * rating)));
     if (Number.isFinite(elo)) loss = Math.min(loss, Math.max(0, Math.round(elo)));
-    return { chance, win: atLeastMin(win), loss };
+    const bonus = streakBonus(hot, rating);
+    return { chance, win: Math.round(atLeastMin(win) * bonus), loss, bonus };
   }
 
   // Finished match: the Elo Karasu shows already includes the result (e.g. "1 001 Elo ▼ -24").
@@ -131,5 +143,5 @@ globalThis.KarasuEloModel = (() => {
     return { dir: d >= TREND_STEP ? "up" : d <= -TREND_STEP ? "down" : "flat", d, last10, last30 };
   }
 
-  return { estimate, winChance, shownChance, ELO_SCALE, preMatchAvg, level, levels: LEVELS, FLAME_RATING, FORM_FULL_GAMES, FORM_CENTER, formRating, formElo, formTrend };
+  return { estimate, streakBonus, winChance, shownChance, ELO_SCALE, preMatchAvg, level, levels: LEVELS, FLAME_RATING, FORM_FULL_GAMES, FORM_CENTER, formRating, formElo, formTrend };
 })();
