@@ -5508,7 +5508,13 @@
     .tb .r .mu { color: #7a7b86; }
     .tb .r .rt { text-align: right; }
     .gl { max-height: 150px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(56,189,248,.35) transparent; }
-    .gl .r { grid-template-columns: 58px 10px 1fr 36px 34px; }
+    .gl .r, .gh .r { grid-template-columns: 58px 10px 1fr 36px 34px; }
+    /* v4.1.1: the games list's heading is a column header: GAMES (n) · MAP · ELO · HLTV */
+    .gh { margin-top: 10px; }
+    .gh .r { padding: 0 4px 4px; background: none !important; border-bottom: 1px solid rgba(56,189,248,.25); border-radius: 0;
+      font: 700 9px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #38bdf8; }
+    .gh .r > :first-child { grid-column: span 2; }
+    .gh + .gl { margin-top: 3px; }
     .dt .st small { white-space: nowrap; }
     .gl .wd { width: 8px; height: 8px; border-radius: 2px; } .gl .wd.w { background: #4ade80; } .gl .wd.l { background: #f87171; }
     @media (prefers-reduced-motion: reduce) { .c, .pill, .live, .hl-gold, .dt { animation: none; } }`;
@@ -5634,7 +5640,10 @@
         h("span", "rt " + (g.d > 0 ? "pos" : g.d < 0 ? "neg" : "mu"), signed(g.d)), h("span", "rt " + swHl(g.h), g.h === null ? "–" : g.h.toFixed(2)));
       gl.append(r);
     }
-    dt.append(h("div", "sec", `Games (${s.games.length})`), gl);
+    const gh = h("div", "tb gh"), hr = h("div", "r");
+    hr.append(h("span", "", `Games (${s.games.length})`), h("span", "", "Map"), h("span", "rt", "Elo"), h("span", "rt", "HLTV"));
+    gh.append(hr);
+    dt.append(gh, gl);
     return dt;
   }
 
