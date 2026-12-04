@@ -473,25 +473,6 @@
     return p;
   }
 
-  // Your badge, level and progress, shown above the two team cards.
-  function meStrip(elo) {
-    const lv = M.level(elo);
-    const box = h("div", `me ${tierClass(lv.label)}`);
-    box.style.setProperty("--lc", lv.color);
-    const hex = h("div", "hex");
-    hex.append(hexSvg(lv, 17)); // 13px digit in a 32px hexagon, placed by its ink box like every other badge
-    const name = h("div", "name");
-    name.append(h("span", "", lv.label), h("small", "", `You · ${elo.toLocaleString()} Elo`));
-    const bar = h("div", "bar");
-    const fill = h("i");
-    fill.style.width = `${lv.next ? ((elo - lv.min) / (lv.next.at - lv.min)) * 100 : 100}%`;
-    bar.append(fill);
-    const info = h("div", "info");
-    info.append(name, bar, h("div", "next", lv.next ? `${lv.next.toGo} Elo to ${lv.next.label}` : "Top level reached"));
-    box.append(hex, info);
-    return box;
-  }
-
   // A win or loss tile. With your usual rating range known, the big number is the range of
   // Elo from your usual bad game to your usual good game, the meter highlights that band and
   // a small dot marks your average. Without it, one number and a dot at your average.
@@ -853,7 +834,8 @@
     const meIn = !forms || !forms.some((f) => f && f.players.length) || (!!me && forms.some((f) => f?.players.some((p) => p.name === me)));
     grid.append(buildCard(teams[0], avg[0], avg[1], finished, approx, forms && forms[0], 0, meIn),
                 buildCard(teams[1], avg[1], avg[0], finished, approx, forms && forms[1], 1, meIn));
-    if (myElo() !== null) root.append(feat("featLadder") ? matchLadder(myElo()) : meStrip(myElo()));
+    // Level Bar switch off: nothing above the team cards (v4.0.7, Miroslav).
+    if (myElo() !== null && feat("featLadder")) root.append(matchLadder(myElo()));
     root.append(grid);
     const maps = mapStrip(teams, avg, forms, meIn);
     if (maps) root.append(maps);
@@ -4650,7 +4632,7 @@
     return ult && ult.elo === elo ? ult : null;
   }
   // The same Level Bar at the top of the match room's Elo estimation (v4.0.6, Miroslav), in place of
-  // the plain "Level 3 · You · 850 Elo" strip; under the same switch (featLadder, "Level Bar").
+  // the plain "Level 3 · You · 850 Elo" strip; under the same switch (featLadder, "Level Bar"), and nothing when it's off.
   function matchLadder(elo) {
     const host = document.createElement("div");
     host.setAttribute("data-kee-ladder", "match");
