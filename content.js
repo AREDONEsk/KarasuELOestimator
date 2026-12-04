@@ -2268,10 +2268,26 @@
     dd.append(h("div", "ft", "Queue restrictions unless marked otherwise · since Aug 2026"));
     return dd;
   }
+  // The card lives in one page-level host (v4.2.4): inside the row it was trapped in the row's stacking
+  // context, so the next rows (MVP glow, stripes) painted over it. Closes on scroll.
+  let scPortal = null;
   function scOpen(p, dd, on) {
     p.classList.toggle("open", on);
-    dd.classList.toggle("on", on);
-    if (!on) return;
+    if (!on) { dd.remove(); return; }
+    if (!scPortal || !scPortal.isConnected) {
+      scPortal = document.createElement("div");
+      scPortal.setAttribute(RBOX, "sc-card");
+      scPortal.style.cssText = "position: fixed; inset: 0 auto auto 0; width: 0; height: 0; z-index: 2147483000;";
+      const r = scPortal.attachShadow({ mode: "open" });
+      const st = document.createElement("style");
+      st.textContent = SCCSS;
+      r.append(st);
+      document.documentElement.append(scPortal);
+      addEventListener("scroll", () => scPortal?.shadowRoot.querySelectorAll(".dd").forEach((x) => x.remove()), { capture: true, passive: true });
+    }
+    scPortal.shadowRoot.querySelectorAll(".dd").forEach((x) => x !== dd && x.remove());
+    dd.classList.add("on");
+    scPortal.shadowRoot.append(dd);
     const r = p.getBoundingClientRect(), w = dd.offsetWidth, hgt = dd.offsetHeight;
     const left = Math.max(8, Math.min(r.left, innerWidth - w - 8));
     const below = r.bottom + 6 + hgt <= innerHeight - 8;
@@ -2341,7 +2357,7 @@
       const dd = scCard(list);
       p.addEventListener("mouseenter", () => scOpen(p, dd, true));
       p.addEventListener("mouseleave", () => scOpen(p, dd, false));
-      root.append(st, p, dd);
+      root.append(st, p);
       anchor.after(host);
     }
   }
