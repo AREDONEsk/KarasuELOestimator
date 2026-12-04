@@ -1820,6 +1820,7 @@
     decorateFaceit(rows);
     decorateVerified(rows);
     decorateArchenemy(rows);
+    decorateSanctions(rows);
   }
 
   // ---------- Our form tier as a text pill after the name (v3.2.0) ----------
@@ -2173,6 +2174,108 @@
       pill.append("Archenemy");
       pill.title = `You have not won once out of the last ${AE_N} times you played against this player`;
       root.append(st, pill);
+      anchor.after(host);
+    }
+  }
+
+  // ---------- Conduct sanctions: past Toxicity / Griefing / Ghosting / Hate speech (v4.1.3) ----------
+  // Karasu's sanction history is public (GraphQL player_sanctions, since Aug 2026). One request per match for
+  // your 4 teammates (never enemies, never you; nothing when you're not in the match). Only the four conduct reasons Miroslav picked are shown (staff types them as free text,
+  // sometimes combined like "Toxicity & Griefing"); missed accepts, leaving, cheating bans etc. are ignored.
+  // One pill per reason, "×N" when there is more than one, after the name (after Archenemy when that is there).
+  const SC_KINDS = [
+    { k: "hate", re: /hate\s*speech/i, label: "Hate speech" },
+    { k: "tox", re: /toxic/i, label: "Toxicity" },
+    { k: "grief", re: /grief/i, label: "Griefing" },
+    { k: "ghost", re: /ghost/i, label: "Ghosting" },
+  ];
+  const scCache = new Map(); // "matchId|me" -> Map(steam -> [{ kind, reason, type, at, until }]) | null while loading
+  async function loadSanctions(key, ids) {
+    scCache.set(key, null);
+    const query = `query ($ids: [bigint!]!) { player_sanctions(where: { player_steam_id: { _in: $ids }, deleted_at: { _is_null: true } },
+      order_by: { created_at: desc }) { player_steam_id type reason created_at remove_sanction_date } }`;
+    try {
+      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables: { ids } }) });
+      const list = (await res.json())?.data?.player_sanctions;
+      if (!Array.isArray(list)) throw new Error("no data");
+      const out = new Map();
+      for (const s of list) {
+        const kinds = SC_KINDS.filter((x) => x.re.test(s.reason || ""));
+        if (!kinds.length) continue;
+        const id = String(s.player_steam_id);
+        if (!out.has(id)) out.set(id, []);
+        for (const x of kinds) out.get(id).push({ kind: x.k, reason: s.reason, type: s.type, at: Date.parse(s.created_at), until: s.remove_sanction_date ? Date.parse(s.remove_sanction_date) : null });
+      }
+      scCache.set(key, out);
+      if (alive()) decorateSanctions();
+    } catch { setTimeout(() => scCache.delete(key), 60000); }
+  }
+  const SCCSS = `
+    :host { display: inline-flex; align-items: center; flex: none; gap: 4px; margin-left: 4px; font-family: inherit; }
+    .sc { display: inline-flex; align-items: center; gap: 3px; font-size: 9px; font-weight: 600; line-height: 1; border-radius: 4px;
+      padding: 2px 5px 2px 3px; min-height: 18px; box-sizing: border-box; white-space: nowrap; cursor: help;
+      background: rgba(249,115,22,.13); border: 1px solid rgba(249,115,22,.4); color: #fdba74; }
+    .sc.hate { background: rgba(239,68,68,.13); border-color: rgba(239,68,68,.4); color: #fca5a5; }
+    .sc svg { display: block; flex: none; filter: drop-shadow(0 0 3px rgba(249,115,22,.6)); }
+    .sc.hate svg { filter: drop-shadow(0 0 3px rgba(239,68,68,.65)); }
+    .sc b { font-weight: 800; color: #fff; opacity: .85; }
+  `;
+  // A small warning triangle.
+  const SC_SVG = `<svg viewBox="0 0 24 24" width="11" height="11"><path d="M12 2.5 22.5 21h-21z" fill="currentColor"/><path d="M12 9v5.5" stroke="#1a1208" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.7" r="1.4" fill="#1a1208"/></svg>`;
+  const SC_TYPE = { ban: "Ban", queue_restriction: "Queue restriction", warn: "Warning", mute: "Mute", gag: "Gag", silence: "Silence" };
+  function scLine(e) {
+    const d = (t) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    let len = "permanent";
+    if (e.until) {
+      const m = Math.round((e.until - e.at) / 60000);
+      len = m >= 2880 ? `${Math.round(m / 1440)} days` : m >= 120 ? `${Math.round(m / 60)} h` : `${m} min`;
+    }
+    return `${d(e.at)}: ${SC_TYPE[e.type] || e.type}${e.type === "warn" ? "" : ", " + len} (${e.reason})`;
+  }
+  function decorateSanctions(rows) {
+    rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
+    const matchId = pageMatchId();
+    const lu = matchId ? lineups.get(matchId) : null;
+    const me = aeViewAs() || (settings.mySteam ? String(settings.mySteam) : null);
+    let res, mates = null;
+    if (lu && me) {
+      // Teammates only (Miroslav): the other 4 players on your team, and only when you're in this match.
+      const mine = [...lu.values()].find((v) => String(v.steam) === me);
+      mates = new Set(mine ? [...lu.values()].filter((v) => v.team === mine.team && String(v.steam) !== me).map((v) => v.steam && String(v.steam)).filter(Boolean) : []);
+      const key = `${matchId}|${me}`;
+      res = scCache.get(key);
+      if (res === undefined && mates.size) loadSanctions(key, [...mates]);
+    }
+    for (const li of new Set(rows)) {
+      const nameBtn = li.querySelector(".match-overview__player-name");
+      const name = nameBtn?.textContent.trim();
+      const steam = name ? lineupInfo(name)?.steam : null;
+      const list = res && steam && mates.has(String(steam)) ? res.get(String(steam)) : null;
+      let host = li.querySelector(`[${RBOX}="sc"]`);
+      if (!list || !list.length) { host?.remove(); continue; }
+      const key = list.map((e) => e.kind + e.at).join(",");
+      const next = (el) => el?.nextElementSibling;
+      let anchor = nameBtn;
+      for (const k of ["lv", "vb", "ae"]) if (next(anchor)?.getAttribute?.(RBOX) === k) anchor = next(anchor);
+      if (host && host.dataset.key === key && host.previousElementSibling === anchor) continue;
+      host?.remove();
+      host = document.createElement("span");
+      host.setAttribute(RBOX, "sc");
+      host.dataset.key = key;
+      const root = host.attachShadow({ mode: "open" });
+      const st = document.createElement("style");
+      st.textContent = SCCSS;
+      root.append(st);
+      for (const x of SC_KINDS) {
+        const mine = list.filter((e) => e.kind === x.k);
+        if (!mine.length) continue;
+        const p = h("span", "sc " + x.k);
+        p.innerHTML = SC_SVG;
+        p.append(x.label);
+        if (mine.length > 1) p.append(h("b", "", "×" + mine.length));
+        p.title = `Karasu sanctioned this player for ${x.label.toLowerCase()} ${mine.length === 1 ? "once" : mine.length + " times"}:\n` + mine.map(scLine).join("\n");
+        root.append(p);
+      }
       anchor.after(host);
     }
   }
