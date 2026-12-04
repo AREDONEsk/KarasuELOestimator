@@ -53,8 +53,9 @@ globalThis.KarasuEloModel = (() => {
     const win = Math.min(WIN_CAP, K * (1 - chance) * perf(0.87 * rating));
     let loss = atLeastMin(Math.min(LOSS_CAP, K * chance * perf(1.98 - 0.84 * rating)));
     if (Number.isFinite(elo)) loss = Math.min(loss, Math.max(0, Math.round(elo)));
+    // The bonus multiplies the capped win before the +3 floor (v4.2.8): a lopsided win stays +3.
     const bonus = streakBonus(hot, rating);
-    return { chance, win: Math.round(atLeastMin(win) * bonus), loss, bonus };
+    return { chance, win: atLeastMin(win * bonus), loss, bonus };
   }
 
   // Finished match: the Elo Karasu shows already includes the result (e.g. "1 001 Elo ▼ -24").
