@@ -7,7 +7,7 @@
   // FEATURES can be switched off; every other feature is always on, so an "off" value stored by an
   // older version (featPanel, featRows, featParties, featLeaderboard, featClashes, featOverviewElo,
   // featQueue, or the old master "on" key) is ignored.
-  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: false, featSynergy: true, featTilt: true, featHidePromos: false, featNemeses: true, featSession: true };
+  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: false, featSynergy: true, featTilt: true, featHidePromos: false, featNemeses: true, featSession: true, featSanctions: true };
   let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => !(k in FEATURES) || settings[k] !== false;
   let lastKey = "";
@@ -2178,14 +2178,14 @@
     }
   }
 
-  // ---------- Misbehaviour: teammates' past conduct sanctions (v4.1.3) ----------
+  // ---------- Misbehaviour: players' past conduct sanctions (v4.1.3; all 10 players + switch featSanctions in v4.1.4) ----------
   // Karasu's sanction history is public (GraphQL player_sanctions, since Aug 2026). One request per match for
-  // your 4 teammates (never enemies, never you; nothing when you're not in the match). Only the four conduct
+  // all 10 players, under the Extra features switch "Show players' sanctions" (on by default). Only the four conduct
   // reasons Miroslav picked count: Toxicity, Griefing, Ghosting, Hate speech (staff types them as free text,
   // sometimes combined like "Toxicity & Griefing", which counts once). Missed accepts, leaving, cheating bans etc.
   // are ignored. At rest a bare red triangle after the name; on hover it opens into "Misbehaviour ×N".
   const SC_RE = /toxic|grief|ghost|hate\s*speech/i;
-  const scCache = new Map(); // "matchId|me" -> Map(steam -> [{ reason, type, at, until }]) | null while loading
+  const scCache = new Map(); // matchId -> Map(steam -> [{ reason, type, at, until }]) | null while loading
   async function loadSanctions(key, ids) {
     scCache.set(key, null);
     const query = `query ($ids: [bigint!]!) { player_sanctions(where: { player_steam_id: { _in: $ids }, deleted_at: { _is_null: true } },
@@ -2234,21 +2234,20 @@
     rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
     const matchId = pageMatchId();
     const lu = matchId ? lineups.get(matchId) : null;
-    const me = aeViewAs() || (settings.mySteam ? String(settings.mySteam) : null);
-    let res, mates = null;
-    if (lu && me) {
-      // Teammates only (Miroslav): the other 4 players on your team, and only when you're in this match.
-      const mine = [...lu.values()].find((v) => String(v.steam) === me);
-      mates = new Set(mine ? [...lu.values()].filter((v) => v.team === mine.team && String(v.steam) !== me).map((v) => v.steam && String(v.steam)).filter(Boolean) : []);
-      const key = `${matchId}|${me}`;
-      res = scCache.get(key);
-      if (res === undefined && mates.size) loadSanctions(key, [...mates]);
+    const on = feat("featSanctions");
+    let res;
+    if (lu && on) {
+      res = scCache.get(matchId);
+      if (res === undefined) {
+        const ids = [...lu.values()].map((v) => v.steam && String(v.steam)).filter(Boolean);
+        if (ids.length) loadSanctions(matchId, ids);
+      }
     }
     for (const li of new Set(rows)) {
       const nameBtn = li.querySelector(".match-overview__player-name");
       const name = nameBtn?.textContent.trim();
       const steam = name ? lineupInfo(name)?.steam : null;
-      const list = res && steam && mates.has(String(steam)) ? res.get(String(steam)) : null;
+      const list = on && res && steam ? res.get(String(steam)) : null;
       let host = li.querySelector(`[${RBOX}="sc"]`);
       if (!list || !list.length) { host?.remove(); continue; }
       const key = list.map((e) => e.at).join(",");
