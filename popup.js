@@ -182,12 +182,16 @@ $("acceptDelay").addEventListener("change", (e) => {
 });
 // Settings tab: feature switches; the page scripts read the same keys. FACEIT Elo and hiding the
 // sidebar promos are off by default, the rest are on. Every other feature is always on.
-const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featFaceit: false, featTilt: true, featSynergy: true, featHidePromos: false };
+const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: false, featTilt: true, featSynergy: true, featHidePromos: false };
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
 function applyFeats(v) {
   for (const b of featBoxes) b.checked = v[b.dataset.feat] !== false;
 }
-chrome.storage.sync.get(FEATS, applyFeats);
+// "Matches played" (featMatches, v4.0.5) used to follow the last-5 switch: until it's set, it starts as that switch was.
+chrome.storage.sync.get({ ...FEATS, featMatches: null }, (v) => {
+  if (typeof v.featMatches !== "boolean") { v.featMatches = v.featHideWL === false; chrome.storage.sync.set({ featMatches: v.featMatches }); }
+  applyFeats(v);
+});
 for (const b of featBoxes) {
   b.addEventListener("change", () => {
     chrome.storage.sync.set({ [b.dataset.feat]: b.checked });

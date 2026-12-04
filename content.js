@@ -7,7 +7,7 @@
   // FEATURES can be switched off; every other feature is always on, so an "off" value stored by an
   // older version (featPanel, featRows, featParties, featLeaderboard, featClashes, featOverviewElo,
   // featQueue, or the old master "on" key) is ignored.
-  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featFaceit: false, featSynergy: true, featTilt: true, featHidePromos: false, featSession: true };
+  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: false, featSynergy: true, featTilt: true, featHidePromos: false, featSession: true };
   let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => !(k in FEATURES) || settings[k] !== false;
   let lastKey = "";
@@ -1905,9 +1905,10 @@
   }
 
   // ---------- Total matches next to the last-5 strip (v3.2.7) ----------
-  // Only when the strip is shown (featHideWL off). One batched request per set of players
-  // (players.total_matches), cached for the page's lifetime. The count goes inside Karasu's strip
-  // button, last, so it stays on the strip's own line.
+  // Its own switch since v4.0.5 (featMatches; before that it followed featHideWL). One batched
+  // request per set of players (players.total_matches), cached for the page's lifetime. The count
+  // goes inside Karasu's strip button, last, so it stays on the strip's own line; with the strip
+  // hidden, only the strip's results are hidden and the count keeps that line to itself.
   const totalCache = new Map(); // Steam ID -> total matches, or null while loading
   async function loadTotals(ids) {
     ids.forEach((s) => totalCache.set(s, null));
@@ -1924,7 +1925,7 @@
     .n b { font-size: 10.5px; letter-spacing: 0; color: #d4d4d8; font-variant-numeric: tabular-nums; margin-left: 4px; }
   `;
   function decorateTotals(rows) {
-    const on = !feat("featHideWL");
+    const on = feat("featMatches");
     const want = [];
     for (const li of new Set(rows)) {
       const btn = li.querySelector(".match-overview__form");
@@ -2349,12 +2350,23 @@
     .match-overview__meta .match-overview__form > span { width: 13px !important; flex: none; }
     .match-overview__meta .match-overview__form > kee-total { width: auto !important; }
   `;
+  // Strip hidden but "Matches played" on (v4.0.5): only the results go, the count stays on that
+  // line, and the button no longer reacts to clicks (there's nothing of the strip left to open).
+  const WL_COUNT_ONLY_CSS = `
+    .match-overview__meta .match-overview__form > :not(kee-total) { display: none !important; }
+    .match-overview__meta .match-overview__form { pointer-events: none !important; cursor: default !important; background: none !important; }
+    .match-overview__meta .match-overview__form > kee-total { margin-left: 0 !important; }
+    .match-overview__meta .match-overview__form:not(:has(> kee-total)) { display: none !important; }
+  `;
   function hideRecentResults() {
     let st = document.getElementById("kee-hide-wl");
     let slot = document.getElementById("kee-wl-slot");
-    if (!feat("featHideWL")) {
+    const strip = !feat("featHideWL");
+    if (strip || feat("featMatches")) {
       st?.remove();
-      if (!slot) { slot = document.createElement("style"); slot.id = "kee-wl-slot"; slot.textContent = WL_SLOT_CSS; document.head.append(slot); }
+      const css = strip ? WL_SLOT_CSS : WL_SLOT_CSS + WL_COUNT_ONLY_CSS;
+      if (!slot) { slot = document.createElement("style"); slot.id = "kee-wl-slot"; document.head.append(slot); }
+      if (slot.textContent !== css) slot.textContent = css;
       return;
     }
     slot?.remove();
@@ -5775,7 +5787,11 @@
   watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
 
   chrome.storage.local.get({ [SB_KEY]: {}, [LB_KEY]: {}, [LB_SORT]: false, [LB_SORT_FC]: false }, (v) => { saved = v[SB_KEY] || {}; lbCache = v[LB_KEY] || {}; lbSort = !!v[LB_SORT]; lbSortFc = !lbSort && !!v[LB_SORT_FC]; refresh(true); });
-  chrome.storage.sync.get({ ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => { settings = v; refresh(true); });
+  // featMatches (v4.0.5) starts as whatever the last-5 switch was, since "Matches played" used to follow it.
+  chrome.storage.sync.get({ ...FEATURES, featMatches: null, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => {
+    if (typeof v.featMatches !== "boolean") v.featMatches = v.featHideWL === false;
+    settings = v; refresh(true);
+  });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "sync") return;
     for (const k of Object.keys(c)) settings[k] = c[k].newValue;
