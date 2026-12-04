@@ -635,13 +635,10 @@
     const elo = who ? (Number.isFinite(who.pre) ? Math.round(who.pre) : null) : myElo();
     const capElo = who ? elo : finished ? undefined : elo ?? undefined;
     // Hot streak (v4.2.7): yours from your Steam ID, a picked player's from their lineup entry.
+    // v4.2.9: read from the games just before THIS match, so an old match shows the streak they had then.
     const steam = who ? lineupInfo(who.name)?.steam : settings.mySteam;
-    // Yours is reloaded once per match room, so a game you just finished counts toward the next one.
-    if (!who && steam && hotLoadedFor.get(String(steam)) !== pageMatchId()) {
-      hotLoadedFor.set(String(steam), pageMatchId());
-      playerRanges.delete(String(steam));
-      loadPlayerRange(String(steam)).then(() => alive() && refresh(true));
-    } else if (who && steam && !playerRanges.has(String(steam))) loadPlayerRange(String(steam)).then((got) => got && alive() && refresh(true));
+    if (steam && !playerHot.has(hotKey(String(steam)))) loadHot(String(steam)).then((got) => got && alive() && refresh(true));
+    if (who && steam && !playerRanges.has(String(steam))) loadPlayerRange(String(steam)).then((got) => got && alive() && refresh(true));
     const hot = steam ? hotStreak(String(steam)) : 0;
     const est = (a, b, x) => M.estimate(a, b, x, capElo ?? undefined, hot);
     const now = est(ownAvg, enemyAvg, r);
@@ -1513,17 +1510,37 @@
   const playerRecords = new Map(); // Steam ID -> { wins, losses, rating, rn } over the last OUTLOOK_GAMES (rating: HLTV average, v3.2.8)
   const PLAYER_QUERY = `query ($s: bigint!) { v_player_match_map_hltv(where: { steam_id: { _eq: $s } },
     order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { hltv_rating }
-    v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: ${OUTLOOK_GAMES}) { match_result match_id type performance_multiplier } }`;
-  // Hot streak (v4.2.7): their latest Competitive games, newest first, for M.streakBonus.
-  const playerHot = new Map(); // Steam ID -> [{ id, win, pm }]
-  const hotLoadedFor = new Map(); // your Steam ID -> match room it was last loaded in
+    v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: ${OUTLOOK_GAMES}) { match_result } }`;
+  // Hot streak (v4.2.7; v4.2.9 per match): their Competitive games just before this match, newest
+  // first, for M.streakBonus. Keyed by Steam ID + match, so an old match uses the games before it.
+  const playerHot = new Map(); // "steam|match" -> [{ win, pm }], or null while loading
+  const matchTimes = new Map(); // match ID -> its start time (ISO), or now while it has no result
+  const hotKey = (steam) => `${steam}|${pageMatchId() || ""}`;
+  const HOT_QUERY = `query ($s: bigint!, $t: timestamptz!) { v_player_elo(where: { player_steam_id: { _eq: $s },
+    match_created_at: { _lt: $t }, type: { _eq: "Competitive" } }, order_by: { match_created_at: desc }, limit: 5) {
+    match_result performance_multiplier } }`;
+  async function loadHot(steam) {
+    const key = hotKey(steam), mid = pageMatchId();
+    if (playerHot.has(key)) return false;
+    playerHot.set(key, null);
+    const post = async (query, variables) => (await (await fetch(API, { method: "POST",
+      headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }) })).json())?.data || {};
+    try {
+      let t = mid && matchTimes.get(mid);
+      if (!t) {
+        const d = mid ? await post(`query ($m: uuid!) { v_player_elo(where: { match_id: { _eq: $m } }, limit: 1) { match_created_at } }`, { m: mid }) : {};
+        t = d.v_player_elo?.[0]?.match_created_at || new Date().toISOString();
+        if (mid && d.v_player_elo?.length) matchTimes.set(mid, t);
+      }
+      const d = await post(HOT_QUERY, { s: steam, t });
+      playerHot.set(key, (d.v_player_elo || []).map((r) => ({ win: r.match_result === "win", pm: Number(r.performance_multiplier) })));
+      return true;
+    } catch { playerHot.delete(key); return false; }
+  }
   // How many Competitive wins in a row, each above their team's average, they had before this match.
   function hotStreak(steam) {
-    const rows = playerHot.get(steam);
-    if (!rows) return 0;
-    const at = rows.findIndex((x) => x.id === pageMatchId());
     let k = 0;
-    for (const x of rows.slice(at + 1)) { if (x.win && x.pm >= 1) k++; else break; }
+    for (const x of playerHot.get(hotKey(steam)) || []) { if (x.win && x.pm >= 1) k++; else break; }
     return k;
   }
   async function loadPlayerRange(steam) {
@@ -1534,8 +1551,6 @@
         body: JSON.stringify({ query: PLAYER_QUERY, variables: { s: steam } }) });
       const data = (await res.json())?.data || {};
       const results = (data.v_player_elo || []).map((r) => r.match_result);
-      playerHot.set(steam, (data.v_player_elo || []).filter((r) => r.type === "Competitive")
-        .map((r) => ({ id: r.match_id, win: r.match_result === "win", pm: Number(r.performance_multiplier) })));
       const wins = results.filter((r) => r === "win").length, losses = results.filter((r) => r === "loss").length;
       const rows = data.v_player_match_map_hltv || [];
       const recent = rows.map((r) => Number(r.hltv_rating)).filter(Number.isFinite); // newest first
