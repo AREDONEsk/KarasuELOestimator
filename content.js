@@ -2186,7 +2186,7 @@
   // sometimes combined like "Toxicity & Griefing", which counts once). Missed accepts, cheating bans etc.
   // are ignored. At rest a bare red triangle after the name; on hover it opens into "Misbehaviour ×N" with a card
   // listing the latest 5 (date, reason, length) and "+N more" (v4.1.6). Hidden on you and your own party (v4.1.9).
-  const SC_RE = /toxic|grief|ghost|hate\s*speech|left a match/i;
+  const SC_RE = /toxic|grief|ghost|hate\s*speech|left a match|unsportsman/i; // unsportsmanlike added v4.2.2
   const scCache = new Map(); // matchId -> Map(steam -> [{ reason, type, at, until }]) | null while loading
   async function loadSanctions(key, ids) {
     scCache.set(key, null);
@@ -2213,7 +2213,8 @@
     .sc { display: inline-flex; align-items: center; height: 18px; box-sizing: border-box; padding: 0 2px; border-radius: 4px;
       font-size: 9px; font-weight: 700; line-height: 1; white-space: nowrap; cursor: help; color: #fecaca;
       border: 1px solid transparent; background: transparent; transition: background-color .2s ease, border-color .2s ease, padding .25s ease; }
-    .sc svg { display: block; flex: none; width: 16px; height: 16px; filter: drop-shadow(0 0 3px rgba(239,68,68,.7)); }
+    .sc svg { display: block; flex: none; width: 16px; height: 16px; filter: drop-shadow(0 0 4px rgba(239,68,68,.8)); animation: scPulse 1.8s ease-in-out infinite; }
+    @keyframes scPulse { 0%, 100% { filter: drop-shadow(0 0 2px rgba(239,68,68,.5)); } 50% { filter: drop-shadow(0 0 6px rgba(239,68,68,.95)); } }
     .sc .lbl { display: inline-block; max-width: 0; opacity: 0; overflow: hidden; margin-left: 0;
       transition: max-width .25s ease, opacity .2s ease, margin-left .25s ease; }
     .sc .lbl b { font-weight: 800; color: #fff; }
@@ -2236,14 +2237,15 @@
     .dd .ln { font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 3px; white-space: nowrap; background: rgba(239,68,68,.14); color: #fca5a5; }
     .dd .ln.w { background: rgba(245,158,11,.16); color: #fcd34d; } /* warnings amber (v4.1.7) */
     /* "Abandoned match" itself gets an amber stroke (v4.2.0; v4.1.8 had it on the length tag by mistake). */
+    .dd .why.tx { color: #e9d5ff; background: rgba(168,85,247,.1); box-shadow: inset 0 0 0 1px rgba(168,85,247,.75); } /* toxicity / unsportsmanlike: purple (v4.2.2) */
     .dd .why.ab { color: #fcd34d; background: rgba(245,158,11,.08); box-shadow: inset 0 0 0 1px rgba(245,158,11,.7); }
     .dd .more { padding: 5px 0 0; border-top: 1px solid rgba(255,255,255,.06); color: #a1a1aa; font-weight: 600; }
     .dd .ft { margin-top: 6px; font-size: 10px; color: #71717a; }
-    @media (prefers-reduced-motion: reduce) { .sc, .sc .lbl { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .sc, .sc .lbl { transition: none; } .sc svg { animation: none; } }
   `;
   const SC_SHOW = 5; // latest 5 in the hover card, then "+N more" (Miroslav)
-  // A red warning triangle.
-  const SC_SVG = `<svg viewBox="0 0 24 24"><path d="M12 2.2 23 21.3H1z" fill="#ef4444" stroke="#fca5a5" stroke-width="1" stroke-linejoin="round"/><path d="M12 8.6v6" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="18" r="1.5" fill="#fff"/></svg>`;
+  // Neon warning triangle (v4.2.2, Miroslav's pick "B"): dark glass inside, glowing red edge and !, slow pulse.
+  const SC_SVG = `<svg viewBox="0 0 24 24"><defs><linearGradient id="kee-sc-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a0d0d"/><stop offset="1" stop-color="#1a0606"/></linearGradient></defs><path d="M12 2.6c.5 0 1 .3 1.3.8l9 15.6c.6 1-.1 2.3-1.3 2.3H3c-1.2 0-1.9-1.3-1.3-2.3l9-15.6c.3-.5.8-.8 1.3-.8z" fill="url(#kee-sc-g)" stroke="#f87171" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 8.4v5.4" stroke="#fca5a5" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.3" fill="#fca5a5"/></svg>`;
   // Hover card rows: date, reason, length (or Warning / Ban / permanent). The latest SC_SHOW, then "+N more".
   function scCard(list) {
     const dd = h("div", "dd");
@@ -2259,7 +2261,7 @@
       const r = h("div", "r");
       const ab = /left a match/i.test(e.reason); // shown as "Abandoned match" (v4.1.8, Miroslav's wording)
       r.append(h("span", "d", new Date(e.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })),
-        h("span", "why" + (ab ? " ab" : ""), ab ? "Abandoned match" : e.reason), h("span", "ln" + (e.type === "warn" ? " w" : ""), len));
+        h("span", "why" + (ab ? " ab" : /toxic|unsportsman/i.test(e.reason) && !/grief|ghost|hate/i.test(e.reason) ? " tx" : ""), ab ? "Abandoned match" : e.reason), h("span", "ln" + (e.type === "warn" ? " w" : ""), len));
       dd.append(r);
     }
     if (list.length > SC_SHOW) dd.append(h("div", "more", `+${list.length - SC_SHOW} more`));
