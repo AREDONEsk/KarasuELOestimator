@@ -2294,6 +2294,8 @@
       background: rgba(239,68,68,.08); box-shadow: inset 0 0 0 1px rgba(239,68,68,.7); } /* reasons in a red stroke (v4.2.1) */
     .dd .ln { font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 3px; white-space: nowrap; background: rgba(239,68,68,.14); color: #fca5a5; }
     .dd .ln.w { background: rgba(245,158,11,.16); color: #fcd34d; } /* warnings amber (v4.1.7) */
+    .dd .ln.ok { background: rgba(34,197,94,.14); color: #86efac; } /* "Proven innocent" (v4.3.4) */
+    .dd .why.inn { text-decoration: line-through; text-decoration-thickness: 1.5px; opacity: .6; }
     /* "Abandoned match" itself gets an amber stroke (v4.2.0; v4.1.8 had it on the length tag by mistake). */
     .dd .why.tx { color: #e9d5ff; background: rgba(168,85,247,.1); box-shadow: inset 0 0 0 1px rgba(168,85,247,.75); } /* toxicity / unsportsmanlike: purple (v4.2.2) */
     .dd .why.ab { color: #fcd34d; background: rgba(245,158,11,.08); box-shadow: inset 0 0 0 1px rgba(245,158,11,.7); }
@@ -2321,12 +2323,16 @@
       const ab = /left a match/i.test(e.reason); // shown as "Abandoned match" (v4.1.8, Miroslav's wording)
       r.append(h("span", "d", new Date(e.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })),
         h("span", "why" + (ab ? " ab" : /toxic|unsportsman/i.test(e.reason) && !/grief|ghost|hate/i.test(e.reason) ? " tx" : ""), ab ? "Abandoned match" : e.reason));
-      if (noLen) r.style.gridTemplateColumns = "52px 1fr";
+      // Leaderboard (v4.3.4, Miroslav): an expired cheating / anti-cheat sanction is struck through and tagged
+      // "Proven innocent". Other expired reasons stay as they are.
+      const innocent = noLen && !!e.until && e.until < Date.now() && /mercurial|aim\s*assist|anti-?cheat|cheat/i.test(e.reason || "");
+      if (innocent) { r.lastElementChild.classList.add("inn"); r.append(h("span", "ln ok", "Proven innocent")); }
+      else if (noLen) r.style.gridTemplateColumns = "52px 1fr";
       else r.append(h("span", "ln" + (e.type === "warn" ? " w" : ""), len));
       dd.append(r);
     }
     if (list.length > SC_SHOW) dd.append(h("div", "more", `+${list.length - SC_SHOW} more`));
-    dd.append(h("div", "ft", noLen ? "Last 30 days" : "Queue restrictions unless marked otherwise · since Aug 2026"));
+    dd.append(h("div", "ft", noLen ? "Since Aug 2026" : "Queue restrictions unless marked otherwise · since Aug 2026"));
     return dd;
   }
   // The card lives in one page-level host (v4.2.4): inside the row it was trapped in the row's stacking
@@ -2999,8 +3005,8 @@
     const missing = [];
     for (const tr of rows) {
       const steam = tr.querySelector('a[href*="/players/"]')?.getAttribute("href").match(/\/players\/(\d+)/)?.[1];
-      // Only sanctions from the last 30 days count on the leaderboard (v4.3.3, Miroslav): stripes, lock and card.
-      const list = on && steam ? lbsCache?.[steam]?.l?.filter((e) => Date.now() - e.at < 30 * 86400000) : null;
+      // Whole history again since v4.3.4 (the 30-day limit of v4.3.3 was dropped once "Proven innocent" marks lifted cheating sanctions).
+      const list = on && steam ? lbsCache?.[steam]?.l : null;
       if (on && steam && lbsCache && !lbsFresh(steam)) missing.push(steam);
       const key = list && list.length ? `${steam}|${list.map((e) => e.at).join(",")}` : "";
       if ((tr.getAttribute("data-kee-lbsc") || "") === key) continue;
