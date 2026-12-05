@@ -215,6 +215,27 @@
     font-size: 8.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #fbbf24;
     border: 1px solid rgba(251,191,36,.4); }
   @media (prefers-reduced-motion: reduce) { .tab { transition: none; } }
+  /* v4.3.5 compact Settings: the popup widens to two columns while Settings is open */
+  body.wide { width: 620px; }
+  #tabSettings:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; align-items: start; }
+  #tabSettings .col { display: flex; flex-direction: column; }
+  #tabSettings .card { padding: 10px 12px; margin-bottom: 8px; }
+  #tabSettings .opt { gap: 10px; padding: 7px 0; }
+  #tabSettings .opt .tx { font-size: 12px; line-height: 1.25; }
+  #tabSettings .opt .tx small { font-size: 10px; line-height: 1.3; margin-top: 1px; color: #80818c; }
+  #tabSettings .sw { width: 30px; height: 17px; }
+  #tabSettings .sw span::after { width: 11px; height: 11px; }
+  #tabSettings .sw input:checked + span::after { transform: translateX(13px); }
+  #tabSettings .opts .lbl { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0; }
+  .cnt { font-size: 9px; letter-spacing: .04em; font-weight: 700; color: #7a7b86; text-transform: none; }
+  .acc .opt { padding-top: 0; }
+  #tabSettings .card.acc { border-color: rgba(251,191,36,.55); box-shadow: 0 0 14px rgba(251,191,36,.12);
+    background: linear-gradient(180deg, rgba(251,191,36,.06), rgba(251,191,36,.02)), #111319; }
+  .card.acc .opt .tx { color: #fcd34d; }
+  .dl { display: flex; align-items: center; gap: 5px; margin-top: 3px; font-size: 10px; color: #80818c; font-weight: 500; }
+  .dl.off { opacity: .4; pointer-events: none; }
+  .dl input { width: 40px; padding: 1px 5px; border-radius: 5px; border: 1px solid #2d323d; background: #0f1116;
+    color: #fff; font: inherit; font-size: 10.5px; text-align: right; }
 </style></head>
 <body>
   <header>
@@ -274,16 +295,9 @@
   </section>
 
   <section id="tabSettings" role="tabpanel" aria-labelledby="tabBtnSettings" hidden>
-    <div class="card">
-    <div class="row">
-      <div><div class="lbl">Auto-accept</div>Accept matches for me</div>
-      <label class="sw"><input type="checkbox" id="autoAccept"><span></span></label>
-    </div>
-    <div class="sub" id="delayRow">Wait before accepting
-      <span class="num"><input type="number" id="acceptDelay" min="0" max="10" step="0.5">s</span></div>
-  </div>
+    <div class="col">
     <div class="card opts mr">
-      <div class="lbl">Match room</div>
+      <div class="lbl"><span>Match room</span><span class="cnt"></span></div>
       <label class="opt"><span class="tx">Hide last-5 results<small>Hides the W/L strip on Karasu's rows (it mostly fuels verbal abuse)</small></span>
         <span class="sw"><input type="checkbox" data-feat="featHideWL"><span></span></span></label>
       <label class="opt"><span class="tx">Matches played<small>Each player's total Karasu matches on their row</small></span>
@@ -293,8 +307,24 @@
       <label class="opt"><span class="tx">FACEIT Elo<small>More visible FACEIT Elo and level on match rows and the leaderboard.</small></span>
         <span class="sw"><input type="checkbox" data-feat="featFaceit"><span></span></span></label>
     </div>
+    <div class="card opts mi">
+      <div class="lbl"><span>Misc</span><span class="cnt"></span></div>
+      <label class="opt"><span class="tx">Session tracker<small>Your current session, shown at the bottom right of Karasu pages; minimise it to a small pill</small></span>
+        <span class="sw"><input type="checkbox" data-feat="featSession"><span></span></span></label>
+      <label class="opt" id="tiltOpt"><span class="tx">Tilt warning<small>Flags 3+ losses in a row or a falling HLTV, in the session tracker and on the queue page</small></span>
+        <span class="sw"><input type="checkbox" data-feat="featTilt"><span></span></span></label>
+      <label class="opt"><span class="tx">Hide sidebar promos<small>Hides "Join our Discord" and "Install App" in Karasu's left sidebar, so only your profile is left</small></span>
+        <span class="sw"><input type="checkbox" data-feat="featHidePromos"><span></span></span></label>
+    </div>
+    </div>
+    <div class="col">
+    <div class="card acc">
+      <div class="opt"><span class="tx">Auto-accept<small>Accept matches for me</small>
+        <span class="dl" id="delayRow">Wait before accepting <input type="number" id="acceptDelay" min="0" max="10" step="0.5" aria-label="Wait before accepting, in seconds">s</span></span>
+        <label class="sw"><input type="checkbox" id="autoAccept" aria-label="Auto-accept"><span></span></label></div>
+    </div>
     <div class="card opts xf">
-      <div class="lbl">Extra features</div>
+      <div class="lbl"><span>Extra features</span><span class="cnt"></span></div>
       <label class="opt"><span class="tx">Level Bar<small>Your level bar under the queue cards and at the top of the match room, alongside the top 100 players on the leaderboard</small></span>
         <span class="sw"><input type="checkbox" data-feat="featLadder"><span></span></span></label>
       <label class="opt"><span class="tx">Profile Level Extended<small>Plays like (form Elo) and the Level outlook on profiles: Elo per game, games to the next level and the ladder race</small></span>
@@ -306,14 +336,6 @@
       <label class="opt"><span class="tx">Show players' sanctions<small>A red triangle on match rows for players Karasu sanctioned for toxicity, unsportsmanlike behaviour, griefing, ghosting, hate speech or leaving a match early (never on you or your party); hover it for the details. On the leaderboard, a red striped row for players flagged by anti-cheat or sanctioned for cheating, multiple accounts, account sharing or smurfing</small></span>
         <span class="sw"><input type="checkbox" data-feat="featSanctions"><span></span></span></label>
     </div>
-    <div class="card opts mi">
-      <div class="lbl">Misc</div>
-      <label class="opt"><span class="tx">Session tracker<small>Your current session, shown at the bottom right of Karasu pages; minimise it to a small pill</small></span>
-        <span class="sw"><input type="checkbox" data-feat="featSession"><span></span></span></label>
-      <label class="opt" id="tiltOpt"><span class="tx">Tilt warning<small>Flags 3+ losses in a row or a falling HLTV, in the session tracker and on the queue page</small></span>
-        <span class="sw"><input type="checkbox" data-feat="featTilt"><span></span></span></label>
-      <label class="opt"><span class="tx">Hide sidebar promos<small>Hides "Join our Discord" and "Install App" in Karasu's left sidebar, so only your profile is left</small></span>
-        <span class="sw"><input type="checkbox" data-feat="featHidePromos"><span></span></span></label>
     </div>
   </section>
   <p>Unofficial. Estimates are based on real Karasu matches and are usually within 1–2 Elo. Not affiliated with Karasu.</p>

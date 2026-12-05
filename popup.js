@@ -184,8 +184,16 @@ $("acceptDelay").addEventListener("change", (e) => {
 // sidebar promos are off by default, the rest are on. Every other feature is always on.
 const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: false, featTilt: true, featSynergy: true, featHidePromos: false, featNemeses: true, featSanctions: true };
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
+// Each Settings group's header shows how many of its switches are on ("4/4 on").
+function countFeats() {
+  for (const c of document.querySelectorAll("#tabSettings .opts")) {
+    const boxes = c.querySelectorAll("[data-feat]");
+    c.querySelector(".cnt").textContent = `${[...boxes].filter((b) => b.checked).length}/${boxes.length} on`;
+  }
+}
 function applyFeats(v) {
   for (const b of featBoxes) b.checked = v[b.dataset.feat] !== false;
+  countFeats();
 }
 // "Matches played" (featMatches, v4.0.5) used to follow the last-5 switch: until it's set, it starts as that switch was.
 // "Show nemeses" (featNemeses, v4.0.8) replaced v4.0.6's "Hide nemeses" (featHideNemeses): carry that choice over, flipped.
@@ -197,6 +205,7 @@ chrome.storage.sync.get({ ...FEATS, featMatches: null, featNemeses: null, featHi
 for (const b of featBoxes) {
   b.addEventListener("change", () => {
     chrome.storage.sync.set({ [b.dataset.feat]: b.checked });
+    countFeats();
   });
 }
 // v3.7.4–3.8.3 had a "Preview as" box for the Queue Level Bar (local key ladderPreview); clear what it left behind.
@@ -216,6 +225,8 @@ function openTab(name) {
     $(id).tabIndex = on ? 0 : -1;
     $(panel).hidden = !on;
   }
+  // Settings lays its groups out side by side, so the popup is wider there.
+  document.body.classList.toggle("wide", name === "tabSettings");
 }
 $("tabBtnMain").addEventListener("click", () => { openTab("tabMain"); chrome.storage.local.set({ popupTab: "tabMain" }); });
 $("tabBtnSettings").addEventListener("click", () => { openTab("tabSettings"); chrome.storage.local.set({ popupTab: "tabSettings" }); });
