@@ -2770,7 +2770,7 @@
     const table = document.querySelector("table.leaderboard-table");
     const ours = table ? table.querySelectorAll(`[${RBOX}="lbh"], [${RBOX}="lb"], [${RBOX}="lbfh"], [${RBOX}="lbfc"], [${RBOX}="lbeh"]`) : [];
     const unhideElo = () => table?.querySelectorAll("th[data-kee-elo-hidden]").forEach((x) => { x.style.display = ""; x.removeAttribute("data-kee-elo-hidden"); });
-    if (!table || !feat("featLeaderboard") || !/^\/leaderboard/.test(location.pathname)) { ours.forEach((x) => x.remove()); unhideElo(); formPodium(null); return; }
+    if (!table || !feat("featLeaderboard") || !/^\/leaderboard/.test(location.pathname)) { ours.forEach((x) => x.remove()); unhideElo(); formPodium(null); table?.querySelectorAll("tr[data-kee-lbsc]").forEach((tr) => { tr.removeAttribute("data-kee-lbsc"); if (tr.hasAttribute("data-kee-lbsc-t")) { tr.removeAttribute("title"); tr.removeAttribute("data-kee-lbsc-t"); } }); return; }
     if (!lbCache) return; // still reading the stored cache
     const head = table.tHead?.rows[0];
     const ths = head ? [...head.cells].filter((c) => !c.hasAttribute(RBOX)) : [];
@@ -2865,6 +2865,7 @@
       cells[after].after(td);
     }
     lbFaceitColumn(table);
+    lbSanctions(table);
     sortLeaderboard(table);
     formPodium(table, eloCol);
     if (missing.length) loadForms(missing);
@@ -2944,6 +2945,84 @@
       formTd.after(td);
     }
     if (missing.length) loadLbFaceit(missing);
+  }
+
+  // Cheating-type sanctions on the leaderboard (v4.3.0, Miroslav): rows of players Karasu's anti-cheat flagged
+  // ("Mercurial: high/extreme suspicion", "Possible AI aim assist") or that staff sanctioned for cheating, multiple
+  // accounts, account sharing or smurfing get the same red striped background as sanctioned teammates in the match
+  // room. Conduct reasons (toxicity etc.) are left out here. The whole page is ONE request (player_sanctions by Steam
+  // ID), cached 30 min in local storage like the form cache. Under the "Show players' sanctions" switch.
+  const LBS_KEY = "lbSanc";
+  const LBS_RE = /mercurial|aim\s*assist|anti-?cheat|cheat|multiple\s*accounts|multi-?account|account\s*shar|smurf/i;
+  let lbsCache = null; // steam ID -> { l: [{ reason, type, at, until }], t: fetched at }
+  const lbsAsking = new Set();
+  let lbsFailedAt = 0;
+  const lbsFresh = (s) => lbsCache?.[s] && Date.now() - lbsCache[s].t < LB_TTL;
+  async function loadLbSanctions(ids) {
+    if (!lbsCache) {
+      lbsCache = await new Promise((res) => chrome.storage.local.get({ [LBS_KEY]: {} }, (v) => res(v[LBS_KEY] || {})));
+      if (alive()) decorateLeaderboard();
+      return;
+    }
+    const want = ids.filter((s) => /^\d{5,20}$/.test(s) && !lbsFresh(s) && !lbsAsking.has(s)).slice(0, 100);
+    if (!want.length || Date.now() - lbsFailedAt < 60000) return;
+    want.forEach((s) => lbsAsking.add(s));
+    try {
+      const d = await gql(`query ($ids: [bigint!]!) { player_sanctions(where: { player_steam_id: { _in: $ids }, deleted_at: { _is_null: true } },
+        order_by: { created_at: desc }) { player_steam_id type reason created_at remove_sanction_date } }`, { ids: want });
+      if (!Array.isArray(d?.player_sanctions)) throw new Error("no data");
+      const now = Date.now();
+      for (const s of want) lbsCache[s] = { l: [], t: now };
+      for (const x of d.player_sanctions) {
+        const id = String(x.player_steam_id);
+        if (!LBS_RE.test(x.reason || "") || !lbsCache[id]) continue;
+        lbsCache[id].l.push({ reason: x.reason, type: x.type, at: Date.parse(x.created_at), until: x.remove_sanction_date ? Date.parse(x.remove_sanction_date) : null });
+      }
+      for (const [s, v] of Object.entries(lbsCache)) if (now - v.t > 24 * 3600000) delete lbsCache[s];
+      save("local", { [LBS_KEY]: lbsCache });
+      if (alive()) decorateLeaderboard();
+    } catch { lbsFailedAt = Date.now(); } finally { want.forEach((s) => lbsAsking.delete(s)); }
+  }
+  const LBS_CSS = `
+    tr.leaderboard-row[data-kee-lbsc] { background-image: repeating-linear-gradient(135deg, rgba(239,68,68,.10) 0 6px, rgba(239,68,68,.035) 6px 12px); }
+    tr.leaderboard-row[data-kee-lbsc] > td:first-child { box-shadow: inset 3px 0 0 rgba(239,68,68,.9); }`;
+  function lbsTitle(list) {
+    const day = (t) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    const lines = list.slice(0, SC_SHOW).map((e) => {
+      const kind = e.type === "warn" ? "warning" : e.type === "ban" ? "ban" : "queue restriction";
+      const len = !e.until ? (e.type === "warn" ? "" : ", permanent") : e.until > Date.now() ? `, until ${day(e.until)} (active)` : "";
+      return `${day(e.at)} · ${e.reason} · ${kind}${len}`;
+    });
+    if (list.length > SC_SHOW) lines.push(`+${list.length - SC_SHOW} more`);
+    return "Karasu sanctions (anti-cheat, accounts, smurfing):\n" + lines.join("\n");
+  }
+  function lbSanctions(table) {
+    const rows = table.querySelectorAll("tr.leaderboard-row");
+    const on = feat("featSanctions");
+    if (on && !lbsCache) { loadLbSanctions([]); }
+    const missing = [];
+    for (const tr of rows) {
+      const steam = tr.querySelector('a[href*="/players/"]')?.getAttribute("href").match(/\/players\/(\d+)/)?.[1];
+      const list = on && steam ? lbsCache?.[steam]?.l : null;
+      if (on && steam && lbsCache && !lbsFresh(steam)) missing.push(steam);
+      const key = list && list.length ? `${steam}|${list.map((e) => e.at).join(",")}` : "";
+      if ((tr.getAttribute("data-kee-lbsc") || "") === key) continue;
+      if (!key) {
+        tr.removeAttribute("data-kee-lbsc");
+        if (tr.hasAttribute("data-kee-lbsc-t")) { tr.removeAttribute("title"); tr.removeAttribute("data-kee-lbsc-t"); }
+        continue;
+      }
+      if (!document.getElementById("kee-lbsc-css")) {
+        const st = document.createElement("style");
+        st.id = "kee-lbsc-css";
+        st.textContent = LBS_CSS;
+        (document.head || document.documentElement).append(st);
+      }
+      tr.setAttribute("data-kee-lbsc", key);
+      tr.setAttribute("data-kee-lbsc-t", "");
+      tr.title = lbsTitle(list);
+    }
+    if (missing.length) loadLbSanctions(missing);
   }
 
   // While the page is sorted by form, Karasu's top-3 podium is hidden and a copy of it shows the
