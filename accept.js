@@ -2,7 +2,7 @@
 // Off by default; waits a configurable delay, then clicks accept.
 (() => {
   const BUTTON = "button.match-ready-accept";
-  const DEFAULTS = { autoAccept: false, acceptDelay: 2 };
+  const DEFAULTS = { autoAccept: true, acceptDelay: 2 };
   let cfg = { ...DEFAULTS };
   const handled = new WeakSet(); // buttons we've already dealt with
 

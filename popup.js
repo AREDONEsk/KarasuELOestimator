@@ -53,7 +53,7 @@ function show(r, range) {
   if (range[1] >= M.FLAME_RATING) fire($("exw"));
 }
 
-const ACC = { autoAccept: false, acceptDelay: 2 };
+const ACC = { autoAccept: true, acceptDelay: 2 };
 const num = (v, lo, hi, d) => Math.min(hi, Math.max(lo, Number(v) === 0 ? 0 : Number(v) || d));
 
 function syncAccept() {
@@ -181,8 +181,8 @@ $("acceptDelay").addEventListener("change", (e) => {
   chrome.storage.sync.set({ acceptDelay: Number(e.target.value) });
 });
 // Settings tab: feature switches; the page scripts read the same keys. FACEIT Elo and hiding the
-// sidebar promos are off by default, the rest are on. Every other feature is always on.
-const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: false, featTilt: true, featSynergy: true, featHidePromos: false, featNemeses: true, featSanctions: true };
+// Defaults (v4.3.8): FACEIT Elo and the tilt warning start off, everything else (hiding the sidebar promos too) starts on. Every other feature is always on.
+const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: false, featTilt: false, featSynergy: true, featHidePromos: true, featNemeses: true, featSanctions: true };
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
 // Each Settings group's header shows how many of its switches are on ("4/4 on").
 function countFeats() {
@@ -195,10 +195,10 @@ function applyFeats(v) {
   for (const b of featBoxes) b.checked = v[b.dataset.feat] !== false;
   countFeats();
 }
-// "Matches played" (featMatches, v4.0.5) used to follow the last-5 switch: until it's set, it starts as that switch was.
+// "Matches played" (featMatches, v4.0.5) starts on until it is set (v4.3.8).
 // "Show nemeses" (featNemeses, v4.0.8) replaced v4.0.6's "Hide nemeses" (featHideNemeses): carry that choice over, flipped.
 chrome.storage.sync.get({ ...FEATS, featMatches: null, featNemeses: null, featHideNemeses: false }, (v) => {
-  if (typeof v.featMatches !== "boolean") { v.featMatches = v.featHideWL === false; chrome.storage.sync.set({ featMatches: v.featMatches }); }
+  if (typeof v.featMatches !== "boolean") { v.featMatches = true; chrome.storage.sync.set({ featMatches: v.featMatches }); }
   if (typeof v.featNemeses !== "boolean") { v.featNemeses = v.featHideNemeses !== true; chrome.storage.sync.set({ featNemeses: v.featNemeses }); chrome.storage.sync.remove("featHideNemeses"); }
   applyFeats(v);
 });

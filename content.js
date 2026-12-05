@@ -7,7 +7,7 @@
   // FEATURES can be switched off; every other feature is always on, so an "off" value stored by an
   // older version (featPanel, featRows, featParties, featLeaderboard, featClashes, featOverviewElo,
   // featQueue, or the old master "on" key) is ignored.
-  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: false, featSynergy: true, featTilt: true, featHidePromos: false, featNemeses: true, featSession: true, featSanctions: true };
+  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: false, featSynergy: true, featTilt: false, featHidePromos: true, featNemeses: true, featSession: true, featSanctions: true };
   let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => !(k in FEATURES) || settings[k] !== false;
   let lastKey = "";
@@ -2611,7 +2611,7 @@
     document.head.append(st);
   }
 
-  // ---------- hide the sidebar promos (v3.7.4, switch featHidePromos, off by default) ----------
+  // ---------- hide the sidebar promos (v3.7.4, switch featHidePromos, on by default since v4.3.8) ----------
   // Karasu's left sidebar ends with "Join our Discord" and an "Install App" button above your
   // profile block. With the switch on, both are hidden so only the profile is left. They are found
   // by their exact text and must sit in the left sidebar (so the landing page's own Discord
@@ -6254,10 +6254,10 @@
   watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
 
   chrome.storage.local.get({ [SB_KEY]: {}, [LB_KEY]: {}, [LB_SORT]: false, [LB_SORT_FC]: false }, (v) => { saved = v[SB_KEY] || {}; lbCache = v[LB_KEY] || {}; lbSort = !!v[LB_SORT]; lbSortFc = !lbSort && !!v[LB_SORT_FC]; refresh(true); });
-  // featMatches (v4.0.5) starts as whatever the last-5 switch was, since "Matches played" used to follow it.
+  // featMatches (v4.0.5) is on until it is set (v4.3.8; before that it started as the last-5 switch was).
   // featNemeses (v4.0.8) starts as the opposite of v4.0.6's "Hide nemeses" (featHideNemeses).
   chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => {
-    if (typeof v.featMatches !== "boolean") v.featMatches = v.featHideWL === false;
+    if (typeof v.featMatches !== "boolean") v.featMatches = true;
     if (typeof v.featNemeses !== "boolean") v.featNemeses = v.featHideNemeses !== true;
     settings = v; refresh(true);
   });
