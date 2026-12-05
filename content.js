@@ -1092,6 +1092,90 @@
   // either way doesn't stretch it. Read from Karasu's public stats API (the same query its profile
   // page runs) when you open your own profile, at most every 5 minutes.
   const API = "https://api.karasu.live/v1/graphql";
+
+  // ---------- shared lookup cache (v4.4.1) ----------
+  // Karasu's public answers about other players and matches (line-ups, form, badges, sanctions, map
+  // records, rivals...) are kept for a short time in chrome.storage.local, which the extension's existing
+  // "storage" permission already covers. Every karasu.live tab, a reload, or going back to a page reuses
+  // them instead of asking Karasu again. One storage key per answer ("lc:" + a hash of the request), each
+  // with its own expiry, so tabs never overwrite each other. Your own fresh numbers (post-match Elo and form,
+  // the session tracker, your HLTV range) never go through it. Expired entries are swept once per page.
+  const LC = "lc:";
+  const LC_MAX = 400000; // characters: bigger answers aren't stored
+  const MIN = 60000;
+  const TTL = { player: 3 * MIN, match: 10 * MIN, sanctions: 30 * MIN, badges: 6 * 60 * MIN, done: 6 * 60 * MIN, names: 60 * MIN };
+  const lcWait = new Map(); // key -> the same request already running in this tab
+  const lcHash = (str) => { // cyrb53
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  };
+  const lcGet = (k) => new Promise((res) => {
+    if (!alive()) return res(null);
+    try { chrome.storage.local.get(k, (v) => res(chrome.runtime.lastError ? null : v?.[k] || null)); } catch { res(null); }
+  });
+  // mode "old": expired entries; "short": also everything kept 10 minutes or less (players' recent games);
+  // "all": every entry (storage full).
+  function lcSweep(mode) {
+    if (!alive()) return;
+    try {
+      chrome.storage.local.get(null, (v) => {
+        if (chrome.runtime.lastError || !v) return;
+        const now = Date.now();
+        const old = Object.keys(v).filter((k) => k.startsWith(LC)
+          && (mode === "all" || !(v[k]?.x > now) || (mode === "short" && v[k].x - v[k].t <= TTL.match)));
+        if (old.length && alive()) chrome.storage.local.remove(old);
+      });
+    } catch { /* extension reloaded meanwhile */ }
+  }
+  setTimeout(() => lcSweep("old"), 8000);
+  // A new game of yours (session.js noticed it, in any tab) changes the recent games of everyone in it: forget
+  // the short-lived answers so the next match room or profile asks again.
+  try {
+    chrome.storage.onChanged.addListener((c, area) => {
+      if (area !== "local" || !c.sessionCache) return;
+      const o = c.sessionCache.oldValue?.games?.[0]?.id, n = c.sessionCache.newValue?.games?.[0]?.id;
+      if (o && n && o !== n) lcSweep("short");
+    });
+  } catch { /* extension reloaded meanwhile */ }
+  // run() does the real request and returns its answer, or throws. keep(answer) says whether it may be stored
+  // (empty answers, e.g. a match that has no Elo rows yet, aren't). Returns { data, hit }.
+  function cached(req, ttl, run, keep = (d) => d != null) {
+    const k = LC + lcHash(req);
+    if (lcWait.has(k)) return lcWait.get(k);
+    const p = (async () => {
+      const got = await lcGet(k), now = Date.now();
+      if (got && got.x > now && got.t <= now) return { data: got.d, hit: true };
+      const data = await run();
+      if (keep(data) && alive()) {
+        const t = Date.now(), entry = { t, x: t + ttl, d: data };
+        if (JSON.stringify(entry).length <= LC_MAX) {
+          try { chrome.storage.local.set({ [k]: entry }, () => { if (chrome.runtime.lastError) lcSweep("all"); }); } catch { /* reloaded */ }
+        }
+      }
+      return { data, hit: false };
+    })();
+    lcWait.set(k, p);
+    p.finally(() => lcWait.delete(k)).catch(() => {});
+    return p;
+  }
+  // A GraphQL query through the cache: its data, or throws. key: a stable stand-in for the request when the
+  // variables hold something that changes every call (a time).
+  const lookup = (query, variables, ttl, keep, key) => cached(key || JSON.stringify([query, variables || null]), ttl, async () => {
+    const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }) });
+    const j = await res.json();
+    if (!j?.data) throw new Error("no data");
+    if (j.errors) return { ...j.data, __partial: true };
+    return j.data;
+  }, (d) => d != null && !d.__partial && (!keep || keep(d)));
+  const lq = async (...a) => (await lookup(...a)).data;
+  const getCached = async (url, ttl, opts) => (await cached("GET " + url, ttl, async () => {
+    const res = await fetch(url, opts);
+    if (!res.ok) throw new Error(res.status);
+    return res.json();
+  })).data;
   const RANGE_QUERY = `query ($s: bigint!) { v_player_match_map_hltv(where: { steam_id: { _eq: $s } },
     order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { hltv_rating } }`;
   let rangeFetchedAt = 0;
@@ -1140,9 +1224,8 @@
     if (!id || lineups.has(id)) return;
     lineups.set(id, null);
     try {
-      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ query: LINEUP_QUERY, variables: { m: id } }) });
-      const m = (await res.json())?.data?.matches_by_pk;
+      const m = (await lq(LINEUP_QUERY, { m: id }, TTL.match,
+        (d) => (d.matches_by_pk?.lineup_1?.lineup_players?.length || 0) + (d.matches_by_pk?.lineup_2?.lineup_players?.length || 0) >= 10))?.matches_by_pk;
       const map = new Map();
       const groups = new Map(); // party ID -> names, in lineup order
       for (const l of [m?.lineup_1, m?.lineup_2]) for (const lp of l?.lineup_players || []) {
@@ -1211,7 +1294,8 @@
         mapData.set(id, { recs: cur.recs, state: mapState(d.s), t: Date.now() });
       } else {
         const steams = [...lu.values()].map((p) => p.steam).filter(Boolean);
-        const d = await gql(MAP_REC_QUERY, { s: steams, m: id });
+        const got = await lookup(MAP_REC_QUERY, { s: steams, m: id }, TTL.match);
+        const d = got.data;
         if (!d) throw new Error("no data");
         const recs = new Map(); // Steam ID -> Map(map name -> { w, l, hs, hn })
         const at = (steam, map) => {
@@ -1226,10 +1310,11 @@
           const r = Number(x.hltv_rating), map = x.match_map?.map?.name;
           if (map && Number.isFinite(r)) { const o = at(String(x.steam_id), map); o.hs += r; o.hn++; }
         }
-        mapData.set(id, { recs, state: mapState(d.s), t: Date.now() });
+        // A stored answer's veto may be old: unless the map was already picked, ask for the veto again now.
+        mapData.set(id, { recs, state: mapState(d.s), t: got.hit ? 0 : Date.now() });
       }
       const now = mapData.get(id);
-      if (!now.state.map) setTimeout(() => { if (alive() && pageMatchId() === id) refresh(false); }, MAP_POLL + 200);
+      if (!now.state.map) setTimeout(() => { if (alive() && pageMatchId() === id) refresh(false); }, now.t ? MAP_POLL + 200 : 50);
       if (alive()) refresh(false);
     } catch { if (cur) mapData.set(id, { recs: cur.recs, state: cur.state, t: Date.now() }); else mapData.delete(id); }
   }
@@ -1523,16 +1608,16 @@
     const key = hotKey(steam), mid = pageMatchId();
     if (playerHot.has(key)) return false;
     playerHot.set(key, null);
-    const post = async (query, variables) => (await (await fetch(API, { method: "POST",
-      headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }) })).json())?.data || {};
     try {
-      let t = mid && matchTimes.get(mid);
+      let t = mid && matchTimes.get(mid), live = false;
       if (!t) {
-        const d = mid ? await post(`query ($m: uuid!) { v_player_elo(where: { match_id: { _eq: $m } }, limit: 1) { match_created_at } }`, { m: mid }) : {};
-        t = d.v_player_elo?.[0]?.match_created_at || new Date().toISOString();
-        if (mid && d.v_player_elo?.length) matchTimes.set(mid, t);
+        const d = mid ? await lq(`query ($m: uuid!) { v_player_elo(where: { match_id: { _eq: $m } }, limit: 1) { match_created_at } }`, { m: mid },
+          TTL.done, (x) => x.v_player_elo?.length > 0) : {};
+        t = d.v_player_elo?.[0]?.match_created_at;
+        if (t) matchTimes.set(mid, t); else { t = new Date().toISOString(); live = true; }
       }
-      const d = await post(HOT_QUERY, { s: steam, t });
+      // A finished match's "games before it" never change; a live one's are the player's latest games.
+      const d = await lq(HOT_QUERY, { s: steam, t }, live ? TTL.player : TTL.done, null, live ? `hot|${steam}|${mid || ""}|live` : null);
       playerHot.set(key, (d.v_player_elo || []).map((r) => ({ win: r.match_result === "win", pm: Number(r.performance_multiplier) })));
       return true;
     } catch { playerHot.delete(key); return false; }
@@ -1547,9 +1632,7 @@
     if (!steam || playerRanges.has(steam)) return false;
     playerRanges.set(steam, null);
     try {
-      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ query: PLAYER_QUERY, variables: { s: steam } }) });
-      const data = (await res.json())?.data || {};
+      const data = (await lq(PLAYER_QUERY, { s: steam }, TTL.player)) || {};
       const results = (data.v_player_elo || []).map((r) => r.match_result);
       const wins = results.filter((r) => r === "win").length, losses = results.filter((r) => r === "loss").length;
       const rows = data.v_player_match_map_hltv || [];
@@ -1579,9 +1662,7 @@
     if (!steam || formHistories.has(steam)) return false;
     formHistories.set(steam, null);
     try {
-      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ query: HISTORY_QUERY, variables: { s: steam } }) });
-      const data = (await res.json())?.data;
+      const data = await lq(HISTORY_QUERY, { s: steam }, TTL.player);
       if (!data) throw new Error("no data");
       const hl = (data.v_player_match_map_hltv || []).map((r) => ({ m: r.match_id, r: Number(r.hltv_rating) }))
         .filter((r) => Number.isFinite(r.r)); // newest first
@@ -1954,9 +2035,8 @@
   async function loadTotals(ids) {
     ids.forEach((s) => totalCache.set(s, null));
     try {
-      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ query: "query ($s: [bigint!]) { players(where: { steam_id: { _in: $s } }) { steam_id total_matches } }", variables: { s: ids } }) });
-      for (const r of (await res.json())?.data?.players || []) if (Number.isFinite(r.total_matches)) totalCache.set(String(r.steam_id), r.total_matches);
+      const d = await lq("query ($s: [bigint!]) { players(where: { steam_id: { _in: $s } }) { steam_id total_matches } }", { s: ids }, TTL.player);
+      for (const r of d?.players || []) if (Number.isFinite(r.total_matches)) totalCache.set(String(r.steam_id), r.total_matches);
       if (alive()) decorateRows();
     } catch { setTimeout(() => ids.forEach((s) => totalCache.get(s) === null && totalCache.delete(s)), 60000); }
   }
@@ -2021,9 +2101,9 @@
   async function loadMatchRatings(id) {
     mvpRatings.set(id, null);
     try {
-      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: MVP_QUERY, variables: { m: id } }) });
+      const d = await lq(MVP_QUERY, { m: id }, TTL.done, (x) => x.v_player_match_map_hltv?.length >= 10);
       const sum = new Map();
-      for (const r of (await res.json())?.data?.v_player_match_map_hltv || []) {
+      for (const r of d?.v_player_match_map_hltv || []) {
         const v = Number(r.hltv_rating), n = Number(r.rounds_played) || 1;
         if (r.steam_id == null || !Number.isFinite(v)) continue;
         const a = sum.get(String(r.steam_id)) || [0, 0];
@@ -2087,9 +2167,7 @@
     if (badgeCache.has(steam)) return;
     badgeCache.set(steam, null);
     try {
-      const res = await fetch(BADGE_API + encodeURIComponent(steam));
-      if (!res.ok) throw new Error(res.status);
-      const list = await res.json();
+      const list = await getCached(BADGE_API + encodeURIComponent(steam), TTL.badges);
       const pick = (k) => { const b = Array.isArray(list) && list.find((x) => x?.system_key === k); return b ? { name: b.name || "", desc: b.description || "" } : null; };
       badgeCache.set(steam, { verified: pick("verified"), pc: pick("pc_checked") });
       if (alive()) decorateVerified();
@@ -2162,8 +2240,7 @@
     const variables = { me, m: matchId };
     others.forEach((s, i) => (variables["p" + i] = s));
     try {
-      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }) });
-      const data = (await res.json())?.data;
+      const data = await lq(query, variables, TTL.match);
       if (!data) throw new Error("no data");
       const out = new Map();
       others.forEach((s, i) => {
@@ -2251,8 +2328,7 @@
     const query = `query ($ids: [bigint!]!) { player_sanctions(where: { player_steam_id: { _in: $ids }, deleted_at: { _is_null: true } },
       order_by: { created_at: desc }) { player_steam_id type reason created_at remove_sanction_date } }`;
     try {
-      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables: { ids } }) });
-      const list = (await res.json())?.data?.player_sanctions;
+      const list = (await lq(query, { ids: [...ids].sort() }, TTL.sanctions))?.player_sanctions;
       if (!Array.isArray(list)) throw new Error("no data");
       const out = new Map();
       for (const s of list) {
@@ -3489,8 +3565,7 @@
     try {
       const rows = [];
       for (let pg = 0; pg < ULT_PAGES; pg++) {
-        const res = await fetch(`/api/leaderboard?page=${pg}`, { credentials: "omit" });
-        const got = (await res.json())?.rows || [];
+        const got = (await getCached(new URL(`/api/leaderboard?page=${pg}`, location.origin).href, TTL.player, { credentials: "omit" }))?.rows || [];
         rows.push(...got);
         const i = rows.findIndex((r) => String(r.steam_id) === steam);
         // Found and not the last row we have (so the place below is known too), or nothing more to load.
@@ -3828,9 +3903,7 @@
   async function loadRivals(steam) {
     rivals.set(steam, { r: null, t: Date.now() });
     try {
-      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ query: RIVAL_QUERY, variables: { p: steam } }) });
-      const data = (await res.json())?.data;
+      const data = await lq(RIVAL_QUERY, { p: steam }, 5 * MIN);
       if (!data?.m) throw new Error("no data");
       rivals.set(steam, { r: pickRivals(steam, data.m), t: Date.now() });
     } catch { rivals.set(steam, { r: { games: 0, failed: true }, t: Date.now() - 4 * 60000 }); }
@@ -3971,9 +4044,7 @@
     const k = `${me}|${them}`;
     clashes.set(k, { list: null, t: Date.now() });
     try {
-      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ query: CLASH_QUERY, variables: { a: me, b: them } }) });
-      const data = (await res.json())?.data;
+      const data = await lq(CLASH_QUERY, { a: me, b: them }, 5 * MIN);
       if (!data?.m) throw new Error("no data");
       // HLTV per player per match, weighted by rounds when a match has several maps.
       const hl = new Map();
@@ -4181,10 +4252,9 @@
   async function loadDeltas(id) {
     eloDeltas.set(id, { map: null, t: Date.now() });
     try {
-      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ query: DELTA_QUERY, variables: { m: id } }) });
+      const d = await lq(DELTA_QUERY, { m: id }, TTL.done, (x) => x.v_player_elo?.length > 0);
       const map = new Map();
-      for (const r of (await res.json())?.data?.v_player_elo || []) {
+      for (const r of d?.v_player_elo || []) {
         if (r.player_steam_id != null && Number.isFinite(r.elo_change)) map.set(String(r.player_steam_id), r.elo_change);
       }
       eloDeltas.set(id, { map, t: Date.now() });
@@ -4255,9 +4325,11 @@
     }
     return null;
   }
-  const api = async (query, variables) => {
-    const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }) });
-    const data = (await res.json())?.data;
+  const api = async (query, variables, ttl) => {
+    const data = ttl ? await lq(query, variables, ttl) : await (async () => {
+      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }) });
+      return (await res.json())?.data;
+    })();
     if (!data) throw new Error("no data");
     return data;
   };
@@ -4269,7 +4341,7 @@
     try {
       const vars = Object.fromEntries(want.map((p, i) => [`n${i}`, p.name]));
       const data = await api(`query (${want.map((_, i) => `$n${i}: String!`).join(", ")}) {`
-        + want.map((_, i) => ` p${i}: players(where: { name: { _eq: $n${i} } }, limit: 8) { steam_id }`).join("") + " }", vars);
+        + want.map((_, i) => ` p${i}: players(where: { name: { _eq: $n${i} } }, limit: 8) { steam_id }`).join("") + " }", vars, TTL.names);
       const ask = []; // [person, candidate steam IDs] for names shared by several players
       want.forEach((p, i) => {
         const ids = [...new Set((data[`p${i}`] || []).map((r) => String(r.steam_id)))];
@@ -4448,7 +4520,7 @@
           + `{ _and: [{ lineup_1: ${SYN_LP("$a")} }, { lineup_1: ${SYN_LP(`$b${i}`)} }] },`
           + ` { _and: [{ lineup_2: ${SYN_LP("$a")} }, { lineup_2: ${SYN_LP(`$b${i}`)} }] }] },`
           + ` order_by: { created_at: desc }, limit: ${SYN_LIMIT}) { winning_lineup_id lineup_1_id lineup_2_id`
-          + ` lineup_1 { lineup_players(where: { steam_id: { _eq: $a } }) { steam_id } } }`).join("") + " }", vars);
+          + ` lineup_1 { lineup_players(where: { steam_id: { _eq: $a } }) { steam_id } } }`).join("") + " }", vars, TTL.match);
       want.forEach((m, i) => {
         let w = 0, l = 0;
         for (const x of data[`s${i}`] || []) {
