@@ -217,7 +217,7 @@ chrome.storage.sync.remove("previewTier");
 // "off" value left behind. content.js ignores these keys anyway, so this is only tidying up.
 chrome.storage.sync.remove(["on", "featPanel", "featRows", "featParties", "featLeaderboard", "featClashes", "featOverviewElo", "featQueue"]);
 
-// Overview / Settings tabs; the last one you opened is remembered.
+// Overview / Settings tabs; the popup always opens on Settings (v4.3.9).
 function openTab(name) {
   for (const [id, panel] of [["tabBtnMain", "tabMain"], ["tabBtnSettings", "tabSettings"]]) {
     const on = panel === name;
@@ -228,15 +228,17 @@ function openTab(name) {
   // Settings lays its groups out side by side, so the popup is wider there.
   document.body.classList.toggle("wide", name === "tabSettings");
 }
-$("tabBtnMain").addEventListener("click", () => { openTab("tabMain"); chrome.storage.local.set({ popupTab: "tabMain" }); });
-$("tabBtnSettings").addEventListener("click", () => { openTab("tabSettings"); chrome.storage.local.set({ popupTab: "tabSettings" }); });
+$("tabBtnMain").addEventListener("click", () => openTab("tabMain"));
+$("tabBtnSettings").addEventListener("click", () => openTab("tabSettings"));
 document.querySelector(".tabs").addEventListener("keydown", (e) => {
   if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
   const next = $("tabBtnMain").getAttribute("aria-selected") === "true" ? "tabBtnSettings" : "tabBtnMain";
   $(next).click();
   $(next).focus();
 });
-chrome.storage.local.get({ popupTab: "tabMain" }, (v) => openTab(v.popupTab === "tabSettings" ? "tabSettings" : "tabMain"));
+openTab("tabSettings");
+// Before v4.3.9 the last open tab was remembered (local key popupTab); clear what it left behind.
+chrome.storage.local.remove("popupTab");
 
 rating.addEventListener("input", () => show(clean(rating.value), null));
 rating.addEventListener("change", () => chrome.storage.sync.set({ rating: clean(rating.value) }));
