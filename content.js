@@ -2308,7 +2308,7 @@
   // noLen (v4.3.2, leaderboard): reason only, no length column (Miroslav).
   function scCard(list, noLen) {
     const dd = h("div", "dd");
-    dd.append(h("div", "hd", `Karasu sanctions · ${list.length}`));
+    dd.append(h("div", "hd", `${noLen ? "Queue restrictions" : "Karasu sanctions"} · ${list.length}`)); // leaderboard header (v4.3.3, Miroslav)
     for (const e of list.slice(0, SC_SHOW)) {
       let len;
       if (e.type === "warn") len = "Warning";
@@ -2326,7 +2326,7 @@
       dd.append(r);
     }
     if (list.length > SC_SHOW) dd.append(h("div", "more", `+${list.length - SC_SHOW} more`));
-    dd.append(h("div", "ft", noLen ? "Since Aug 2026" : "Queue restrictions unless marked otherwise · since Aug 2026"));
+    dd.append(h("div", "ft", noLen ? "Last 30 days" : "Queue restrictions unless marked otherwise · since Aug 2026"));
     return dd;
   }
   // The card lives in one page-level host (v4.2.4): inside the row it was trapped in the row's stacking
@@ -2999,7 +2999,8 @@
     const missing = [];
     for (const tr of rows) {
       const steam = tr.querySelector('a[href*="/players/"]')?.getAttribute("href").match(/\/players\/(\d+)/)?.[1];
-      const list = on && steam ? lbsCache?.[steam]?.l : null;
+      // Only sanctions from the last 30 days count on the leaderboard (v4.3.3, Miroslav): stripes, lock and card.
+      const list = on && steam ? lbsCache?.[steam]?.l?.filter((e) => Date.now() - e.at < 30 * 86400000) : null;
       if (on && steam && lbsCache && !lbsFresh(steam)) missing.push(steam);
       const key = list && list.length ? `${steam}|${list.map((e) => e.at).join(",")}` : "";
       if ((tr.getAttribute("data-kee-lbsc") || "") === key) continue;
