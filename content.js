@@ -2305,7 +2305,8 @@
   // Neon warning triangle (v4.2.2, Miroslav's pick "B"): dark glass inside, glowing red edge and !, slow pulse.
   const SC_SVG = `<svg viewBox="0 0 24 24"><defs><linearGradient id="kee-sc-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a0d0d"/><stop offset="1" stop-color="#1a0606"/></linearGradient></defs><path d="M12 2.6c.5 0 1 .3 1.3.8l9 15.6c.6 1-.1 2.3-1.3 2.3H3c-1.2 0-1.9-1.3-1.3-2.3l9-15.6c.3-.5.8-.8 1.3-.8z" fill="url(#kee-sc-g)" stroke="#f87171" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 8.4v5.4" stroke="#fca5a5" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.3" fill="#fca5a5"/></svg>`;
   // Hover card rows: date, reason, length (or Warning / Ban / permanent). The latest SC_SHOW, then "+N more".
-  function scCard(list) {
+  // noLen (v4.3.2, leaderboard): reason only, no length column (Miroslav).
+  function scCard(list, noLen) {
     const dd = h("div", "dd");
     dd.append(h("div", "hd", `Karasu sanctions · ${list.length}`));
     for (const e of list.slice(0, SC_SHOW)) {
@@ -2319,11 +2320,13 @@
       const r = h("div", "r");
       const ab = /left a match/i.test(e.reason); // shown as "Abandoned match" (v4.1.8, Miroslav's wording)
       r.append(h("span", "d", new Date(e.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })),
-        h("span", "why" + (ab ? " ab" : /toxic|unsportsman/i.test(e.reason) && !/grief|ghost|hate/i.test(e.reason) ? " tx" : ""), ab ? "Abandoned match" : e.reason), h("span", "ln" + (e.type === "warn" ? " w" : ""), len));
+        h("span", "why" + (ab ? " ab" : /toxic|unsportsman/i.test(e.reason) && !/grief|ghost|hate/i.test(e.reason) ? " tx" : ""), ab ? "Abandoned match" : e.reason));
+      if (noLen) r.style.gridTemplateColumns = "52px 1fr";
+      else r.append(h("span", "ln" + (e.type === "warn" ? " w" : ""), len));
       dd.append(r);
     }
     if (list.length > SC_SHOW) dd.append(h("div", "more", `+${list.length - SC_SHOW} more`));
-    dd.append(h("div", "ft", "Queue restrictions unless marked otherwise · since Aug 2026"));
+    dd.append(h("div", "ft", noLen ? "Since Aug 2026" : "Queue restrictions unless marked otherwise · since Aug 2026"));
     return dd;
   }
   // The card lives in one page-level host (v4.2.4): inside the row it was trapped in the row's stacking
@@ -3017,7 +3020,7 @@
         tr.addEventListener("mouseenter", () => {
           if (!tr.keeLbs?.length || !tr.hasAttribute("data-kee-lbsc")) return;
           cell = tr.querySelector("td:has(> a.leaderboard-player)") || tr.cells[1] || tr;
-          dd = scCard(tr.keeLbs);
+          dd = scCard(tr.keeLbs, true);
           scOpen(cell, dd, true);
         });
         tr.addEventListener("mouseleave", () => { if (dd) scOpen(cell, dd, false); dd = null; });
