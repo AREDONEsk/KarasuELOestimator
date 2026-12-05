@@ -2330,7 +2330,7 @@
   // context, so the next rows (MVP glow, stripes) painted over it. Closes on scroll.
   let scPortal = null;
   function scOpen(p, dd, on) {
-    p.classList.toggle("open", on);
+    if (p.classList.contains("sc")) p.classList.toggle("open", on); // only our pill (the leaderboard anchors on a Karasu cell)
     if (!on) { dd.remove(); return; }
     if (!scPortal || !scPortal.isConnected) {
       scPortal = document.createElement("div");
@@ -2770,7 +2770,7 @@
     const table = document.querySelector("table.leaderboard-table");
     const ours = table ? table.querySelectorAll(`[${RBOX}="lbh"], [${RBOX}="lb"], [${RBOX}="lbfh"], [${RBOX}="lbfc"], [${RBOX}="lbeh"]`) : [];
     const unhideElo = () => table?.querySelectorAll("th[data-kee-elo-hidden]").forEach((x) => { x.style.display = ""; x.removeAttribute("data-kee-elo-hidden"); });
-    if (!table || !feat("featLeaderboard") || !/^\/leaderboard/.test(location.pathname)) { ours.forEach((x) => x.remove()); unhideElo(); formPodium(null); table?.querySelectorAll("tr[data-kee-lbsc]").forEach((tr) => { tr.removeAttribute("data-kee-lbsc"); if (tr.hasAttribute("data-kee-lbsc-t")) { tr.removeAttribute("title"); tr.removeAttribute("data-kee-lbsc-t"); } }); return; }
+    if (!table || !feat("featLeaderboard") || !/^\/leaderboard/.test(location.pathname)) { ours.forEach((x) => x.remove()); unhideElo(); formPodium(null); table?.querySelectorAll("tr[data-kee-lbsc]").forEach((tr) => { tr.removeAttribute("data-kee-lbsc"); tr.keeLbs = null; }); return; }
     if (!lbCache) return; // still reading the stored cache
     const head = table.tHead?.rows[0];
     const ths = head ? [...head.cells].filter((c) => !c.hasAttribute(RBOX)) : [];
@@ -2949,7 +2949,7 @@
 
   // Cheating-type sanctions on the leaderboard (v4.3.0, Miroslav): rows of players Karasu's anti-cheat flagged
   // ("Mercurial: high/extreme suspicion", "Possible AI aim assist") or that staff sanctioned for cheating, multiple
-  // accounts, account sharing or smurfing get the same red striped background as sanctioned teammates in the match
+  // accounts, account sharing or smurfing get the same red striped background (+ a faint lock since v4.3.1) as sanctioned teammates in the match
   // room. Conduct reasons (toxicity etc.) are left out here. The whole page is ONE request (player_sanctions by Steam
   // ID), cached 30 min in local storage like the form cache. Under the "Show players' sanctions" switch.
   const LBS_KEY = "lbSanc";
@@ -2983,19 +2983,12 @@
       if (alive()) decorateLeaderboard();
     } catch { lbsFailedAt = Date.now(); } finally { want.forEach((s) => lbsAsking.delete(s)); }
   }
+  // Faint queue-lock watermark in the empty space between the name and the Elo (v4.3.1, Miroslav's pick "A").
+  const LBS_LOCK = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#ef4444' stroke-opacity='.22' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='4' y='10.5' width='16' height='11' rx='2.5' fill='#ef4444' fill-opacity='.055'/><path d='M8 10.5V7a4 4 0 0 1 8 0v3.5'/><circle cx='12' cy='15.5' r='1.4' fill='#ef4444' fill-opacity='.22' stroke='none'/><path d='M12 16.5v2'/></svg>`)}")`;
   const LBS_CSS = `
     tr.leaderboard-row[data-kee-lbsc] { background-image: repeating-linear-gradient(135deg, rgba(239,68,68,.10) 0 6px, rgba(239,68,68,.035) 6px 12px); }
-    tr.leaderboard-row[data-kee-lbsc] > td:first-child { box-shadow: inset 3px 0 0 rgba(239,68,68,.9); }`;
-  function lbsTitle(list) {
-    const day = (t) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-    const lines = list.slice(0, SC_SHOW).map((e) => {
-      const kind = e.type === "warn" ? "warning" : e.type === "ban" ? "ban" : "queue restriction";
-      const len = !e.until ? (e.type === "warn" ? "" : ", permanent") : e.until > Date.now() ? `, until ${day(e.until)} (active)` : "";
-      return `${day(e.at)} · ${e.reason} · ${kind}${len}`;
-    });
-    if (list.length > SC_SHOW) lines.push(`+${list.length - SC_SHOW} more`);
-    return "Karasu sanctions (anti-cheat, accounts, smurfing):\n" + lines.join("\n");
-  }
+    tr.leaderboard-row[data-kee-lbsc] > td:first-child { box-shadow: inset 3px 0 0 rgba(239,68,68,.9); }
+    tr.leaderboard-row[data-kee-lbsc] > td:has(> a.leaderboard-player) { background: ${LBS_LOCK} no-repeat right 6px center / 52px 52px; }`;
   function lbSanctions(table) {
     const rows = table.querySelectorAll("tr.leaderboard-row");
     const on = feat("featSanctions");
@@ -3007,11 +3000,7 @@
       if (on && steam && lbsCache && !lbsFresh(steam)) missing.push(steam);
       const key = list && list.length ? `${steam}|${list.map((e) => e.at).join(",")}` : "";
       if ((tr.getAttribute("data-kee-lbsc") || "") === key) continue;
-      if (!key) {
-        tr.removeAttribute("data-kee-lbsc");
-        if (tr.hasAttribute("data-kee-lbsc-t")) { tr.removeAttribute("title"); tr.removeAttribute("data-kee-lbsc-t"); }
-        continue;
-      }
+      if (!key) { tr.removeAttribute("data-kee-lbsc"); tr.keeLbs = null; continue; }
       if (!document.getElementById("kee-lbsc-css")) {
         const st = document.createElement("style");
         st.id = "kee-lbsc-css";
@@ -3019,8 +3008,20 @@
         (document.head || document.documentElement).append(st);
       }
       tr.setAttribute("data-kee-lbsc", key);
-      tr.setAttribute("data-kee-lbsc-t", "");
-      tr.title = lbsTitle(list);
+      // Hover card like the match room's Misbehaviour card (v4.3.1): same scCard / page-level scOpen portal,
+      // anchored under the player cell. Vue reuses rows for other players, so the card is built from tr.keeLbs.
+      tr.keeLbs = list;
+      if (!tr.keeLbsOn) {
+        tr.keeLbsOn = true;
+        let dd = null, cell = null;
+        tr.addEventListener("mouseenter", () => {
+          if (!tr.keeLbs?.length || !tr.hasAttribute("data-kee-lbsc")) return;
+          cell = tr.querySelector("td:has(> a.leaderboard-player)") || tr.cells[1] || tr;
+          dd = scCard(tr.keeLbs);
+          scOpen(cell, dd, true);
+        });
+        tr.addEventListener("mouseleave", () => { if (dd) scOpen(cell, dd, false); dd = null; });
+      }
     }
     if (missing.length) loadLbSanctions(missing);
   }
