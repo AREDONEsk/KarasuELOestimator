@@ -184,9 +184,9 @@ $("acceptDelay").addEventListener("change", (e) => {
   e.target.value = Math.round(num(e.target.value, 0, 10, 2) * 2) / 2;
   chrome.storage.sync.set({ acceptDelay: Number(e.target.value) });
 });
-// Settings tab: feature switches; the page scripts read the same keys. FACEIT Elo and hiding the
-// Defaults (v4.3.8): FACEIT Elo and the tilt warning start off, everything else (hiding the sidebar promos too) starts on. Every other feature is always on.
-const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: false, featTilt: false, featSynergy: true, featHidePromos: true, featNemeses: true, featSanctions: true };
+// Settings tab: feature switches; the page scripts read the same keys.
+// Defaults (v4.5.1): every switch starts on, FACEIT Elo and the tilt warning included; a saved choice is kept. Every other feature is always on.
+const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featTilt: true, featSynergy: true, featHidePromos: true, featNemeses: true, featSanctions: true };
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
 // Each Settings group's header shows how many of its switches are on ("4/4 on").
 function countFeats() {

@@ -7,7 +7,7 @@
   // FEATURES can be switched off; every other feature is always on, so an "off" value stored by an
   // older version (featPanel, featRows, featParties, featLeaderboard, featClashes, featOverviewElo,
   // featQueue, or the old master "on" key) is ignored.
-  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: false, featSynergy: true, featTilt: false, featHidePromos: true, featNemeses: true, featSession: true, featSanctions: true };
+  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featSynergy: true, featTilt: true, featHidePromos: true, featNemeses: true, featSession: true, featSanctions: true };
   let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => !(k in FEATURES) || settings[k] !== false;
   let lastKey = "";
@@ -5428,7 +5428,12 @@
     b { color: #fca5a5; font-weight: 700; letter-spacing: .02em; white-space: nowrap; }
     .x { flex: 1; min-width: 0; }
     .x span + span::before { content: "·"; margin: 0 7px; color: #71717a; }
-    small { display: block; margin-top: 1px; font-size: 11px; color: #8a8b96; }`;
+    small { display: block; margin-top: 1px; font-size: 11px; color: #8a8b96; }
+    button { flex: none; margin-left: auto; padding: 5px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap;
+      font: 600 11px/1 Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: .02em; color: #fca5a5;
+      background: rgba(248,113,113,.08); border: 1px solid rgba(248,113,113,.38); transition: background .15s, color .15s; }
+    button:hover { background: rgba(248,113,113,.2); color: #fee2e2; }
+    button:focus-visible { outline: 2px solid #fca5a5; outline-offset: 2px; }`;
   function decorateTilt(bar) {
     const S = globalThis.KarasuSession;
     const old = document.querySelector(`[${QBOX}="tilt"]`);
@@ -5459,7 +5464,13 @@
     lines.forEach((l) => what.append(h("span", "", l)));
     top.append(what);
     x.append(top, h("small", "", "A short break usually helps more than one more game."));
-    box.append(x);
+    // "Do not show this again" (v4.5.1) turns the Tilt warning switch off (featTilt in sync), which
+    // also hides it in the session tracker; the popup switch turns it back on.
+    const off = h("button", "", "Do not show this again");
+    off.type = "button";
+    off.title = "Turns off the Tilt warning setting (you can turn it back on in the extension's Settings)";
+    off.addEventListener("click", () => { settings.featTilt = false; host.remove(); try { chrome.storage.sync.set({ featTilt: false }); } catch {} });
+    box.append(x, off);
     root.append(style, box);
     bar.after(host);
   }
