@@ -5454,10 +5454,13 @@
     .x { flex: 1; min-width: 0; }
     .x span + span::before { content: "·"; margin: 0 7px; color: #71717a; }
     small { display: block; margin-top: 1px; font-size: 11px; color: #8a8b96; }
-    button { flex: none; margin-left: auto; padding: 5px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap;
-      font: 600 11px/1 Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: .02em; color: #fca5a5;
+    .a { flex: none; margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+    button { cursor: pointer; white-space: nowrap; font-family: Inter, "Segoe UI", system-ui, sans-serif; }
+    .c { padding: 5px 14px; border-radius: 7px; font-size: 11.5px; font-weight: 600; line-height: 1; color: #fca5a5;
       background: rgba(248,113,113,.08); border: 1px solid rgba(248,113,113,.38); transition: background .15s, color .15s; }
-    button:hover { background: rgba(248,113,113,.2); color: #fee2e2; }
+    .c:hover { background: rgba(248,113,113,.2); color: #fee2e2; }
+    .n { padding: 0; font-size: 10px; font-weight: 500; line-height: 1.2; color: #8a8b96; background: none; border: 0; text-decoration: underline; text-underline-offset: 2px; }
+    .n:hover { color: #d4d4d8; }
     button:focus-visible { outline: 2px solid #fca5a5; outline-offset: 2px; }`;
   function decorateTilt(bar) {
     const S = globalThis.KarasuSession;
@@ -5471,6 +5474,8 @@
     if (t.streak) lines.push(`${t.streak} losses in a row (${sg(t.lost)} Elo)`);
     if (t.drop) lines.push(`HLTV falling: ${t.drop.from.toFixed(2)} → ${t.drop.to.toFixed(2)} in the last ${t.drop.n} games`);
     const key = lines.join("|");
+    let closed = null; try { closed = sessionStorage.getItem("kee-tilt-closed"); } catch {}
+    if (closed === key) { old?.remove(); return; }
     if (old && old.dataset.key === key && old.previousElementSibling === bar) return;
     old?.remove();
     const host = document.createElement("div");
@@ -5489,13 +5494,19 @@
     lines.forEach((l) => what.append(h("span", "", l)));
     top.append(what);
     x.append(top, h("small", "", "A short break usually helps more than one more game."));
-    // "Do not show this again" (v4.5.1) turns the Tilt warning switch off (featTilt in sync), which
-    // also hides it in the session tracker; the popup switch turns it back on.
-    const off = h("button", "", "Do not show this again");
+    // Close (v4.5.3) hides this warning in this tab until it changes (another loss, a new HLTV
+    // drop). "Do not show this again" (v4.5.1, smaller since v4.5.3) turns the Tilt warning switch
+    // off (featTilt in sync), which also hides it in the session tracker; the popup turns it back on.
+    const acts = h("div", "a");
+    const close = h("button", "c", "Close");
+    close.type = "button";
+    close.addEventListener("click", () => { try { sessionStorage.setItem("kee-tilt-closed", key); } catch {} host.remove(); });
+    const off = h("button", "n", "Do not show this again");
     off.type = "button";
     off.title = "Turns off the Tilt warning setting (you can turn it back on in the extension's Settings)";
     off.addEventListener("click", () => { settings.featTilt = false; host.remove(); try { chrome.storage.sync.set({ featTilt: false }); } catch {} });
-    box.append(x, off);
+    acts.append(close, off);
+    box.append(x, acts);
     root.append(style, box);
     bar.after(host);
   }
