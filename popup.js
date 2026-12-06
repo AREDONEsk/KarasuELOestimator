@@ -72,6 +72,7 @@ function showRank(elo) {
   card.classList.toggle("l10", top === "Level 10");
   if (elo === null) {
     card.style.removeProperty("--lc");
+    card.style.removeProperty("--lc2");
     $("badgeNum").textContent = "?";
     $("rname").textContent = "Not detected yet";
     $("barFill").style.width = "0%";
@@ -80,6 +81,7 @@ function showRank(elo) {
   }
   const lv = M.level(elo);
   card.style.setProperty("--lc", lv.color);
+  card.style.setProperty("--lc2", lv.color2);
   $("badgeNum").textContent = lv.next ? lv.label.replace("Level ", "") : "★";
   $("rname").textContent = lv.label;
   const pct = lv.next ? ((elo - lv.min) / (lv.next.at - lv.min)) * 100 : 100;
