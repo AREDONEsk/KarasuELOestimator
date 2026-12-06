@@ -2693,7 +2693,7 @@
   // K/R, ADR) that wraps onto two lines. With the switch on, each row goes back to the old single
   // line: Rating, K/D, Avg kills, Win rate. Avg kills isn't on the page any more, so it is a copy of
   // the K/D div (keeps Karasu's scoped data-v attribute, so it is styled like the others) holding
-  // the K of K/D/A. Matching is by Karasu's English title attributes on the stat divs.
+  // K + A/2 from K/D/A. Matching is by Karasu's English title attributes on the stat divs.
   // Miroslav merged this into "Matches played": on = this one line plus our MATCHES N count by the
   // strip; off = Karasu's full grid, which has its own Matches cell, and no count of ours.
   const COMPACT_CSS = `
@@ -2722,14 +2722,16 @@
       const kda = dl.querySelector(':scope > [title="K/D/A"] dd');
       const kd = dl.querySelector(':scope > [title="K/D"]');
       let ak = dl.querySelector(`:scope > [${RBOX}="ak"]`);
-      const kills = kda?.textContent.trim().split("/")[0].trim();
-      if (!kd || !kills || !/^\d+(?:[.,]\d+)?$/.test(kills)) { ak?.remove(); continue; }
+      // Avg kills = K + A / 2 (Miroslav: two assists count as one kill), one decimal.
+      const [k, , a] = (kda?.textContent || "").split("/").map((x) => parseFloat(x.trim().replace(",", ".")));
+      const kills = Number.isFinite(k) ? (k + (Number.isFinite(a) ? a / 2 : 0)).toFixed(1) : "";
+      if (!kd || !kills) { ak?.remove(); continue; }
       if (ak && ak.dataset.key === kills && ak.previousElementSibling === kd) continue;
       ak?.remove();
       ak = kd.cloneNode(true);
       ak.setAttribute(RBOX, "ak");
       ak.dataset.key = kills;
-      ak.title = "Avg kills";
+      ak.title = "Avg kills, counting two assists as one kill (from K/D/A)";
       ak.querySelector("dt").textContent = "Avg kills";
       const dd = ak.querySelector("dd");
       dd.removeAttribute("style");
