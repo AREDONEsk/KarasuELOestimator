@@ -5454,13 +5454,14 @@
     .x { flex: 1; min-width: 0; }
     .x span + span::before { content: "·"; margin: 0 7px; color: #71717a; }
     small { display: block; margin-top: 1px; font-size: 11px; color: #8a8b96; }
-    .a { flex: none; margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-    button { cursor: pointer; white-space: nowrap; font-family: Inter, "Segoe UI", system-ui, sans-serif; }
-    .c { padding: 5px 14px; border-radius: 7px; font-size: 11.5px; font-weight: 600; line-height: 1; color: #fca5a5;
-      background: rgba(248,113,113,.08); border: 1px solid rgba(248,113,113,.38); transition: background .15s, color .15s; }
+    .a { flex: none; margin-left: auto; display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
+    button { cursor: pointer; white-space: nowrap; font-family: Inter, "Segoe UI", system-ui, sans-serif; line-height: 1; transition: background .15s, color .15s, border-color .15s; }
+    .c { padding: 6px 14px; border-radius: 7px; font-size: 11.5px; font-weight: 600; color: #fca5a5;
+      background: rgba(248,113,113,.08); border: 1px solid rgba(248,113,113,.38); }
     .c:hover { background: rgba(248,113,113,.2); color: #fee2e2; }
-    .n { padding: 0; font-size: 10px; font-weight: 500; line-height: 1.2; color: #8a8b96; background: none; border: 0; text-decoration: underline; text-underline-offset: 2px; }
-    .n:hover { color: #d4d4d8; }
+    .n { padding: 4px 9px; border-radius: 6px; font-size: 10px; font-weight: 500; color: #a1a1aa;
+      background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.14); }
+    .n:hover { color: #e4e4e7; border-color: rgba(255,255,255,.3); }
     button:focus-visible { outline: 2px solid #fca5a5; outline-offset: 2px; }`;
   function decorateTilt(bar) {
     const S = globalThis.KarasuSession;
@@ -5495,7 +5496,7 @@
     top.append(what);
     x.append(top, h("small", "", "A short break usually helps more than one more game."));
     // Close (v4.5.3) hides this warning in this tab until it changes (another loss, a new HLTV
-    // drop). "Do not show this again" (v4.5.1, smaller since v4.5.3) turns the Tilt warning switch
+    // drop). "Do not show this again" (v4.5.1; a smaller grey button under Close, same width, since v4.5.4) turns the Tilt warning switch
     // off (featTilt in sync), which also hides it in the session tracker; the popup turns it back on.
     const acts = h("div", "a");
     const close = h("button", "c", "Close");
