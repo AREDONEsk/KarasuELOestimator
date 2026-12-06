@@ -3316,7 +3316,8 @@
       color: var(--lc); text-shadow: 0 0 8px color-mix(in srgb, var(--lc) 60%, transparent); cursor: help; }
     .inf.rk { width: auto; min-width: 24px; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
     .rail { position: relative; flex: 1; height: 6px; border-radius: 4px; background: rgba(255,255,255,.07); }
-    .rail .now { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--lc, #8a8b96); opacity: .9; }
+    .rail .now { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; opacity: .9;
+      background: linear-gradient(90deg, var(--lc, #8a8b96), var(--lc2, var(--lc, #8a8b96))); }
     .rail .ghost { position: absolute; top: 0; bottom: 0; border-radius: 4px;
       background: repeating-linear-gradient(135deg, var(--c) 0 4px, color-mix(in srgb, var(--c) 35%, transparent) 4px 8px);
       box-shadow: 0 0 10px var(--c2); animation: pulse 2.2s ease-in-out infinite; }
@@ -3729,6 +3730,7 @@
     const track = h("div", "track");
     const rail = h("div", "rail");
     rail.style.setProperty("--lc", lv.color);
+    rail.style.setProperty("--lc2", lv.color2);
     if (zoom) {
       const lens = h("i", "lens");
       lens.style.left = `${zA}%`;
@@ -4913,7 +4915,8 @@
       color: var(--lc); text-shadow: 0 0 8px color-mix(in srgb, var(--lc) 60%, transparent); font-variant-numeric: tabular-nums; }
     .inf.oo { font-size: 24px; font-weight: 700; }
     .rail { position: relative; flex: 1; height: 7px; border-radius: 4px; background: rgba(255,255,255,.07); }
-    .rail .now { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--lc); opacity: .9;
+    .rail .now { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; opacity: .9;
+      background: linear-gradient(90deg, var(--lc), var(--lc2, var(--lc)));
       box-shadow: 0 0 10px color-mix(in srgb, var(--lc) 40%, transparent); }
     .rail .dot { position: absolute; top: 50%; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; z-index: 3;
       background: #fff; box-shadow: 0 0 0 2px #0f1116, 0 0 8px rgba(255,255,255,.6); }
@@ -5099,6 +5102,7 @@
     const lv = M.level(elo);
     const box = h("div", "lad");
     box.style.setProperty("--lc", lv.color);
+    box.style.setProperty("--lc2", lv.color2);
     // No header row (v3.6.5, Miroslav: as thin as possible); your Elo is in the stat bar above.
     // Band: this level, or at Ultimate up to #1 (ranked) / open-ended.
     const lo = lv.min, hi = lv.next ? lv.next.at

@@ -93,6 +93,9 @@ globalThis.KarasuEloModel = (() => {
       label,
       min,
       color: `rgb(${rgb.replace(/ /g, ",")})`,
+      // Where a level bar's fill fades to (v4.4.7, Miroslav: like Karasu's profile bar, this level's colour into
+      // the next one's). Ultimate has no next level, so its cyan fades to a light cyan.
+      color2: up ? `rgb(${up[2].replace(/ /g, ",")})` : "rgb(103,232,249)",
       next: up ? { label: up[1], at: up[0], toGo: up[0] - e } : null,
     };
   }
