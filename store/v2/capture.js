@@ -265,7 +265,7 @@ async function queueShots(browser) {
 const ONLY = process.env.ONLY;
 (async () => {
   const browser = await chromium.launch();
-  const me = { on: true, featFaceit: true, featHideWL: false, mySteam: ME, rating: 1.14, ratingAuto: true, myElo: 3346, ratingLow: 0.86, ratingHigh: 1.74 };
+  const me = { on: true, featFaceit: true, featHideWL: true, featMatches: true, mySteam: ME, rating: 1.14, ratingAuto: true, myElo: 3346, ratingLow: 0.86, ratingHigh: 1.74 };
 
   // Match room: the team cards and Karasu's own rows.
   const m = await open(browser, `https://karasu.live/matches/${D.matchId}`, F.match(), me, {}, { width: 1140, height: 1400 });

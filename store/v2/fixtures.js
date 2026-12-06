@@ -16,6 +16,10 @@ const BASE = `
   .side { position: fixed; left: 10px; bottom: 10px; width: 200px; }
   .side .min-w-0 { display: flex; gap: 6px; opacity: .01; }
 `;
+// Karasu's Dec 2026 7-stat row grid (Matches, Win rate, Rating, K/D/A, K/D, K/R, ADR); the extension's
+// compact rows (featMatches) cut it back to Matches, Rating, ADR, Win rate on one line.
+const matchesOf = (p) => 180 + ([...p.name].reduce((a, c) => a + c.charCodeAt(0), 0) * 7 + Math.round(p.elo / 3)) % 1400;
+const adrOf = (p) => Math.max(52, 78 + (p.r - 1) * 95 + (p.name.length % 3) * 1.7);
 const avatar = (p) => `<div class="av" style="background:linear-gradient(135deg, ${p.av}, #111)">${p.name[0]}</div>`;
 const row = (p) => `
   <li class="match-overview__player">
@@ -26,10 +30,13 @@ const row = (p) => `
         <span style="display:contents"><button class="match-overview__form">${[...p.form].map((c) => `<span class="${c === "W" ? "is-win" : "is-loss"}">${c}</span>`).join("")}</button></span></div>
     </div>
     <dl class="match-overview__history" aria-label="Based on ${p.games} completed matches">
-      <div class="match-overview__rating"><dt>Rating</dt><dd>${p.r.toFixed(2)}</dd></div>
-      <div><dt>K/D</dt><dd>${p.kd.toFixed(2)}</dd></div>
-      <div><dt>Avg kills</dt><dd>${p.kills.toFixed(1)}</dd></div>
-      <div><dt>Win rate</dt><dd>${p.wr}%</dd></div>
+      <div title="Matches"><dt>Matches</dt><dd>${fmt(matchesOf(p))}</dd></div>
+      <div title="Win rate"><dt>Win rate</dt><dd>${p.wr}%</dd></div>
+      <div class="match-overview__rating" title="Rating"><dt>Rating</dt><dd>${p.r.toFixed(2)}</dd></div>
+      <div title="K/D/A"><dt>K/D/A</dt><dd>${Math.round(p.kills)}/${Math.round(p.kills / p.kd)}/4</dd></div>
+      <div title="K/D"><dt>K/D</dt><dd>${p.kd.toFixed(2)}</dd></div>
+      <div title="K/R"><dt>K/R</dt><dd>${(p.kills / 22).toFixed(2)}</dd></div>
+      <div title="ADR"><dt>ADR</dt><dd>${adrOf(p).toFixed(1)}</dd></div>
     </dl>
   </li>`;
 const meBlock = (elo) => `<div class="side"><div class="min-w-0"><div class="truncate"><span>${D.viewer}</span></div>
@@ -50,7 +57,7 @@ exports.match = () => `<!doctype html><html><head><meta charset="utf-8"><link re
   .match-overview__form { display: inline-flex; gap: 3px; }
   .match-overview__form span { width: 15px; height: 15px; border-radius: 3px; display: grid; place-items: center; font-size: 8.5px; font-weight: 800; }
   .is-win { background: rgba(34,197,94,.15); color: #4ade80; } .is-loss { background: rgba(239,68,68,.15); color: #f87171; }
-  .match-overview__history { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); margin: 7px 0 0; }
+  .match-overview__history { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(7, minmax(34px, max-content)); column-gap: 14px; margin: 7px 0 0; }
   .match-overview__history div { display: flex; align-items: baseline; gap: 6px; }
   .match-overview__history dt { color: #6b7280; font-size: 10px; } .match-overview__history dd { margin: 0; font-weight: 700; color: #e5e7eb; }
   .veto-map-grid { display: grid; gap: 8px; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 0 0 14px; }

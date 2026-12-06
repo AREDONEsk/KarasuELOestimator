@@ -1,15 +1,15 @@
 ## Screenshots
 
 <p align="center">
-  <img src="store/v2/match-1280x800.png" width="800" alt="Win chances and Elo gain/loss on the team cards">
+  <img src="store/v3/1-match-1280x800.png" width="800" alt="Win chances and Elo gain/loss in the match room">
 </p>
 
 <p align="center">
-  <img src="store/v2/profile-1280x800.png" width="800" alt="Profile">
+  <img src="store/v3/2-rows-1280x800.png" width="800" alt="Player rows with form, FACEIT Elo and tags">
 </p>
 
 <p align="center">
-  <img src="store/v2/pages-1280x800.png" width="800" alt="Pages">
+  <img src="store/v3/4-profile-1280x800.png" width="800" alt="Profile level outlook">
 </p>
 
 
@@ -30,10 +30,10 @@
 - **Map estimates**: during the veto, each map still in play on Karasu's own veto cards shows your team's win chance on that map and the map win rates, yours vs the enemy's; the best and worst map left get a green and red frame. Once the map is picked, the team cards switch to map form: each player's chip shows their HLTV on that map (blended with their last-30 form, as if the usual form were 10 extra games), and the win chance and win/lose tiles use it. On the queue page, each map preference card shows your own win % and average HLTV on that map ("No games" on maps you haven't played). In a test on 1,998 Karasu matches map records only weakly predicted results, so this is a rough guide.
 - **Archenemy tag**: on Karasu's match rows, a red "Archenemy" pill with a devil skull after the name of an enemy-team player you lost your last 5 games against (5 of 5 only; never on teammates). Needs your Steam ID, which the extension learns once you're signed in to karasu.live.
 - **Misbehaviour warning**: on Karasu's match rows, a red warning triangle after the name of any player in the match whom Karasu has sanctioned for toxicity, unsportsmanlike behaviour, griefing, ghosting, hate speech or leaving a match before it ended; hover it to see "Misbehaviour ×N" and each sanction with its date and length. Never shown on you or the friends you queued with. Sanctioned teammates outside your party also get faint red stripes on their row. Missed accepts and other sanctions are ignored. Switch: Extra features → Show players' sanctions (on by default).
-- **Optional auto-accept** with an adjustable delay. It is off until you turn it on.
+- **Auto-accept** with an adjustable delay (2 s by default). It is on when you install the extension; turn it off in Settings.
 - **Last-5 W/L strip hidden** on Karasu's player rows by default, since it mostly fuels blaming (switch it back on in Settings). "Compact player stats" (on by default) puts Karasu's match room stats back on one line: Matches, Rating, ADR (coloured like HLTV), Win rate; switched off, you get Karasu's full stat grid instead.
-- **FACEIT Elo** (off by default, switch it on in Settings): each player's FACEIT Elo and level on Karasu's match rows, right-aligned between Form and Rating, taken from the FACEIT account Karasu has linked (a dash when there's none). The same switch adds a FACEIT column to the leaderboard, after Form; click its header to sort the page by FACEIT Elo.
-- **Settings tab in the popup**: switches for auto-accept, hide last-5 results, matches played, map estimates, FACEIT Elo, profile level outlook, session tracker, tilt warning, teammate synergy and show nemeses on profiles, show players' sanctions in the match room, the Level Bar (queue page and match room), hiding the sidebar's "Join our Discord" / "Install App". Defaults: everything on (auto-accept with a 2 s wait too) except FACEIT Elo and the tilt warning. Everything else is always on.
+- **FACEIT Elo** (on by default, switch it off in Settings): each player's FACEIT Elo and level on Karasu's match rows, right-aligned between Form and Rating, taken from the FACEIT account Karasu has linked (a dash when there's none). The same switch adds a FACEIT column to the leaderboard, after Form; click its header to sort the page by FACEIT Elo.
+- **Settings tab in the popup**: switches for auto-accept, hide last-5 results, matches played, map estimates, FACEIT Elo, profile level outlook, session tracker, tilt warning, teammate synergy and show nemeses on profiles, show players' sanctions in the match room, the Level Bar (queue page and match room), hiding the sidebar's "Join our Discord" / "Install App". Defaults: everything is on, auto-accept included (with a 2 s wait); switch off anything you don't want. Everything else is always on.
 
 ## How the estimate works
 
@@ -73,12 +73,13 @@ The model is in [`model.js`](model.js).
 
 ## Privacy
 
-The extension collects no data and makes no network requests. It only runs on karasu.live and saves your settings in Chrome's own extension storage. See [PRIVACY.md](PRIVACY.md).
+The extension collects no data and sends nothing to the developer or any third party. It only runs on karasu.live, and its only network requests are read-only queries to karasu.live's own public stats (api.karasu.live and the public leaderboard). Settings, your own Elo and Steam ID and a short-lived cache of lookups are kept in Chrome's own extension storage. See [PRIVACY.md](PRIVACY.md).
 
 ## Permissions
 
-- `storage`: saves your settings.
-- Access to `https://karasu.live/*`: reads the match page and shows the estimates there.
+- `storage`: saves your settings, your own Elo and Steam ID, recent games for the session tracker and a short-lived cache of lookups.
+- Content scripts on `https://karasu.live/*`: read karasu.live pages and show the estimates there.
+- Host access to `https://api.karasu.live/*`: read-only queries to karasu.live's public stats API (players' public HLTV ratings, line-ups, match results).
 
 ## License
 
