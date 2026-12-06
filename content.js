@@ -904,6 +904,7 @@
     refreshProfile();
     decorateRivals();
     decorateClashes();
+    compactStats(); // before decorateRows, so its Avg kills cell gets tinted
     decorateRows();
     tintSiteRatings();
     decoratePartyFrames();
@@ -2685,6 +2686,57 @@
     st.id = "kee-hide-wl";
     st.textContent = ".match-overview__form { display: none !important; }";
     document.head.append(st);
+  }
+
+  // ---------- compact player stats (v4.4.3, part of the "Matches played" switch featMatches) ----------
+  // In Dec 2026 Karasu's match room rows grew a 7-stat grid (Matches, Win rate, Rating, K/D/A, K/D,
+  // K/R, ADR) that wraps onto two lines. With the switch on, each row goes back to the old single
+  // line: Rating, K/D, Avg kills, Win rate. Avg kills isn't on the page any more, so it is a copy of
+  // the K/D div (keeps Karasu's scoped data-v attribute, so it is styled like the others) holding
+  // the K of K/D/A. Matching is by Karasu's English title attributes on the stat divs.
+  // Miroslav merged this into "Matches played": on = this one line plus our MATCHES N count by the
+  // strip; off = Karasu's full grid, which has its own Matches cell, and no count of ours.
+  const COMPACT_CSS = `
+    .match-overview__team .match-overview__history { grid-template-columns: repeat(4, minmax(34px, max-content)) !important; }
+    .match-overview__team .match-overview__history > div:not(.match-overview__rating):not([title="K/D"]):not([title="Win rate"]):not([data-kee-row="ak"]) { display: none !important; }
+    .match-overview__team .match-overview__history > .match-overview__rating { order: 1; }
+    .match-overview__team .match-overview__history > [title="K/D"] { order: 2; }
+    .match-overview__team .match-overview__history > [data-kee-row="ak"] { order: 3; }
+    .match-overview__team .match-overview__history > [title="Win rate"] { order: 4; }
+    @container roster (max-width: 719px) {
+      .match-overview__team .match-overview__history { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+      .match-overview__team .match-overview__history > div { border-inline-end: 1px solid hsl(var(--border) / .45) !important; }
+      .match-overview__team .match-overview__history > [title="Win rate"] { border-inline-end: 0 !important; }
+    }
+  `;
+  function compactStats() {
+    let st = document.getElementById("kee-compact");
+    const hists = document.querySelectorAll("article.match-overview__team .match-overview__history");
+    if (!feat("featMatches")) {
+      st?.remove();
+      document.querySelectorAll(`.match-overview__history > [${RBOX}="ak"]`).forEach((x) => x.remove());
+      return;
+    }
+    if (!st) { st = document.createElement("style"); st.id = "kee-compact"; st.textContent = COMPACT_CSS; document.head.append(st); }
+    for (const dl of hists) {
+      const kda = dl.querySelector(':scope > [title="K/D/A"] dd');
+      const kd = dl.querySelector(':scope > [title="K/D"]');
+      let ak = dl.querySelector(`:scope > [${RBOX}="ak"]`);
+      const kills = kda?.textContent.trim().split("/")[0].trim();
+      if (!kd || !kills || !/^\d+(?:[.,]\d+)?$/.test(kills)) { ak?.remove(); continue; }
+      if (ak && ak.dataset.key === kills && ak.previousElementSibling === kd) continue;
+      ak?.remove();
+      ak = kd.cloneNode(true);
+      ak.setAttribute(RBOX, "ak");
+      ak.dataset.key = kills;
+      ak.title = "Avg kills";
+      ak.querySelector("dt").textContent = "Avg kills";
+      const dd = ak.querySelector("dd");
+      dd.removeAttribute("style");
+      dd.removeAttribute("data-kee-tint");
+      dd.textContent = kills;
+      kd.after(ak);
+    }
   }
 
   // ---------- hide the sidebar promos (v3.7.4, switch featHidePromos, on by default since v4.3.8) ----------
