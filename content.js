@@ -2095,7 +2095,7 @@
       const name = li.querySelector(".match-overview__player-name")?.textContent.trim();
       // Karasu's rows now have their own Matches cell (Dec 2026), shown in the compact stat row
       // (v4.4.6), so our count is only a fallback for rows without it.
-      const steam = on && btn && name && !li.querySelector('.match-overview__history > [title="Matches"]') ? lineupInfo(name)?.steam : null;
+      const steam = on && btn && name && !li.querySelector('.match-overview__history > :is([title="Matches"], [data-karasu-title="Matches"])') ? lineupInfo(name)?.steam : null;
       if (steam && !totalCache.has(String(steam))) want.push(String(steam));
       const n = steam ? totalCache.get(String(steam)) : undefined;
       if (!on || !btn || !Number.isFinite(n)) { host?.remove(); continue; }
@@ -2735,19 +2735,21 @@
   // K/R, ADR) that wraps onto two lines. With the switch on, each row goes back to one line:
   // Matches, Rating, ADR, Win rate (v4.4.6, Miroslav's pick: ADR replaced v4.4.3's Avg kills and
   // is coloured on the HLTV tiers by adrTier; K/D dropped; Karasu's own Matches cell replaces our
-  // MATCHES N line). Matching is by Karasu's English title attributes. This is the "Matches
+  // MATCHES N line). Matching is by Karasu's English title attributes; while a cell is hovered
+  // Karasu moves its title into data-karasu-title (its own tooltip), so both are matched, else the
+  // hovered cell hid itself and flickered (v4.4.7). This is the "Matches
   // played" switch: off = Karasu's full grid (it has its own Matches cell).
   const COMPACT_CSS = `
     .match-overview__team .match-overview__history { grid-template-columns: repeat(4, minmax(34px, max-content)) !important; }
-    .match-overview__team .match-overview__history > div:not(.match-overview__rating):not([title="Matches"]):not([title="Win rate"]):not([title="ADR"]) { display: none !important; }
-    .match-overview__team .match-overview__history > [title="Matches"] { order: 1; }
+    .match-overview__team .match-overview__history > div:not(.match-overview__rating):not(:is([title="Matches"], [data-karasu-title="Matches"])):not(:is([title="Win rate"], [data-karasu-title="Win rate"])):not(:is([title="ADR"], [data-karasu-title="ADR"])) { display: none !important; }
+    .match-overview__team .match-overview__history > :is([title="Matches"], [data-karasu-title="Matches"]) { order: 1; }
     .match-overview__team .match-overview__history > .match-overview__rating { order: 2; }
-    .match-overview__team .match-overview__history > [title="ADR"] { order: 3; }
-    .match-overview__team .match-overview__history > [title="Win rate"] { order: 4; }
+    .match-overview__team .match-overview__history > :is([title="ADR"], [data-karasu-title="ADR"]) { order: 3; }
+    .match-overview__team .match-overview__history > :is([title="Win rate"], [data-karasu-title="Win rate"]) { order: 4; }
     @container roster (max-width: 719px) {
       .match-overview__team .match-overview__history { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
       .match-overview__team .match-overview__history > div { border-inline-end: 1px solid hsl(var(--border) / .45) !important; }
-      .match-overview__team .match-overview__history > [title="Win rate"] { border-inline-end: 0 !important; }
+      .match-overview__team .match-overview__history > :is([title="Win rate"], [data-karasu-title="Win rate"]) { border-inline-end: 0 !important; }
     }
   `;
   function compactStats() {
