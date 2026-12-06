@@ -3,8 +3,8 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const art = 'data:image/png;base64,' + fs.readFileSync(__dirname + '/crow-moon.png').toString('base64');
 // Level 1..10 colours from model.js LEVELS (Karasu's palette)
-const L = ['#b1c3d9','#b1c3d9','#22c55e','#22c55e','#a855f7','#a855f7','#f97316','#f97316','#ef4444','#f59e0b'];
-const TIERS = ['#b1c3d9','#22c55e','#a855f7','#f97316','#ef4444','#f59e0b'];
+const L = ['#94a3b8','#84cc16','#22c55e','#3b82f6','#6366f1','#a855f7','#ec4899','#f97316','#ef4444','#facc15']; // Karasu's level colours, 1–10 (v4.4.2)
+const TIERS = L;
 const PTS = [[12,112],[29,96],[42,104],[59,86],[72,93],[88,72]];
 const TIP = [112,28];
 function star(cx, cy, r) {
@@ -20,8 +20,8 @@ function starPath(cx, cy, r) {
 // Ultimate star: cyan inside, glowing in the Level 10 gold
 function glowStar(cx, cy, r, small) {
   const d = starPath(cx, cy, r);
-  return `<path d="${d}" fill="#f59e0b" stroke="#f59e0b" stroke-width="${small ? 3 : 4}" stroke-linejoin="round" filter="url(#sg)" opacity=".3"/>`
-    + `<path d="${d}" fill="#22c5e8" stroke="#f59e0b" stroke-width="${small ? 2.6 : 1.8}" stroke-linejoin="round" paint-order="stroke"/>`;
+  return `<path d="${d}" fill="#facc15" stroke="#facc15" stroke-width="${small ? 3 : 4}" stroke-linejoin="round" filter="url(#sg)" opacity=".3"/>`
+    + `<path d="${d}" fill="#22c5e8" stroke="#facc15" stroke-width="${small ? 2.6 : 1.8}" stroke-linejoin="round" paint-order="stroke"/>`;
 }
 function svg({ v, size, small }) {
   const pts = [...PTS, TIP];
@@ -58,19 +58,19 @@ function svg({ v, size, small }) {
       let p = `M${a[0]} ${a[1]}`; for (let i = a[2] + 1; i <= b[2]; i++) p += ` L${all[i][0]} ${all[i][1]}`; p += ` L${b[0]} ${b[1]}`;
       graph += `<path d="${p}" stroke="${TIERS[k]}" />`;
     }
-    graph = `<g fill="none" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="${small?'butt':'round'}">${graph}</g><path d="${head}" fill="${TIERS[5]}" stroke="${TIERS[5]}" stroke-width="2" stroke-linejoin="round"/>`;
+    graph = `<g fill="none" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="${small?'butt':'round'}">${graph}</g><path d="${head}" fill="${TIERS[TIERS.length-1]}" stroke="${TIERS[TIERS.length-1]}" stroke-width="2" stroke-linejoin="round"/>`;
   } else {
     const span = v === 'ult' ? 0.72 : 0.92;
-    // 'star': solid bands per colour with short blends; band widths follow the levels (2,2,2,2,1,1 of 10)
-    const bands = [['#b1c3d9',0.18],['#22c55e',0.36],['#a855f7',0.54],['#f97316',0.69],['#ef4444',0.81],['#f59e0b',1]];
-    const bw = 0.025;
+    // 'star': solid bands per colour with short blends; one band per level since Karasu gave every level its own colour (v4.4.2)
+    const bands = L.map((c, i) => [c, (i + 1) / L.length]);
+    const bw = 0.012;
     const bandStops = bands.map(([c, end], i) => { const st = i ? bands[i-1][1] + bw : 0; const en = i < bands.length - 1 ? end - bw : 1; return `<stop offset="${st}" stop-color="${c}"/><stop offset="${en}" stop-color="${c}"/>`; }).join('');
     const stops = v === 'star' ? bandStops : L.map((c, i) => `<stop offset="${(i / 9) * span}" stop-color="${c}"/>`).join('') + (v === 'ult' ? `<stop offset="0.84" stop-color="#0ea5c9"/><stop offset="1" stop-color="#22c5e8"/>` : `<stop offset="1" stop-color="${L[9]}"/>`);
     defs.push(`<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="${s[0]}" y1="${s[1]}" x2="${tx}" y2="${ty}">${stops}</linearGradient>`);
     graph = v === 'ult'
       ? `<path d="${ddStar}" fill="none" stroke="url(#g)" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/>${star(starC[0], starC[1], starR)}`
       : v === 'star'
-      ? `<path d="${dd}" fill="none" stroke="url(#g)" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/><path d="${head}" fill="#f59e0b" stroke="#f59e0b" stroke-width="2" stroke-linejoin="round"/>${glowStar(starC[0], starC[1], starR, small)}`
+      ? `<path d="${dd}" fill="none" stroke="url(#g)" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/><path d="${head}" fill="#facc15" stroke="#facc15" stroke-width="2" stroke-linejoin="round"/>${glowStar(starC[0], starC[1], starR, small)}`
       : `<path d="${dd}" fill="none" stroke="url(#g)" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/><path d="${head}" fill="url(#g)" stroke="url(#g)" stroke-width="2" stroke-linejoin="round"/>`;
   }
   const artOp = small ? 0 : (v === "seg" ? 0.46 : 0.42);

@@ -71,16 +71,16 @@ globalThis.KarasuEloModel = (() => {
   // Level 10, then "Ultimate" from 4,500. Colors are Karasu's exact RGB values.
   const LEVELS = [
     [4500, "Ultimate", "14 165 201"],
-    [3600, "Level 10", "245 158 11"],
+    [3600, "Level 10", "250 204 21"],
     [3200, "Level 9", "239 68 68"],
     [2800, "Level 8", "249 115 22"],
-    [2400, "Level 7", "249 115 22"],
+    [2400, "Level 7", "236 72 153"],
     [2000, "Level 6", "168 85 247"],
-    [1600, "Level 5", "168 85 247"],
-    [1200, "Level 4", "34 197 94"],
+    [1600, "Level 5", "99 102 241"],
+    [1200, "Level 4", "59 130 246"],
     [800, "Level 3", "34 197 94"],
-    [400, "Level 2", "177 195 217"],
-    [0, "Level 1", "177 195 217"],
+    [400, "Level 2", "132 204 22"],
+    [0, "Level 1", "148 163 184"],
   ];
 
   // Level for a whole-number Elo, plus how far it is to the next one (null at Ultimate).
