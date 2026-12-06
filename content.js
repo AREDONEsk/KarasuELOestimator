@@ -711,7 +711,11 @@
 
     const left = h("div");
     left.append(h("div", "lbl", "Win chance"), h("div", "pct", `${pct}%`));
-    if (form) {
+    if (form?.eloOnly) {
+      const sub = h("div", "sub", "Elo only");
+      sub.title = `One-sided match: ${Math.min(eloPct, 100 - eloPct)}% for the weaker side on Elo, so HLTV form isn't counted.`;
+      left.append(sub);
+    } else if (form) {
       const sign = (x) => h("b", x >= 0 ? "up-t" : "dn-t", `${x >= 0 ? "+" : "−"}${Math.abs(x)}%`);
       // Map picked (v4.2.5): split the shift into usual HLTV form and the map's own part, so the
       // map number is the one capped at ±5% (MAP_CAP). Before, "<Map> form" showed both together.
@@ -722,10 +726,10 @@
       if (usualPct !== null) {
         const md = pct - usualPct;
         sub.append(` · ${form.map} `, sign(md));
-        sub.title = `${eloPct}% on Elo alone. Each player's usual last-30 HLTV form moves it ${d >= 0 ? "up" : "down"} ${Math.abs(d)}%, and how they play on ${form.map} moves it ${md >= 0 ? "up" : "down"} ${Math.abs(md)}% more (the map counts for at most ${MAP_CAP * 100}% either way).`;
+        sub.title = `${eloPct}% on Elo alone. Each player's usual last-30 HLTV form moves it ${d >= 0 ? "up" : "down"} ${Math.abs(d)}% (at most ${FORM_CAP * 100}%), and how they play on ${form.map} moves it ${md >= 0 ? "up" : "down"} ${Math.abs(md)}% more (the map counts for at most ${MAP_CAP * 100}% either way).`;
       } else if (form.map) {
         sub.title = `${eloPct}% on Elo alone. Counting how each player has been playing on ${form.map} moves it ${d >= 0 ? "up" : "down"} ${Math.abs(d)}%.`;
-      } else sub.title = `${eloPct}% on Elo alone. Counting how each player has been playing lately moves it ${d >= 0 ? "up" : "down"} ${Math.abs(d)}%.`;
+      } else sub.title = `${eloPct}% on Elo alone. Counting how each player has been playing lately moves it ${d >= 0 ? "up" : "down"} ${Math.abs(d)}% (form counts for at most ${FORM_CAP * 100}% either way).`;
       left.append(sub);
     }
     const avg = h("div", "avg");
@@ -742,9 +746,11 @@
     tagRow.append(pill);
     avg.append(h("div", "lbl", "Team avg"), num, tagRow,
                h("small", "", `${diff >= 0 ? "+" : ""}${diff} vs enemy`));
-    if (form) {
-      const fd = Math.round(form.own - form.enemy);
-      avg.append(h("small", "fsub", `form avg ${Math.round(form.own)} · ${fd >= 0 ? "+" : ""}${fd} vs enemy`));
+    if (form && !form.eloOnly) {
+      // The team's real form average, before the caps shift it for the win chance.
+      const fo = form.raw || form;
+      const fd = Math.round(fo.own - fo.enemy);
+      avg.append(h("small", "fsub", `form avg ${Math.round(fo.own)} · ${fd >= 0 ? "+" : ""}${fd} vs enemy`));
     }
     const head = h("div", "head");
     head.append(left, avg);
@@ -977,14 +983,24 @@
       rating: mapRating(p.name, playing.name, M.formRating(p.rating, p.games)), games: undefined })) })) : teams;
     const forms = teamForms(formTeams, avg, sb);
     if (forms && rated) forms.forEach((f) => { f.map = playing.label; });
-    // Cap how far the map moves the win chance (MAP_CAP) against the usual-form chance.
+    // v4.5.2 caps: usual HLTV form moves the win chance at most FORM_CAP from the Elo-only chance,
+    // then the map at most MAP_CAP from that. A one-sided match (Elo-only chance 10% or less for a
+    // side, ONE_SIDED) counts no form at all: the cards show the Elo chance only.
     const usualForms = forms && rated ? teamForms(teams, avg, sb) : null;
-    if (usualForms) {
-      const c = capMapForm(avg[0], avg[1], usualForms[0], forms[0]);
-      forms[0].own = c.own; forms[0].enemy = c.enemy;
-      forms[1].own = c.enemy; forms[1].enemy = c.own;
-      // Keep the usual-form pair too, so the card can show the map's own (capped) share apart.
-      forms.forEach((f, i) => { f.usual = { own: usualForms[i].own, enemy: usualForms[i].enemy }; });
+    if (forms) {
+      forms.forEach((f) => { f.raw = { own: f.own, enemy: f.enemy }; });
+      const e0 = Math.round(M.shownChance(avg[0], avg[1]) * 100);
+      const eloOnly = e0 <= ONE_SIDED * 100 || e0 >= 100 - ONE_SIDED * 100;
+      const elo = { own: avg[0], enemy: avg[1] };
+      const u0 = eloOnly ? elo : capForm(avg[0], avg[1], elo, usualForms ? usualForms[0] : forms[0], FORM_CAP);
+      const m0 = eloOnly || !usualForms ? u0 : capForm(avg[0], avg[1], u0, forms[0], MAP_CAP);
+      forms[0].own = m0.own; forms[0].enemy = m0.enemy;
+      forms[1].own = m0.enemy; forms[1].enemy = m0.own;
+      forms.forEach((f, i) => {
+        f.eloOnly = eloOnly;
+        // Keep the usual-form pair too, so the card can show the map's own (capped) share apart.
+        if (usualForms && !eloOnly) f.usual = i ? { own: u0.enemy, enemy: u0.own } : { own: u0.own, enemy: u0.enemy };
+      });
     }
     const meMap = rated ? forms.flatMap((f) => f.players).find((p) => p.name === myName()) : null;
     myMapRating = meMap ? r2(meMap.rating) : null;
@@ -1387,11 +1403,15 @@
   // v3.9.9 (Miroslav's call): the map can move the win chance at most 5% either way from the
   // usual-form chance, so a few hot or cold games on one map can't swing the estimate.
   const MAP_CAP = 0.05;
-  // Shift a map-form pair { own, enemy } so its shown chance stays within MAP_CAP of the usual one.
-  function capMapForm(ownElo, enemyElo, usual, map) {
+  // v4.5.2 (Miroslav's call): usual HLTV form moves the win chance at most 5% either way from the
+  // Elo-only chance, and in a one-sided match (10% or less on Elo) form isn't counted at all.
+  const FORM_CAP = 0.05;
+  const ONE_SIDED = 0.10;
+  // Shift a form pair { own, enemy } so its shown chance stays within `cap` of the base pair's.
+  function capForm(ownElo, enemyElo, usual, map, cap) {
     const pu = M.shownChance(ownElo, enemyElo, usual.own, usual.enemy);
     const pm = M.shownChance(ownElo, enemyElo, map.own, map.enemy);
-    const target = Math.min(pu + MAP_CAP, Math.max(pu - MAP_CAP, pm));
+    const target = Math.min(pu + cap, Math.max(pu - cap, pm));
     if (target === pm) return { own: map.own, enemy: map.enemy };
     const k = 1 - M.ELO_SCALE;
     const gap = 400 * Math.log10(target / (1 - target));
@@ -1418,9 +1438,14 @@
       return ps.reduce((sum, p) => sum + (p.pre ?? p.elo) + M.formElo(0, M.formRating(p.usual ?? p.rating, p.usualGames ?? p.games)), 0) / ps.length;
     });
     const t = who.team;
-    const base = M.shownChance(avg[t], avg[1 - t], usual[t], usual[1 - t]) * 100;
+    const clamp = (x, mid, cap) => Math.min(mid + cap * 100, Math.max(mid - cap * 100, x));
+    const eloPct = M.shownChance(avg[t], avg[1 - t]) * 100;
+    const usualPct = M.shownChance(avg[t], avg[1 - t], usual[t], usual[1 - t]) * 100;
     const raw = M.shownChance(avg[t], avg[1 - t], own[t], own[1 - t]) * 100;
-    const chance = Math.min(base + MAP_CAP * 100, Math.max(base - MAP_CAP * 100, raw));
+    // Same caps as the team cards: form ±FORM_CAP from Elo (none when one-sided), map ±MAP_CAP.
+    const oneSided = Math.round(eloPct) <= ONE_SIDED * 100 || Math.round(eloPct) >= 100 - ONE_SIDED * 100;
+    const base = oneSided ? eloPct : clamp(usualPct, eloPct, FORM_CAP);
+    const chance = clamp(base + raw - usualPct, base, MAP_CAP);
     return { chance, recs: [mapRec(ctx.names[t], map), mapRec(ctx.names[1 - t], map)] };
   }
 
