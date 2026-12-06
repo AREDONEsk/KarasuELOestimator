@@ -224,8 +224,11 @@
       -webkit-background-clip: text !important; background-clip: text !important; }
     [data-kee-hl] .profile-form-tile-sub { -webkit-text-fill-color: currentColor !important; }`;
   // Mark (or unmark) one of Karasu's own rating numbers with our tier.
-  function markHltv(el, r) {
-    const t = Number.isFinite(r) && r > 0 ? hltvTier(r) : null;
+  // ADR on the same five tiers (v4.4.5), cut at about the same shares of players as the HLTV
+  // tiers (last-30 ADR of 1,838 active players, 2026-12-06: median 78, p90 95, p99 110).
+  const adrTier = (a) => (a < 65 ? "bad" : a < 75 ? "low" : a < 85 ? "mid" : a < 105 ? "good" : "gold");
+  function markHltv(el, r, tier) {
+    const t = tier || (Number.isFinite(r) && r > 0 ? hltvTier(r) : null);
     if (!t) { el.removeAttribute("data-kee-hl"); return; }
     if (el.getAttribute("data-kee-hl") !== t) el.setAttribute("data-kee-hl", t);
     if (!document.getElementById("kee-hl-css")) {
@@ -904,7 +907,7 @@
     refreshProfile();
     decorateRivals();
     decorateClashes();
-    compactStats(); // before decorateRows, so its Avg kills cell gets tinted
+    compactStats();
     decorateRows();
     tintSiteRatings();
     decoratePartyFrames();
@@ -1845,9 +1848,10 @@
     for (const dd of li.querySelectorAll(".match-overview__history dd")) {
       const label = dd.parentElement?.querySelector("dt")?.textContent.trim().toLowerCase() || "";
       const v = parseFloat(dd.textContent.replace(",", ".").replace(/[^\d.]/g, ""));
-      if (label === "rating") {
+      if (label === "rating" || label === "adr") {
         if (dd.hasAttribute("data-kee-tint")) { dd.style.removeProperty("color"); dd.removeAttribute("data-kee-tint"); }
-        markHltv(dd, on ? v : NaN);
+        if (label === "adr") markHltv(dd, NaN, on && v > 0 ? adrTier(v) : null);
+        else markHltv(dd, on ? v : NaN);
         continue;
       }
       const tone = !on || !Number.isFinite(v) ? null
@@ -2690,18 +2694,17 @@
 
   // ---------- compact player stats (v4.4.3, part of the "Matches played" switch featMatches) ----------
   // In Dec 2026 Karasu's match room rows grew a 7-stat grid (Matches, Win rate, Rating, K/D/A, K/D,
-  // K/R, ADR) that wraps onto two lines. With the switch on, each row goes back to the old single
-  // line: Rating, K/D, Avg kills, Win rate. Avg kills isn't on the page any more, so it is a copy of
-  // the K/D div (keeps Karasu's scoped data-v attribute, so it is styled like the others) holding
-  // K + A/2 from K/D/A. Matching is by Karasu's English title attributes on the stat divs.
+  // K/R, ADR) that wraps onto two lines. With the switch on, each row goes back to one line:
+  // Rating, K/D, ADR, Win rate (ADR replaced v4.4.3's Avg kills in v4.4.5, Miroslav's pick; it is
+  // coloured on the HLTV tiers by adrTier). Matching is by Karasu's English title attributes.
   // Miroslav merged this into "Matches played": on = this one line plus our MATCHES N count by the
   // strip; off = Karasu's full grid, which has its own Matches cell, and no count of ours.
   const COMPACT_CSS = `
     .match-overview__team .match-overview__history { grid-template-columns: repeat(4, minmax(34px, max-content)) !important; }
-    .match-overview__team .match-overview__history > div:not(.match-overview__rating):not([title="K/D"]):not([title="Win rate"]):not([data-kee-row="ak"]) { display: none !important; }
+    .match-overview__team .match-overview__history > div:not(.match-overview__rating):not([title="K/D"]):not([title="Win rate"]):not([title="ADR"]) { display: none !important; }
     .match-overview__team .match-overview__history > .match-overview__rating { order: 1; }
     .match-overview__team .match-overview__history > [title="K/D"] { order: 2; }
-    .match-overview__team .match-overview__history > [data-kee-row="ak"] { order: 3; }
+    .match-overview__team .match-overview__history > [title="ADR"] { order: 3; }
     .match-overview__team .match-overview__history > [title="Win rate"] { order: 4; }
     @container roster (max-width: 719px) {
       .match-overview__team .match-overview__history { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
@@ -2710,35 +2713,11 @@
     }
   `;
   function compactStats() {
+    // v4.4.3/4.4.4's cloned Avg kills cells, if a page still has them.
+    document.querySelectorAll(`.match-overview__history > [${RBOX}="ak"]`).forEach((x) => x.remove());
     let st = document.getElementById("kee-compact");
-    const hists = document.querySelectorAll("article.match-overview__team .match-overview__history");
-    if (!feat("featMatches")) {
-      st?.remove();
-      document.querySelectorAll(`.match-overview__history > [${RBOX}="ak"]`).forEach((x) => x.remove());
-      return;
-    }
+    if (!feat("featMatches")) { st?.remove(); return; }
     if (!st) { st = document.createElement("style"); st.id = "kee-compact"; st.textContent = COMPACT_CSS; document.head.append(st); }
-    for (const dl of hists) {
-      const kda = dl.querySelector(':scope > [title="K/D/A"] dd');
-      const kd = dl.querySelector(':scope > [title="K/D"]');
-      let ak = dl.querySelector(`:scope > [${RBOX}="ak"]`);
-      // Avg kills = K + A / 2 (Miroslav: two assists count as one kill), one decimal.
-      const [k, , a] = (kda?.textContent || "").split("/").map((x) => parseFloat(x.trim().replace(",", ".")));
-      const kills = Number.isFinite(k) ? (k + (Number.isFinite(a) ? a / 2 : 0)).toFixed(1) : "";
-      if (!kd || !kills) { ak?.remove(); continue; }
-      if (ak && ak.dataset.key === kills && ak.previousElementSibling === kd) continue;
-      ak?.remove();
-      ak = kd.cloneNode(true);
-      ak.setAttribute(RBOX, "ak");
-      ak.dataset.key = kills;
-      ak.title = "Avg kills, counting two assists as one kill (from K/D/A)";
-      ak.querySelector("dt").textContent = "Avg kills";
-      const dd = ak.querySelector("dd");
-      dd.removeAttribute("style");
-      dd.removeAttribute("data-kee-tint");
-      dd.textContent = kills;
-      kd.after(ak);
-    }
   }
 
   // ---------- hide the sidebar promos (v3.7.4, switch featHidePromos, on by default since v4.3.8) ----------
