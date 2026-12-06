@@ -275,11 +275,11 @@
       box-shadow: 0 0 8px rgba(14,165,201,.35); animation: shine 2.4s linear infinite, zap 3.4s infinite; }
     @keyframes shine { to { background-position: -220% 0; } }
     @keyframes zap { 0%, 85%, 89%, 100% { filter: none; } 87%, 91% { filter: brightness(2) drop-shadow(0 0 6px #67e8f9); } }
-    .lvl.l10 { background-image: linear-gradient(100deg, #f59e0b, #fbbf24 35%, #fde68a 50%, #fb923c 65%, #f59e0b);
+    .lvl.l10 { background-image: linear-gradient(100deg, #facc15, #fde047 35%, #fef9c3 50%, #eab308 65%, #facc15);
       background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
       animation: shine 4s linear infinite, flame 2.6s ease-in-out infinite; }
-    @keyframes flame { 0%, 100% { box-shadow: 0 0 4px rgba(245,158,11,.25); } 30% { box-shadow: 0 0 8px rgba(249,115,22,.4); }
-      75% { box-shadow: 0 0 7px rgba(251,191,36,.35); } }
+    @keyframes flame { 0%, 100% { box-shadow: 0 0 4px rgba(250,204,21,.25); } 30% { box-shadow: 0 0 8px rgba(234,179,8,.4); }
+      75% { box-shadow: 0 0 7px rgba(253,224,71,.35); } }
     .proj { margin-top: 6px; font-size: 10.5px; font-weight: 600; color: #a1a1aa; font-variant-numeric: tabular-nums;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .me { --lc: #8a8b96; display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 10px 14px;
@@ -301,12 +301,12 @@
       background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
       animation: shine 2.4s linear infinite; }
     .me.ult .hex { animation: zap 3.4s infinite; }
-    .me.l10 .name span { background-image: linear-gradient(100deg, #f59e0b, #fbbf24 35%, #fde68a 50%, #fb923c 65%, #f59e0b);
+    .me.l10 .name span { background-image: linear-gradient(100deg, #facc15, #fde047 35%, #fef9c3 50%, #eab308 65%, #facc15);
       background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
       animation: shine 4s linear infinite; }
     .me.l10 .hex { animation: flameh 2.6s ease-in-out infinite; }
-    @keyframes flameh { 0%, 100% { filter: drop-shadow(0 0 5px rgba(245,158,11,.4)); }
-      30% { filter: drop-shadow(0 0 9px rgba(249,115,22,.55)); } 75% { filter: drop-shadow(0 0 8px rgba(251,191,36,.5)); } }
+    @keyframes flameh { 0%, 100% { filter: drop-shadow(0 0 5px rgba(250,204,21,.4)); }
+      30% { filter: drop-shadow(0 0 9px rgba(234,179,8,.55)); } 75% { filter: drop-shadow(0 0 8px rgba(253,224,71,.5)); } }
     @media (prefers-reduced-motion: reduce) { .lvl.ult, .lvl.l10, .me, .me .name span, .me .hex { animation: none; } }
 
     .split { position: relative; height: 6px; margin: 10px 0 11px; border-radius: 4px;
@@ -4428,10 +4428,10 @@
     .sv.l10 .hx { animation: keeQFlame 2.6s ease-in-out infinite; }
     .sv.ult .hx { animation: keeQZap 3.4s infinite; }
     @keyframes keeQFlame {
-      0%, 100% { filter: drop-shadow(0 0 6px rgba(245,158,11,.45)); }
-      30% { filter: drop-shadow(0 0 10px rgba(249,115,22,.6)); }
-      55% { filter: drop-shadow(0 0 7px rgba(245,158,11,.45)); }
-      75% { filter: drop-shadow(0 0 11px rgba(251,191,36,.55)); } }
+      0%, 100% { filter: drop-shadow(0 0 6px rgba(250,204,21,.45)); }
+      30% { filter: drop-shadow(0 0 10px rgba(234,179,8,.6)); }
+      55% { filter: drop-shadow(0 0 7px rgba(250,204,21,.45)); }
+      75% { filter: drop-shadow(0 0 11px rgba(253,224,71,.55)); } }
     @keyframes keeQZap {
       0%, 84%, 100% { filter: drop-shadow(0 0 7px rgba(14,165,201,.5)); }
       86%, 90% { filter: drop-shadow(0 0 14px #67e8f9) brightness(1.6); }
@@ -4740,10 +4740,10 @@
     .lvx.l10 .hx { animation: keeFlameB 2.6s ease-in-out infinite; }
     .lvx.ult .hx { animation: keeZapB 3.4s infinite; }
     @keyframes keeFlameB {
-      0%, 100% { filter: drop-shadow(0 0 4px rgba(245,158,11,.45)); }
-      30% { filter: drop-shadow(0 0 7px rgba(249,115,22,.6)); }
-      55% { filter: drop-shadow(0 0 5px rgba(245,158,11,.45)); }
-      75% { filter: drop-shadow(0 0 8px rgba(251,191,36,.55)); } }
+      0%, 100% { filter: drop-shadow(0 0 4px rgba(250,204,21,.45)); }
+      30% { filter: drop-shadow(0 0 7px rgba(234,179,8,.6)); }
+      55% { filter: drop-shadow(0 0 5px rgba(250,204,21,.45)); }
+      75% { filter: drop-shadow(0 0 8px rgba(253,224,71,.55)); } }
     @keyframes keeZapB {
       0%, 84%, 100% { filter: drop-shadow(0 0 5px rgba(14,165,201,.5)); }
       86%, 90% { filter: drop-shadow(0 0 10px #67e8f9) brightness(1.6); }
