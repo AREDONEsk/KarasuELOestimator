@@ -3738,7 +3738,7 @@
       rail.append(lens);
     }
     const now = h("i", "now");
-    now.style.width = `${at(Math.min(p.elo, then))}%`;
+    fillTo(now, at(Math.min(p.elo, then)));
     const ghost = h("i", "ghost");
     ghost.style.left = `${at(Math.min(p.elo, then))}%`;
     ghost.style.width = `${Math.abs(at(then) - at(p.elo))}%`;
@@ -5076,6 +5076,12 @@
   }
   // The same Level Bar at the top of the match room's Elo estimation (v4.0.6, Miroslav), in place of
   // the plain "Level 3 · You · 850 Elo" strip; under the same switch (featLadder, "Level Bar"), and nothing when it's off.
+  // A level bar's fill at pct% of its track (v4.4.8, Miroslav): the level-colour gradient is sized to the whole
+  // track, not the filled part, so a bar a third of the way still shows mostly this level's colour.
+  function fillTo(el, pct) {
+    el.style.width = `${pct}%`;
+    el.style.backgroundSize = pct > 0 ? `${(100 * 100) / pct}% 100%` : "";
+  }
   function matchLadder(elo) {
     const host = document.createElement("div");
     host.setAttribute("data-kee-ladder", "match");
@@ -5167,7 +5173,7 @@
       rail.append(mk);
     }
     const now = h("i", "now");
-    now.style.width = `${at(elo)}%`;
+    fillTo(now, at(elo));
     rail.prepend(now);
     // Tags: rows for the ones in front so close tags stack instead of overlapping (about 16% of the bar each).
     const pin = (o, cls, side, words) => {
@@ -5216,7 +5222,7 @@
     // For the after-game slide (v3.6.7): move the dot, fill and Elo bubble to any Elo in this band.
     box._move = (e) => {
       const x = at(e);
-      now.style.width = `${x}%`; dot.style.left = `${x}%`; me.style.left = `${x}%`;
+      fillTo(now, x); dot.style.left = `${x}%`; me.style.left = `${x}%`;
       me.classList.toggle("l", x < 6); me.classList.toggle("r", x > 94);
       mc.firstChild.textContent = Math.round(e).toLocaleString();
     };
