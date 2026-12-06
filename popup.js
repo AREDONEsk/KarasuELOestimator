@@ -86,6 +86,8 @@ function showRank(elo) {
   $("rname").textContent = lv.label;
   const pct = lv.next ? ((elo - lv.min) / (lv.next.at - lv.min)) * 100 : 100;
   $("barFill").style.width = `${pct}%`;
+  // The gradient spans the whole bar, not just the filled part (v4.4.8).
+  $("barFill").style.backgroundSize = pct > 0 ? `${10000 / pct}% 100%` : "";
   $("rnext").textContent = lv.next ? `${lv.next.toGo} Elo to ${lv.next.label}` : "Top level reached";
 }
 
