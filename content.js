@@ -445,6 +445,7 @@
     .mban::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--art) center / cover; opacity: .18; filter: grayscale(1); }
     .mp { color: #e7e7ea; font-weight: 700; } .mp.bad { color: #f87171; } .mp.good { color: #4ade80; }
     @media (prefers-reduced-motion: reduce) { .card, .split i, .maps, .mt-bar i { animation: none; } .mt::before { transition: none; } }
+    :host([data-calm]) .card, :host([data-calm]) .me, :host([data-calm]) .maps, :host([data-calm]) .split i, :host([data-calm]) .mt-bar i { animation: none; }
     ${HL_CSS}`;
 
 
@@ -847,11 +848,14 @@
     }
   }
 
-  function drawPanel(teams, avg, finished, approx, forms) {
+  // prev: the panel this one replaces on the same match page. Then it is a quiet redraw (v4.4.9):
+  // no fade-in, no growing bars and the same Level bar node, so new data doesn't look like a reload.
+  function drawPanel(teams, avg, finished, approx, forms, prev) {
     const section = document.querySelector("section.match-overview");
     if (!section) return;
     const host = document.createElement("div");
     host.setAttribute(BOX, "");
+    if (prev) host.setAttribute("data-calm", "");
     host.title = "Unofficial estimate based on real Karasu matches, usually within 1–2 Elo.";
     const root = host.attachShadow({ mode: "open" });
     root.append(h("style", "", CSS));
@@ -862,7 +866,10 @@
     grid.append(buildCard(teams[0], avg[0], avg[1], finished, approx, forms && forms[0], 0, meIn),
                 buildCard(teams[1], avg[1], avg[0], finished, approx, forms && forms[1], 1, meIn));
     // Level Bar switch off: nothing above the team cards (v4.0.7, Miroslav).
-    if (myElo() !== null && feat("featLadder")) root.append(matchLadder(myElo()));
+    if (myElo() !== null && feat("featLadder")) {
+      const was = prev?.shadowRoot?.querySelector('[data-kee-ladder="match"]');
+      root.append(was && was.dataset.k === `${myElo()}|${settings.mySteam}` ? was : matchLadder(myElo()));
+    }
     root.append(grid);
     const maps = mapStrip(teams, avg, forms, meIn);
     if (maps) root.append(maps);
@@ -897,8 +904,34 @@
   }
 
   let myMapRating = null; // your map HLTV while a map is picked, for your win/lose tiles
+  // Match room flicker fix (v4.4.9). The panel used to be torn down and drawn again, fade-in and all,
+  // once per arriving piece (two settings reads, line-up, map records, hot streak): it looked like
+  // the page reloading ~4 times. Now refresh waits for both settings reads (booting), the first draw
+  // on a match waits up to HOLD_MS for those lookups (instant when cached), and later redraws on the
+  // same page are quiet (see drawPanel's prev).
+  let booting = 2;
+  let panelPath = "";
+  const HOLD_MS = 1500;
+  let holdFor = "", holdT0 = 0, holdTimer = 0;
+  function holdFirstDraw(id) {
+    if (!id) return false;
+    if (holdFor !== id) { holdFor = id; holdT0 = Date.now(); }
+    const left = HOLD_MS - (Date.now() - holdT0);
+    if (left <= 0) return false;
+    const lu = lineups.get(id);
+    // Your hot streak changes your win/lose tiles: start it now so the first draw has it.
+    const steam = settings.mySteam ? String(settings.mySteam) : null;
+    if (steam && !playerHot.has(hotKey(steam))) loadHot(steam).then((got) => got && alive() && refresh(true));
+    const waiting = lu === null
+      || (lu && lu.size && feat("featMaps") && mapData.get(id) === null)
+      || (steam && playerHot.get(hotKey(steam)) === null);
+    if (!waiting) return false;
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => { if (alive() && pageMatchId() === id) refresh(true); }, left + 20);
+    return true;
+  }
   function refresh(force) {
-    if (!alive()) return;
+    if (!alive() || booting) return;
     const old = document.querySelectorAll(`[${BOX}]`);
     rememberMyElo();
     rememberMyRating();
@@ -927,7 +960,7 @@
     // A match room going from Live to Finished: a game just ended, ask for your games now (this is
     // how the result card notices the game when your sidebar is hidden).
     if (teams.length === 2) { if (!finished) liveSeen.add(location.pathname); else if (liveSeen.delete(location.pathname)) sessionDirty = true; }
-    if (teams.length !== 2) { old.forEach((b) => b.remove()); dropVeto(); lastKey = ""; return; }
+    if (teams.length !== 2) { old.forEach((b) => b.remove()); dropVeto(); lastKey = ""; holdFor = ""; return; }
     // Finished match: rebuild pre-match Elo from the scoreboard. If it can't be read, fall back
     // to the overview's (current) Elo and mark the estimate approximate.
     const shownAvg = (t) => t.elos.reduce((a, b) => a + b, 0) / t.elos.length;
@@ -963,9 +996,12 @@
     const key = `${lineups.get(pageMatchId())?.size || 0}|${feat("featMaps") && mapKey()}|${avg}|${finished}|${approx}|${settings.rating}|${settings.myElo}|${settings.ratingLow}|${settings.ratingHigh}`
       + `|${myName()}|${teams.map((t) => t.players.map((p) => `${p.name}:${p.elo}:${p.rating}:${p.games}`).join(",")).join(";")}`;
     if (!force && key === lastKey && old.length === 1 && old[0].isConnected) return;
+    if (!old.length && holdFirstDraw(pageMatchId())) return;
+    const prev = old.length && panelPath === location.pathname ? old[old.length - 1] : null;
     old.forEach((b) => b.remove());
-    drawPanel(teams, avg, finished, approx, forms);
+    drawPanel(teams, avg, finished, approx, forms, prev);
     lastKey = key;
+    panelPath = location.pathname;
   }
 
   // Your own Elo, from the user block at the bottom of Karasu's left sidebar:
@@ -5085,6 +5121,7 @@
   function matchLadder(elo) {
     const host = document.createElement("div");
     host.setAttribute("data-kee-ladder", "match");
+    host.dataset.k = `${elo}|${settings.mySteam}`;
     host.style.cssText = "display:block;margin:0 0 12px;";
     const root = host.attachShadow({ mode: "open" });
     const st = document.createElement("style");
@@ -6370,13 +6407,13 @@
   });
   watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
 
-  chrome.storage.local.get({ [SB_KEY]: {}, [LB_KEY]: {}, [LB_SORT]: false, [LB_SORT_FC]: false }, (v) => { saved = v[SB_KEY] || {}; lbCache = v[LB_KEY] || {}; lbSort = !!v[LB_SORT]; lbSortFc = !lbSort && !!v[LB_SORT_FC]; refresh(true); });
+  chrome.storage.local.get({ [SB_KEY]: {}, [LB_KEY]: {}, [LB_SORT]: false, [LB_SORT_FC]: false }, (v) => { saved = v[SB_KEY] || {}; lbCache = v[LB_KEY] || {}; lbSort = !!v[LB_SORT]; lbSortFc = !lbSort && !!v[LB_SORT_FC]; booting--; refresh(true); });
   // featMatches (v4.0.5) is on until it is set (v4.3.8; before that it started as the last-5 switch was).
   // featNemeses (v4.0.8) starts as the opposite of v4.0.6's "Hide nemeses" (featHideNemeses).
   chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => {
     if (typeof v.featMatches !== "boolean") v.featMatches = true;
     if (typeof v.featNemeses !== "boolean") v.featNemeses = v.featHideNemeses !== true;
-    settings = v; refresh(true);
+    settings = v; booting--; refresh(true);
   });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "sync") return;
