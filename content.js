@@ -2057,7 +2057,9 @@
       const btn = li.querySelector(".match-overview__form");
       let host = li.querySelector("kee-total");
       const name = li.querySelector(".match-overview__player-name")?.textContent.trim();
-      const steam = on && btn && name ? lineupInfo(name)?.steam : null;
+      // Karasu's rows now have their own Matches cell (Dec 2026), shown in the compact stat row
+      // (v4.4.6), so our count is only a fallback for rows without it.
+      const steam = on && btn && name && !li.querySelector('.match-overview__history > [title="Matches"]') ? lineupInfo(name)?.steam : null;
       if (steam && !totalCache.has(String(steam))) want.push(String(steam));
       const n = steam ? totalCache.get(String(steam)) : undefined;
       if (!on || !btn || !Number.isFinite(n)) { host?.remove(); continue; }
@@ -2695,15 +2697,15 @@
   // ---------- compact player stats (v4.4.3, part of the "Matches played" switch featMatches) ----------
   // In Dec 2026 Karasu's match room rows grew a 7-stat grid (Matches, Win rate, Rating, K/D/A, K/D,
   // K/R, ADR) that wraps onto two lines. With the switch on, each row goes back to one line:
-  // Rating, K/D, ADR, Win rate (ADR replaced v4.4.3's Avg kills in v4.4.5, Miroslav's pick; it is
-  // coloured on the HLTV tiers by adrTier). Matching is by Karasu's English title attributes.
-  // Miroslav merged this into "Matches played": on = this one line plus our MATCHES N count by the
-  // strip; off = Karasu's full grid, which has its own Matches cell, and no count of ours.
+  // Matches, Rating, ADR, Win rate (v4.4.6, Miroslav's pick: ADR replaced v4.4.3's Avg kills and
+  // is coloured on the HLTV tiers by adrTier; K/D dropped; Karasu's own Matches cell replaces our
+  // MATCHES N line). Matching is by Karasu's English title attributes. This is the "Matches
+  // played" switch: off = Karasu's full grid (it has its own Matches cell).
   const COMPACT_CSS = `
     .match-overview__team .match-overview__history { grid-template-columns: repeat(4, minmax(34px, max-content)) !important; }
-    .match-overview__team .match-overview__history > div:not(.match-overview__rating):not([title="K/D"]):not([title="Win rate"]):not([title="ADR"]) { display: none !important; }
-    .match-overview__team .match-overview__history > .match-overview__rating { order: 1; }
-    .match-overview__team .match-overview__history > [title="K/D"] { order: 2; }
+    .match-overview__team .match-overview__history > div:not(.match-overview__rating):not([title="Matches"]):not([title="Win rate"]):not([title="ADR"]) { display: none !important; }
+    .match-overview__team .match-overview__history > [title="Matches"] { order: 1; }
+    .match-overview__team .match-overview__history > .match-overview__rating { order: 2; }
     .match-overview__team .match-overview__history > [title="ADR"] { order: 3; }
     .match-overview__team .match-overview__history > [title="Win rate"] { order: 4; }
     @container roster (max-width: 719px) {
