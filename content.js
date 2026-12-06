@@ -1590,7 +1590,7 @@
     .wr .good { color: #4ade80; } .wr .bad { color: #f87171; }
     .ban { align-self: center; padding: 1px 4px 0; border-radius: 3px; pointer-events: auto; cursor: help;
       background: #dc2626; color: #fff; font-size: 9px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
-    @media (prefers-reduced-motion: no-preference) { .top { animation: in .3s ease-out both; } }
+    @media (prefers-reduced-motion: no-preference) { .top:not(.still) { animation: in .3s ease-out both; } }
     @keyframes in { from { opacity: 0; transform: translateY(-2px); } }`;
   function vetoMapName(btn, pool) {
     const m = (btn.querySelector("img.veto-map__img")?.getAttribute("src") || "").match(/(de_[a-z0-9_]+)\.(?:webp|png|jpe?g)/i);
@@ -1598,6 +1598,7 @@
     const label = (btn.querySelector(".veto-map__name")?.textContent || "").trim().toLowerCase();
     return pool.find((p) => p.label.toLowerCase() === label || p.name.replace(/^de_/, "") === label)?.name || null;
   }
+  const vetoSeen = new Set(); // "match|map" boxes already faded in once
   function decorateVeto(teams, avg, forms, meIn) {
     const tiles = [...document.querySelectorAll("button.veto-map")];
     const d = mapData.get(pageMatchId());
@@ -1609,7 +1610,7 @@
       const host = btn.querySelector(`:scope > [${VBOX}]`);
       const name = btn.classList.contains("is-used") ? null : vetoMapName(btn, pool);
       if (!name) { host?.remove(); continue; }
-      items.push({ btn, host, e: mapEstimate(name, ctx) });
+      items.push({ btn, host, name, e: mapEstimate(name, ctx) });
     }
     // Red frame and a BAN pill on the suggested ban; green frame on the best win chance left.
     const { ban } = banPick(items, ctx);
@@ -1628,6 +1629,10 @@
       const frame = h("div", `frame ${tag}`);
       // Win chance on this map, then the map win rates: yours vs the enemy's.
       const top = h("div", "top");
+      // Fade in only the first time on this match (v4.5.6): a pick or ban (or Karasu redrawing its
+      // tiles) puts the box back without replaying the fade, so the veto doesn't flicker.
+      const seen = `${pageMatchId()}|${it.name}`;
+      if (vetoSeen.has(seen)) top.classList.add("still"); else vetoSeen.add(seen);
       const row = h("div", "row");
       row.append(h("b", `pct ${pct >= 50 ? "good" : "bad"}`, `${pct}%`));
       if (tag === "worst") {
