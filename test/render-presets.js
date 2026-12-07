@@ -1,4 +1,4 @@
-// Popup presets (v4.8.6): opens popup.html with a storage shim, checks Everything is lit with the
+// Popup presets (v4.8.6): opens popup.html with a storage shim, checks Fancy (the default) is lit with the
 // defaults, clicks Minimal and Standard and checks the saved switches, the lit button and that the
 // Settings popup stays under Chrome's 600 px cap. Saves test/presets.png.
 // Usage: node test/render-presets.js
@@ -29,7 +29,7 @@ const path = require("path");
   await page.click("[data-preset=standard]");
   await page.screenshot({ path: path.join(__dirname, "presets.png"), clip: { x: 0, y: 0, width: 780, height: r.height } });
   console.log(r);
-  const ok = r.start === "everything" && r.minimal[0] === "minimal" && r.minimal[1] === "featHidePromos,featHideWL,featMaps,featMatches,featProfile,featSynergy" && r.standard[0] === "standard"
+  const ok = r.start === "fancy" && r.minimal[0] === "minimal" && r.minimal[1] === "featHidePromos,featHideWL,featMaps,featMatches,featProfile,featSynergy" && r.standard[0] === "standard"
     && r.standard[1] === "featHidePromos,featHideWL,featLadder,featMaps,featMatches,featProfile,featSession,featSynergy,featTilt" && r.custom === "" && r.height < 600;
   console.log(ok ? "PASS" : "FAIL");
   await browser.close();

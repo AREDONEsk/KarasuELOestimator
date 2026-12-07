@@ -195,7 +195,7 @@ const PRESETS = {
     tip: "The match room (hide last-5, compact stats, map estimates), profile outlook, teammate synergy and no sidebar promos. No FACEIT Elo, session tracker, tilt warning, sanctions, nemeses or Level Bar." },
   standard: { on: ["featHideWL", "featMatches", "featMaps", "featHidePromos", "featSession", "featTilt", "featLadder", "featProfile", "featSynergy"],
     tip: "Everything except FACEIT Elo, nemeses and sanctions." },
-  everything: { on: Object.keys(FEATS), tip: "Every feature switch on." },
+  fancy: { on: Object.keys(FEATS), tip: "Every feature switch on (the default)." },
 };
 const presetBtns = [...document.querySelectorAll("[data-preset]")];
 function markPreset() {
