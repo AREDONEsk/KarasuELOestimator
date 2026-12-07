@@ -2769,18 +2769,16 @@
   // Karasu moves its title into data-karasu-title (its own tooltip), so both are matched, else the
   // hovered cell hid itself and flickered (v4.4.7). This is the "Matches
   // played" switch: off = Karasu's full grid (it has its own Matches cell).
+  // v4.5.8: the old tight look (Miroslav): each stat is label over value, right-aligned, and the
+  // four columns sit together at the right instead of being stretched across the row.
   const COMPACT_CSS = `
-    .match-overview__team .match-overview__history { grid-template-columns: repeat(4, minmax(34px, max-content)) !important; }
+    .match-overview__team .match-overview__history { grid-template-columns: repeat(4, max-content) !important; justify-content: end !important; column-gap: 18px !important; }
     .match-overview__team .match-overview__history > div:not(.match-overview__rating):not(:is([title="Matches"], [data-karasu-title="Matches"])):not(:is([title="Win rate"], [data-karasu-title="Win rate"])):not(:is([title="ADR"], [data-karasu-title="ADR"])) { display: none !important; }
+    .match-overview__team .match-overview__history > div { flex-direction: column !important; align-items: flex-end !important; justify-content: flex-start !important; gap: 1px !important; padding: 0 !important; border: 0 !important; }
     .match-overview__team .match-overview__history > :is([title="Matches"], [data-karasu-title="Matches"]) { order: 1; }
-    .match-overview__team .match-overview__history > .match-overview__rating { order: 3; }
     .match-overview__team .match-overview__history > :is([title="ADR"], [data-karasu-title="ADR"]) { order: 2; }
+    .match-overview__team .match-overview__history > .match-overview__rating { order: 3; }
     .match-overview__team .match-overview__history > :is([title="Win rate"], [data-karasu-title="Win rate"]) { order: 4; }
-    @container roster (max-width: 719px) {
-      .match-overview__team .match-overview__history { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
-      .match-overview__team .match-overview__history > div { border-inline-end: 1px solid hsl(var(--border) / .45) !important; }
-      .match-overview__team .match-overview__history > :is([title="Win rate"], [data-karasu-title="Win rate"]) { border-inline-end: 0 !important; }
-    }
   `;
   function compactStats() {
     // v4.4.3/4.4.4's cloned Avg kills cells, if a page still has them.
