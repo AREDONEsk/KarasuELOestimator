@@ -135,6 +135,20 @@ globalThis.KarasuEloModel = (() => {
     - FORM_WEAK_WEIGHT * Math.max(0, FORM_WEAK - r);
   const formElo = (elo, rating, games) => elo + formBonus(formRating(rating, games));
 
+  // Recent games count more (v4.6.3, Miroslav's pick "strong fade"): over the last 30 rated games
+  // each one counts a little less than the one after it, the newest 3x as much as the 30th (game 10
+  // about 70%, game 20 about 48%), so the last 10 carry ~46% of the average instead of 33%.
+  // Backtest on 8,728 Competitive matches (Nov 10 - Dec 7, 2026): log-loss within noise of the flat
+  // average (z -0.7), Strong form / Overperforming shares unchanged (14.8% / 2.7%).
+  // xs: HLTV ratings, newest first. Returns NaN for none.
+  const FORM_FADE = 3;
+  const FORM_GAMES = 30;
+  function fadeAvg(xs) {
+    let sw = 0, sr = 0;
+    xs.slice(0, FORM_GAMES).forEach((x, i) => { const w = FORM_FADE ** (-i / (FORM_GAMES - 1)); sw += w; sr += w * x; });
+    return sw ? sr / sw : NaN;
+  }
+
   // Form trend: the last-10 HLTV average against the last-30 one. One game swings a 10-game
   // average a lot, so it only counts as rising or falling past ±0.07, and needs 15+ games.
   const TREND_STEP = 0.07;
@@ -147,5 +161,5 @@ globalThis.KarasuEloModel = (() => {
     return { dir: d >= TREND_STEP ? "up" : d <= -TREND_STEP ? "down" : "flat", d, last10, last30 };
   }
 
-  return { estimate, streakBonus, winChance, shownChance, ELO_SCALE, preMatchAvg, level, levels: LEVELS, FLAME_RATING, FORM_FULL_GAMES, FORM_CENTER, formRating, formElo, formTrend };
+  return { estimate, streakBonus, winChance, shownChance, ELO_SCALE, preMatchAvg, level, levels: LEVELS, FLAME_RATING, FORM_FULL_GAMES, FORM_CENTER, formRating, formElo, formTrend, fadeAvg, FORM_GAMES };
 })();

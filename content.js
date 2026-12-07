@@ -1274,7 +1274,7 @@
   // the match page's address ends in the match's ID. Fetched once per match, then the panel redraws.
   // The same request also says who queued together: players sharing a party_id came from one
   // matchmaking lobby (a premade), so marking parties costs no extra API call.
-  const LINEUP_QUERY = `query ($m: uuid!) { matches_by_pk(id: $m) {
+  const LINEUP_QUERY = `query ($m: uuid!) { matches_by_pk(id: $m) { started_at
     lineup_1 { lineup_players { party_id player { name country steam_id faceit_elo faceit_skill_level faceit_nickname } } }
     lineup_2 { lineup_players { party_id player { name country steam_id faceit_elo faceit_skill_level faceit_nickname } } } } }`;
   const lineups = new Map(); // match ID -> Map(name -> { country, steam, party }), or null while loading
@@ -1317,6 +1317,7 @@
       if (groups.size) for (const v of map.values()) v.solo = !v.party;
       lineups.set(id, map);
       if (map.size && alive()) refresh(true);
+      if (map.size) loadFades(id, [...map.values()].map((p) => p.steam).filter(Boolean).map(String), m?.started_at);
     } catch { lineups.delete(id); }
   }
 
@@ -1671,6 +1672,7 @@
   // Another player's usual HLTV range (10th–90th percentile of their last 30 games), like yours.
   // Resolves true when it newly loaded.
   const playerRanges = new Map(); // Steam ID -> [low, high], or null when unknown
+  const playerFades = new Map(); // Steam ID -> { r: faded last-30 HLTV, n } (v4.6.3), for the profile's Plays like
   const playerTrends = new Map(); // Steam ID -> M.formTrend() from the same 30 games
   // Wins and losses in their last OUTLOOK_GAMES matches (v2.9.7), for the profile's Level outlook.
   // Karasu's "Last 30 games" tile felt too slow to react and 10 too jumpy, so it uses 15.
@@ -1725,6 +1727,7 @@
       const r15 = recent.slice(0, OUTLOOK_GAMES);
       if (wins + losses) playerRecords.set(steam, { wins, losses, rating: r15.length ? Math.round(mean(r15) * 100) / 100 : null, rn: r15.length });
       if (recent.length) playerTrends.set(steam, M.formTrend(mean(recent.slice(0, 10)), mean(recent), recent.length));
+      if (recent.length) playerFades.set(steam, { r: Math.round(M.fadeAvg(recent) * 100) / 100, n: recent.length });
       const xs = [...recent].sort((a, b) => a - b);
       if (xs.length < 5) return wins + losses > 0;
       playerRanges.set(steam, [r2(pctl(xs, 0.1)), r2(pctl(xs, 0.9))]);
@@ -1753,7 +1756,7 @@
       for (const e of [...(data.v_player_elo || [])].reverse()) {
         const elo = Number(e.updated_elo), j = hl.findIndex((r) => r.m === e.match_id);
         if (!Number.isFinite(elo) || j < 0) continue; // no rating for that game (abandoned, no demo)
-        const win = hl.slice(j, j + HISTORY_GAMES), r = win.reduce((a, b) => a + b.r, 0) / win.length;
+        const win = hl.slice(j, j + HISTORY_GAMES), r = M.fadeAvg(win.map((x) => x.r));
         pts.push({ fe: Math.max(0, Math.round(M.formElo(elo, r, win.length))), elo, r, n: win.length, res: e.match_result, own: hl[j].r });
       }
       formHistories.set(steam, pts.length >= 2 ? pts : []);
@@ -1832,7 +1835,7 @@
     x.title = `Form ${word}: last 10 games ${t.last10.toFixed(2)} HLTV vs ${t.last30.toFixed(2)} over the last 30 (${t.d >= 0 ? "+" : "−"}${Math.abs(t.d).toFixed(2)})`;
     return x;
   }
-  const trendOf = (c) => (c ? M.formTrend(c.r10, c.r, c.n) : null);
+  const trendOf = (c) => (c ? M.formTrend(c.r10, c.r30 ?? c.r, c.n) : null);
   // Form Elo this far above real Elo gets a highlight (profile card, leaderboard), in two tiers:
   // "Strong form" (+200, a last-30 HLTV of about 1.35, v3.0.3) is the quiet version,
   // "Overperforming" (+450, about 1.55) the full animated one.
@@ -1898,12 +1901,44 @@
     .f .hx { width: 16px; height: 18px; margin: -1px 0 -1px -2px; } .f .u { color: #4ade80; } .f .d { color: #f87171; }
     .tr { font-weight: 800; font-size: 1.2em; line-height: 1; cursor: help; }
   `;
-  // Last-30 HLTV average and how many games it covers, from one overview row.
+  // Last-30 HLTV average and how many games it covers, from one overview row. Once the match's
+  // faded forms are in (v4.6.3, newest games count more, see M.fadeAvg) that replaces Karasu's flat
+  // average for the form; Karasu's own Rating cell keeps showing its plain average.
   function rowStats(li) {
     const rating = parseFloat(li.querySelector(".match-overview__rating dd")?.textContent.replace(",", ".") || "");
     const hist = li.querySelector(".match-overview__history");
     const games = parseInt((hist?.getAttribute("aria-label") || hist?.title || "").match(/(\d+)\s+(?:completed\s+|rated\s+)?match/i)?.[1] ?? "", 10);
+    const name = li.querySelector(".match-overview__player-name")?.textContent.trim();
+    const f = name ? fadeOf(name) : null;
+    if (f) return { rating: f.r, games: f.n };
     return { rating: rating > 0 && rating < 5 ? rating : NaN, games };
+  }
+  // Faded last-30 form per player for one match (v4.6.3): one request with the 10 players' last 30
+  // rated games before the match started (this match left out), cached like the line-up.
+  const matchFades = new Map(); // match ID -> Map(steam -> { r, n }), or null while loading
+  function fadeOf(name) {
+    const id = pageMatchId(), steam = lineupInfo(name)?.steam;
+    const f = id && steam ? matchFades.get(id)?.get(String(steam)) : null;
+    return f && f.n ? f : null;
+  }
+  async function loadFades(id, steams, startedAt) {
+    if (!id || matchFades.has(id) || !steams.length) return;
+    matchFades.set(id, null);
+    const t = startedAt || new Date().toISOString();
+    const want = steams.filter((x) => /^\d{5,20}$/.test(x));
+    const query = `query ($m: uuid!, $t: timestamptz!) {${want.map((x, i) => ` p${i}: v_player_match_map_hltv(where: { steam_id: { _eq: "${x}" },`
+      + ` match_id: { _neq: $m }, match: { started_at: { _lt: $t } } }, order_by: { match: { started_at: desc_nulls_last } }, limit: ${M.FORM_GAMES}) { hltv_rating }`).join("")} }`;
+    try {
+      const d = await lq(query, { m: id, t }, TTL.match);
+      if (!d) throw new Error("no data");
+      const out = new Map();
+      want.forEach((x, i) => {
+        const xs = (d[`p${i}`] || []).map((r) => Number(r.hltv_rating)).filter(Number.isFinite);
+        out.set(x, { r: xs.length ? Math.round(M.fadeAvg(xs) * 1000) / 1000 : NaN, n: xs.length });
+      });
+      matchFades.set(id, out);
+      if (alive() && pageMatchId() === id) { refresh(true); decorateRows(); }
+    } catch { setTimeout(() => matchFades.delete(id), 60000); }
   }
   // Put (or keep) one decoration of `kind` right after `anchor`; rebuilt only when `key` changes.
   function rowDeco(li, anchor, kind, key, build) {
@@ -2921,31 +2956,31 @@
   let lbSort = false; // sort the page's rows by form (remembered)
   const LB_SORT_FC = "lbSortFaceit";
   let lbSortFc = false; // or by FACEIT Elo (v2.8.5, only while the FACEIT Elo switch is on); never both
-  let lbCache = null; // steam ID -> { r: last-30 avg HLTV or null, n: games, r10: last-10 avg or null, t: fetched at }
+  let lbCache = null; // steam ID -> { r: faded last-30 HLTV or null, n: games, r10 / r30: plain last-10 / last-30 avg or null, t: fetched at }
+  // One cache entry from a player's HLTV ratings, newest first (v4.6.3).
+  const r3 = (x) => Math.round(x * 1000) / 1000;
+  const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  function formEntry(xs) {
+    if (!xs.length) return { r: null, n: 0, r10: null, r30: null };
+    return { r: r3(M.fadeAvg(xs)), n: xs.length, r10: r3(mean(xs.slice(0, 10))), r30: r3(mean(xs)) };
+  }
   const lbAsking = new Set();
   let lbFailedAt = 0;
-  const lbFresh = (s) => lbCache?.[s] && "r10" in lbCache[s] && Date.now() - lbCache[s].t < LB_TTL;
+  // "r30" marks v4.6.3 entries (r faded, r30 the flat last-30 for the trend), so older ones refetch.
+  const lbFresh = (s) => lbCache?.[s] && "r30" in lbCache[s] && Date.now() - lbCache[s].t < LB_TTL;
   // Also used by the match rows (all 10 players in one request) for the form trend arrow.
   async function loadForms(ids) {
     const want = ids.filter((s) => /^\d{5,20}$/.test(s) && !lbFresh(s) && !lbAsking.has(s)).slice(0, LB_BATCH);
     if (!want.length || Date.now() - lbFailedAt < 60000) return;
     want.forEach((s) => lbAsking.add(s));
-    const query = `query {${want.map((s, i) => ` p${i}: v_player_match_map_hltv_aggregate(where: { steam_id: { _eq: "${s}" } },`
-      + ` order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { aggregate { count avg { hltv_rating } } }`
-      + ` q${i}: v_player_match_map_hltv_aggregate(where: { steam_id: { _eq: "${s}" } },`
-      + ` order_by: { match: { started_at: desc_nulls_last } }, limit: 10) { aggregate { avg { hltv_rating } } }`).join("")} }`;
+    const query = `query {${want.map((s, i) => ` p${i}: v_player_match_map_hltv(where: { steam_id: { _eq: "${s}" } },`
+      + ` order_by: { match: { started_at: desc_nulls_last } }, limit: ${M.FORM_GAMES}) { hltv_rating }`).join("")} }`;
     try {
       const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query }) });
       const data = (await res.json())?.data;
       if (!data) throw new Error("no data");
       const now = Date.now();
-      want.forEach((s, i) => {
-        const a = data[`p${i}`]?.aggregate;
-        const r = Number(a?.avg?.hltv_rating);
-        const r10 = Number(data[`q${i}`]?.aggregate?.avg?.hltv_rating);
-        lbCache[s] = { r: a?.count && Number.isFinite(r) ? Math.round(r * 1000) / 1000 : null, n: a?.count || 0,
-          r10: a?.count && Number.isFinite(r10) ? Math.round(r10 * 1000) / 1000 : null, t: now };
-      });
+      want.forEach((s, i) => { lbCache[s] = { ...formEntry((data[`p${i}`] || []).map((x) => Number(x.hltv_rating)).filter(Number.isFinite)), t: now }; });
       // Keep the stored cache small: drop anything older than a day.
       for (const [s, v] of Object.entries(lbCache)) if (now - v.t > 24 * 3600000) delete lbCache[s];
       save("local", { [LB_KEY]: lbCache });
@@ -3584,7 +3619,7 @@
     const d = Math.round(fe - elo);
     return `Plays like ${Math.round(fe).toLocaleString()} Elo (${M.level(fe).label}): `
       + (Math.abs(d) < 5 ? `about their own Elo` : `${d > 0 ? "+" : "−"}${Math.abs(d).toLocaleString()} for`)
-      + ` a ${rating.toFixed(2)} HLTV` + (Number.isFinite(games) ? ` over the last ${games} games` : "") + `.`
+      + ` a ${rating.toFixed(2)} HLTV` + (Number.isFinite(games) ? ` over the last ${games} games, newest counting most` : "") + `.`
       + (Number.isFinite(games) && games < M.FORM_FULL_GAMES ? ` Only ${games} game${games === 1 ? "" : "s"}, so pulled toward average.` : "")
       + ` (1.10 HLTV is par.)`;
   }
@@ -3722,6 +3757,9 @@
     if (steam && !playerRanges.has(steam)) loadPlayerRange(steam).then((got) => { if (got && alive()) { profileKey = ""; refreshProfile(); } });
     const usual = steam ? playerRanges.get(steam) || null : null;
     const rec = steam ? playerRecords.get(steam) || null : null;
+    // Plays like uses the faded last 30 (newest games count more, v4.6.3) once the API answers.
+    const fd = steam ? playerFades.get(steam) : null;
+    if (fd && Number.isFinite(fd.r)) p.rating = fd.r;
     if (steam && !formHistories.has(steam)) loadFormHistory(steam).then((got) => { if (got && alive()) { profileKey = ""; refreshProfile(); } });
     const hist = steam ? formHistories.get(steam) || null : null;
     const ult = steam ? ultRanks.get(steam) : undefined;
@@ -6165,7 +6203,7 @@
     // Form Elo (your Elo plus the last-30 HLTV form, as everywhere else) before the session's first game and now.
     const form = (elo, games) => {
       const r = games.filter((g) => g.h !== null).slice(0, 30);
-      return r.length ? Math.max(0, Math.round(M.formElo(elo, r.reduce((t, g) => t + g.h, 0) / r.length, r.length))) : null;
+      return r.length ? Math.max(0, Math.round(M.formElo(elo, M.fadeAvg(r.map((g) => g.h)), r.length))) : null;
     };
     const newest = [...all].sort((a, b) => b.t - a.t);
     const first = s.games[0].t;
@@ -6456,10 +6494,10 @@
         const last = data?.e?.[0];
         const rows = (data?.h || []).map((x) => ({ id: x.match_id, r: Number(x.hltv_rating) })).filter((x) => Number.isFinite(x.r));
         if (last && Number(last.updated_elo) === to && rows.some((x) => x.id === last.match_id)) {
-          const avg = (a) => a.reduce((s, x) => s + x.r, 0) / a.length;
-          const r = avg(rows), r10 = avg(rows.slice(0, 10));
+          const ent = formEntry(rows.map((x) => x.r));
+          const r = ent.r;
           if (lbCache) {
-            lbCache[steam] = { r: Math.round(r * 1000) / 1000, n: rows.length, r10: Math.round(r10 * 1000) / 1000, t: Date.now() };
+            lbCache[steam] = { ...ent, t: Date.now() };
             save("local", { [LB_KEY]: lbCache });
           }
           cb(Math.max(0, Math.round(M.formElo(to, r, rows.length))));
