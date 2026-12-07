@@ -191,7 +191,8 @@ const featBoxes = [...document.querySelectorAll("[data-feat]")];
 // Presets (v4.8.6): one click sets every feature switch (auto-accept is left alone). The button
 // whose set matches the switches lights up; after changing a switch by hand none does (custom).
 const PRESETS = {
-  minimal: { on: ["featMaps"], tip: "Only the match room estimates and map win chances. Karasu's pages otherwise as they are." },
+  minimal: { on: ["featHideWL", "featMatches", "featMaps", "featHidePromos", "featProfile", "featSynergy"],
+    tip: "The match room (hide last-5, compact stats, map estimates), profile outlook, teammate synergy and no sidebar promos. No FACEIT Elo, session tracker, tilt warning, sanctions, nemeses or Level Bar." },
   standard: { on: ["featHideWL", "featMatches", "featMaps", "featSession", "featTilt", "featLadder", "featProfile", "featSynergy", "featSanctions"],
     tip: "The match room, session tracker with tilt warning, Level Bar, profile outlook, teammate synergy and sanctions. No FACEIT Elo, nemeses or sidebar changes." },
   everything: { on: Object.keys(FEATS), tip: "Every feature switch on." },
