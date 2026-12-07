@@ -2193,9 +2193,14 @@
     :host { display: inline-flex; align-items: center; flex: none; font-family: inherit; }
     .m { display: inline-flex; align-items: center; gap: 4px; height: 18px; box-sizing: border-box; padding: 0 6px 0 5px; border-radius: 4px;
       font-size: 8.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; line-height: 1; white-space: nowrap; cursor: help;
-      color: #03181e; background: linear-gradient(180deg, #67e8f9, rgb(14,165,201)); box-shadow: 0 0 8px rgba(14,165,201,.4), inset 0 0 0 1px rgba(255,255,255,.3); }
+      /* v4.6.1 (Miroslav): gold pill with a soft cyan/white shine sweeping across it. */
+      color: #2a1700; background: linear-gradient(105deg, transparent 38%, rgba(165,243,252,.55) 46%, rgba(255,255,255,.85) 50%, rgba(165,243,252,.55) 54%, transparent 62%) 150% 0 / 250% 100% no-repeat, linear-gradient(180deg, #fde68a, #f59e0b);
+      box-shadow: 0 0 8px rgba(251,191,36,.35), 0 0 10px rgba(34,211,238,.2), inset 0 0 0 1px rgba(255,255,255,.35);
+      animation: keeMvpPill 3.2s ease-in-out infinite; }
+    @keyframes keeMvpPill { 0% { background-position: 150% 0, 0 0; } 60%, 100% { background-position: -50% 0, 0 0; } }
+    @media (prefers-reduced-motion: reduce) { .m { animation: none; } }
     .m svg { width: 10px; height: 10px; flex: none; }
-    .m b { font-size: 10px; letter-spacing: 0; font-variant-numeric: tabular-nums; padding-left: 4px; border-left: 1px solid rgba(3,24,30,.3); }
+    .m b { font-size: 10px; letter-spacing: 0; font-variant-numeric: tabular-nums; padding-left: 4px; border-left: 1px solid rgba(42,23,0,.3); }
   `;
   const TROPHY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 17.75 7 20 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 17.75 17 20 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>';
   function decorateMvp(rows) {
