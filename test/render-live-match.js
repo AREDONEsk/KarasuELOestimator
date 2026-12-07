@@ -11,7 +11,7 @@ const ID = "ae894e7f-0000-4000-8000-000000000001";
   const page = await browser.newPage({ viewport: { width: 1140, height: 900 } });
   require("./gq-split").install(page);
   await page.addInitScript(() => {
-    const sync = { on: true, rating: 1.02, ratingAuto: true, myElo: 830, ratingLow: 0.52, ratingHigh: 1.41 };
+    const sync = { featLegacy: true, on: true, rating: 1.02, ratingAuto: true, myElo: 830, ratingLow: 0.52, ratingHigh: 1.41 };
     window.__local = {};
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }),
       set: (o) => Object.assign(data, o) });
