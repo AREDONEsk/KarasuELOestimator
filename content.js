@@ -5713,7 +5713,7 @@
     /* Leaderboard change (v4.6.6): podium, global and country place, counted place by place after Elo and form.
        Text in the Clashes cyan; the change in green / red. HIDE stays on the top row. */
     :host(.wide) .c.lbx:not(.cel) .x { top: 25px; }
-    .lbr { flex-basis: 100%; display: flex; align-items: center; gap: 10px; height: 20px; margin: 7px -64px 0 0; padding-top: 7px; border-top: 1px solid #23252f; }
+    .lbr { flex-basis: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; height: 20px; margin: 7px -64px 0 0; padding-top: 7px; border-top: 1px solid #23252f; }
     .lbr .pod { width: 15px; height: 12px; flex: none; overflow: visible; margin-right: -4px;
       fill: rgba(103,232,249,.16); stroke: #67e8f9; stroke-width: 1.4; stroke-linejoin: round; }
     .lbr .lh, .lbr .lk { font: 700 10px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #67e8f9; white-space: nowrap; }
