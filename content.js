@@ -27,6 +27,7 @@
   const RANK_KEY = "myRank";     // your leaderboard places as last seen: { steam, elo, g, c, cc, at } (v4.6.6)
   let rankSnap = null, rankAsk = 0;
   const rankViews = new Set();   // queue strips waiting for the after-game places: { k, set(r) }
+  let swLiveM = null;             // v4.8.0: your live match for the session bar (chrome.storage.local "liveMatch"); here, not in that section, so the match room can use it early
   const liveSeen = new Set();    // match pages seen Live on this page
 
   // After the extension is reloaded or updated, this copy of the script keeps running in tabs that
@@ -703,6 +704,29 @@
     picked.names[i] = name;
   }
 
+  // v4.8.0: your live match, for the session bar on every Karasu page / tab: the same Elo numbers as
+  // your own "If you win / lose" tiles (your HLTV average, usual range, Elo floor and win-streak bonus),
+  // the map once picked, and the win chance. Written only when it changes; cleared when the match
+  // room sees it finished.
+  let liveKey = "";
+  function saveLiveMatch(ownAvg, enemyAvg, chance) {
+    const id = pageMatchId();
+    if (!id) return;
+    const r = myMapRating ?? settings.rating;
+    const hot = settings.mySteam ? hotStreak(String(settings.mySteam)) : 0;
+    const elo = myElo();
+    const est = (x) => M.estimate(ownAvg, enemyAvg, x, elo ?? undefined, hot);
+    const now = est(r), range = usualRange();
+    const lo = range && est(range[0]), hi = range && est(range[1]);
+    const map = mapData.get(id)?.state.map?.label || null;
+    const m = { id, map, win: now.win, loss: now.loss, chance, hot, rating: r,
+      winLo: lo ? lo.win : null, winHi: hi ? hi.win : null, lossLo: hi ? hi.loss : null, lossHi: lo ? lo.loss : null };
+    const k = JSON.stringify(m);
+    if (k === liveKey) return;
+    liveKey = k;
+    save("local", { liveMatch: { ...m, at: swLiveM?.id === id ? swLiveM.at : Date.now() } });
+  }
+
   function buildCard(team, ownAvg, enemyAvg, finished, approx, form, idx, meIn = true) {
     const card = h("div", "card");
     const now = M.estimate(ownAvg, enemyAvg, settings.rating);
@@ -772,6 +796,7 @@
     let who = whoFor(pickedFor(idx));
     let { tiles, foot } = rangeParts(ownAvg, enemyAvg, finished, who, meIn);
     card.append(h("div", "team", team.name), head, split, tiles);
+    if (!finished && meIn && form?.players.some((p) => p.name === myName())) saveLiveMatch(ownAvg, enemyAvg, pct);
     if (form && form.players.length) {
       // Picking a chip swaps only the tiles, chips and footer line, so nothing else re-animates.
       let chips;
@@ -970,6 +995,7 @@
     // A match room going from Live to Finished: a game just ended, ask for your games now (this is
     // how the result card notices the game when your sidebar is hidden).
     if (teams.length === 2) { if (!finished) liveSeen.add(location.pathname); else if (liveSeen.delete(location.pathname)) sessionDirty = true; }
+    if (finished && swLiveM?.id && swLiveM.id === pageMatchId()) { swLiveM = null; liveKey = ""; save("local", { liveMatch: null }); } // v4.8.0
     if (teams.length !== 2) { old.forEach((b) => b.remove()); dropVeto(); lastKey = ""; holdFor = ""; return; }
     // Finished match: rebuild pre-match Elo from the scoreboard. If it can't be read, fall back
     // to the overview's (current) Elo and mark the estimate approximate.
@@ -6154,14 +6180,23 @@
   // Switches: featSession (the whole bar), featTilt (the warning).
   const SWBOX = "data-kee-session";
   const SW_PIN = "sessionBarPin";
+  const SW_LIVE = "liveMatch"; // v4.8.0: { id, at, map, win, winLo, winHi, loss, lossLo, lossHi, chance, hot, rating } from the match room
+  // The live match, if it's still going: written less than 2 h ago and not yet in your games.
+  const swLive = (c) => {
+    const m = swLiveM;
+    if (!m || Date.now() - m.at > 2 * 3600e3) return null;
+    if (c?.games?.some((g) => g.id === m.id)) return null;
+    return m;
+  };
   const SW_H = 30; // strip height in px
   let swCache = null, swPin = false, swOpen = false, swHost = null, swKey = "", swT = 0;
-  chrome.storage.local.get({ sessionCache: null, [SW_PIN]: false }, (v) => { swCache = v.sessionCache; swPin = !!v[SW_PIN]; if (alive()) decorateSession(); });
+  chrome.storage.local.get({ sessionCache: null, [SW_PIN]: false, [SW_LIVE]: null }, (v) => { swCache = v.sessionCache; swPin = !!v[SW_PIN]; swLiveM = v[SW_LIVE]; if (alive()) decorateSession(); });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "local" || !alive()) return;
     if (c.sessionCache) swCache = c.sessionCache.newValue || null;
     if (c[SW_PIN]) swPin = !!c[SW_PIN].newValue;
-    if (c.sessionCache || c[SW_PIN]) decorateSession();
+    if (c[SW_LIVE]) swLiveM = c[SW_LIVE].newValue || null;
+    if (c.sessionCache || c[SW_PIN] || c[SW_LIVE]) decorateSession();
   });
   setInterval(() => { if (alive() && swHost) decorateSession(); }, 60e3); // "live" ends 3 h after your last game
   addEventListener("resize", () => { if (swHost) placeSession(); });
@@ -6240,6 +6275,14 @@
     .gh2 { position: absolute; left: 12px; right: 12px; top: 8px; display: flex; justify-content: space-between; gap: 8px; font-size: 10.5px; color: #7a7b86; white-space: nowrap; }
     .gh2 .k2 { font: 700 9px/1.4 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #8a8b96; }
     .gh2 b { font-weight: 800; }
+    .gh2 .nx { font-weight: 700; margin-right: 10px; }
+    .gr .lvl { stroke-width: 1; stroke-dasharray: 4 4; opacity: .45; vector-effect: non-scaling-stroke; }
+    .gr .lvt { position: absolute; left: 4px; transform: translateY(-115%); font: 700 8.5px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
+    .im { display: inline-flex; align-items: center; gap: 7px; padding: 3px 9px; border-radius: 6px; border: 1px solid rgba(248,113,113,.35); background: rgba(248,113,113,.07); }
+    .imd { width: 7px; height: 7px; border-radius: 50%; background: #f87171; box-shadow: 0 0 6px #f87171; animation: pulse 1.2s ease-in-out infinite; }
+    .imk { font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: #fca5a5; }
+    .rng { font-size: 10px; font-weight: 600; opacity: .7; margin-left: -2px; padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,.05); }
+    .imm { color: #e7e7ea; margin-right: 4px; } .im .u { margin: 0 0 0 4px; } .imc { color: #8a8b96; font-weight: 600; font-size: 10.5px; margin-left: 6px; } .imh { font-size: 10px; }
     .gr .dt.f { width: 6px; height: 6px; margin: -3px 0 0 -3px; }
     .st > div.hot { border-color: rgba(251,191,36,.45); background: rgba(251,191,36,.06); box-shadow: inset 0 0 12px rgba(251,191,36,.08); }
     .st b em.wsb { color: #fbbf24; font-size: 11px; text-shadow: 0 0 8px rgba(251,191,36,.55); margin-left: 5px; }
@@ -6303,6 +6346,17 @@
   // The Elo across the session, stretched to whatever room it gets: the lines are a 0–100 SVG drawn
   // with non-scaling strokes, the game dots are HTML placed by percent (so they stay round).
   // Each section is coloured by its direction (rising green, falling red, flat grey; v4.0.1).
+  // Pieces of a line from value a to b, split where it crosses a level threshold, each with the level
+  // colour of that piece (so the colour changes exactly at e.g. 2,400). [[f0, f1, colour], ...] in 0–1.
+  function swPieces(a, b) {
+    const cuts = [0, 1];
+    for (const [min] of M.levels) if (min > Math.min(a, b) && min < Math.max(a, b)) cuts.push((min - a) / (b - a));
+    cuts.sort((x, y) => x - y);
+    const out = [];
+    for (let k = 1; k < cuts.length; k++) { const m = a + (b - a) * (cuts[k - 1] + cuts[k]) / 2; out.push([cuts[k - 1], cuts[k], M.level(m).color]); }
+    return out;
+  }
+
   function swGraph(s, t, fs) {
     // v4.7.6 (Miroslav: "break the elo and form box into two"): the Elo and the form Elo are separate
     // graphs, each in its own box, on its own scale (v4.7.4), in level colours (v4.7.3), with a level
@@ -6314,6 +6368,9 @@
     const idx = all.map((v, i) => (v === null ? -1 : i)).filter((i) => i >= 0);
     const vs = idx.map((i) => all[i]);
     let lo = Math.min(...vs), hi = Math.max(...vs);
+    // Next level within 60: stretch the scale up to it so its line shows.
+    const nx = M.level(vs[vs.length - 1]).next;
+    if (nx && nx.toGo <= 60) hi = Math.max(hi, nx.at);
     if (hi - lo < 20) { const m = (hi + lo) / 2; lo = m - 10; hi = m + 10; }
     const X = (i) => (i / (all.length - 1)) * 100, Y = (v) => (1 - (v - lo) / (hi - lo)) * 100;
     const g = swSvg("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none", "aria-hidden": "true" });
@@ -6321,8 +6378,9 @@
     const defs = swSvg("defs", {});
     const glow = (c) => c.replace("rgb(", "rgba(").replace(")", ",.5)");
     const gid = new Map(), pre = form ? "swF" : "swL";
-    for (let k = 1; k < idx.length; k++) {
-      const c = M.level(vs[k]).color;
+    const cols = [];
+    for (let k = 1; k < idx.length; k++) for (const p of swPieces(vs[k - 1], vs[k])) cols.push(p[2]);
+    for (const c of cols) {
       if (gid.has(c)) continue;
       const id = `${pre}${gid.size}`; gid.set(c, id);
       const grad = swSvg("linearGradient", { id, x1: 0, y1: 0, x2: 0, y2: 1 });
@@ -6335,15 +6393,24 @@
       if (tn) { const x0 = X(Math.max(0, all.length - 1 - tn)); g.append(swSvg("rect", { class: "tz", x: x0, y: -6, width: 100 - x0 + 1, height: 112 })); }
     }
     g.append(swSvg("line", { class: "base", x1: 0, x2: 100, y1: Y(vs[0]), y2: Y(vs[0]) }));
-    for (let k = 1; k < idx.length; k++) {
-      const x0 = X(idx[k - 1]), x1 = X(idx[k]), y0 = Y(vs[k - 1]), y1 = Y(vs[k]);
-      g.append(swSvg("path", { d: `M${x0},${y0} L${x1},${y1} L${x1},100 L${x0},100Z`, fill: `url(#${gid.get(M.level(vs[k]).color)})` }));
+    // Level lines: every threshold inside the graph (faint, dashed, in that level's colour, labelled).
+    const lvLines = [];
+    for (const [min, label, rgb] of M.levels) if (min > lo && min < hi) {
+      const c = `rgb(${rgb.replace(/ /g, ",")})`;
+      g.append(swSvg("line", { class: "lvl", x1: 0, x2: 100, y1: Y(min), y2: Y(min), stroke: c }));
+      lvLines.push([min, label, c]);
     }
-    for (let k = 1; k < idx.length; k++) {
-      const c = M.level(vs[k]).color;
-      g.append(swSvg("polyline", { class: "ln", points: `${X(idx[k - 1])},${Y(vs[k - 1])} ${X(idx[k])},${Y(vs[k])}`, stroke: c, style: `filter: drop-shadow(0 0 4px ${glow(c)})` }));
-    }
+    // Each game's section split at level thresholds, so the colour changes exactly on the line.
+    const seg = (k, draw) => {
+      const x0 = X(idx[k - 1]), x1 = X(idx[k]), a = vs[k - 1], b = vs[k];
+      for (const [f0, f1, c] of swPieces(a, b)) draw(x0 + (x1 - x0) * f0, x0 + (x1 - x0) * f1, Y(a + (b - a) * f0), Y(a + (b - a) * f1), c);
+    };
+    for (let k = 1; k < idx.length; k++) seg(k, (xa, xb, ya, yb, c) =>
+      g.append(swSvg("path", { d: `M${xa},${ya} L${xb},${yb} L${xb},100 L${xa},100Z`, fill: `url(#${gid.get(c)})` })));
+    for (let k = 1; k < idx.length; k++) seg(k, (xa, xb, ya, yb, c) =>
+      g.append(swSvg("polyline", { class: "ln", points: `${xa},${ya} ${xb},${yb}`, stroke: c, style: `filter: drop-shadow(0 0 4px ${glow(c)})` })));
     box.append(g);
+    for (const [min, label, c] of lvLines) { const l = h("span", "lvt", `${label} · ${min.toLocaleString()}`); l.style.color = c; l.style.top = `${Y(min)}%`; box.append(l); }
     // Level badges at both ends (hexSvg, so the digit is centred).
     const badge = (v, i, side) => {
       const lv = M.level(v), b = h("span", "lb " + side);
@@ -6382,8 +6449,11 @@
     if (hi - lo < 20) { const m = (hi + lo) / 2; lo = m - 10; hi = m + 10; }
     const X = (i) => (i / Math.max(1, ys.length - 1)) * 90, Y = (v) => 1 + (1 - (v - lo) / (hi - lo)) * 14;
     const g = swSvg("svg", { class: "spk", viewBox: "0 0 90 16", preserveAspectRatio: "none", "aria-hidden": "true" });
-    for (let i = 1; i < ys.length; i++)
-      g.append(swSvg("polyline", { points: `${X(i - 1)},${Y(ys[i - 1])} ${X(i)},${Y(ys[i])}`, stroke: swCol(ys[i - 1], ys[i]) }));
+    for (let i = 1; i < ys.length; i++) {
+      const a = ys[i - 1], b = ys[i], x0 = X(i - 1), x1 = X(i);
+      for (const [f0, f1, c] of swPieces(a, b))
+        g.append(swSvg("polyline", { points: `${x0 + (x1 - x0) * f0},${Y(a + (b - a) * f0)} ${x0 + (x1 - x0) * f1},${Y(a + (b - a) * f1)}`, stroke: c }));
+    }
     return g;
   }
 
@@ -6484,7 +6554,8 @@
     const s = c && S.session(c.games);
     if (!s) { swHost?.remove(); swHost = null; swKey = ""; swPad(false); return; }
     const t = feat("featTilt") && s.live ? S.tilt(s) : null;
-    const key = `${c.t}|${swPin}|${s.live}|${!!t}|${s.today}`;
+    const lv = swLive(c);
+    const key = `${c.t}|${swPin}|${s.live}|${!!t}|${s.today}|${lv ? JSON.stringify(lv) : ""}`;
     if (!force && key === swKey && swHost?.isConnected) { placeSession(); return; }
     swKey = key;
     const focused = swHost?.shadowRoot?.activeElement?.classList?.[0] || "";
@@ -6513,6 +6584,8 @@
     const cap = (box, title, from, to) => {
       const hd2 = h("div", "gh2");
       const v = h("span", "", `${from.toLocaleString()} → `); v.append(h("b", "", to.toLocaleString())); v.querySelector("b").style.color = M.level(to).color;
+      const n = M.level(to).next;
+      if (n && n.toGo <= 100) { const nt = h("span", "nx", `${n.toGo} ELO needed to ${n.label}`); nt.style.color = M.level(n.at).color; v.prepend(nt); }
       hd2.append(h("span", "k2", title), v); box.prepend(hd2);
     };
     gw.classList.add("ge");
@@ -6547,6 +6620,26 @@
     const hot = S.hotStreak ? S.hotStreak([...c.games].sort((a, b) => b.t - a.t)) : 0;
     const ws = h("span", "ws", `🔥 WINSTREAK ELO BONUS ×${hot >= 3 ? "1.2" : "1.15"}`);
     ws.title = `${hot} wins in a row above your team's average: your next win like that gets Karasu's ×${hot >= 3 ? "1.20" : "1.15"} Elo bonus`;
+    // v4.8.0: while you're in a live match (saved by the match room, see saveLiveMatch), the strip
+    // shows it instead of the squares / mini graph / Elo range: map, your Elo for a win and a loss at
+    // your average HLTV with your usual range beside it (as the match room tiles), and the win chance.
+    const lm = swLive(c);
+    if (lm) {
+      const im = h("span", "im");
+      im.append(h("span", "imd"), h("span", "imk", "In match"));
+      if (lm.map) im.append(h("span", "imm", lm.map));
+      const wv = h("span", "pos", `+${lm.win}`);
+      if (lm.hot >= 2) wv.append(h("span", "imh", " 🔥"));
+      im.append(h("span", "u", "WIN"), wv);
+      if (lm.winLo != null) im.append(h("span", "rng pos", `+${lm.winLo}–${lm.winHi}`));
+      im.append(h("span", "u", "LOSS"), h("span", "neg", `−${lm.loss}`));
+      if (lm.lossLo != null) im.append(h("span", "rng neg", `−${lm.lossLo}–${lm.lossHi}`));
+      if (lm.chance != null) im.append(h("span", "imc", `${lm.chance}% win chance`));
+      im.title = `Live match: +${lm.win} if you win, −${lm.loss} if you lose at your ${lm.rating?.toFixed(2) ?? ""} HLTV average`
+        + (lm.winLo != null ? `; from +${lm.winLo} to +${lm.winHi} for a win and −${lm.lossLo} to −${lm.lossHi} for a loss across your usual HLTV range` : "")
+        + (lm.hot >= 2 ? `. Win-streak bonus on: a win above your team's average gets ×${lm.hot >= 3 ? "1.20" : "1.15"}` : "") + ".";
+      bar.append(h("span", "sep s3"), im);
+    } else
     bar.append(h("span", "sep s3"), sq, swSpark(s), hot >= 2 ? ws
       : h("span", "rg", `${s.start.toLocaleString()} → ${s.end.toLocaleString()} Elo · ${s.games.length} game${s.games.length === 1 ? "" : "s"}`));
     if (t) { const tw = h("span", "tw"); tw.append(swWarn(), document.createTextNode("TILT WARNING")); bar.append(tw); }
