@@ -1053,7 +1053,7 @@
     }
     const chs = h("div", "chs");
     const tone = (x) => (x >= 50 ? "g" : "r");
-    chs.append(h("span", `pct l ${tone(pcts[0])}`, `${pcts[0]}%`), h("span", "x", "Win chance"), h("span", `pct r ${tone(pcts[1])}`, `${pcts[1]}%`));
+    chs.append(h("span", `pct lt ${tone(pcts[0])}`, `${pcts[0]}%`), h("span", "x", "Win chance"), h("span", `pct rt ${tone(pcts[1])}`, `${pcts[1]}%`));
     chs.title = `${teams[0].name} ${pcts[0]}% · ${teams[1].name} ${pcts[1]}%`;
     const tug = h("div", `tug ${tone(pcts[0])}`);
     const fill = h("i");
