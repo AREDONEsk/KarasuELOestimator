@@ -8,6 +8,7 @@ const deltas = [["76561198000000001", 21], ["76561198000000002", 14], ["76561198
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1480, height: 720 }, deviceScaleFactor: 1 });
+  require("./gq-split").install(page);
   await page.addInitScript(() => {
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...data }), set: () => {} });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true }), local: area({}), onChanged: { addListener() {} } } };

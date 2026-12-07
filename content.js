@@ -1298,18 +1298,113 @@
     p.finally(() => lcWait.delete(k)).catch(() => {});
     return p.then(onStale);
   }
+  // ---------- fewer requests (v4.8.4) ----------
+  // Every request to Karasu goes through kFetch: at most K_LANES at a time, and after a "too many requests"
+  // answer everything waits (Retry-After, else 20 s) instead of piling on. Lookups asked for within GQ_WAIT ms
+  // of each other (a match room asks for line-up, map records, form, totals, sanctions... at once) are sent as
+  // ONE GraphQL request: each query's top-level fields get a "q<i>__" alias and its variables a "__<i>"
+  // suffix, and the answer is split back. If the merged request reports any error, each query is asked
+  // on its own, so one bad query never spoils the others.
+  const K_LANES = 4, GQ_WAIT = 25, GQ_MAX = 8, GQ_CHARS = 30000;
+  let kBusy = 0, kPauseUntil = 0;
+  const kQueue = [];
+  function kFetch(url, opts) {
+    return new Promise((res, rej) => { kQueue.push({ url, opts, res, rej }); kPump(); });
+  }
+  function kPump() {
+    while (kBusy < K_LANES && kQueue.length) {
+      const wait = kPauseUntil - Date.now();
+      if (wait > 0) { setTimeout(kPump, wait + 10); return; }
+      const job = kQueue.shift();
+      kBusy++;
+      fetch(job.url, job.opts).then((r) => {
+        if (r.status === 429) kPauseUntil = Date.now() + (Number(r.headers.get("retry-after")) * 1000 || 20000);
+        job.res(r);
+      }, job.rej).finally(() => { kBusy--; kPump(); });
+    }
+  }
+  const gqPostOne = async (query, variables) => {
+    const res = await kFetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }) });
+    if (res.status === 429) throw new Error("429");
+    return res.json();
+  };
+  // "query ($a: T) { x: f(...) { ... } g { ... } }" -> { defs, fields: [{ key, text }] }, or throws.
+  function gqParse(query) {
+    const m = query.match(/^\s*query\s*(?:\(([^)]*)\))?\s*\{([\s\S]*)\}\s*$/);
+    if (!m) throw new Error("unparsed");
+    const body = m[2], fields = [];
+    let depth = 0, start = 0, str = false;
+    for (let i = 0; i < body.length; i++) {
+      const c = body[i];
+      if (str) { if (c === "\\") i++; else if (c === '"') str = false; continue; }
+      if (c === '"') str = true;
+      else if (c === "{" || c === "(") depth++;
+      else if (c === ")") depth--;
+      else if (c === "}" && --depth === 0) {
+        const text = body.slice(start, i + 1).trim(), h = text.match(/^(\w+)\s*(?::\s*(\w+))?/);
+        if (!h) throw new Error("unparsed");
+        fields.push({ key: h[1], name: h[2] || h[1], rest: text.slice(h[0].length) });
+        start = i + 1;
+      }
+    }
+    if (depth || body.slice(start).trim() || !fields.length) throw new Error("unparsed");
+    return { defs: (m[1] || "").trim(), fields };
+  }
+  let gqQueue = [], gqTimer = 0;
+  function gqPost(query, variables) {
+    return new Promise((res, rej) => {
+      gqQueue.push({ query, variables, res, rej });
+      if (gqQueue.length >= GQ_MAX) gqFlush();
+      else if (!gqTimer) gqTimer = setTimeout(gqFlush, GQ_WAIT);
+    });
+  }
+  function gqFlush() {
+    clearTimeout(gqTimer); gqTimer = 0;
+    const all = gqQueue; gqQueue = [];
+    // Identical requests (two tabs' worth of code asking the same thing) share one answer.
+    const uniq = new Map();
+    for (const it of all) { const k = JSON.stringify([it.query, it.variables || null]); if (uniq.has(k)) uniq.get(k).push(it); else uniq.set(k, [it]); }
+    let batch = [], chars = 0;
+    for (const group of uniq.values()) {
+      const len = group[0].query.length + JSON.stringify(group[0].variables || {}).length;
+      if (batch.length && (batch.length >= GQ_MAX || chars + len > GQ_CHARS)) { gqSend(batch); batch = []; chars = 0; }
+      batch.push(group); chars += len;
+    }
+    if (batch.length) gqSend(batch);
+  }
+  const gqSettle = (group, p) => p.then((j) => group.forEach((it) => it.res(j)), (e) => group.forEach((it) => it.rej(e)));
+  async function gqSend(groups) {
+    const one = (g) => gqSettle(g, gqPostOne(g[0].query, g[0].variables));
+    if (groups.length === 1) return one(groups[0]);
+    let parts;
+    try { parts = groups.map((g) => gqParse(g[0].query)); } catch { return groups.forEach(one); }
+    const defs = [], fields = [], variables = {};
+    parts.forEach((p, i) => {
+      const ren = (t) => t.replace(/\$(\w+)/g, (_, v) => `$${v}__${i}`);
+      if (p.defs) defs.push(ren(p.defs));
+      for (const f of p.fields) fields.push(`q${i}__${f.key}: ${f.name}${ren(f.rest)}`);
+      for (const [k, v] of Object.entries(groups[i][0].variables || {})) variables[`${k}__${i}`] = v;
+    });
+    const query = `query ${defs.length ? `(${defs.join(", ")}) ` : ""}{ ${fields.join("\n")} }`;
+    let j;
+    try { j = await gqPostOne(query, variables); } catch (e) { return groups.forEach((g) => g.forEach((it) => it.rej(e))); }
+    if (!j?.data || j.errors) return groups.forEach(one);
+    parts.forEach((p, i) => {
+      const data = Object.fromEntries(p.fields.map((f) => [f.key, j.data[`q${i}__${f.key}`] ?? null]));
+      groups[i].forEach((it) => it.res({ data }));
+    });
+  }
   // A GraphQL query through the cache: its data, or throws. key: a stable stand-in for the request when the
   // variables hold something that changes every call (a time).
   const lookup = (query, variables, ttl, keep, key, fresh) => cached(key || JSON.stringify([query, variables || null]), ttl, async () => {
-    const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }) });
-    const j = await res.json();
+    const j = await gqPost(query, variables);
     if (!j?.data) throw new Error("no data");
     if (j.errors) return { ...j.data, __partial: true };
     return j.data;
   }, (d) => d != null && !d.__partial && (!keep || keep(d)), fresh);
   const lq = async (...a) => (await lookup(...a)).data;
   const getCached = async (url, ttl, opts, fresh) => (await cached("GET " + url, ttl, async () => {
-    const res = await fetch(url, opts);
+    const res = await kFetch(url, opts);
     if (!res.ok) throw new Error(res.status);
     return res.json();
   }, undefined, fresh)).data;

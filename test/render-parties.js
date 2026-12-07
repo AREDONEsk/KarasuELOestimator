@@ -12,6 +12,7 @@ const lineup = { data: { matches_by_pk: {
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: +(process.env.W || 1140), height: 1500 }, deviceScaleFactor: 2 });
+  require("./gq-split").install(page);
   await page.addInitScript(() => {
     const sync = { on: true, rating: 1.02, ratingAuto: true, myElo: null, ratingLow: 0.52, ratingHigh: 1.41 };
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {} });
