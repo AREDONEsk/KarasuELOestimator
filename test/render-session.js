@@ -4,24 +4,24 @@
 const { chromium } = require("playwright");
 const path = require("path");
 const ME = "76561198082306844";
-const shot = async (tag, { pin = false, games, extra, width = 1440, height = 800, sidebar = true } = {}) => {
+const shot = async (tag, { pin = false, games, extra, width = 1440, height = 800, sidebar = true, live = null, start = 1420 } = {}) => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
-  await page.addInitScript(({ ME, pin, games }) => {
+  await page.addInitScript(({ ME, pin, games, live, start }) => {
     const ls = [];
     const now = Date.now();
     const MAPS = ["Mirage", "Inferno", "Ancient", "Nuke", "Dust2"];
     const gs = games.map(([d, h], i) => ({ id: "g" + i, t: now - (games.length - i) * 40 * 60e3, win: d > 0, d, h, n: 24,
       k: h === null ? null : Math.round(h * 17), x: h === null ? null : Math.round(18 / h), a: h === null ? null : Math.round(h * 70), m: MAPS[(i * 3) % 5], pm: h === null ? null : h * 0.87, ty: "Competitive" }));
-    const old = Array.from({ length: 20 }, (_, i) => ({ id: "o" + i, t: now - games.length * 40 * 60e3 - 5 * 3600e3 - i * 40 * 60e3, win: i % 2 === 0, d: i % 2 ? -20 : 20, h: 1.1, n: 24, pre: 1420, post: 1420 }));
-    let elo = 1420;
+    const old = Array.from({ length: 20 }, (_, i) => ({ id: "o" + i, t: now - games.length * 40 * 60e3 - 5 * 3600e3 - i * 40 * 60e3, win: i % 2 === 0, d: i % 2 ? -20 : 20, h: 1.1, n: 24, pre: start, post: start }));
+    let elo = start;
     for (const g of gs) { g.pre = elo; g.post = elo + g.d; elo = g.post; }
     gs.reverse(); gs.push(...old);
     const area = (name, data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }),
       set: (o) => { const c = {}; for (const [k, v] of Object.entries(o)) { c[k] = { oldValue: data[k], newValue: v }; data[k] = v; } window.__set = { ...(window.__set || {}), ...o }; ls.forEach((f) => f(c, name)); } });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area("sync", { mySteam: ME }),
-      local: area("local", { sessionCache: { steam: ME, t: now - 60e3, games: gs }, sessionBarPin: pin }), onChanged: { addListener: (f) => ls.push(f) } } };
-  }, { ME, pin, games });
+      local: area("local", { sessionCache: { steam: ME, t: now - 60e3, games: gs }, sessionBarPin: pin, liveMatch: live ? { ...live, at: now - 5 * 60e3 } : null }), onChanged: { addListener: (f) => ls.push(f) } } };
+  }, { ME, pin, games, live, start });
   const side = sidebar ? `<aside style="position:fixed;left:0;top:0;bottom:0;width:230px;background:#101116;border-right:1px solid #1d1f27;padding:20px;box-sizing:border-box">
     <b style="letter-spacing:.14em">KARASU</b><div style="position:absolute;left:18px;right:18px;bottom:18px;padding:10px;background:#16171e;border-radius:10px">AREDONE</div></aside>` : "";
   const cards = Array.from({ length: 5 }, (_, i) => `<div style="width:160px;height:230px;border:1px solid #2a2d38;border-radius:14px;background:#12141a"></div>`).join("");
@@ -40,7 +40,7 @@ const shot = async (tag, { pin = false, games, extra, width = 1440, height = 800
     const find = document.getElementById("find")?.getBoundingClientRect();
     if (!h) return { gone: true, set: window.__set || null };
     const r = h.getBoundingClientRect(), bar = h.shadowRoot.querySelector(".bar").getBoundingClientRect();
-    return { text: h.shadowRoot.querySelector(".op").textContent.replace(/\s+/g, " "), left: r.left, right: innerWidth - r.right, bottom: innerHeight - r.bottom,
+    return { text: h.shadowRoot.querySelector(".op").textContent.replace(/\s+/g, " "), drawer: h.shadowRoot.querySelector(".dw").textContent.replace(/\s+/g, " "), left: r.left, right: innerWidth - r.right, bottom: innerHeight - r.bottom,
       barH: bar.height, top: Math.round(r.top), open: h.classList.contains("open"), findBottom: find ? Math.round(innerHeight - find.bottom) : null,
       scrolledFind: null };
   });
@@ -71,5 +71,12 @@ const hover = async (p) => { await p.mouse.move(900, 785); await p.waitForTimeou
   const w = await shot("winstreak", { games: [[-12, 1.0], [21, 1.18], [24, 1.3], [26, 1.45]], extra: hover });
   check("win-streak bonus label replaces the Elo range", /WINSTREAK ELO BONUS ×1.2/.test(w.text) && !/Elo · 4 games/.test(w.text), w);
   check("no win-streak label without the streak", !/WINSTREAK/.test(a.text), a.text);
+  const LIVE = { id: "m-live", map: "Mirage", win: 23, winLo: 18, winHi: 28, loss: 19, lossLo: 14, lossHi: 24, chance: 54, hot: 0, rating: 1.2 };
+  const l = await shot("in-match", { games: goodGames, live: LIVE });
+  check("in match strip with ranges", /In matchMirageWIN\+23\+18–28LOSS−19−14–2454% win chance/.test(l.text) && !/Elo · 4 games/.test(l.text), l.text);
+  const l2 = await shot("in-match-done", { games: goodGames, live: { ...LIVE, id: "g3" } });
+  check("in match hidden once the game is in your results", !/In match/.test(l2.text), l2.text);
+  const n = await shot("next-level", { games: [[22, 1.7], [-19, 1.45], [24, 1.8], [25, 1.75], [-17, 1.5]], start: 2360, extra: hover });
+  check("ELO needed to next level + level line", /5 ELO needed to Level 7/.test(n.drawer) && /Level 7 · 2,400/.test(n.drawer), n.drawer.slice(0, 200));
   process.exit(fail ? 1 : 0);
 })();
