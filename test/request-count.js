@@ -1,6 +1,6 @@
 // Counts the Karasu API requests a match room makes with an empty lookup cache, and how many GraphQL
 // lookups ride in each POST (v4.8.4 batching). The mock answers merged queries alias by alias.
-// Usage: node test/request-count.js
+// Usage: node test/request-count.js   (REFUSE=1: merged requests get a broken 400; the lookups must still arrive one by one)
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
@@ -27,6 +27,8 @@ const lineup = { lineup_1: team(["rdo1337", "AREDONE", "Hrdina", "Killua", "Vlas
     const q = JSON.parse(r.request().postData() || "{}").query || "";
     if (process.env.DUMP) fs.appendFileSync(process.env.DUMP, JSON.stringify(q) + "\n");
     const aliases = [...q.matchAll(/\b(q\d+__\w+)\s*:\s*(\w+)/g)];
+    // REFUSE=1: Karasu refuses merged requests with a broken (non-JSON) answer; each query must then go alone.
+    if (process.env.REFUSE && aliases.length) { posts.push(-1); return r.fulfill({ status: 400, contentType: "text/html", body: "<h1>Bad Request</h1>" }); }
     posts.push(Math.max(1, new Set(aliases.map((a) => a[1].split("__")[0])).size));
     const val = (field) => field === "matches_by_pk" ? lineup : [];
     let data;
@@ -41,6 +43,7 @@ const lineup = { lineup_1: team(["rdo1337", "AREDONE", "Hrdina", "Killua", "Vlas
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
   await page.waitForTimeout(4000);
   const panel = await page.evaluate(() => !!document.querySelector("[data-kee-box]"));
-  console.log({ graphqlPosts: posts.length, lookupsInThem: posts.reduce((a, b) => a + b, 0), perPost: posts.join(","), badgeGets: rest, panel });
+  const flags = await page.evaluate(() => (document.querySelector("[data-kee-box]")?.shadowRoot.textContent.match(/🇸🇰/g) || []).length);
+  console.log({ graphqlPosts: posts.length, lookupsInThem: posts.reduce((a, b) => a + b, 0), perPost: posts.join(","), badgeGets: rest, panel, lineupFlags: flags });
   await browser.close();
 })();

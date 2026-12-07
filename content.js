@@ -1365,8 +1365,9 @@
     if (depth || body.slice(start).trim() || !fields.length) throw new Error("unparsed");
     return { defs: (m[1] || "").trim(), fields };
   }
-  let gqQueue = [], gqTimer = 0;
+  let gqQueue = [], gqTimer = 0, gqOff = false;
   function gqPost(query, variables) {
+    if (gqOff) return gqPostOne(query, variables);
     return new Promise((res, rej) => {
       gqQueue.push({ query, variables, res, rej });
       if (gqQueue.length >= GQ_MAX) gqFlush();
@@ -1402,8 +1403,15 @@
     });
     const query = `query ${defs.length ? `(${defs.join(", ")}) ` : ""}{ ${fields.join("\n")} }`;
     let j;
-    try { j = await gqPostOne(query, variables); } catch (e) { return groups.forEach((g) => g.forEach((it) => it.rej(e))); }
-    if (!j?.data || j.errors) return groups.forEach(one);
+    try { j = await gqPostOne(query, variables); } catch (e) {
+      if (e?.message === "429") return groups.forEach((g) => g.forEach((it) => it.rej(e)));
+      j = null; // anything else (a refused or broken answer): ask each query on its own below
+    }
+    if (!j?.data || j.errors) {
+      // Karasu didn't take the merged request: stop merging for this page and ask one by one, as before v4.8.4.
+      if (!j?.data) gqOff = true;
+      return groups.forEach(one);
+    }
     parts.forEach((p, i) => {
       const data = Object.fromEntries(p.fields.map((f) => [f.key, j.data[`q${i}__${f.key}`] ?? null]));
       groups[i].forEach((it) => it.res({ data }));
