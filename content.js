@@ -2772,15 +2772,17 @@
   // v4.5.9 (Miroslav's pick, option 5): each stat is a soft tile, label over value, grouped at the
   // right. When the roster is wide enough the tiles move up onto the name row, right after FACEIT,
   // so each player is one line; on a narrow roster (chat open) they keep their own line.
+  // v4.6.0: tiles hug their content (no 62px minimum, Miroslav found them too big) and the
+  // one-line cutoff is 500px, because Windows display scaling made his roster ~530 CSS px.
   const COMPACT_CSS = `
-    .match-overview__team .match-overview__history { grid-template-columns: repeat(4, minmax(62px, max-content)) !important; justify-content: end !important; column-gap: 6px !important; }
+    .match-overview__team .match-overview__history { grid-template-columns: repeat(4, max-content) !important; justify-content: end !important; column-gap: 4px !important; }
     .match-overview__team .match-overview__history > div:not(.match-overview__rating):not(:is([title="Matches"], [data-karasu-title="Matches"])):not(:is([title="Win rate"], [data-karasu-title="Win rate"])):not(:is([title="ADR"], [data-karasu-title="ADR"])) { display: none !important; }
-    .match-overview__team .match-overview__history > div { flex-direction: column !important; align-items: flex-end !important; justify-content: flex-start !important; gap: 1px !important; border: 0 !important; padding: 3px 8px !important; border-radius: 6px !important; background: hsl(var(--foreground) / .04) !important; }
+    .match-overview__team .match-overview__history > div { flex-direction: column !important; align-items: flex-end !important; justify-content: flex-start !important; gap: 1px !important; border: 0 !important; padding: 3px 6px !important; border-radius: 6px !important; background: hsl(var(--foreground) / .04) !important; }
     .match-overview__team .match-overview__history > :is([title="Matches"], [data-karasu-title="Matches"]) { order: 1; }
     .match-overview__team .match-overview__history > :is([title="ADR"], [data-karasu-title="ADR"]) { order: 2; }
     .match-overview__team .match-overview__history > .match-overview__rating { order: 3; }
     .match-overview__team .match-overview__history > :is([title="Win rate"], [data-karasu-title="Win rate"]) { order: 4; }
-    @container roster (min-width: 620px) {
+    @container roster (min-width: 500px) {
       .match-overview__team .match-overview__history { grid-area: 1 / 3 !important; align-self: center !important; }
       .match-overview__team .match-overview__markers:empty { display: none !important; }
     }
