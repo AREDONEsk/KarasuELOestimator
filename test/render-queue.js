@@ -13,7 +13,11 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1480, height: 720 }, deviceScaleFactor: 2 });
   const TILT = process.argv[2] === "tilt", ULT = process.argv[2] === "ultimate", RESULT = process.argv[2] === "result" || ULT;
-  await page.addInitScript(([tilt, result, ult]) => {
+  // Leaderboard change row (v4.6.6). RANKS=up (default) | down | same | none | noprev | nocountry
+  const RK = { up: { gf: 60, gt: 57, cf: 5, ct: 4 }, down: { gf: 57, gt: 60, cf: 4, ct: 5 }, same: { gf: 57, gt: 57, cf: 4, ct: 4 },
+    noprev: { gf: null, gt: 3358, cf: null, ct: 167 }, nocountry: { gf: 3361, gt: 3358, cf: null, ct: null, cc: null }, none: { lb: "none" } }[process.env.RANKS || "up"];
+  const ranks = { cc: "SK", lb: "ok", ...RK };
+  await page.addInitScript(([tilt, result, ult, ranks]) => {
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...data }), set: () => {} });
     // A live session: 3 wins, then 3 losses with a falling HLTV (newest first).
     const now = Date.now();
@@ -22,9 +26,9 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
     const local = tilt ? { sessionCache: { steam: "76561198082306844", t: now, games } } : {};
     if (result) local.lastResult = ult
       ? { k: "1", from: 4458, to: 4507, at: now - 60e3, id: "m0", ff: 4410, ft: 4515, fs: "ok", cel: "ult", floatDone: true, queueDone: false, closed: false }
-      : { k: "1", from: 1394, to: 1415, at: now - 60e3, id: "m0", ff: 1588, ft: 1636, fs: "ok", floatDone: true, queueDone: false, closed: false };
+      : { k: "1", from: 1394, to: 1415, at: now - 60e3, id: "m0", ff: 1588, ft: 1636, fs: "ok", floatDone: true, queueDone: false, closed: false, ...ranks };
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844" }), local: area(local), onChanged: { addListener() {} } } };
-  }, [TILT, RESULT, ULT]);
+  }, [TILT, RESULT, ULT, ranks]);
   // Leaderboard (Queue Ladder Chase bar, v3.6.5): AREDONE (785) is #57 with #58 just behind and #54–56 ahead.
   // LADDER=off leaves AREDONE out of the top 100.
   const LB = [];
