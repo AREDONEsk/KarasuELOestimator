@@ -4128,6 +4128,56 @@
       .slice(0, RIVAL_TOP).map((o) => ({ ...o, run: lossRun(o) }));
     return { games: matches.length, nems };
   }
+  // ---------- Nemeses in a match right now (v4.8.1) ----------
+  // Karasu's public API has no online/presence data, but a match's status is public: one request per
+  // profile for any match of the shown nemeses that is being played or set up (veto, waiting for the
+  // server, check-in). Cached 1 minute and asked again every minute while the profile is open.
+  const NL_TTL = MIN;
+  const NL_STATES = { Live: "playing", Veto: "picking maps", PickingPlayers: "picking players", WaitingForServer: "waiting for the server", WaitingForCheckIn: "checking in" };
+  const NL_QUERY = `query ($ids: [bigint!]!, $all: [bigint!]!) {
+    m: matches(where: { status: { _in: [${Object.keys(NL_STATES).join(", ")}] },
+      _or: [{ lineup_1: { lineup_players: { steam_id: { _in: $ids } } } }, { lineup_2: { lineup_players: { steam_id: { _in: $ids } } } }] },
+      order_by: { created_at: desc }, limit: 10) {
+      id status
+      lineup_1 { lineup_players(where: { steam_id: { _in: $all } }) { steam_id } }
+      lineup_2 { lineup_players(where: { steam_id: { _in: $all } }) { steam_id } }
+      match_maps(order_by: { order: asc }) { status lineup_1_score lineup_2_score map { name label } } } }`;
+  const nemLive = new Map(); // "profile|ids" -> { live: Map(steam -> info) | null while loading, t }
+  let nemLiveTimer = 0;
+  async function loadNemLive(k, steam, ids) {
+    nemLive.set(k, { live: nemLive.get(k)?.live || null, t: Date.now() });
+    let live = new Map();
+    try {
+      const data = await lq(NL_QUERY, { ids, all: [...ids, steam] }, NL_TTL);
+      for (const m of data?.m || []) {
+        const s1 = (m.lineup_1?.lineup_players || []).map((x) => String(x.steam_id));
+        const s2 = (m.lineup_2?.lineup_players || []).map((x) => String(x.steam_id));
+        const mm = (m.match_maps || []).filter((x) => x.status !== "Scheduled" && x.status !== "Canceled").pop();
+        for (const id of ids) {
+          const side = s1.includes(id) ? 1 : s2.includes(id) ? 2 : 0;
+          if (!side || live.has(id)) continue;
+          const mine = side === 1 ? s1 : s2, theirs = side === 1 ? s2 : s1;
+          live.set(id, { id: m.id, status: m.status, map: mm ? mapName(mm.map) : "",
+            us: mm ? (side === 1 ? mm.lineup_1_score : mm.lineup_2_score) : null,
+            them: mm ? (side === 1 ? mm.lineup_2_score : mm.lineup_1_score) : null,
+            vs: theirs.includes(steam) ? "vs" : mine.includes(steam) ? "with" : "" });
+        }
+      }
+    } catch { live = nemLive.get(k)?.live || new Map(); }
+    nemLive.set(k, { live, t: Date.now() });
+    if (alive()) decorateRivals();
+  }
+  // The live info for the shown nemeses (Map, maybe empty), asking again when it's a minute old.
+  function nemLiveFor(steam, nems) {
+    const ids = nems.map((o) => o.steam).sort();
+    const k = `${steam}|${ids.join(",")}`, got = nemLive.get(k);
+    if (!got || (got.live && Date.now() - got.t >= NL_TTL)) loadNemLive(k, steam, ids);
+    clearTimeout(nemLiveTimer);
+    nemLiveTimer = setTimeout(() => { if (alive()) decorateRivals(); }, NL_TTL + 500);
+    return got?.live || new Map();
+  }
+  const nlScore = (x) => (Number.isFinite(x.us) && Number.isFinite(x.them) && x.status === "Live" ? `${x.us}:${x.them}` : "");
+
   const RIVAL_CSS = `
     :host { display: block; margin-top: 8px; font-family: inherit; }
     .rv { position: relative; overflow: hidden; padding: 9px 11px 10px 13px; border-radius: 10px; color: #e7e7ea;
@@ -4156,6 +4206,16 @@
       font-size: 8.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; line-height: 1;
       background: rgba(239,68,68,.13); border: 1px solid rgba(239,68,68,.4); color: #fca5a5; }
     .pill svg { width: 11px; height: 11px; filter: drop-shadow(0 0 3px rgba(239,68,68,.65)); }
+    .live { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 2px 5px; border-radius: 4px; cursor: pointer;
+      font-size: 8.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; line-height: 1; white-space: nowrap;
+      background: rgba(34,197,94,.13); border: 1px solid rgba(34,197,94,.45); color: #86efac; }
+    .live:hover { background: rgba(34,197,94,.24); border-color: rgba(34,197,94,.75); }
+    .live i { width: 6px; height: 6px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 0 rgba(34,197,94,.6); animation: lp 1.8s ease-out infinite; }
+    .live.setup { background: rgba(234,179,8,.12); border-color: rgba(234,179,8,.45); color: #fde68a; }
+    .live.setup i { background: #eab308; animation: none; }
+    .live s { text-decoration: none; color: #fff; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+    @keyframes lp { 0% { box-shadow: 0 0 0 0 rgba(34,197,94,.6); } 70%, 100% { box-shadow: 0 0 0 5px rgba(34,197,94,0); } }
+    a.row.inm { border-color: rgba(34,197,94,.4); }
     .rec { font-size: 10.5px; color: #8a8b96; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
     .rec b { font-weight: 800; } .rec .w { color: #4ade80; } .rec .l { color: #f87171; }
   `;
@@ -4169,7 +4229,9 @@
     if (!got || (got.r && Date.now() - got.t > 5 * 60000)) loadRivals(steam);
     const r = got?.r;
     const you = onMyProfile();
-    const key = `${steam}|${you}|${r ? `${r.games}|${(r.nems || []).map((o) => `${o.steam}${o.w}-${o.l}`).join(",")}` : "…"}`;
+    const live = r?.nems?.length ? nemLiveFor(steam, r.nems) : new Map();
+    const key = `${steam}|${you}|${r ? `${r.games}|${(r.nems || []).map((o) => `${o.steam}${o.w}-${o.l}`).join(",")}` : "…"}`
+      + `|${[...live].map(([id, x]) => `${id}:${x.id}:${x.status}:${nlScore(x)}`).join(",")}`;
     // After the estimate cards when they're there, else at the end of the standing column.
     const est = standing.querySelector(`:scope > [${PBOX}]`);
     const host0 = old[0];
@@ -4200,6 +4262,20 @@
       const who = h("span", "who");
       who.append(h("b", "", o.name || "Unknown"));
       if (ae) { const p = h("span", "pill"); p.innerHTML = AE_SVG; p.append("Archenemy"); who.append(p); }
+      const lv = live.get(o.steam);
+      if (lv) {
+        const setup = lv.status !== "Live", sc = nlScore(lv);
+        const p = h("span", `live${setup ? " setup" : ""}`);
+        p.append(h("i"), "In match");
+        if (sc) p.append(h("s", "", sc));
+        p.setAttribute("role", "link");
+        p.title = `${o.name} is in a match right now (${NL_STATES[lv.status] || lv.status}${lv.map ? `, ${lv.map}` : ""}${sc ? ` ${sc}` : ""})`
+          + (lv.vs === "vs" ? `, against ${pr === "You" ? "you" : "this player"}` : lv.vs === "with" ? `, with ${pr === "You" ? "you" : "this player"}` : "")
+          + ". Click to open the match";
+        p.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); location.assign(`/matches/${lv.id}`); });
+        who.append(p);
+        a.classList.add("inm");
+      }
       const rec = h("span", "rec");
       rec.append(h("b", "w", String(o.w)), "–", h("b", "l", String(o.l)),
         ` · ${o.run >= 2 ? `lost last ${o.run}` : `${o.l} of ${o.seq.length} lost`}`);
