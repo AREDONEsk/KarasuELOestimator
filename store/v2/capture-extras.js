@@ -25,7 +25,7 @@ async function page(browser, viewport, init, html) {
   const browser = await chromium.launch();
 
   // Session tracker, detailed view, floating on a Karasu page.
-  const s = await page(browser, { width: 900, height: 1000 }, { arg: { ME, NIGHT }, fn: ({ ME, NIGHT }) => {
+  const s = await page(browser, { width: 1240, height: 900 }, { arg: { ME, NIGHT }, fn: ({ ME, NIGHT }) => {
     const now = Date.now();
     const MAPS = ["Mirage", "Ancient", "Dust2", "Mirage", "Nuke", "Anubis"];
     const gs = NIGHT.map(([d, h], i) => ({ id: "g" + i, t: now - (NIGHT.length - i) * 38 * 60e3, win: d > 0, d, h, n: 24,
@@ -36,14 +36,21 @@ async function page(browser, viewport, init, html) {
     gs.reverse(); gs.push(...old);
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {}, remove: () => {} });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ mySteam: ME, myElo: 3346 }),
-      local: area({ sessionCache: { steam: ME, t: now - 60e3, games: gs }, sessionWidgetMin: false, sessionWidgetDetail: true }), onChanged: { addListener() {} } } };
+      local: area({ sessionCache: { steam: ME, t: now - 60e3, games: gs }, sessionWidgetMin: false, sessionWidgetDetail: true, sessionBarPin: true }), onChanged: { addListener() {} } } };
   } }, `<!doctype html><html><head><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700;800&display=swap"></head><body style="margin:0;background:#07080b"></body></html>`);
   await s.goto("https://karasu.live/play-demo");
   for (const f of ["model.js", "session.js", "content.js"]) await s.addScriptTag({ path: path.join(ROOT, f) });
   await s.locator("[data-kee-session]").waitFor();
   await s.waitForTimeout(1500);
   await s.evaluate(() => document.getAnimations().forEach((a) => a.finish?.()));
-  await s.locator("[data-kee-session]").screenshot({ path: path.join(OUT, "session-detail.png"), omitBackground: true });
+  // v4.7.0+: a bar along the page bottom; pinned (sessionBarPin) it stays open upward. Shoot the bar with its panel.
+  {
+    const r = await s.evaluate(() => { const h = document.querySelector("[data-kee-session]"); const els = [h, ...(h.shadowRoot ? h.shadowRoot.querySelectorAll("*") : [])];
+      let t = Infinity, l = Infinity, rr = 0, b = 0; for (const e of els) { const x = e.getBoundingClientRect(); if (!x.width || !x.height) continue; t = Math.min(t, x.top); l = Math.min(l, x.left); rr = Math.max(rr, x.right); b = Math.max(b, x.bottom); }
+      return { x: l, y: t, w: rr - l, h: b - t }; });
+    console.log("session box", r);
+    await s.screenshot({ path: path.join(OUT, "session-detail.png"), clip: { x: Math.max(0, r.x), y: Math.max(0, r.y), width: Math.min(1240, r.w), height: Math.min(900, r.h) } });
+  }
   await s.close();
 
   // Friend lists: Karasu's Social panel with level hexes (Level 10 and Ultimate glow).

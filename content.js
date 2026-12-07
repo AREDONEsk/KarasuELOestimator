@@ -484,13 +484,14 @@
     .row2 { display: flex; align-items: flex-start; gap: 3px; margin-top: 8px; }
     .row2.has-grp { margin-top: 14px; }
     .side.right .row2 { justify-content: flex-end; }
-    .pb { flex: 0 1 60px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    /* v5.0.0: fitNames sets --bw to the name's width (60-110px) so names aren't cut; a name still too long gets a smaller font. */
+    .pb { flex: 0 1 var(--bw, 60px); min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px;
       padding: 6px 2px; border-radius: 8px; border: 1px solid transparent; box-sizing: border-box; cursor: pointer;
       transition: border-color .15s, background .15s, box-shadow .15s; font-variant-numeric: tabular-nums; }
     .pb:hover { background: rgba(255,255,255,.045); }
     .pb:focus-visible { outline: 2px solid rgba(255,255,255,.5); outline-offset: 1px; }
     .pb.sel { border-color: rgba(255,255,255,.55); background: rgba(255,255,255,.06); box-shadow: 0 0 12px rgba(255,255,255,.12); }
-    .pb .pn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; font-weight: 700; color: #e7e7ea; }
+    .pb .pn { max-width: 100%; height: 14px; line-height: 14px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; font-weight: 700; color: #e7e7ea; }
     .pb.you .pn { color: #fff; }
     .bhex { position: relative; width: 26px; height: 29px; flex: none; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--lc) 45%, transparent)); }
     .bhex svg { display: block; width: 100%; height: 100%; }
@@ -502,9 +503,9 @@
     .pb .hb i { font-style: normal; font-size: 8px; color: #7a7b86; letter-spacing: .06em; margin-right: 3px; }
     .pb { container-type: inline-size; }
     @container (max-width: 50px) { .pb .hb i { display: none; } }
-    .duo { position: relative; display: flex; flex: 0 1 calc(var(--n) * 60px); min-width: 0; border-radius: 9px;
+    .duo { position: relative; display: flex; flex: 0 1 var(--dw, calc(var(--n) * 60px)); min-width: 0; border-radius: 9px;
       box-shadow: 0 0 0 1.5px var(--pc), 0 0 10px color-mix(in srgb, var(--pc) 25%, transparent); }
-    .duo > .pb { flex: 1 1 0; }
+    .duo > .pb { flex: 1 1 var(--bw, 60px); }
     .duo-l { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); z-index: 1; padding: 0 5px; border-radius: 6px;
       background: #14161c; border: 1px solid var(--pc); color: var(--pc); font-size: 7.5px; font-weight: 800; line-height: 11px;
       letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
@@ -1105,7 +1106,27 @@
     if (!finished && meIn && myTeam >= 0 && hasForm) saveLiveMatch(avg[myTeam], avg[1 - myTeam], pcts[myTeam]);
     const wrap = h("div", "wwrap");
     wrap.append(card);
+    // v5.0.0 (Miroslav): long names shrink to fit their badge instead of being cut ("Grievous…").
+    // Runs once the card is laid out and again whenever its width changes.
+    try { new ResizeObserver(() => fitNames(card)).observe(card); } catch { /* old browser: ellipsis stays */ }
     return wrap;
+  }
+
+  // Widens each badge to its name (60-110px, the row shrinks them back if space runs out), then shrinks any
+  // name that still doesn't fit (10.5px down to 7px); below that the ellipsis is left.
+  function fitNames(card) {
+    const pns = [...card.querySelectorAll(".pb .pn")];
+    for (const pn of pns) pn.style.fontSize = "";
+    for (const pn of pns) pn.parentElement.style.setProperty("--bw", `${Math.round(Math.min(110, Math.max(60, pn.scrollWidth + 8)))}px`);
+    for (const d of card.querySelectorAll(".duo")) {
+      const w = [...d.querySelectorAll(".pb")].reduce((a, b) => a + (parseFloat(b.style.getPropertyValue("--bw")) || 60), 0);
+      d.style.setProperty("--dw", `${w}px`);
+    }
+    for (const pn of pns) {
+      if (!pn.clientWidth) continue;
+      let fs = 10.5;
+      while (pn.scrollWidth > pn.clientWidth + 0.5 && fs > 7) { fs -= 0.5; pn.style.fontSize = `${fs}px`; }
+    }
   }
 
   // One panel with both teams, placed just above Karasu's overview section.

@@ -24,7 +24,7 @@
 - **Win chance** for both teams, from the teams' average Elo.
 - **Estimated Elo gain and loss** at your usual HLTV rating, plus the range from a bad game (0.6 rating) to a great game (1.69 rating).
 - **Shown on the Overview tab** of every match, before, during and after the game.
-- **Compact match room panel**: one card with each team's players as badges on its side (name, level, Elo, "HLTV x.xx"; premades framed together), and in the middle both win chances with a tug bar and your win/lose Elo. Click a badge to see that player's win/lose Elo, click again for yours. The ELO | FORM toggle switches the badges and team averages between Elo and form Elo (the level each player has been playing like) and is remembered. "Legacy UI" in Settings (Match room) brings back the old two team cards.
+- **Compact match room panel**: one card with each team's players as badges on its side (full name, level, Elo, "HLTV x.xx"; badges widen for long names and very long ones get a smaller font; premades framed together), and in the middle both win chances with a tug bar and your win/lose Elo. Click a badge to see that player's win/lose Elo, click again for yours. The ELO | FORM toggle switches the badges and team averages between Elo and form Elo (the level each player has been playing like) and is remembered. "Legacy UI" in Settings (Match room) brings back the old two team cards.
 - **Premade parties marked**: players who queued together are joined into one coloured block on the player chips, with a "Duo" / "Trio" / "4-stack" / "Full stack" badge; solo players get a grey "Solo" badge. Karasu's own player rows get the same coloured frame and badge around each party (Karasu's own rows already bracket them). This comes from the same lineup request the flags use, so it adds no API calls. Across 2,000 recent 5v5 matches the team with more premade players won about 50% of the time, so premades don't change the win chance.
 - **Level outlook on player profiles**: from the last-30 HLTV rating and win rate, the average Elo per game and roughly how many games until the next level (or a level drop), plus the player's HLTV-form Elo.
 - **Session bar along the bottom of Karasu pages**: a slim strip (right of Karasu's sidebar) with your current session (games started less than 3 hours apart, or your last session if you're not playing): net Elo, wins and losses, average HLTV, your last results and a small Elo line. Hover it and it opens upward into a wide panel with every stat (K/D, ADR, average kills, form Elo change since the session started, current and longest streaks), a big graph of your Elo and form Elo (dashed cyan), your best and worst game and every game with its map, Elo change and HLTV. The Elo and Form Elo graphs change colour exactly where they cross a level line, show the level lines in view, and "X ELO needed to Level Y" when the next level is within 100. While you're in a live match (once you've opened its match room), the strip shows IN MATCH with the map, your Elo for a win and a loss at your HLTV average with your usual range beside each, a 🔥 when the win-streak bonus is on, and the win chance. Click the strip to keep the panel open; this is remembered across tabs. While Karasu's win-streak bonus is on (2+ wins in a row above your team's average), the strip shows an amber 🔥 WINSTREAK ELO BONUS ×1.15 / ×1.2. The × at its right end hides the bar, the same as switching Session tracker off in Settings. Karasu's page gets room at the bottom so the bar never covers it, and the post-match card floats just above it. An optional tilt warning flags 3+ losses in a row, or an HLTV that's falling over your last 3 games, while the session is still going; the same warning shows under the stat bar on the queue page.
@@ -70,7 +70,7 @@ The model is in [`model.js`](model.js).
 | `session.js` | Loads your recent games for the session tracker |
 | `accept.js` | Optional auto-accept |
 | `popup.html`, `popup.js` | Popup: Overview tab (level, rating) and Settings tab (feature switches, auto-accept) |
-| `icons/`, `assets/icon.svg` | Icons |
+| `icons/` | Icons |
 
 ## Privacy
 
@@ -78,7 +78,7 @@ The extension collects no data and sends nothing to the developer or any third p
 
 ## Permissions
 
-- `storage`: saves your settings, your own Elo and Steam ID, recent games for the session tracker and a short-lived cache of lookups.
+- `storage`: saves your settings, your own Elo and Steam ID, recent games for the session tracker, the match you're playing (for the session bar) and a short-lived cache of lookups.
 - Content scripts on `https://karasu.live/*`: read karasu.live pages and show the estimates there.
 - Host access to `https://api.karasu.live/*`: read-only queries to karasu.live's public stats API (players' public HLTV ratings, line-ups, match results).
 

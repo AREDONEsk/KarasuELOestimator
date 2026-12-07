@@ -1,6 +1,6 @@
 # Karasu ELO Estimator – Privacy Policy
 
-Last updated: 6 December 2026
+Last updated: 7 December 2026
 
 Karasu ELO Estimator is an unofficial browser extension for karasu.live. It is not affiliated with, endorsed by, or made by Karasu.
 
@@ -33,7 +33,7 @@ The extension's only network requests are read-only queries to karasu.live's pub
 - **Player profiles.** On a player's profile, the results of their last 15 games (for the Level outlook's win rate) and, for the Plays like card's form graph, their Elo after each of their last 30 games with the HLTV ratings behind it, using their public Steam ID. Once per profile while the page is open.
 - **Rivals.** On a player's profile, the results and line-ups (names, public Steam IDs and Elo) of their latest 300 finished matches, to find the opponents they lose to most. Once per profile while the page is open. Only kept in the short-lived lookup cache.
 - **Nemeses in a match.** On a player's profile, whether any of the nemeses shown is in a match being played or set up right now (the match ID, its status, map and score), using their public Steam IDs. Once a minute while the page is open. Only kept in the short-lived lookup cache (1 minute).
-- **Leaderboard place.** On a player's profile, the first page (top 50) of karasu.live's own public leaderboard (karasu.live/api/leaderboard), sent without cookies, to show their place and the Elo gap to the players around them when they are in the top 50. Once per profile while the page is open. The same page is also read once on the play (queue) page when your own Elo reaches Ultimate, to show your place. Only kept in the short-lived lookup cache.
+- **Leaderboard place.** On a player's profile, the first two pages (top 100) of karasu.live's own public leaderboard (karasu.live/api/leaderboard), sent without cookies, to show their place and the Elo gap to the players around them when they are in the top 100 (the second page only when the first doesn't settle it). Once per profile while the page is open. With the "Level Bar" switch on, the same pages are also read on the play (queue) page to show your place and the players just ahead of you: at most once every 30 seconds, and only when your Elo changed or 5 minutes have passed. Only kept in the short-lived lookup cache.
 - **Your leaderboard place.** Your own global and country place on karasu.live's public leaderboard (karasu.live/api/leaderboard with your public Steam ID and your country code, sent without cookies), and your country from the public stats API, to show how your place changed in the "Last match" card on the play page. Asked at most every 2 minutes, and only when your Elo changed or 10 minutes have passed; after a game, up to 5 times in the first minute until the leaderboard has the new Elo.
 - **Verified badges.** On match pages, each player's public profile badges (only "Verified" and "Verified by Karasu Staff" are shown), using their public Steam IDs. Once per player while the page is open. Only kept in the short-lived lookup cache.
 - **Match MVP rating.** On finished match pages where karasu.live marks an MVP, each player's public HLTV rating for that match, using the match ID. Once per match while the page is open. Only kept in the short-lived lookup cache.
@@ -54,15 +54,16 @@ The map tiles also show karasu.live's own map pictures, loaded from karasu.live 
 
 The extension saves a small amount of data using Chrome's built-in extension storage:
 
-- settings: which features are switched on in the Settings tab, which popup tab you last opened, whether auto-accept is turned on and the delay before accepting, and whether the leaderboard is sorted by form or by FACEIT Elo
+- settings: which features are switched on in the Settings tab, which popup tab you last opened, whether auto-accept is turned on and the delay before accepting, whether the match room panel shows Elo or form, and whether the leaderboard is sorted by form or by FACEIT Elo
 - your own current Elo, your public Steam ID, your usual HLTV rating and HLTV range, used for the estimates, and when they were last updated
-- a copy of your recent games (time, result, Elo before and after, Elo change, HLTV rating, kills and deaths per round, ADR and map), for the session tracker, and whether its card is shrunk or its detailed view is open
+- a copy of your recent games (time, result, Elo before and after, Elo change, HLTV rating, kills and deaths per round, ADR and map), for the session tracker, and whether its bar is pinned open
+- the match you are playing right now, once you have opened its match room (match ID, map, win chance and your estimated Elo for a win or a loss), so the session bar in your other karasu.live tabs can show it; it is replaced by the next match and cleared when the game ends
 - your last game's result for the "Last match" card (your Elo and form before and after it, when it was noticed, and whether the card was already shown or hidden), and whether your account has reached Ultimate before, and your last seen global and country leaderboard place (with your Elo and country at that time)
 - for up to the 50 most recent finished matches you opened, the scoreboard rows shown there (player names and each player's Elo before that match), so the estimate stays correct when you return to the match overview
 - a short-lived lookup cache of the answers to the requests above about other players and matches (not your own session or last-game result), so other karasu.live tabs and reloads can reuse them: kept 3 minutes for players' recent games, 10 minutes for line-ups and map records, 30 minutes for sanctions and up to 6 hours for things that no longer change (badges, a finished match's Elo changes). When an entry has expired, the page shows it at once while it asks karasu.live again, and swaps in the new answer when it arrives; entries about recent games are marked expired as soon as you finish a game. Entries older than a day are deleted.
 - a short-lived cache of other players' public form on the leaderboard (their Steam ID and average HLTV rating over their last 30 and 10 games), their cheating-type sanctions and, with "FACEIT Elo" on, their FACEIT Elo, level and nickname, deleted after a day
 
-This data stays in your Chrome profile. If you are signed in to Chrome with sync turned on, Chrome may sync your settings (except the leaderboard sort and last popup tab), your Elo, Steam ID and HLTV range between your own devices, as it does for any extension setting. The saved scoreboards, games, last-game result, form cache and lookup cache are not synced. The developer cannot see any of it.
+This data stays in your Chrome profile. If you are signed in to Chrome with sync turned on, Chrome may sync your settings (except the leaderboard sort and last popup tab), your Elo, Steam ID and HLTV range between your own devices, as it does for any extension setting. The saved scoreboards, games, current match, last-game result, form cache and lookup cache are not synced. The developer cannot see any of it.
 
 ## What the extension does not do
 
