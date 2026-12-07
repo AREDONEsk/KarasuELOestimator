@@ -2026,7 +2026,6 @@
       st.textContent = ".match-overview__badge.is-strong, .match-overview__badge.is-mvp { display: none !important; }" + MVP_ROW_CSS;
       document.head.append(st);
     }
-    const missing = [];
     for (const li of new Set(rows)) {
       tintStats(li, true);
       const elo = elosIn(li)[0];
@@ -2051,11 +2050,8 @@
       });
       rowTier(li, hasForm ? fe - elo : 0, rating, games);
       if (!rank) { li.querySelector(`[${RBOX}="form"]`)?.remove(); continue; }
-      // Trend from the shared batched cache (one request for the whole match, see loadForms).
-      const steam = name ? lineupInfo(name.textContent.trim())?.steam : null;
-      if (steam && !lbFresh(String(steam))) missing.push(String(steam));
-      const tr = steam && hasForm ? trendOf(lbCache?.[steam]) : null;
-      rowDeco(li, rank, "form", `${fe}|${elo}|${hasForm}|${tr ? tr.dir + tr.d.toFixed(2) : ""}`, () => {
+      // No trend arrow in the match room (v4.6.4, Miroslav): just the form level and number.
+      rowDeco(li, rank, "form", `${fe}|${elo}|${hasForm}`, () => {
         const f = h("span", "f");
         f.style.setProperty("--lc", M.level(fe).color);
         const x = h("span", "hx");
@@ -2066,13 +2062,11 @@
         v.style.color = M.level(fe).color;
         // No chevrons here any more (v3.2.0): the tier is a text pill after the name instead.
         f.append(x, h("span", "fl", "Form"), v);
-        if (tr) f.append(trendArrow(tr));
         if (!hasForm) { f.title = `No rated games yet, so form = their Elo (${elo.toLocaleString()}) · ${lv.label}`; return f; }
         f.title = formPlain(elo, fe, rating, games);
         return f;
       });
     }
-    if (missing.length && lbCache) loadForms(missing);
     decorateMvp(rows);
     decorateTotals(rows);
     decorateFaceit(rows);
