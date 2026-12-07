@@ -1029,6 +1029,9 @@
     let best = null, bestTop = -1;
     for (const b of document.querySelectorAll('button[aria-label^="ELO"]')) {
       if (b.closest(`[${BOX}]`) || !visible(b)) continue;
+      // Hover cards, menus and tooltips can show another player's ELO button down the left edge
+      // (v4.6.2): never take your Elo or name from one of those.
+      if (b.closest('[role="dialog"], [role="tooltip"], [role="menu"], [data-radix-popper-content-wrapper], section.match-overview')) continue;
       const r = b.getBoundingClientRect();
       if (r.left > 340 || r.top < innerHeight * 0.5 || r.top < bestTop) continue;
       const v = toInt(b.textContent);
@@ -1097,7 +1100,17 @@
   // half-screen browser while streaming), fall back to your saved Steam ID and find it in this
   // match's line-up (v2.8.9), so your own chip still gets picked.
   const sidebarName = () => meBlock?.querySelector(".truncate")?.textContent.trim() || null;
-  const myName = () => sidebarName() || nameBySteam(settings.mySteam);
+  // v4.6.2: on a match page whose line-up has loaded, your Steam ID decides, not the sidebar name.
+  // Miroslav (viewing someone else's match room, live or finished) saw a later quiet redraw switch
+  // the first player's tiles to "If you win" with HIS streak and range: the name read from the page
+  // matched a player in the match although he wasn't one. With your Steam ID known, you are in the
+  // match only if that ID is in the line-up.
+  function myName() {
+    const steam = karasuMe() || settings.mySteam;
+    const lu = steam ? lineups.get(pageMatchId()) : null;
+    if (lu && lu.size) return nameBySteam(steam);
+    return sidebarName() || nameBySteam(settings.mySteam);
+  }
   function nameBySteam(steam) {
     const lu = steam ? lineups.get(pageMatchId()) : null;
     if (!lu) return null;
