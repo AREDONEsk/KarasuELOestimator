@@ -899,7 +899,7 @@
   }
 
   // prev: the panel this one replaces on the same match page. Then it is a quiet redraw (v4.4.9):
-  // no fade-in, no growing bars and the same Level bar node, so new data doesn't look like a reload.
+  // no fade-in and no growing bars, so new data doesn't look like a reload.
   function drawPanel(teams, avg, finished, approx, forms, prev) {
     const section = document.querySelector("section.match-overview");
     if (!section) return;
@@ -915,11 +915,7 @@
     const meIn = !forms || !forms.some((f) => f && f.players.length) || (!!me && forms.some((f) => f?.players.some((p) => p.name === me)));
     grid.append(buildCard(teams[0], avg[0], avg[1], finished, approx, forms && forms[0], 0, meIn),
                 buildCard(teams[1], avg[1], avg[0], finished, approx, forms && forms[1], 1, meIn));
-    // Level Bar switch off: nothing above the team cards (v4.0.7, Miroslav).
-    if (myElo() !== null && feat("featLadder")) {
-      const was = prev?.shadowRoot?.querySelector('[data-kee-ladder="match"]');
-      root.append(was && was.dataset.k === `${myElo()}|${settings.mySteam}` ? was : matchLadder(myElo()));
-    }
+    // No Level Bar above the team cards any more (v4.9.1, Miroslav: it doesn't need to be there).
     root.append(grid);
     const maps = mapStrip(teams, avg, forms, meIn);
     if (maps) root.append(maps);
@@ -5496,36 +5492,11 @@
     }
     return ult && ult.elo === elo ? ult : null;
   }
-  // The same Level Bar at the top of the match room's Elo estimation (v4.0.6, Miroslav), in place of
-  // the plain "Level 3 · You · 850 Elo" strip; under the same switch (featLadder, "Level Bar"), and nothing when it's off.
   // A level bar's fill at pct% of its track (v4.4.8, Miroslav): the level-colour gradient is sized to the whole
   // track, not the filled part, so a bar a third of the way still shows mostly this level's colour.
   function fillTo(el, pct) {
     el.style.width = `${pct}%`;
     el.style.backgroundSize = pct > 0 ? `${(100 * 100) / pct}% 100%` : "";
-  }
-  function matchLadder(elo) {
-    const host = document.createElement("div");
-    host.setAttribute("data-kee-ladder", "match");
-    host.dataset.k = `${elo}|${settings.mySteam}`;
-    host.style.cssText = "display:block;margin:0 0 12px;";
-    const root = host.attachShadow({ mode: "open" });
-    const st = document.createElement("style");
-    st.textContent = LADDER_CSS + " .lad { padding-top: 10px; padding-bottom: 8px; }";
-    const steam = settings.mySteam ? String(settings.mySteam) : null;
-    let key = "";
-    const draw = () => {
-      const ranked = ladderRanked(steam, elo, () => { if (host.isConnected) draw(); });
-      const k = ranked ? `${ranked.rank}|${ranked.below?.elo}|${(ranked.ahead || []).map((o) => o.elo).join(",")}` : "-";
-      if (k === key) return;
-      key = k;
-      root.replaceChildren(st, ladderBox(elo, ranked));
-      requestAnimationFrame(() => ladderSpread(root));
-    };
-    draw();
-    // Tags are measured once the bar is on the page (and again if its width changes).
-    new ResizeObserver(() => { if (host.isConnected) ladderSpread(root); }).observe(host);
-    return host;
   }
   function ladderBox(elo, ult) {
     const lv = M.level(elo);
