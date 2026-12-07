@@ -6545,7 +6545,7 @@
     // v4.7.2: while Karasu's win-streak bonus is on (2+ wins in a row above your team's average), an
     // amber flame label takes the place of the Elo range.
     const hot = S.hotStreak ? S.hotStreak([...c.games].sort((a, b) => b.t - a.t)) : 0;
-    const ws = h("span", "ws", `🔥 WINSTREAK BONUS ×${hot >= 3 ? "1.2" : "1.15"}`);
+    const ws = h("span", "ws", `🔥 WINSTREAK ELO BONUS ×${hot >= 3 ? "1.2" : "1.15"}`);
     ws.title = `${hot} wins in a row above your team's average: your next win like that gets Karasu's ×${hot >= 3 ? "1.20" : "1.15"} Elo bonus`;
     bar.append(h("span", "sep s3"), sq, swSpark(s), hot >= 2 ? ws
       : h("span", "rg", `${s.start.toLocaleString()} → ${s.end.toLocaleString()} Elo · ${s.games.length} game${s.games.length === 1 ? "" : "s"}`));
