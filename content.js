@@ -4242,7 +4242,19 @@
       font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .04em; white-space: nowrap; transition: color .15s, border-color .15s, background .15s; }
     .btn:hover, .btn.open { color: #f4f4f5; border-color: rgba(34,211,238,.55); background: rgba(34,211,238,.08); }
     .btn:focus-visible { outline: 2px solid #22d3ee; outline-offset: 1px; }
-    .btn svg { width: 13px; height: 13px; flex: none; }
+    .btn svg { width: 13px; height: 13px; flex: none; overflow: visible; color: #67e8f9; }
+    .btn.none svg { color: inherit; }
+    /* Clash: every few seconds the swords draw apart about their hilts, strike together with a
+       small cyan flash, and settle. Still when there are no clashes or motion is reduced. */
+    .btn svg g { transform-box: view-box; }
+    .btn .sw-a { transform-origin: 17.5px 17.5px; } .btn .sw-b { transform-origin: 6.5px 17.5px; }
+    .btn:not(.none) .sw-a { animation: kee-clash-a 3.2s ease-in-out infinite; }
+    .btn:not(.none) .sw-b { animation: kee-clash-b 3.2s ease-in-out infinite; }
+    .btn:not(.none) svg { animation: kee-clash-flash 3.2s ease-out infinite; }
+    @keyframes kee-clash-a { 0%, 26%, 100% { transform: rotate(0); } 9% { transform: rotate(-10deg); } 15% { transform: rotate(5deg); } 20% { transform: rotate(-2deg); } }
+    @keyframes kee-clash-b { 0%, 26%, 100% { transform: rotate(0); } 9% { transform: rotate(10deg); } 15% { transform: rotate(-5deg); } 20% { transform: rotate(2deg); } }
+    @keyframes kee-clash-flash { 0%, 13%, 32%, 100% { filter: none; } 15% { filter: drop-shadow(0 0 3px rgba(103,232,249,.9)); } }
+    @media (prefers-reduced-motion: reduce) { .btn svg, .btn svg g { animation: none !important; } }
     .btn .n { min-width: 16px; padding: 2px 4px; border-radius: 4px; background: rgba(34,211,238,.16); color: #67e8f9; font-size: 10px; text-align: center;
       font-variant-numeric: tabular-nums; }
     .btn.none .n { background: rgba(255,255,255,.07); color: #71717a; }
@@ -4274,7 +4286,8 @@
     .empty { color: #a1a1aa; padding: 10px 2px 4px; }
     ${HL_CSS}
   `;
-  const SWORDS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4"/><path d="m7 17-3 3"/><path d="m3 19 2 2"/></svg>`;
+  // Two swords in their own groups so each can swing about its hilt (see .sw-a / .sw-b in CLASH_CSS).
+  const SWORDS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g class="sw-a"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/></g><g class="sw-b"><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4"/><path d="m7 17-3 3"/><path d="m3 19 2 2"/></g></svg>`;
 
   function decorateClashes() {
     const old = document.querySelectorAll(`[${CBOX}]`);
