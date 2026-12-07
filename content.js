@@ -1274,7 +1274,7 @@
   // the match page's address ends in the match's ID. Fetched once per match, then the panel redraws.
   // The same request also says who queued together: players sharing a party_id came from one
   // matchmaking lobby (a premade), so marking parties costs no extra API call.
-  const LINEUP_QUERY = `query ($m: uuid!) { matches_by_pk(id: $m) { started_at
+  const LINEUP_QUERY = `query ($m: uuid!) { matches_by_pk(id: $m) {
     lineup_1 { lineup_players { party_id player { name country steam_id faceit_elo faceit_skill_level faceit_nickname } } }
     lineup_2 { lineup_players { party_id player { name country steam_id faceit_elo faceit_skill_level faceit_nickname } } } } }`;
   const lineups = new Map(); // match ID -> Map(name -> { country, steam, party }), or null while loading
@@ -1317,7 +1317,7 @@
       if (groups.size) for (const v of map.values()) v.solo = !v.party;
       lineups.set(id, map);
       if (map.size && alive()) refresh(true);
-      if (map.size) loadFades(id, [...map.values()].map((p) => p.steam).filter(Boolean).map(String), m?.started_at);
+      if (map.size) loadFades(id, [...map.values()].map((p) => p.steam).filter(Boolean).map(String));
     } catch { lineups.delete(id); }
   }
 
@@ -1914,22 +1914,22 @@
     return { rating: rating > 0 && rating < 5 ? rating : NaN, games };
   }
   // Faded last-30 form per player for one match (v4.6.3): one request with the 10 players' last 30
-  // rated games before the match started (this match left out), cached like the line-up.
+  // rated games with this match left out (the same games Karasu's own row average covers), cached
+  // like the line-up.
   const matchFades = new Map(); // match ID -> Map(steam -> { r, n }), or null while loading
   function fadeOf(name) {
     const id = pageMatchId(), steam = lineupInfo(name)?.steam;
     const f = id && steam ? matchFades.get(id)?.get(String(steam)) : null;
     return f && f.n ? f : null;
   }
-  async function loadFades(id, steams, startedAt) {
+  async function loadFades(id, steams) {
     if (!id || matchFades.has(id) || !steams.length) return;
     matchFades.set(id, null);
-    const t = startedAt || new Date().toISOString();
     const want = steams.filter((x) => /^\d{5,20}$/.test(x));
-    const query = `query ($m: uuid!, $t: timestamptz!) {${want.map((x, i) => ` p${i}: v_player_match_map_hltv(where: { steam_id: { _eq: "${x}" },`
-      + ` match_id: { _neq: $m }, match: { started_at: { _lt: $t } } }, order_by: { match: { started_at: desc_nulls_last } }, limit: ${M.FORM_GAMES}) { hltv_rating }`).join("")} }`;
+    const query = `query ($m: uuid!) {${want.map((x, i) => ` p${i}: v_player_match_map_hltv(where: { steam_id: { _eq: "${x}" },`
+      + ` match_id: { _neq: $m } }, order_by: { match: { started_at: desc_nulls_last } }, limit: ${M.FORM_GAMES}) { hltv_rating }`).join("")} }`;
     try {
-      const d = await lq(query, { m: id, t }, TTL.match);
+      const d = await lq(query, { m: id }, TTL.match);
       if (!d) throw new Error("no data");
       const out = new Map();
       want.forEach((x, i) => {
