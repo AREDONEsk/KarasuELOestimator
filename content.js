@@ -6294,9 +6294,11 @@
     box.setAttribute("role", "img"); box.setAttribute("aria-label", "Elo and form Elo across the session");
     const ys = swYs(s);
     const fv = (fs || []).filter((v) => v !== null);
-    let lo = Math.min(...ys, ...fv), hi = Math.max(...ys, ...fv);
-    if (hi - lo < 20) { const m = (hi + lo) / 2; lo = m - 10; hi = m + 10; }
-    const X = (i) => (i / (ys.length - 1)) * 100, Y = (v) => (1 - (v - lo) / (hi - lo)) * 100;
+    // v4.7.4 (Miroslav chose "separate scales"): Elo and form Elo each fill the graph height, so a form
+    // far above or below your Elo never squashes the Elo line flat. The legend and hovers give the values.
+    const span = (a) => { let lo = Math.min(...a), hi = Math.max(...a); if (hi - lo < 20) { const m = (hi + lo) / 2; lo = m - 10; hi = m + 10; } return [lo, hi]; };
+    const [lo, hi] = span(ys), [flo, fhi] = fv.length ? span(fv) : [0, 1];
+    const X = (i) => (i / (ys.length - 1)) * 100, Y = (v) => (1 - (v - lo) / (hi - lo)) * 100, FY = (v) => (1 - (v - flo) / (fhi - flo)) * 100;
     const g = swSvg("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none", "aria-hidden": "true" });
     // v4.7.3 (Miroslav): each section of the Elo line is in the level colour of the Elo it reaches, not
     // green / red by direction (that stays for the win / loss dots). One fill gradient per colour used.
@@ -6326,11 +6328,11 @@
     }
     // v4.7.2: your form Elo as a cyan line over the same scale (gaps where it's unknown).
     if (fv.length >= 2) {
-      const pts = fs.map((v, i) => (v === null ? null : `${X(i)},${Y(v)}`)).filter(Boolean).join(" ");
+      const pts = fs.map((v, i) => (v === null ? null : `${X(i)},${FY(v)}`)).filter(Boolean).join(" ");
       g.append(swSvg("polyline", { class: "fl", points: pts }));
     }
     box.append(g);
-    if (fv.length >= 2) fs.forEach((v, i) => { if (v === null) return; const d = h("span", "fd"); d.style.left = `${X(i)}%`; d.style.top = `${Y(v)}%`;
+    if (fv.length >= 2) fs.forEach((v, i) => { if (v === null) return; const d = h("span", "fd"); d.style.left = `${X(i)}%`; d.style.top = `${FY(v)}%`;
       d.title = i ? `Form Elo after game ${i}: ${v.toLocaleString()}` : `Form Elo at the start: ${v.toLocaleString()}`; box.append(d); });
     const dot = (i, cls, tip) => { const d = h("span", "dt " + cls); d.style.left = `${X(i)}%`; d.style.top = `${Y(ys[i])}%`; if (tip) d.title = tip; box.append(d); };
     dot(0, "s", `Session start · ${s.start.toLocaleString()} Elo`);
