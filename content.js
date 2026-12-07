@@ -1212,7 +1212,14 @@
     h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
   };
+  // Instant first paint (v4.8.3): an expired answer is still shown at once (up to LC_STALE old) while the
+  // fresh one is asked for in the background; when that differs, the loader that asked runs again and the
+  // page redraws quietly. Answers just stored in this tab are read from lcMem, so a re-run never waits.
+  const LC_STALE = 24 * 60 * MIN;
+  const lcMem = new Map(); // key -> entry stored by this tab
+  const lcReval = new Map(); // key -> callbacks waiting for the fresh answer of a stale one
   const lcGet = (k) => new Promise((res) => {
+    if (lcMem.has(k)) return res(lcMem.get(k));
     if (!alive()) return res(null);
     try { chrome.storage.local.get(k, (v) => res(chrome.runtime.lastError ? null : v?.[k] || null)); } catch { res(null); }
   });
@@ -1224,9 +1231,18 @@
       chrome.storage.local.get(null, (v) => {
         if (chrome.runtime.lastError || !v) return;
         const now = Date.now();
-        const old = Object.keys(v).filter((k) => k.startsWith(LC)
-          && (mode === "all" || !(v[k]?.x > now) || (mode === "short" && v[k].x - v[k].t <= TTL.match)));
+        const keys = Object.keys(v).filter((k) => k.startsWith(LC));
+        // Gone for good: too old to show even while refreshing (or everything, when storage is full).
+        const old = keys.filter((k) => mode === "all" || !(v[k]?.t <= now) || now - v[k].t > LC_STALE);
         if (old.length && alive()) chrome.storage.local.remove(old);
+        if (mode === "all") lcMem.clear();
+        // "short": players' recent games just changed, so mark those answers expired. They still paint at
+        // once and are replaced by the fresh answer a moment later.
+        if (mode !== "short") return;
+        const exp = {};
+        for (const k of keys) if (!old.includes(k) && v[k].x > now && v[k].x - v[k].t <= TTL.match) exp[k] = { ...v[k], x: 0 };
+        for (const k of Object.keys(exp)) lcMem.delete(k);
+        if (Object.keys(exp).length && alive()) chrome.storage.local.set(exp);
       });
     } catch { /* extension reloaded meanwhile */ }
   }
@@ -1240,42 +1256,70 @@
       if (o && n && o !== n) lcSweep("short");
     });
   } catch { /* extension reloaded meanwhile */ }
+  function lcPut(k, ttl, data) {
+    if (!alive()) return;
+    const t = Date.now(), entry = { t, x: t + ttl, d: data };
+    if (JSON.stringify(entry).length > LC_MAX) return;
+    lcMem.set(k, entry);
+    try { chrome.storage.local.set({ [k]: entry }, () => { if (chrome.runtime.lastError) lcSweep("all"); }); } catch { /* reloaded */ }
+  }
+  // Ask for the fresh answer behind a stale one (once per key at a time). Callbacks run only when it differs.
+  function lcRevalidate(k, ttl, run, keep, old) {
+    if (lcReval.has(k)) return;
+    lcReval.set(k, new Set());
+    (async () => {
+      let data = null, ok = false;
+      try { data = await run(); ok = keep(data); } catch { /* offline: keep showing the stale answer */ }
+      const cbs = lcReval.get(k) || [];
+      if (ok) lcPut(k, ttl, data);
+      lcReval.delete(k);
+      if (ok && alive() && JSON.stringify(data) !== JSON.stringify(old)) for (const cb of cbs) { try { cb(data); } catch { /* one caller's redraw failed */ } }
+    })();
+  }
   // run() does the real request and returns its answer, or throws. keep(answer) says whether it may be stored
-  // (empty answers, e.g. a match that has no Elo rows yet, aren't). Returns { data, hit }.
-  function cached(req, ttl, run, keep = (d) => d != null) {
+  // (empty answers, e.g. a match that has no Elo rows yet, aren't). fresh(): called once if a stale answer was
+  // returned and the fresh one turned out different. Returns { data, hit, stale }.
+  function cached(req, ttl, run, keep = (d) => d != null, fresh) {
     const k = LC + lcHash(req);
-    if (lcWait.has(k)) return lcWait.get(k);
+    const onStale = (r) => { if (r?.stale && fresh) lcReval.get(k)?.add(fresh); return r; };
+    if (lcWait.has(k)) return lcWait.get(k).then(onStale);
     const p = (async () => {
       const got = await lcGet(k), now = Date.now();
       if (got && got.x > now && got.t <= now) return { data: got.d, hit: true };
-      const data = await run();
-      if (keep(data) && alive()) {
-        const t = Date.now(), entry = { t, x: t + ttl, d: data };
-        if (JSON.stringify(entry).length <= LC_MAX) {
-          try { chrome.storage.local.set({ [k]: entry }, () => { if (chrome.runtime.lastError) lcSweep("all"); }); } catch { /* reloaded */ }
-        }
+      if (got && ttl > MIN && got.t <= now && now - got.t < LC_STALE && got.d != null) {
+        lcRevalidate(k, ttl, run, keep, got.d);
+        return { data: got.d, hit: true, stale: true };
       }
+      const data = await run();
+      if (keep(data)) lcPut(k, ttl, data);
       return { data, hit: false };
     })();
     lcWait.set(k, p);
     p.finally(() => lcWait.delete(k)).catch(() => {});
-    return p;
+    return p.then(onStale);
   }
   // A GraphQL query through the cache: its data, or throws. key: a stable stand-in for the request when the
   // variables hold something that changes every call (a time).
-  const lookup = (query, variables, ttl, keep, key) => cached(key || JSON.stringify([query, variables || null]), ttl, async () => {
+  const lookup = (query, variables, ttl, keep, key, fresh) => cached(key || JSON.stringify([query, variables || null]), ttl, async () => {
     const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }) });
     const j = await res.json();
     if (!j?.data) throw new Error("no data");
     if (j.errors) return { ...j.data, __partial: true };
     return j.data;
-  }, (d) => d != null && !d.__partial && (!keep || keep(d)));
+  }, (d) => d != null && !d.__partial && (!keep || keep(d)), fresh);
   const lq = async (...a) => (await lookup(...a)).data;
-  const getCached = async (url, ttl, opts) => (await cached("GET " + url, ttl, async () => {
+  const getCached = async (url, ttl, opts, fresh) => (await cached("GET " + url, ttl, async () => {
     const res = await fetch(url, opts);
     if (!res.ok) throw new Error(res.status);
     return res.json();
-  })).data;
+  }, undefined, fresh)).data;
+  // A stale answer was replaced by a different fresh one: redraw everything once, quietly (the match panel
+  // reuses its old node, see drawPanel's prev; row decorations only rebuild where their key changed).
+  let freshT = 0;
+  function freshRedraw() {
+    clearTimeout(freshT);
+    freshT = setTimeout(() => { if (!alive()) return; profileKey = ""; refresh(true); }, 80);
+  }
   const RANGE_QUERY = `query ($s: bigint!) { v_player_match_map_hltv(where: { steam_id: { _eq: $s } },
     order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { hltv_rating } }`;
   let rangeFetchedAt = 0;
@@ -1319,13 +1363,14 @@
     const id = pageMatchId();
     return (id && lineups.get(id)?.get(name)) || null;
   }
-  async function loadLineup() {
-    const id = pageMatchId();
-    if (!id || lineups.has(id)) return;
-    lineups.set(id, null);
+  async function loadLineup(reId) {
+    const id = reId || pageMatchId();
+    if (!id || (!reId && lineups.has(id))) return;
+    if (!reId) lineups.set(id, null);
     try {
       const m = (await lq(LINEUP_QUERY, { m: id }, TTL.match,
-        (d) => (d.matches_by_pk?.lineup_1?.lineup_players?.length || 0) + (d.matches_by_pk?.lineup_2?.lineup_players?.length || 0) >= 10))?.matches_by_pk;
+        (d) => (d.matches_by_pk?.lineup_1?.lineup_players?.length || 0) + (d.matches_by_pk?.lineup_2?.lineup_players?.length || 0) >= 10,
+        null, () => loadLineup(id)))?.matches_by_pk;
       const map = new Map();
       const groups = new Map(); // party ID -> names, in lineup order
       for (const l of [m?.lineup_1, m?.lineup_2]) for (const lp of l?.lineup_players || []) {
@@ -1349,7 +1394,7 @@
       lineups.set(id, map);
       if (map.size && alive()) refresh(true);
       if (map.size) loadFades(id, [...map.values()].map((p) => p.steam).filter(Boolean).map(String));
-    } catch { lineups.delete(id); }
+    } catch { if (!reId) lineups.delete(id); }
   }
 
   // ---------- map records ----------
@@ -1395,29 +1440,35 @@
         mapData.set(id, { recs: cur.recs, state: mapState(d.s), t: Date.now() });
       } else {
         const steams = [...lu.values()].map((p) => p.steam).filter(Boolean);
-        const got = await lookup(MAP_REC_QUERY, { s: steams, m: id }, TTL.match);
+        const got = await lookup(MAP_REC_QUERY, { s: steams, m: id }, TTL.match, null, null, (fd) => {
+          const c = mapData.get(id);
+          if (c) { c.recs = mapRecs(fd); freshRedraw(); }
+        });
         const d = got.data;
         if (!d) throw new Error("no data");
-        const recs = new Map(); // Steam ID -> Map(map name -> { w, l, hs, hn })
-        const at = (steam, map) => {
-          if (!recs.has(steam)) recs.set(steam, new Map());
-          const m = recs.get(steam);
-          if (!m.has(map)) m.set(map, { w: 0, l: 0, hs: 0, hn: 0 });
-          return m.get(map);
-        };
-        for (const x of d.w || []) if (x.map) at(String(x.steam_id), x.map.name).w++;
-        for (const x of d.l || []) if (x.map) at(String(x.steam_id), x.map.name).l++;
-        for (const x of d.h || []) {
-          const r = Number(x.hltv_rating), map = x.match_map?.map?.name;
-          if (map && Number.isFinite(r)) { const o = at(String(x.steam_id), map); o.hs += r; o.hn++; }
-        }
         // A stored answer's veto may be old: unless the map was already picked, ask for the veto again now.
-        mapData.set(id, { recs, state: mapState(d.s), t: got.hit ? 0 : Date.now() });
+        mapData.set(id, { recs: mapRecs(d), state: mapState(d.s), t: got.hit ? 0 : Date.now() });
       }
       const now = mapData.get(id);
       if (!now.state.map) setTimeout(() => { if (alive() && pageMatchId() === id) refresh(false); }, now.t ? MAP_POLL + 200 : 50);
       if (alive()) refresh(false);
     } catch { if (cur) mapData.set(id, { recs: cur.recs, state: cur.state, t: Date.now() }); else mapData.delete(id); }
+  }
+  function mapRecs(d) {
+    const recs = new Map(); // Steam ID -> Map(map name -> { w, l, hs, hn })
+    const at = (steam, map) => {
+      if (!recs.has(steam)) recs.set(steam, new Map());
+      const m = recs.get(steam);
+      if (!m.has(map)) m.set(map, { w: 0, l: 0, hs: 0, hn: 0 });
+      return m.get(map);
+    };
+    for (const x of d.w || []) if (x.map) at(String(x.steam_id), x.map.name).w++;
+    for (const x of d.l || []) if (x.map) at(String(x.steam_id), x.map.name).l++;
+    for (const x of d.h || []) {
+      const r = Number(x.hltv_rating), map = x.match_map?.map?.name;
+      if (map && Number.isFinite(r)) { const o = at(String(x.steam_id), map); o.hs += r; o.hn++; }
+    }
+    return recs;
   }
   const mapKey = () => { const d = mapData.get(pageMatchId()); return d ? `${d.state.map?.name || ""}:${d.state.left.map((m) => m.name)}` : ""; };
 
@@ -1720,10 +1771,10 @@
   const HOT_QUERY = `query ($s: bigint!, $t: timestamptz!) { v_player_elo(where: { player_steam_id: { _eq: $s },
     match_created_at: { _lt: $t }, type: { _eq: "Competitive" } }, order_by: { match_created_at: desc }, limit: 5) {
     match_result performance_multiplier } }`;
-  async function loadHot(steam) {
+  async function loadHot(steam, re) {
     const key = hotKey(steam), mid = pageMatchId();
-    if (playerHot.has(key)) return false;
-    playerHot.set(key, null);
+    if (!re && playerHot.has(key)) return false;
+    if (!re) playerHot.set(key, null);
     try {
       let t = mid && matchTimes.get(mid), live = false;
       if (!t) {
@@ -1733,10 +1784,11 @@
         if (t) matchTimes.set(mid, t); else { t = new Date().toISOString(); live = true; }
       }
       // A finished match's "games before it" never change; a live one's are the player's latest games.
-      const d = await lq(HOT_QUERY, { s: steam, t }, live ? TTL.player : TTL.done, null, live ? `hot|${steam}|${mid || ""}|live` : null);
+      const d = await lq(HOT_QUERY, { s: steam, t }, live ? TTL.player : TTL.done, null, live ? `hot|${steam}|${mid || ""}|live` : null,
+        () => { if (hotKey(steam) === key) loadHot(steam, true).then((g) => g && freshRedraw()); });
       playerHot.set(key, (d.v_player_elo || []).map((r) => ({ win: r.match_result === "win", pm: Number(r.performance_multiplier) })));
       return true;
-    } catch { playerHot.delete(key); return false; }
+    } catch { if (!re) playerHot.delete(key); return false; }
   }
   // How many Competitive wins in a row, each above their team's average, they had before this match.
   function hotStreak(steam) {
@@ -1744,11 +1796,12 @@
     for (const x of playerHot.get(hotKey(steam)) || []) { if (x.win && x.pm >= 1) k++; else break; }
     return k;
   }
-  async function loadPlayerRange(steam) {
-    if (!steam || playerRanges.has(steam)) return false;
-    playerRanges.set(steam, null);
+  async function loadPlayerRange(steam, re) {
+    if (!steam || (!re && playerRanges.has(steam))) return false;
+    if (!re) playerRanges.set(steam, null);
     try {
-      const data = (await lq(PLAYER_QUERY, { s: steam }, TTL.player)) || {};
+      const data = (await lq(PLAYER_QUERY, { s: steam }, TTL.player, null, null,
+        () => loadPlayerRange(steam, true).then((g) => g && freshRedraw()))) || {};
       const results = (data.v_player_elo || []).map((r) => r.match_result);
       const wins = results.filter((r) => r === "win").length, losses = results.filter((r) => r === "loss").length;
       const rows = data.v_player_match_map_hltv || [];
@@ -1763,7 +1816,7 @@
       if (xs.length < 5) return wins + losses > 0;
       playerRanges.set(steam, [r2(pctl(xs, 0.1)), r2(pctl(xs, 0.9))]);
       return true;
-    } catch { playerRanges.delete(steam); return false; }
+    } catch { if (!re) playerRanges.delete(steam); return false; }
   }
 
   // Form history (v3.1.4): form Elo after each of their last 30 games, for the sparkline on the
@@ -1775,11 +1828,12 @@
   const HISTORY_QUERY = `query ($s: bigint!) { v_player_match_map_hltv(where: { steam_id: { _eq: $s } },
     order_by: { match: { started_at: desc_nulls_last } }, limit: ${HISTORY_GAMES * 2 - 1}) { hltv_rating match_id }
     v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: ${HISTORY_GAMES}) { match_id match_result updated_elo } }`;
-  async function loadFormHistory(steam) {
-    if (!steam || formHistories.has(steam)) return false;
-    formHistories.set(steam, null);
+  async function loadFormHistory(steam, re) {
+    if (!steam || (!re && formHistories.has(steam))) return false;
+    if (!re) formHistories.set(steam, null);
     try {
-      const data = await lq(HISTORY_QUERY, { s: steam }, TTL.player);
+      const data = await lq(HISTORY_QUERY, { s: steam }, TTL.player, null, null,
+        () => loadFormHistory(steam, true).then((g) => g && freshRedraw()));
       if (!data) throw new Error("no data");
       const hl = (data.v_player_match_map_hltv || []).map((r) => ({ m: r.match_id, r: Number(r.hltv_rating) }))
         .filter((r) => Number.isFinite(r.r)); // newest first
@@ -1792,7 +1846,7 @@
       }
       formHistories.set(steam, pts.length >= 2 ? pts : []);
       return pts.length >= 2;
-    } catch { formHistories.delete(steam); return false; }
+    } catch { if (!re) formHistories.delete(steam); return false; }
   }
 
   // "SK" -> 🇸🇰 (Karasu loads a flag font, so this shows as a flag on Windows too).
@@ -1953,14 +2007,14 @@
     const f = id && steam ? matchFades.get(id)?.get(String(steam)) : null;
     return f && f.n ? f : null;
   }
-  async function loadFades(id, steams) {
-    if (!id || matchFades.has(id) || !steams.length) return;
-    matchFades.set(id, null);
+  async function loadFades(id, steams, re) {
+    if (!id || (!re && matchFades.has(id)) || !steams.length) return;
+    if (!re) matchFades.set(id, null);
     const want = steams.filter((x) => /^\d{5,20}$/.test(x));
     const query = `query ($m: uuid!) {${want.map((x, i) => ` p${i}: v_player_match_map_hltv(where: { steam_id: { _eq: "${x}" },`
       + ` match_id: { _neq: $m } }, order_by: { match: { started_at: desc_nulls_last } }, limit: ${M.FORM_GAMES}) { hltv_rating }`).join("")} }`;
     try {
-      const d = await lq(query, { m: id }, TTL.match);
+      const d = await lq(query, { m: id }, TTL.match, null, null, () => loadFades(id, steams, true));
       if (!d) throw new Error("no data");
       const out = new Map();
       want.forEach((x, i) => {
@@ -1969,7 +2023,7 @@
       });
       matchFades.set(id, out);
       if (alive() && pageMatchId() === id) { refresh(true); decorateRows(); }
-    } catch { setTimeout(() => matchFades.delete(id), 60000); }
+    } catch { if (!re) setTimeout(() => matchFades.delete(id), 60000); }
   }
   // Put (or keep) one decoration of `kind` right after `anchor`; rebuilt only when `key` changes.
   function rowDeco(li, anchor, kind, key, build) {
@@ -2176,10 +2230,11 @@
   // goes inside Karasu's strip button, last, so it stays on the strip's own line; with the strip
   // hidden, only the strip's results are hidden and the count keeps that line to itself.
   const totalCache = new Map(); // Steam ID -> total matches, or null while loading
-  async function loadTotals(ids) {
-    ids.forEach((s) => totalCache.set(s, null));
+  async function loadTotals(ids, re) {
+    if (!re) ids.forEach((s) => totalCache.set(s, null));
     try {
-      const d = await lq("query ($s: [bigint!]) { players(where: { steam_id: { _in: $s } }) { steam_id total_matches } }", { s: ids }, TTL.player);
+      const d = await lq("query ($s: [bigint!]) { players(where: { steam_id: { _in: $s } }) { steam_id total_matches } }", { s: ids }, TTL.player,
+        null, null, () => loadTotals(ids, true));
       for (const r of d?.players || []) if (Number.isFinite(r.total_matches)) totalCache.set(String(r.steam_id), r.total_matches);
       if (alive()) decorateRows();
     } catch { setTimeout(() => ids.forEach((s) => totalCache.get(s) === null && totalCache.delete(s)), 60000); }
@@ -2317,15 +2372,15 @@
   // Staff, moderator and streamer roles are never shown on purpose (Miroslav: stream sniping).
   const BADGE_API = "https://api.karasu.live/identity/badges/players/";
   const badgeCache = new Map(); // Steam ID -> { verified, pc } (each { desc } or null), or null while loading
-  async function loadBadges(steam) {
-    if (badgeCache.has(steam)) return;
-    badgeCache.set(steam, null);
+  async function loadBadges(steam, re) {
+    if (!re && badgeCache.has(steam)) return;
+    if (!re) badgeCache.set(steam, null);
     try {
-      const list = await getCached(BADGE_API + encodeURIComponent(steam), TTL.badges);
+      const list = await getCached(BADGE_API + encodeURIComponent(steam), TTL.badges, undefined, () => loadBadges(steam, true));
       const pick = (k) => { const b = Array.isArray(list) && list.find((x) => x?.system_key === k); return b ? { name: b.name || "", desc: b.description || "" } : null; };
       badgeCache.set(steam, { verified: pick("verified"), pc: pick("pc_checked") });
       if (alive()) decorateVerified();
-    } catch { setTimeout(() => badgeCache.delete(steam), 60000); }
+    } catch { if (!re) setTimeout(() => badgeCache.delete(steam), 60000); }
   }
   const VBCSS = `
     :host { display: inline-flex; align-items: center; flex: none; gap: 4px; font-family: inherit; }
@@ -2384,8 +2439,8 @@
   const aeCache = new Map(); // "matchId|me" -> Map(steam -> { lost, n, last }) | null while loading
   const AE_HAS = (l, v) => `{ ${l}: { lineup_players: { steam_id: { _eq: ${v} } } } }`;
   const aeAgainst = (a, b) => `{ _or: [{ _and: [${AE_HAS("lineup_1", a)}, ${AE_HAS("lineup_2", b)}] }, { _and: [${AE_HAS("lineup_1", b)}, ${AE_HAS("lineup_2", a)}] }] }`;
-  async function loadArchenemies(key, me, others, matchId) {
-    aeCache.set(key, null);
+  async function loadArchenemies(key, me, others, matchId, re) {
+    if (!re) aeCache.set(key, null);
     const vars = others.map((_, i) => `$p${i}: bigint!`).join(", ");
     const parts = others.map((_, i) => `p${i}: matches(where: { _and: [${aeAgainst("$me", "$p" + i)}, { id: { _neq: $m } }, { winning_lineup_id: { _is_null: false } }] },
       order_by: { created_at: desc }, limit: ${AE_N}) { created_at winning_lineup_id lineup_1_id lineup_2_id
@@ -2394,7 +2449,7 @@
     const variables = { me, m: matchId };
     others.forEach((s, i) => (variables["p" + i] = s));
     try {
-      const data = await lq(query, variables, TTL.match);
+      const data = await lq(query, variables, TTL.match, null, null, () => loadArchenemies(key, me, others, matchId, true));
       if (!data) throw new Error("no data");
       const out = new Map();
       others.forEach((s, i) => {
@@ -2404,7 +2459,7 @@
       });
       aeCache.set(key, out);
       if (alive()) decorateArchenemy();
-    } catch { setTimeout(() => aeCache.delete(key), 60000); }
+    } catch { if (!re) setTimeout(() => aeCache.delete(key), 60000); }
   }
   const AECSS = `
     :host { display: inline-flex; align-items: center; flex: none; margin-left: 4px; font-family: inherit; }
@@ -2477,12 +2532,12 @@
   // listing the latest 5 (date, reason, length) and "+N more" (v4.1.6). Hidden on you and your own party (v4.1.9).
   const SC_RE = /toxic|grief|ghost|hate\s*speech|left a match|unsportsman/i; // unsportsmanlike added v4.2.2
   const scCache = new Map(); // matchId -> Map(steam -> [{ reason, type, at, until }]) | null while loading
-  async function loadSanctions(key, ids) {
-    scCache.set(key, null);
+  async function loadSanctions(key, ids, re) {
+    if (!re) scCache.set(key, null);
     const query = `query ($ids: [bigint!]!) { player_sanctions(where: { player_steam_id: { _in: $ids }, deleted_at: { _is_null: true } },
       order_by: { created_at: desc }) { player_steam_id type reason created_at remove_sanction_date } }`;
     try {
-      const list = (await lq(query, { ids: [...ids].sort() }, TTL.sanctions))?.player_sanctions;
+      const list = (await lq(query, { ids: [...ids].sort() }, TTL.sanctions, null, null, () => loadSanctions(key, ids, true)))?.player_sanctions;
       if (!Array.isArray(list)) throw new Error("no data");
       const out = new Map();
       for (const s of list) {
@@ -2494,7 +2549,7 @@
       for (const l of out.values()) l.sort((a, b) => b.at - a.at); // newest first
       scCache.set(key, out);
       if (alive()) decorateSanctions();
-    } catch { setTimeout(() => scCache.delete(key), 60000); }
+    } catch { if (!re) setTimeout(() => scCache.delete(key), 60000); }
   }
   const SCCSS = `
     :host { display: inline-flex; align-items: center; flex: none; margin-left: 4px; font-family: inherit; }
@@ -3750,12 +3805,13 @@
   const ULT_PAGES = 2; // the top 100
   const ZOOM_SHARE = 62; // % of the outlook bar the zoomed stretch around you takes
   const ultRanks = new Map();
-  async function loadUltRank(steam) {
-    ultRanks.set(steam, null);
+  async function loadUltRank(steam, re) {
+    if (!re) ultRanks.set(steam, null);
     try {
       const rows = [];
       for (let pg = 0; pg < ULT_PAGES; pg++) {
-        const got = (await getCached(new URL(`/api/leaderboard?page=${pg}`, location.origin).href, TTL.player, { credentials: "omit" }))?.rows || [];
+        const got = (await getCached(new URL(`/api/leaderboard?page=${pg}`, location.origin).href, TTL.player, { credentials: "omit" },
+          () => loadUltRank(steam, true).then((g) => g && freshRedraw())))?.rows || [];
         rows.push(...got);
         const i = rows.findIndex((r) => String(r.steam_id) === steam);
         // Found and not the last row we have (so the place below is known too), or nothing more to load.
@@ -3768,7 +3824,7 @@
       ultRanks.set(steam, { rank: rows[i].rank, elo: Number(rows[i].elo), above: pick(rows[i - 1]), below: pick(rows[i + 1]), top: pick(rows[0]),
         ahead: rows.slice(Math.max(0, i - 3), i).reverse().map(pick), at: Date.now() });
       return true;
-    } catch { ultRanks.delete(steam); return false; }
+    } catch { if (!re) ultRanks.delete(steam); return false; }
   }
 
   let profileKey = "";
@@ -4094,13 +4150,13 @@
       lineup_2 { lineup_players { steam_id player { name elo } } } } }`;
   const rivals = new Map(); // steam -> { r: { games, nems } | null while loading, t }
   let rivalKey = "";
-  async function loadRivals(steam) {
-    rivals.set(steam, { r: null, t: Date.now() });
+  async function loadRivals(steam, re) {
+    if (!re) rivals.set(steam, { r: null, t: Date.now() });
     try {
-      const data = await lq(RIVAL_QUERY, { p: steam }, 5 * MIN);
+      const data = await lq(RIVAL_QUERY, { p: steam }, 5 * MIN, null, null, () => loadRivals(steam, true));
       if (!data?.m) throw new Error("no data");
       rivals.set(steam, { r: pickRivals(steam, data.m), t: Date.now() });
-    } catch { rivals.set(steam, { r: { games: 0, failed: true }, t: Date.now() - 4 * 60000 }); }
+    } catch { if (!re) rivals.set(steam, { r: { games: 0, failed: true }, t: Date.now() - 4 * 60000 }); }
     if (alive()) decorateRivals();
   }
   function pickRivals(steam, matches) {
@@ -4310,11 +4366,11 @@
   let clashOpen = false, clashKey = "";
   const mapName = (m) => m?.label || (m?.name || "").replace(/^(de|cs|ar|aim)_/, "").replace(/^./, (c) => c.toUpperCase());
 
-  async function loadClashes(me, them) {
+  async function loadClashes(me, them, re) {
     const k = `${me}|${them}`;
-    clashes.set(k, { list: null, t: Date.now() });
+    if (!re) clashes.set(k, { list: null, t: Date.now() });
     try {
-      const data = await lq(CLASH_QUERY, { a: me, b: them }, 5 * MIN);
+      const data = await lq(CLASH_QUERY, { a: me, b: them }, 5 * MIN, null, null, () => loadClashes(me, them, true));
       if (!data?.m) throw new Error("no data");
       // HLTV per player per match, weighted by rounds when a match has several maps.
       const hl = new Map();
@@ -4337,7 +4393,7 @@
           maps, me: rating(me, m.id), them: rating(them, m.id), d: elo.has(m.id) ? elo.get(m.id) : null };
       }).filter((m) => m.win !== null || /live|progress|veto|warmup|knife/i.test(m.status));
       clashes.set(k, { list, t: Date.now() });
-    } catch { clashes.set(k, { list: [], t: Date.now(), failed: true }); }
+    } catch { if (!re) clashes.set(k, { list: [], t: Date.now(), failed: true }); }
     if (alive()) decorateClashes();
   }
 
