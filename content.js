@@ -2773,8 +2773,8 @@
     .match-overview__team .match-overview__history { grid-template-columns: repeat(4, minmax(34px, max-content)) !important; }
     .match-overview__team .match-overview__history > div:not(.match-overview__rating):not(:is([title="Matches"], [data-karasu-title="Matches"])):not(:is([title="Win rate"], [data-karasu-title="Win rate"])):not(:is([title="ADR"], [data-karasu-title="ADR"])) { display: none !important; }
     .match-overview__team .match-overview__history > :is([title="Matches"], [data-karasu-title="Matches"]) { order: 1; }
-    .match-overview__team .match-overview__history > .match-overview__rating { order: 2; }
-    .match-overview__team .match-overview__history > :is([title="ADR"], [data-karasu-title="ADR"]) { order: 3; }
+    .match-overview__team .match-overview__history > .match-overview__rating { order: 3; }
+    .match-overview__team .match-overview__history > :is([title="ADR"], [data-karasu-title="ADR"]) { order: 2; }
     .match-overview__team .match-overview__history > :is([title="Win rate"], [data-karasu-title="Win rate"]) { order: 4; }
     @container roster (max-width: 719px) {
       .match-overview__team .match-overview__history { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
