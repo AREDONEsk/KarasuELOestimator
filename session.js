@@ -5,7 +5,7 @@
   const API = "https://api.karasu.live/v1/graphql";
   const QUERY = `query ($s: bigint!) {
     e: v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 60) {
-      match_id match_created_at match_result elo_change current_elo updated_elo }
+      match_id match_created_at match_result elo_change current_elo updated_elo performance_multiplier type }
     h: v_player_match_map_hltv(where: { steam_id: { _eq: $s } }, order_by: { match: { started_at: desc_nulls_last } }, limit: 90) {
       match_id hltv_rating rounds_played adr kpr dpr match_map { map { name label } } } }`;
   const KEY = "sessionCache";  // chrome.storage.local: { steam, t: fetched at, games }
@@ -34,6 +34,7 @@
       const m = maps.get(g.match_id);
       return { id: g.match_id, t: Date.parse(g.match_created_at), win: g.match_result === "win",
         d: g.elo_change, pre: g.current_elo, post: g.updated_elo,
+        pm: g.performance_multiplier == null ? null : Number(g.performance_multiplier), ty: g.type || null, // v4.7.2: for the win-streak bonus
         h: m ? Math.round((m[0] / m[1]) * 100) / 100 : null, n: m ? m[1] : 0,
         k: m ? Math.round(m[2]) : null, x: m ? Math.round(m[3]) : null, a: m ? Math.round(m[4] / m[1]) : null,
         m: m && m[5].length ? m[5].join(" / ") : null };
@@ -82,6 +83,18 @@
     return { streak: streak >= TILT_STREAK ? streak : 0, lost, drop };
   }
 
+  // Win-streak bonus (v4.7.2): Competitive wins in a row, newest first, each above your team's average
+  // (performance multiplier 1.0+). 2+ means your next such win gets Karasu's x1.15 (x1.20 from 3) bonus,
+  // see model.js streakBonus. 0 for games cached before v4.7.2 (no multiplier yet) until the cache refreshes.
+  function hotStreak(games) {
+    let k = 0;
+    for (const g of games || []) {
+      if (g.ty && g.ty !== "Competitive") continue;
+      if (g.win && g.pm >= 1) k++; else break;
+    }
+    return k;
+  }
+
   // Cached games, refreshed when older than FRESH (or when force is set). Calls back once with the
   // cache (if any) and again after a successful fetch. Failing fetches keep the cache.
   function load(steam, cb, force) {
@@ -98,5 +111,5 @@
     });
   }
 
-  globalThis.KarasuSession = { fetchGames, session, tilt, load, KEY, GAP, FRESH };
+  globalThis.KarasuSession = { fetchGames, session, tilt, hotStreak, load, KEY, GAP, FRESH };
 })();

@@ -6239,6 +6239,11 @@
     .gr .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
     .gr .base { stroke: rgba(255,255,255,.18); stroke-dasharray: 3 3; stroke-width: 1; vector-effect: non-scaling-stroke; }
     .gr .tz { fill: rgba(248,113,113,.10); }
+    .gr .fl { fill: none; stroke: #38bdf8; stroke-width: 1.6; stroke-dasharray: 5 4; stroke-linejoin: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 3px rgba(56,189,248,.6)); }
+    .gr .fd { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #38bdf8; border: 1px solid #121319; box-shadow: 0 0 5px rgba(56,189,248,.7); }
+    .lg { display: inline-flex; align-items: center; gap: 10px; } .lg i { display: inline-block; width: 14px; height: 0; margin-right: 4px; vertical-align: middle; border-top: 2px solid #4ade80; }
+    .lg i.f { border-top: 2px dashed #38bdf8; } .lg .fv { color: #38bdf8; }
+    .ws { color: #fbbf24; font-size: 10px; letter-spacing: .1em; text-shadow: 0 0 8px rgba(251,191,36,.55); flex: none; }
     .gr .dt { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; border: 1.5px solid #121319; }
     .gr .dt.w { background: #4ade80; } .gr .dt.l { background: #f87171; } .gr .dt.s { width: 6px; height: 6px; margin: -3px 0 0 -3px; background: #62636e; }
     .gw .ft { position: absolute; left: 12px; right: 12px; bottom: 6px; display: flex; justify-content: space-between; gap: 8px; font-size: 10px; color: #7a7b86; white-space: nowrap; }
@@ -6284,11 +6289,12 @@
   // The Elo across the session, stretched to whatever room it gets: the lines are a 0–100 SVG drawn
   // with non-scaling strokes, the game dots are HTML placed by percent (so they stay round).
   // Each section is coloured by its direction (rising green, falling red, flat grey; v4.0.1).
-  function swGraph(s, t) {
+  function swGraph(s, t, fs) {
     const box = h("div", "gr");
-    box.setAttribute("role", "img"); box.setAttribute("aria-label", "Elo across the session");
+    box.setAttribute("role", "img"); box.setAttribute("aria-label", "Elo and form Elo across the session");
     const ys = swYs(s);
-    let lo = Math.min(...ys), hi = Math.max(...ys);
+    const fv = (fs || []).filter((v) => v !== null);
+    let lo = Math.min(...ys, ...fv), hi = Math.max(...ys, ...fv);
     if (hi - lo < 20) { const m = (hi + lo) / 2; lo = m - 10; hi = m + 10; }
     const X = (i) => (i / (ys.length - 1)) * 100, Y = (v) => (1 - (v - lo) / (hi - lo)) * 100;
     const g = swSvg("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none", "aria-hidden": "true" });
@@ -6310,12 +6316,32 @@
       const c = swCol(ys[i - 1], ys[i]);
       g.append(swSvg("polyline", { class: "ln", points: `${X(i - 1)},${Y(ys[i - 1])} ${X(i)},${Y(ys[i])}`, stroke: c, style: `filter: drop-shadow(0 0 4px ${c}80)` }));
     }
+    // v4.7.2: your form Elo as a cyan line over the same scale (gaps where it's unknown).
+    if (fv.length >= 2) {
+      const pts = fs.map((v, i) => (v === null ? null : `${X(i)},${Y(v)}`)).filter(Boolean).join(" ");
+      g.append(swSvg("polyline", { class: "fl", points: pts }));
+    }
     box.append(g);
+    if (fv.length >= 2) fs.forEach((v, i) => { if (v === null) return; const d = h("span", "fd"); d.style.left = `${X(i)}%`; d.style.top = `${Y(v)}%`;
+      d.title = i ? `Form Elo after game ${i}: ${v.toLocaleString()}` : `Form Elo at the start: ${v.toLocaleString()}`; box.append(d); });
     const dot = (i, cls, tip) => { const d = h("span", "dt " + cls); d.style.left = `${X(i)}%`; d.style.top = `${Y(ys[i])}%`; if (tip) d.title = tip; box.append(d); };
     dot(0, "s", `Session start · ${s.start.toLocaleString()} Elo`);
     s.games.forEach((x, i) => dot(i + 1, x.win ? "w" : "l",
       `${swTime(x.t)} · ${x.win ? "Win" : "Loss"} ${signed(x.d)} → ${ys[i + 1].toLocaleString()} Elo` + (x.h !== null ? ` · HLTV ${x.h.toFixed(2)}` : "")));
     return box;
+  }
+
+  // Form Elo (your Elo plus the last-30 HLTV form, as everywhere else) for an Elo and the games up to
+  // that point (newest first). null without a rated game.
+  const swForm = (elo, games) => {
+    const r = games.filter((g) => g.h !== null).slice(0, 30);
+    return r.length && Number.isFinite(elo) ? Math.max(0, Math.round(M.formElo(elo, M.fadeAvg(r.map((g) => g.h)), r.length))) : null;
+  };
+  // Your form Elo at each point of the graph (session start, then after each game). v4.7.2.
+  function swFormLine(s, all) {
+    const newest = [...all].sort((a, b) => b.t - a.t);
+    const ys = swYs(s);
+    return ys.map((elo, i) => swForm(elo, i === 0 ? newest.filter((g) => g.t < s.games[0].t) : newest.filter((g) => g.t <= s.games[i - 1].t)));
   }
 
   // A tiny line of the Elo for the strip.
@@ -6347,10 +6373,7 @@
     cell(h("b", kd === null ? "" : kd >= 1.1 ? "pos" : kd < 0.9 ? "neg" : "", kd === null ? "–" : kd.toFixed(2)), "K/D");
     cell(h("b", adr === null ? "" : adr >= 85 ? "pos" : adr < 65 ? "neg" : "", adr === null ? "–" : String(Math.round(adr))), "ADR");
     // Form Elo (your Elo plus the last-30 HLTV form, as everywhere else) before the session's first game and now.
-    const form = (elo, games) => {
-      const r = games.filter((g) => g.h !== null).slice(0, 30);
-      return r.length ? Math.max(0, Math.round(M.formElo(elo, M.fadeAvg(r.map((g) => g.h)), r.length))) : null;
-    };
+    const form = swForm;
     const newest = [...all].sort((a, b) => b.t - a.t);
     const f0 = form(s.start, newest.filter((g) => g.t < s.games[0].t)), f1 = form(s.end, newest);
     const fb = h("b", "");
@@ -6441,19 +6464,15 @@
     if (s.live) hd.append(h("span", "live"));
     hd.append(h("span", "t", title),
       h("span", "ago", `Updated ${swAgo(c.t)} · ${s.games.length} game${s.games.length === 1 ? "" : "s"} · ${swTime(s.games[0].t)}–${swTime(s.games[s.games.length - 1].t)}`));
-    const pin = h("button", "pin" + (swPin ? " on" : ""));
-    pin.setAttribute("aria-pressed", String(swPin));
-    pin.title = swPin ? "Let the panel close when the mouse leaves" : "Keep the panel open";
-    const pi = swSvg("svg", { viewBox: "0 0 10 10", fill: "none", stroke: "currentColor", "stroke-width": 1.6, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" });
-    pi.append(swSvg("path", { d: swPin ? "M2 2l6 6M8 2 2 8" : "M5 1v5M3 3.5h4L6 6H4ZM5 6v3" }));
-    pin.append(pi, document.createTextNode(swPin ? "Unpin" : "Pin open"));
-    pin.addEventListener("click", (e) => { e.stopPropagation(); swSetPin(!swPin); });
-    hd.append(pin);
     const gd = h("div", "gd");
     const gw = h("div", "gw");
     const ft = h("div", "ft");
-    ft.append(h("span", "", "Elo"), h("span", "", `${s.start.toLocaleString()} → ${s.end.toLocaleString()}`));
-    gw.append(swGraph(s, t), ft);
+    const fs = swFormLine(s, c.games);
+    const lg = h("span", "lg");
+    const le = h("span", ""); le.append(h("i", ""), document.createTextNode(`Elo ${s.start.toLocaleString()} → ${s.end.toLocaleString()}`)); lg.append(le);
+    if (fs[0] !== null && fs[fs.length - 1] !== null) { const lf = h("span", "fv"); lf.append(h("i", "f"), document.createTextNode(`Form ${fs[0].toLocaleString()} → ${fs[fs.length - 1].toLocaleString()}`)); lg.append(lf); }
+    ft.append(lg);
+    gw.append(swGraph(s, t, fs), ft);
     gd.append(swTiles(s, c.games), gw, swRight(s, t));
     pn.append(hd, gd);
     dw.append(pn);
@@ -6471,8 +6490,13 @@
     if (s.hltv !== null) { const hv = h("span", "s3 " + swHl(s.hltv)); hv.textContent = s.hltv.toFixed(2); hv.append(h("span", "u", "HLTV")); bar.append(h("span", "sep s3"), hv); }
     const sq = h("span", "sq");
     for (const g of s.games.slice(-10)) sq.append(h("i", g.win ? "" : "l"));
-    bar.append(h("span", "sep s3"), sq, swSpark(s),
-      h("span", "rg", `${s.start.toLocaleString()} → ${s.end.toLocaleString()} Elo · ${s.games.length} game${s.games.length === 1 ? "" : "s"}`));
+    // v4.7.2: while Karasu's win-streak bonus is on (2+ wins in a row above your team's average), an
+    // amber flame label takes the place of the Elo range.
+    const hot = S.hotStreak ? S.hotStreak([...c.games].sort((a, b) => b.t - a.t)) : 0;
+    const ws = h("span", "ws", `🔥 WINSTREAK BONUS ×${hot >= 3 ? "1.2" : "1.15"}`);
+    ws.title = `${hot} wins in a row above your team's average: your next win like that gets Karasu's ×${hot >= 3 ? "1.20" : "1.15"} Elo bonus`;
+    bar.append(h("span", "sep s3"), sq, swSpark(s), hot >= 2 ? ws
+      : h("span", "rg", `${s.start.toLocaleString()} → ${s.end.toLocaleString()} Elo · ${s.games.length} game${s.games.length === 1 ? "" : "s"}`));
     if (t) { const tw = h("span", "tw"); tw.append(swWarn(), document.createTextNode("TILT WARNING")); bar.append(tw); }
     const hint = h("span", "hint");
     const ch = swSvg("svg", { viewBox: "0 0 10 10", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" });

@@ -12,7 +12,7 @@ const shot = async (tag, { pin = false, games, extra, width = 1440, height = 800
     const now = Date.now();
     const MAPS = ["Mirage", "Inferno", "Ancient", "Nuke", "Dust2"];
     const gs = games.map(([d, h], i) => ({ id: "g" + i, t: now - (games.length - i) * 40 * 60e3, win: d > 0, d, h, n: 24,
-      k: h === null ? null : Math.round(h * 17), x: h === null ? null : Math.round(18 / h), a: h === null ? null : Math.round(h * 70), m: MAPS[(i * 3) % 5] }));
+      k: h === null ? null : Math.round(h * 17), x: h === null ? null : Math.round(18 / h), a: h === null ? null : Math.round(h * 70), m: MAPS[(i * 3) % 5], pm: h === null ? null : h * 0.87, ty: "Competitive" }));
     const old = Array.from({ length: 20 }, (_, i) => ({ id: "o" + i, t: now - games.length * 40 * 60e3 - 5 * 3600e3 - i * 40 * 60e3, win: i % 2 === 0, d: i % 2 ? -20 : 20, h: 1.1, n: 24, pre: 1420, post: 1420 }));
     let elo = 1420;
     for (const g of gs) { g.pre = elo; g.post = elo + g.d; elo = g.post; }
@@ -48,7 +48,7 @@ const shot = async (tag, { pin = false, games, extra, width = 1440, height = 800
   return out;
 };
 const tiltGames = [[21, 1.32], [18, 1.25], [-19, 1.21], [22, 1.18], [-20, 0.92], [-21, 0.84], [-18, 0.78]];
-const goodGames = [[21, 1.18], [-11, 1.04], [21, 1.33], [12, 1.41]];
+const goodGames = [[21, 1.18], [-11, 1.04], [21, 1.05], [12, 1.41]];
 const hover = async (p) => { await p.mouse.move(900, 785); await p.waitForTimeout(600); };
 (async () => {
   let fail = false;
@@ -68,5 +68,8 @@ const hover = async (p) => { await p.mouse.move(900, 785); await p.waitForTimeou
   const g = await shot("hide", { games: goodGames, extra: async (p) => {
     await p.evaluate(() => document.querySelector("[data-kee-session]").shadowRoot.querySelector(".x").click()); await p.waitForTimeout(300); } });
   check("× hides and turns featSession off", g.gone && g.set?.featSession === false, g);
+  const w = await shot("winstreak", { games: [[-12, 1.0], [21, 1.18], [24, 1.3], [26, 1.45]], extra: hover });
+  check("win-streak bonus label replaces the Elo range", /WINSTREAK BONUS ×1.2/.test(w.text) && !/Elo · 4 games/.test(w.text), w);
+  check("no win-streak label without the streak", !/WINSTREAK/.test(a.text), a.text);
   process.exit(fail ? 1 : 0);
 })();
