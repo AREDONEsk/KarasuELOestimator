@@ -2769,16 +2769,21 @@
   // Karasu moves its title into data-karasu-title (its own tooltip), so both are matched, else the
   // hovered cell hid itself and flickered (v4.4.7). This is the "Matches
   // played" switch: off = Karasu's full grid (it has its own Matches cell).
-  // v4.5.8: the old tight look (Miroslav): each stat is label over value, right-aligned, and the
-  // four columns sit together at the right instead of being stretched across the row.
+  // v4.5.9 (Miroslav's pick, option 5): each stat is a soft tile, label over value, grouped at the
+  // right. When the roster is wide enough the tiles move up onto the name row, right after FACEIT,
+  // so each player is one line; on a narrow roster (chat open) they keep their own line.
   const COMPACT_CSS = `
-    .match-overview__team .match-overview__history { grid-template-columns: repeat(4, max-content) !important; justify-content: end !important; column-gap: 18px !important; }
+    .match-overview__team .match-overview__history { grid-template-columns: repeat(4, minmax(62px, max-content)) !important; justify-content: end !important; column-gap: 6px !important; }
     .match-overview__team .match-overview__history > div:not(.match-overview__rating):not(:is([title="Matches"], [data-karasu-title="Matches"])):not(:is([title="Win rate"], [data-karasu-title="Win rate"])):not(:is([title="ADR"], [data-karasu-title="ADR"])) { display: none !important; }
-    .match-overview__team .match-overview__history > div { flex-direction: column !important; align-items: flex-end !important; justify-content: flex-start !important; gap: 1px !important; padding: 0 !important; border: 0 !important; }
+    .match-overview__team .match-overview__history > div { flex-direction: column !important; align-items: flex-end !important; justify-content: flex-start !important; gap: 1px !important; border: 0 !important; padding: 3px 8px !important; border-radius: 6px !important; background: hsl(var(--foreground) / .04) !important; }
     .match-overview__team .match-overview__history > :is([title="Matches"], [data-karasu-title="Matches"]) { order: 1; }
     .match-overview__team .match-overview__history > :is([title="ADR"], [data-karasu-title="ADR"]) { order: 2; }
     .match-overview__team .match-overview__history > .match-overview__rating { order: 3; }
     .match-overview__team .match-overview__history > :is([title="Win rate"], [data-karasu-title="Win rate"]) { order: 4; }
+    @container roster (min-width: 620px) {
+      .match-overview__team .match-overview__history { grid-area: 1 / 3 !important; align-self: center !important; }
+      .match-overview__team .match-overview__markers:empty { display: none !important; }
+    }
   `;
   function compactStats() {
     // v4.4.3/4.4.4's cloned Avg kills cells, if a page still has them.
