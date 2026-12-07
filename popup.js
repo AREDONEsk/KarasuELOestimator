@@ -188,8 +188,37 @@ $("acceptDelay").addEventListener("change", (e) => {
 // Defaults (v4.5.1): every switch starts on, FACEIT Elo and the tilt warning included; a saved choice is kept. Every other feature is always on.
 const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featTilt: true, featSynergy: true, featHidePromos: true, featNemeses: true, featSanctions: true };
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
+// Presets (v4.8.6): one click sets every feature switch (auto-accept is left alone). The button
+// whose set matches the switches lights up; after changing a switch by hand none does (custom).
+const PRESETS = {
+  minimal: { on: ["featMaps"], tip: "Only the match room estimates and map win chances. Karasu's pages otherwise as they are." },
+  standard: { on: ["featHideWL", "featMatches", "featMaps", "featSession", "featTilt", "featLadder", "featProfile", "featSynergy", "featSanctions"],
+    tip: "The match room, session tracker with tilt warning, Level Bar, profile outlook, teammate synergy and sanctions. No FACEIT Elo, nemeses or sidebar changes." },
+  everything: { on: Object.keys(FEATS), tip: "Every feature switch on." },
+};
+const presetBtns = [...document.querySelectorAll("[data-preset]")];
+function markPreset() {
+  const on = new Set(featBoxes.filter((b) => b.checked).map((b) => b.dataset.feat));
+  for (const btn of presetBtns) {
+    const want = PRESETS[btn.dataset.preset].on;
+    const match = want.length === on.size && want.every((f) => on.has(f));
+    btn.classList.toggle("on", match);
+    btn.setAttribute("aria-pressed", String(match));
+  }
+}
+for (const btn of presetBtns) {
+  btn.title = PRESETS[btn.dataset.preset].tip;
+  btn.addEventListener("click", () => {
+    const want = new Set(PRESETS[btn.dataset.preset].on);
+    const set = {};
+    for (const b of featBoxes) { b.checked = want.has(b.dataset.feat); set[b.dataset.feat] = b.checked; }
+    chrome.storage.sync.set(set);
+    countFeats();
+  });
+}
 // Each Settings group's header shows how many of its switches are on ("4/4 on").
 function countFeats() {
+  markPreset();
   for (const c of document.querySelectorAll("#tabSettings .opts")) {
     const boxes = c.querySelectorAll("[data-feat]");
     c.querySelector(".cnt").textContent = `${[...boxes].filter((b) => b.checked).length}/${boxes.length} on`;
@@ -212,6 +241,7 @@ for (const b of featBoxes) {
     countFeats();
   });
 }
+
 // v3.7.4–3.8.3 had a "Preview as" box for the Queue Level Bar (local key ladderPreview); clear what it left behind.
 chrome.storage.local.remove("ladderPreview");
 
