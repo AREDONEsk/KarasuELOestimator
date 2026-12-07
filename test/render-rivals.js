@@ -1,5 +1,5 @@
 // Renders test/profile.html with the API mocked so the Rivals card shows: the profile lost the last 6
-// to "Nemo" (Archenemy), the last 3 to the long-named player and 1–3 to "Quad"; "Victo" (beaten 4–1) is never shown (no favourite victim, v3.1.8). Saves test/rivals.png.
+// to "Nemo" (Archenemy), the last 3 to the long-named player, then "Sixer", "Fifa" and "Quad" (top 5, v4.8.2; "Penta" is 6th); "Victo" (beaten 4–1) is never shown (no favourite victim, v3.1.8). Saves test/rivals.png.
 // Usage: node test/render-rivals.js
 // v4.8.1: "Nemo" is in a live match against the profile (Mirage 9:12) and "Quad" is in a veto: both get an "In match" pill.
 const { chromium } = require("playwright");
@@ -17,6 +17,9 @@ for (const w of [true, true, false, true, true]) add(P("3", "Victo", 1180), w, i
 add(P("4", "Once", 1500), true, i++);
 for (const w of [false, false, false, true]) add(P("5", "A very long player name here", 1720), w, i++);
 for (const w of [true, false, false, false]) add(P("6", "Quad", 960), w, i++);
+for (const w of [false, true, false]) add(P("7", "Fifa", 1300), w, i++); // 1–2, lost last 1: 4th
+for (const w of [true, false, true, false, false]) add(P("8", "Penta", 1100), w, i++); // 2–3 but won the last: 6th, not shown
+for (const w of [false, true, true, false, false]) add(P("9", "Sixer", 1050), w, i++); // 2–3, lost last 1: 3rd
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 520, height: 520 }, deviceScaleFactor: 2 });
@@ -43,7 +46,7 @@ for (const w of [true, false, false, false]) add(P("6", "Quad", 960), w, i++);
   await page.waitForTimeout(600);
   const txt = await page.evaluate(() => document.querySelector("[data-kee-rivals]").shadowRoot.querySelector(".rv").innerText.replace(/\n/g, " | "));
   console.log(txt);
-  if (!/NEMESES.*1.*Nemo.*ARCHENEMY.*0–6.*lost last 6.*2.*A very long.*1–3.*lost last 3.*3.*Quad.*1–3.*3 of 4 lost/s.test(txt) || /Victo|victim/i.test(txt)) console.error("FAIL: unexpected rivals");
+  if (!/TOP 5 NEMESES.*1.*Nemo.*ARCHENEMY.*0–6.*lost last 6.*2.*A very long.*1–3.*lost last 3.*3.*Sixer.*2–3.*4.*Fifa.*1–2.*5.*Quad.*1–3.*3 of 4 lost/s.test(txt) || /Penta/.test(txt) || /Victo|victim/i.test(txt)) console.error("FAIL: unexpected rivals");
   const pills = await page.evaluate(() => [...document.querySelector("[data-kee-rivals]").shadowRoot.querySelectorAll(".live")].map((x) => `${x.closest("a").querySelector("b").textContent}=${x.textContent}|${x.title}`));
   console.log(pills.join("\n"));
   if (pills.length !== 2 || !/^Nemo=In match9:12\|.*Mirage 9:12\), against/.test(pills[0]) || !/^Quad=In match\|.*picking maps/.test(pills[1])) console.error("FAIL: in-match pills");

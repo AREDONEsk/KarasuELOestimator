@@ -4077,7 +4077,7 @@
     });
   }
 
-  // ---------- Rivals: top 3 nemeses on every profile (v3.1.5; victim removed v3.1.8; top 3 v3.1.9) ----------
+  // ---------- Rivals: top 5 nemeses on every profile (v3.1.5; victim removed v3.1.8; top 3 v3.1.9; top 5 v4.8.2) ----------
   // One request per profile: the player's finished matches (latest RIVAL_LIMIT) with both line-ups.
   // Per opponent we keep the results in order, newest first. Nemesis: the longest run of losses
   // against one player right now (5+ is an Archenemy, like the match-room pill), then the worst
@@ -4085,7 +4085,7 @@
   // there is a nemesis. (No "favourite victim": Miroslav didn't want it, v3.1.8.)
   const RIVAL_BOX = "data-kee-rivals";
   const RIVAL_LIMIT = 300;
-  const RIVAL_TOP = 3; // nemeses shown (Miroslav, v3.1.9)
+  const RIVAL_TOP = 5; // nemeses shown (Miroslav: 3 in v3.1.9, 5 in v4.8.2)
   const RIVAL_QUERY = `query ($p: bigint!) {
     m: matches(where: { _and: [{ _or: [{ lineup_1: { lineup_players: { steam_id: { _eq: $p } } } }, { lineup_2: { lineup_players: { steam_id: { _eq: $p } } } }] },
       { winning_lineup_id: { _is_null: false } }] }, order_by: { created_at: desc }, limit: ${RIVAL_LIMIT}) {
