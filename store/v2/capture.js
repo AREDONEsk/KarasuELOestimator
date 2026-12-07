@@ -91,6 +91,9 @@ const nameBySteam = new Map(everyone.map((p) => [F.steamOf(p.name), p.name]));
 function api(body) {
   const q = JSON.parse(body || "{}");
   const text = q.query || "";
+  // v4.8.4+ merges simultaneous queries (q0__ aliases); the demo API refuses those, so content.js asks
+  // each query on its own (its own fallback) and the per-query mocks below keep working.
+  if (/\bq\d+__\w+:/.test(text)) return { errors: [{ message: "demo: merged requests not mocked" }] };
   // Hot streak before this match (v4.2.7+): you (Nightjar) won your last 3, each above your team's average.
   if (text.includes("performance_multiplier")) return { data: { v_player_elo: String(q.variables?.s) === ME
     ? ["win", "win", "win", "loss", "win"].map((r, i) => ({ match_id: "h" + i, type: "Competitive", match_result: r, performance_multiplier: i < 3 ? "1.18" : "0.9" })) : [] } };
@@ -304,11 +307,17 @@ const ONLY = process.env.ONLY;
     const a = await m.locator("article.match-overview__team").first().boundingBox(), b = await m.locator("article.match-overview__team").first().locator("li.match-overview__player").nth(2).boundingBox();
     await m.screenshot({ path: path.join(OUT, "rows-faceit.png"), clip: { x: a.x, y: a.y, width: a.width, height: b.y + b.height - 6 - a.y } });
   }
-  await m.locator("[data-kee-box] .card").last().screenshot({ path: path.join(OUT, "team-card.png") });
+  // v4.9.2 compact panel: the middle column (ELO | FORM toggle, win chances, win/lose tiles) stands in for the
+  // old single team card in the promo tiles.
+  {
+    const r = await m.evaluate(() => { const b = document.querySelector("[data-kee-box]").shadowRoot.querySelector(".ctr").getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; });
+    const pad = 16;
+    await m.screenshot({ path: path.join(OUT, "team-card.png"), clip: { x: r.x - pad, y: r.y - 6, width: r.w + 2 * pad, height: r.h + 12 } });
+  }
   // Click an enemy chip: their card switches to that player's win/lose range.
   await m.evaluate(() => {
-    const chips = document.querySelector("[data-kee-box]").shadowRoot.querySelectorAll(".card")[1].querySelectorAll(".chip");
-    chips[2].click();
+    const chips = document.querySelector("[data-kee-box]").shadowRoot.querySelectorAll(".side.right .pb");
+    chips[2]?.click();
   });
   await m.waitForTimeout(800);
   await m.locator("[data-kee-box]").screenshot({ path: path.join(OUT, "cards-picked.png") });
