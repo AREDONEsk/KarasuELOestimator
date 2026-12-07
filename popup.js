@@ -221,7 +221,7 @@ for (const btn of presetBtns) {
 function countFeats() {
   markPreset();
   for (const c of document.querySelectorAll("#tabSettings .opts")) {
-    const boxes = c.querySelectorAll("[data-feat]");
+    const boxes = c.querySelectorAll("[data-feat], [data-opt]");
     c.querySelector(".cnt").textContent = `${[...boxes].filter((b) => b.checked).length}/${boxes.length} on`;
   }
 }
@@ -236,6 +236,11 @@ chrome.storage.sync.get({ ...FEATS, featMatches: null, featNemeses: null, featHi
   if (typeof v.featNemeses !== "boolean") { v.featNemeses = v.featHideNemeses !== true; chrome.storage.sync.set({ featNemeses: v.featNemeses }); chrome.storage.sync.remove("featHideNemeses"); }
   applyFeats(v);
 });
+// "Legacy UI" (v4.9.2): the old two team cards in the match room. Off unless set, and not part of
+// the presets (a layout choice, not a feature).
+const legacyBox = document.querySelector('[data-opt="featLegacy"]');
+chrome.storage.sync.get({ featLegacy: false }, (v) => { legacyBox.checked = v.featLegacy === true; countFeats(); });
+legacyBox.addEventListener("change", () => { chrome.storage.sync.set({ featLegacy: legacyBox.checked }); countFeats(); });
 for (const b of featBoxes) {
   b.addEventListener("change", () => {
     chrome.storage.sync.set({ [b.dataset.feat]: b.checked });

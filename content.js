@@ -466,6 +466,86 @@
     .mp { color: #e7e7ea; font-weight: 700; } .mp.bad { color: #f87171; } .mp.good { color: #4ade80; }
     @media (prefers-reduced-motion: reduce) { .card, .split i, .maps, .mt-bar i { animation: none; } .mt::before { transition: none; } }
     :host([data-calm]) .card, :host([data-calm]) .me, :host([data-calm]) .maps, :host([data-calm]) .split i, :host([data-calm]) .mt-bar i { animation: none; }
+    /* v4.9.2 compact panel (buildWide) */
+    .wwrap { container-type: inline-size; }
+    .wcard { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, 330px) minmax(0, 1fr);
+      align-items: center; gap: 12px 14px; padding: 12px 14px; border-radius: 12px; box-sizing: border-box;
+      background: linear-gradient(180deg, #16181f, #0f1116); border: 1px solid rgba(255,255,255,.07);
+      box-shadow: 0 8px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04);
+      font: 600 12px/1.3 Oxanium, "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea; animation: in .35s ease-out both; }
+    .wcard .note { grid-column: 1 / -1; margin-top: 0; text-align: center; }
+    .side { min-width: 0; }
+    .side .tn { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .side.right .tn { justify-content: flex-end; }
+    .side .tnm { font-size: 13.5px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .side .tn .lvl { flex: none; margin: 0; font-size: 9.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .side .meta { margin-top: 2px; font-size: 10px; font-weight: 600; color: #7a7b86; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .side.right .meta { text-align: right; }
+    .row2 { display: flex; align-items: flex-start; gap: 3px; margin-top: 8px; }
+    .row2.has-grp { margin-top: 14px; }
+    .side.right .row2 { justify-content: flex-end; }
+    .pb { flex: 0 1 60px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px;
+      padding: 6px 2px; border-radius: 8px; border: 1px solid transparent; box-sizing: border-box; cursor: pointer;
+      transition: border-color .15s, background .15s, box-shadow .15s; font-variant-numeric: tabular-nums; }
+    .pb:hover { background: rgba(255,255,255,.045); }
+    .pb:focus-visible { outline: 2px solid rgba(255,255,255,.5); outline-offset: 1px; }
+    .pb.sel { border-color: rgba(255,255,255,.55); background: rgba(255,255,255,.06); box-shadow: 0 0 12px rgba(255,255,255,.12); }
+    .pb .pn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; font-weight: 700; color: #e7e7ea; }
+    .pb.you .pn { color: #fff; }
+    .bhex { position: relative; width: 26px; height: 29px; flex: none; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--lc) 45%, transparent)); }
+    .bhex svg { display: block; width: 100%; height: 100%; }
+    .bhex path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3.5; }
+    .pb.sel .bhex { filter: drop-shadow(0 0 6px rgba(255,255,255,.55)); }
+    .pb .bv { font-size: 10.5px; font-weight: 700; color: var(--lc); white-space: nowrap; }
+    .pb .hb { max-width: 100%; box-sizing: border-box; padding: 1px 5px; border-radius: 5px; font-size: 9.5px; font-weight: 800; white-space: nowrap;
+      overflow: hidden; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
+    .pb .hb i { font-style: normal; font-size: 8px; color: #7a7b86; letter-spacing: .06em; margin-right: 3px; }
+    .pb { container-type: inline-size; }
+    @container (max-width: 50px) { .pb .hb i { display: none; } }
+    .duo { position: relative; display: flex; flex: 0 1 calc(var(--n) * 60px); min-width: 0; border-radius: 9px;
+      box-shadow: 0 0 0 1.5px var(--pc), 0 0 10px color-mix(in srgb, var(--pc) 25%, transparent); }
+    .duo > .pb { flex: 1 1 0; }
+    .duo-l { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); z-index: 1; padding: 0 5px; border-radius: 6px;
+      background: #14161c; border: 1px solid var(--pc); color: var(--pc); font-size: 7.5px; font-weight: 800; line-height: 11px;
+      letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+    .ctr { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+    .tg { align-self: center; display: inline-flex; padding: 2px; border-radius: 7px; background: #111319; border: 1px solid rgba(255,255,255,.1); }
+    .tg button { all: unset; padding: 3px 10px; border-radius: 5px; font-size: 9px; font-weight: 800; letter-spacing: .1em; color: #6b6c77; cursor: pointer; }
+    .tg button:hover { color: #a1a1aa; }
+    .tg button:focus-visible { outline: 2px solid rgba(255,255,255,.5); }
+    .tg button.on { color: #fbbf24; background: rgba(251,191,36,.12); box-shadow: inset 0 0 0 1px rgba(251,191,36,.35); }
+    .chs { display: flex; align-items: baseline; justify-content: center; gap: 10px; font-weight: 800; }
+    .chs .pct { margin: 0; font-size: 27px; line-height: 1; text-shadow: none; }
+    .chs .pct.g { color: #4ade80; text-shadow: 0 0 16px rgba(74,222,128,.25); }
+    .chs .pct.r { color: #f87171; text-shadow: 0 0 16px rgba(248,113,113,.25); }
+    .chs .x { font-size: 9.5px; color: #6b6c77; letter-spacing: .12em; text-transform: uppercase; }
+    .tug { position: relative; height: 6px; border-radius: 4px; overflow: hidden; background: #f87171; }
+    .tug.r { background: #4ade80; }
+    .tug i { position: absolute; left: 0; top: 0; bottom: 0; background: #4ade80; animation: grow .6s cubic-bezier(.2,.8,.2,1) both; }
+    .tug.r i { background: #f87171; }
+    .tug b { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #0f1116; }
+    .sub.sub2 { margin: 0; text-align: center; font-size: 10px; }
+    .wcard .tiles { gap: 7px; }
+    .wcard .tile { padding: 6px 9px 7px; }
+    .wcard .tile .lbl { font-size: 8.5px; }
+    .wcard .big { font-size: 18px; margin-top: 1px; }
+    .wcard .big .to { font-size: 12px; margin: 0 3px; }
+    .wcard .meter { margin: 6px 0 3px; }
+    .wcard .ends { font-size: 9px; }
+    .wcard .proj { margin-top: 4px; font-size: 9.5px; }
+    .wcard .foot { margin-top: -2px; font-size: 9.5px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* Narrower match room (chat open): teams side by side on top, the middle below them. */
+    @container (max-width: 940px) {
+      .wcard { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .wcard .ctr { grid-column: 1 / -1; grid-row: 2; width: 100%; max-width: 440px; justify-self: center; }
+    }
+    @container (max-width: 600px) {
+      .wcard { grid-template-columns: minmax(0, 1fr); }
+      .side.right .tn, .side.right .row2 { justify-content: flex-start; } .side.right .meta { text-align: left; }
+      .wcard .ctr { grid-row: auto; }
+    }
+    @media (prefers-reduced-motion: reduce) { .wcard, .tug i { animation: none; } }
+    :host([data-calm]) .wcard, :host([data-calm]) .tug i { animation: none; }
     ${HL_CSS}`;
 
 
@@ -742,22 +822,13 @@
     save("local", { liveMatch: { ...m, at: swLiveM?.id === id ? swLiveM.at : Date.now() } });
   }
 
-  function buildCard(team, ownAvg, enemyAvg, finished, approx, form, idx, meIn = true) {
-    const card = h("div", "card");
-    const now = M.estimate(ownAvg, enemyAvg, settings.rating);
-    // The big win chance uses HLTV form when Karasu shows ratings; the win/lose tiles stay on plain
-    // Elo, because Karasu works out the Elo change from plain Elo averages.
-    // Both shown chances count the Elo gap at 0.85 (M.shownChance, v2.7.4), so the +/- is form only.
-    const eloPct = Math.round(M.shownChance(ownAvg, enemyAvg) * 100);
-    const pct = form ? Math.round(M.shownChance(ownAvg, enemyAvg, form.own, form.enemy) * 100) : eloPct;
-    if (pct < 50) card.classList.add("bad");
-
-    const left = h("div");
-    left.append(h("div", "lbl", "Win chance"), h("div", "pct", `${pct}%`));
+  // The line under the win chance: "Elo only 34% · HLTV form +5%" (and the map's own share), or
+  // "Elo only" for a one-sided match. null without HLTV form.
+  function chanceSub(ownAvg, enemyAvg, form, pct, eloPct) {
     if (form?.eloOnly) {
       const sub = h("div", "sub", "Elo only");
       sub.title = `One-sided match: ${Math.min(eloPct, 100 - eloPct)}% for the weaker side on Elo, so HLTV form isn't counted.`;
-      left.append(sub);
+      return sub;
     } else if (form) {
       const sign = (x) => h("b", x >= 0 ? "up-t" : "dn-t", `${x >= 0 ? "+" : "−"}${Math.abs(x)}%`);
       // Map picked (v4.2.5): split the shift into usual HLTV form and the map's own part, so the
@@ -773,8 +844,25 @@
       } else if (form.map) {
         sub.title = `${eloPct}% on Elo alone. Counting how each player has been playing on ${form.map} moves it ${d >= 0 ? "up" : "down"} ${Math.abs(d)}%.`;
       } else sub.title = `${eloPct}% on Elo alone. Counting how each player has been playing lately moves it ${d >= 0 ? "up" : "down"} ${Math.abs(d)}% (form counts for at most ${FORM_CAP * 100}% either way).`;
-      left.append(sub);
+      return sub;
     }
+    return null;
+  }
+
+  function buildCard(team, ownAvg, enemyAvg, finished, approx, form, idx, meIn = true) {
+    const card = h("div", "card");
+    const now = M.estimate(ownAvg, enemyAvg, settings.rating);
+    // The big win chance uses HLTV form when Karasu shows ratings; the win/lose tiles stay on plain
+    // Elo, because Karasu works out the Elo change from plain Elo averages.
+    // Both shown chances count the Elo gap at 0.85 (M.shownChance, v2.7.4), so the +/- is form only.
+    const eloPct = Math.round(M.shownChance(ownAvg, enemyAvg) * 100);
+    const pct = form ? Math.round(M.shownChance(ownAvg, enemyAvg, form.own, form.enemy) * 100) : eloPct;
+    if (pct < 50) card.classList.add("bad");
+
+    const left = h("div");
+    left.append(h("div", "lbl", "Win chance"), h("div", "pct", `${pct}%`));
+    const sub = chanceSub(ownAvg, enemyAvg, form, pct, eloPct);
+    if (sub) left.append(sub);
     const avg = h("div", "avg");
     const diff = Math.round(ownAvg - enemyAvg);
     const lv = M.level(ownAvg);
@@ -838,6 +926,186 @@
     if (approx) card.append(h("div", "note", "Match finished: approximate, using players' current Elo. Open the Scoreboard once, then come back here for the exact pre-match numbers."));
     else if (finished) card.append(h("div", "note", "Match finished: using each player's Elo from before the match."));
     return card;
+  }
+
+  // v4.9.2 compact panel (Miroslav's pick "2A"): one card with each team's players as badges on
+  // its side (name, level hex, Elo or form Elo, "HLTV x.xx" box; premades framed together), and in
+  // the middle the ELO | FORM toggle, both win chances with a tug bar, and the win/lose tiles.
+  // Clicking a badge switches the tiles to that player; clicking it again goes back to you.
+  // The toggle (sync key panelMode) changes only what the badges and team averages show.
+  // "Legacy UI" (sync featLegacy) brings back the two team cards (buildCard).
+  const wpick = { path: "", team: -1, name: null };
+  function buildWide(teams, avg, finished, approx, forms, meIn) {
+    const me = myName();
+    const hasForm = !!forms?.some((f) => f && f.players.length);
+    const mode = hasForm && settings.panelMode === "form" ? "form" : "elo";
+    // Each side's players: HLTV form players when Karasu shows ratings, else plain Elo.
+    const plist = teams.map((t, i) => (forms?.[i]?.players.length ? forms[i].players
+      : t.players.map((p) => ({ ...p, pre: p.elo, eff: p.elo }))));
+    const myTeam = plist.findIndex((ps) => !!me && ps.some((p) => p.name === me));
+    // Who the tiles are for when nothing is picked: you, or the first team's first player.
+    const def = meIn ? { team: myTeam < 0 ? 0 : myTeam, name: null } : { team: 0, name: plist[0][0]?.name || null };
+    if (wpick.path !== location.pathname) Object.assign(wpick, { path: location.pathname, team: -1, name: null });
+    const cur = () => {
+      const ok = wpick.team >= 0 && plist[wpick.team]?.some((p) => p.name === wpick.name);
+      return ok ? { team: wpick.team, name: wpick.name } : def;
+    };
+    const card = h("div", "wcard");
+    const eloPct = Math.round(M.shownChance(avg[0], avg[1]) * 100);
+    const pct0 = forms?.[0] ? Math.round(M.shownChance(avg[0], avg[1], forms[0].own, forms[0].enemy) * 100) : eloPct;
+    const pcts = [pct0, 100 - pct0];
+
+    const badges = [];
+    const side = (i) => {
+      const s = h("div", `side${i ? " right" : ""}`);
+      const f = forms?.[i];
+      const fo = f && (f.raw || f);
+      const v = mode === "form" ? fo.own : avg[i];
+      const d = Math.round(mode === "form" ? fo.own - fo.enemy : avg[i] - avg[1 - i]);
+      const lv = M.level(v);
+      const pill = h("span", "lvl", i ? `${lv.label} · ${Math.round(v).toLocaleString()}` : `${Math.round(v).toLocaleString()} · ${lv.label}`);
+      pill.style.setProperty("--lc", lv.color);
+      if (lv.next) pill.title = `${lv.next.toGo} Elo to ${lv.next.label}`; else pill.classList.add("ult");
+      if (lv.label === "Level 10") pill.classList.add("l10");
+      const nm = h("div", "tn");
+      const tname = h("span", "tnm", teams[i].name);
+      if (i) nm.append(pill, tname); else nm.append(tname, pill);
+      const what = mode === "form" ? "form avg" : "avg Elo";
+      const vs = `${d >= 0 ? "+" : "−"}${Math.abs(d)} vs enemy`;
+      const meta = h("div", "meta", i ? `${vs} · ${what}` : `${what} · ${vs}`);
+      if (mode === "form") meta.title = "Form Elo = Elo shifted by last-30 HLTV form: the level each player has been playing like";
+      const row = h("div", "row2");
+      const groups = new Map();
+      for (const p of plist[i]) {
+        const b = badge(p, i, mode);
+        badges.push(b);
+        const party = partyOf(p.name);
+        if (party) {
+          let g = groups.get(party);
+          if (!g) {
+            g = h("div", "duo");
+            g.style.setProperty("--pc", party.color);
+            g.title = `${partyName(party.names.length)}: ${party.names.join(", ")} queued together`;
+            g.append(h("span", "duo-l", partyName(party.names.length)));
+            groups.set(party, g);
+            row.append(g);
+          }
+          g.append(b);
+          g.style.setProperty("--n", String(g.querySelectorAll(".pb").length));
+        } else row.append(b);
+      }
+      for (const g of groups.values()) if (g.querySelectorAll(".pb").length < 2) g.replaceWith(...g.querySelectorAll(".pb"));
+      if (row.querySelector(".duo")) row.classList.add("has-grp");
+      s.append(nm, meta, row);
+      return s;
+    };
+    const badge = (p, i, mode) => {
+      const v = mode === "form" ? p.eff : p.pre;
+      const lv = M.level(v);
+      const b = h("div", "pb");
+      b.dataset.team = String(i);
+      b.dataset.name = p.name;
+      if (me && p.name === me) b.classList.add("you");
+      b.tabIndex = 0;
+      b.setAttribute("role", "button");
+      b.style.setProperty("--lc", lv.color);
+      const hx = h("span", "bhex");
+      hx.append(hexSvg(lv, 22));
+      const num = h("span", "bv", Math.round(v).toLocaleString());
+      const hb = h("span", "hb");
+      hb.append(h("i", "", "HLTV"), Number.isFinite(p.rating) ? h("b", hltvTone(p.rating), p.rating.toFixed(2)) : h("b", "", "–"));
+      b.append(h("span", "pn", p.name), hx, num, hb);
+      const party = partyOf(p.name);
+      const cc = lineupInfo(p.name)?.country;
+      b.title = `${p.name}${cc ? ` (${countryName(cc)})` : ""}: Elo ${Math.round(p.pre).toLocaleString()}`
+        + (hasForm ? ` · form Elo ${Math.round(p.eff).toLocaleString()}` : "")
+        + (p.map && Number.isFinite(p.rating) ? ` · HLTV ${p.rating.toFixed(2)} on ${p.map} (${p.mapGames} game${p.mapGames === 1 ? "" : "s"} there, blended with their usual form)`
+          : Number.isFinite(p.rating) ? ` · last-30 HLTV ${p.rating.toFixed(2)}${Number.isFinite(p.games) ? ` over ${p.games} game${p.games === 1 ? "" : "s"}` : ""}` : "")
+        + (party ? ` · ${partyText(party, p.name)}` : "")
+        + " · click to see their win/lose Elo";
+      const go = () => pick(i, p.name);
+      b.addEventListener("click", go);
+      b.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } });
+      return b;
+    };
+
+    // Centre: toggle, win chances, tug bar, the line under it, tiles.
+    const ctr = h("div", "ctr");
+    if (hasForm) {
+      const tg = h("div", "tg");
+      tg.setAttribute("role", "group");
+      for (const [m, label, tip] of [["elo", "ELO", "Badges and team averages show each player's Elo and level"],
+        ["form", "FORM", "Badges and team averages show form Elo: Elo shifted by last-30 HLTV form, the level they've been playing like"]]) {
+        const b = h("button", m === mode ? "on" : "", label);
+        b.type = "button";
+        b.title = tip;
+        b.setAttribute("aria-pressed", String(m === mode));
+        b.addEventListener("click", () => {
+          if (m === mode) return;
+          settings.panelMode = m;
+          save("sync", { panelMode: m });
+          refresh(true);
+        });
+        tg.append(b);
+      }
+      ctr.append(tg);
+    }
+    const chs = h("div", "chs");
+    const tone = (x) => (x >= 50 ? "g" : "r");
+    chs.append(h("span", `pct l ${tone(pcts[0])}`, `${pcts[0]}%`), h("span", "x", "Win chance"), h("span", `pct r ${tone(pcts[1])}`, `${pcts[1]}%`));
+    chs.title = `${teams[0].name} ${pcts[0]}% · ${teams[1].name} ${pcts[1]}%`;
+    const tug = h("div", `tug ${tone(pcts[0])}`);
+    const fill = h("i");
+    fill.style.width = `${pcts[0]}%`;
+    tug.append(fill, h("b"));
+    ctr.append(chs, tug);
+    const sub = chanceSub(avg[0], avg[1], forms?.[0], pcts[0], eloPct);
+    if (sub) { sub.classList.add("sub2"); ctr.append(sub); }
+
+    let tiles, foot;
+    const whoOf = (c) => (c.name ? plist[c.team].find((p) => p.name === c.name) || null : null);
+    const parts = (c) => rangeParts(avg[c.team], avg[1 - c.team], finished, whoOf(c), meIn);
+    const mark = () => {
+      const c = cur();
+      const sel = c.name ?? me;
+      for (const b of badges) {
+        const on = Number(b.dataset.team) === c.team && b.dataset.name === sel;
+        b.classList.toggle("sel", on);
+        b.setAttribute("aria-pressed", String(on));
+      }
+    };
+    const showTiles = (again) => {
+      const c = cur();
+      const next = parts(c);
+      next.foot.title = next.foot.textContent;
+      if (tiles) { tiles.replaceWith(next.tiles); foot.replaceWith(next.foot); tweenNumbers(next.tiles); }
+      ({ tiles, foot } = next);
+      if (!again) {
+        const w = whoOf(c);
+        if (w) loadPlayerRange(lineupInfo(w.name)?.steam).then((got) => got && card.isConnected
+          && cur().name === c.name && cur().team === c.team && showTiles(true));
+      }
+    };
+    const pick = (team, name) => {
+      const c = cur();
+      const isDef = (team === def.team && (def.name ? name === def.name : name === me));
+      const same = c.team === team && (c.name ?? me) === name;
+      Object.assign(wpick, same || isDef ? { team: -1, name: null } : { team, name });
+      mark();
+      showTiles(false);
+      card.querySelector(".pb.sel")?.focus({ preventScroll: true });
+    };
+    showTiles(false);
+    ctr.append(tiles, foot);
+
+    card.append(side(0), ctr, side(1));
+    mark();
+    if (approx) card.append(h("div", "note", "Match finished: approximate, using players' current Elo. Open the Scoreboard once, then come back here for the exact pre-match numbers."));
+    else if (finished) card.append(h("div", "note", "Match finished: using each player's Elo from before the match."));
+    if (!finished && meIn && myTeam >= 0 && hasForm) saveLiveMatch(avg[myTeam], avg[1 - myTeam], pcts[myTeam]);
+    const wrap = h("div", "wwrap");
+    wrap.append(card);
+    return wrap;
   }
 
   // One panel with both teams, placed just above Karasu's overview section.
@@ -909,12 +1177,15 @@
     host.title = "Unofficial estimate based on real Karasu matches, usually within 1–2 Elo.";
     const root = host.attachShadow({ mode: "open" });
     root.append(h("style", "", CSS));
-    const grid = h("div", "grid");
     // Are you one of the players? If not, each card's tiles show its first player instead of you.
     const me = myName();
     const meIn = !forms || !forms.some((f) => f && f.players.length) || (!!me && forms.some((f) => f?.players.some((p) => p.name === me)));
-    grid.append(buildCard(teams[0], avg[0], avg[1], finished, approx, forms && forms[0], 0, meIn),
-                buildCard(teams[1], avg[1], avg[0], finished, approx, forms && forms[1], 1, meIn));
+    let grid;
+    if (settings.featLegacy === true) {
+      grid = h("div", "grid");
+      grid.append(buildCard(teams[0], avg[0], avg[1], finished, approx, forms && forms[0], 0, meIn),
+                  buildCard(teams[1], avg[1], avg[0], finished, approx, forms && forms[1], 1, meIn));
+    } else grid = buildWide(teams, avg, finished, approx, forms, meIn);
     // No Level Bar above the team cards any more (v4.9.1, Miroslav: it doesn't need to be there).
     root.append(grid);
     const maps = mapStrip(teams, avg, forms, meIn);
@@ -1050,7 +1321,7 @@
     const me = myName();
     const meIn = !forms || !forms.some((f) => f && f.players.length) || (!!me && forms.some((f) => f?.players.some((p) => p.name === me)));
     decorateVeto(teams, avg, forms, meIn);
-    const key = `${lineups.get(pageMatchId())?.size || 0}|${feat("featMaps") && mapKey()}|${avg}|${finished}|${approx}|${settings.rating}|${settings.myElo}|${settings.ratingLow}|${settings.ratingHigh}`
+    const key = `${lineups.get(pageMatchId())?.size || 0}|${feat("featMaps") && mapKey()}|${avg}|${finished}|${approx}|${settings.rating}|${settings.myElo}|${settings.ratingLow}|${settings.ratingHigh}|${settings.featLegacy}|${settings.panelMode}`
       + `|${myName()}|${teams.map((t) => t.players.map((p) => `${p.name}:${p.elo}:${p.rating}:${p.games}`).join(",")).join(";")}`;
     if (!force && key === lastKey && old.length === 1 && old[0].isConnected) return;
     if (!old.length && holdFirstDraw(pageMatchId())) return;
@@ -7223,7 +7494,7 @@
   chrome.storage.local.get({ [SB_KEY]: {}, [LB_KEY]: {}, [LB_SORT]: false, [LB_SORT_FC]: false }, (v) => { saved = v[SB_KEY] || {}; lbCache = v[LB_KEY] || {}; lbSort = !!v[LB_SORT]; lbSortFc = !lbSort && !!v[LB_SORT_FC]; booting--; refresh(true); });
   // featMatches (v4.0.5) is on until it is set (v4.3.8; before that it started as the last-5 switch was).
   // featNemeses (v4.0.8) starts as the opposite of v4.0.6's "Hide nemeses" (featHideNemeses).
-  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => {
+  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, featLegacy: false, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => {
     if (typeof v.featMatches !== "boolean") v.featMatches = true;
     if (typeof v.featNemeses !== "boolean") v.featNemeses = v.featHideNemeses !== true;
     settings = v; booting--; refresh(true);
