@@ -6233,14 +6233,19 @@
     .st b em { font-style: normal; font-size: 10px; font-weight: 700; margin-left: 3px; }
     .st b i { font-style: normal; color: #62636e; margin: 0 2px; }
     .st small, .bw small { display: block; font-size: 9px; letter-spacing: .06em; text-transform: uppercase; color: #8a8b96; font-weight: 700; white-space: nowrap; }
-    .gw { position: relative; min-height: 150px; border-radius: 9px; background: rgba(255,255,255,.02); border: 1px solid rgba(255,255,255,.07); padding: 10px 12px 22px; }
-    .gr { position: absolute; inset: 10px 12px 22px; }
+    .gw { position: relative; min-height: 170px; border-radius: 9px; background: rgba(255,255,255,.02); border: 1px solid rgba(255,255,255,.07); padding: 12px 36px 24px; }
+    .gr { position: absolute; inset: 14px 36px 26px; }
     .gr svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
     .gr .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
     .gr .base { stroke: rgba(255,255,255,.18); stroke-dasharray: 3 3; stroke-width: 1; vector-effect: non-scaling-stroke; }
     .gr .tz { fill: rgba(248,113,113,.10); }
-    .gr .fl { fill: none; stroke: #38bdf8; stroke-width: 1.6; stroke-dasharray: 5 4; stroke-linejoin: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 3px rgba(56,189,248,.6)); }
-    .gr .fd { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #38bdf8; border: 1px solid #121319; box-shadow: 0 0 5px rgba(56,189,248,.7); }
+    .gr .dvd { stroke: rgba(255,255,255,.10); stroke-width: 1; vector-effect: non-scaling-stroke; }
+    .gr .fd { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; border: 1px solid #121319; }
+    .gr .lane { position: absolute; left: 2px; font: 700 8.5px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #62636e; }
+    .gr .lb { position: absolute; width: 17px; height: 19px; transform: translateY(-50%); }
+    .gr .lb.l { left: -25px; } .gr .lb.r { right: -25px; }
+    .gr .lb svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: Oxanium, "Segoe UI", system-ui, sans-serif; }
+    .gr .lb path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3.5; }
     .lg { display: inline-flex; align-items: center; gap: 10px; } .lg i { display: inline-block; width: 14px; height: 0; margin-right: 4px; vertical-align: middle; border-top: 2px solid #4ade80; }
     .lg i.f { border-top: 2px dashed #38bdf8; } .lg .fv { color: #38bdf8; }
     .ws { color: #fbbf24; font-size: 10px; letter-spacing: .1em; text-shadow: 0 0 8px rgba(251,191,36,.55); flex: none; }
@@ -6294,11 +6299,15 @@
     box.setAttribute("role", "img"); box.setAttribute("aria-label", "Elo and form Elo across the session");
     const ys = swYs(s);
     const fv = (fs || []).filter((v) => v !== null);
-    // v4.7.4 (Miroslav chose "separate scales"): Elo and form Elo each fill the graph height, so a form
-    // far above or below your Elo never squashes the Elo line flat. The legend and hovers give the values.
+    // v4.7.5 (Miroslav picked "two lanes"): Elo on top, form Elo in its own lane underneath, each on its
+    // own scale (v4.7.4), both in level colours, with a level badge at each end of both lines. Without
+    // a form line the Elo uses the full height.
+    const lanes = fv.length >= 2;
     const span = (a) => { let lo = Math.min(...a), hi = Math.max(...a); if (hi - lo < 20) { const m = (hi + lo) / 2; lo = m - 10; hi = m + 10; } return [lo, hi]; };
-    const [lo, hi] = span(ys), [flo, fhi] = fv.length ? span(fv) : [0, 1];
-    const X = (i) => (i / (ys.length - 1)) * 100, Y = (v) => (1 - (v - lo) / (hi - lo)) * 100, FY = (v) => (1 - (v - flo) / (fhi - flo)) * 100;
+    const [lo, hi] = span(ys), [flo, fhi] = lanes ? span(fv) : [0, 1];
+    const EB = lanes ? 56 : 100; // bottom of the Elo lane; the form lane is 72–100
+    const X = (i) => (i / (ys.length - 1)) * 100, Y = (v) => (1 - (v - lo) / (hi - lo)) * EB, FY = (v) => 72 + (1 - (v - flo) / (fhi - flo)) * 28;
+    const EF = lanes ? 60 : 100; // where the Elo fill fades out
     const g = swSvg("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none", "aria-hidden": "true" });
     // v4.7.3 (Miroslav): each section of the Elo line is in the level colour of the Elo it reaches, not
     // green / red by direction (that stays for the win / loss dots). One fill gradient per colour used.
@@ -6320,20 +6329,44 @@
     g.append(swSvg("line", { class: "base", x1: 0, x2: 100, y1: Y(s.start), y2: Y(s.start) }));
     for (let i = 1; i < ys.length; i++) {
       const id = gid.get(segC(i));
-      g.append(swSvg("path", { d: `M${X(i - 1)},${Y(ys[i - 1])} L${X(i)},${Y(ys[i])} L${X(i)},100 L${X(i - 1)},100Z`, fill: `url(#${id})` }));
+      g.append(swSvg("path", { d: `M${X(i - 1)},${Y(ys[i - 1])} L${X(i)},${Y(ys[i])} L${X(i)},${EF} L${X(i - 1)},${EF}Z`, fill: `url(#${id})` }));
     }
     for (let i = 1; i < ys.length; i++) {
       const c = segC(i);
       g.append(swSvg("polyline", { class: "ln", points: `${X(i - 1)},${Y(ys[i - 1])} ${X(i)},${Y(ys[i])}`, stroke: c, style: `filter: drop-shadow(0 0 4px ${glow(c)})` }));
     }
-    // v4.7.2: your form Elo as a cyan line over the same scale (gaps where it's unknown).
-    if (fv.length >= 2) {
-      const pts = fs.map((v, i) => (v === null ? null : `${X(i)},${FY(v)}`)).filter(Boolean).join(" ");
-      g.append(swSvg("polyline", { class: "fl", points: pts }));
+    // The form lane: a divider, a soft fill and the line, each section in the level colour of the form it reaches.
+    if (lanes) {
+      g.append(swSvg("line", { class: "dvd", x1: 0, x2: 100, y1: 64.5, y2: 64.5 }));
+      const fc = M.level(fv[fv.length - 1]).color;
+      const fg = swSvg("linearGradient", { id: "swF", x1: 0, y1: 0, x2: 0, y2: 1 });
+      fg.append(swSvg("stop", { offset: 0, "stop-color": fc, "stop-opacity": 0.22 }), swSvg("stop", { offset: 1, "stop-color": fc, "stop-opacity": 0 }));
+      defs.append(fg);
+      const fp = fs.map((v, i) => (v === null ? null : `${X(i)},${FY(v)}`)).filter(Boolean);
+      g.append(swSvg("path", { d: `M${fp.join(" L")} L${fp[fp.length - 1].split(",")[0]},100 L${fp[0].split(",")[0]},100Z`, fill: "url(#swF)" }));
+      for (let i = 1; i < fs.length; i++) {
+        if (fs[i] === null || fs[i - 1] === null) continue;
+        const c = M.level(fs[i]).color;
+        g.append(swSvg("polyline", { class: "ln", points: `${X(i - 1)},${FY(fs[i - 1])} ${X(i)},${FY(fs[i])}`, stroke: c, style: `filter: drop-shadow(0 0 4px ${glow(c)})` }));
+      }
     }
     box.append(g);
-    if (fv.length >= 2) fs.forEach((v, i) => { if (v === null) return; const d = h("span", "fd"); d.style.left = `${X(i)}%`; d.style.top = `${FY(v)}%`;
-      d.title = i ? `Form Elo after game ${i}: ${v.toLocaleString()}` : `Form Elo at the start: ${v.toLocaleString()}`; box.append(d); });
+    if (lanes) {
+      const la = h("span", "lane", "Elo"), lf = h("span", "lane", "Form"); la.style.top = "0"; lf.style.top = "66%"; box.append(la, lf);
+      fs.forEach((v, i) => { if (v === null) return; const d = h("span", "fd"); d.style.background = M.level(v).color; d.style.left = `${X(i)}%`; d.style.top = `${FY(v)}%`;
+        d.title = i ? `Form Elo after game ${i}: ${v.toLocaleString()}` : `Form Elo at the start: ${v.toLocaleString()}`; box.append(d); });
+    }
+    // Level badges at both ends of each line (hexSvg, so the digit is centred).
+    const badge = (v, top, side) => {
+      const lv = M.level(v), b = h("span", "lb " + side);
+      b.style.setProperty("--lc", lv.color); b.style.top = `${top}%`; b.title = `${lv.label} · ${Math.round(v).toLocaleString()}`;
+      b.append(hexSvg(lv, 22)); box.append(b);
+    };
+    badge(ys[0], Y(ys[0]), "l"); badge(ys[ys.length - 1], Y(ys[ys.length - 1]), "r");
+    if (lanes) {
+      const fi = fs.findIndex((v) => v !== null), la = fs.length - 1 - [...fs].reverse().findIndex((v) => v !== null);
+      badge(fs[fi], FY(fs[fi]), "l"); badge(fs[la], FY(fs[la]), "r");
+    }
     const dot = (i, cls, tip) => { const d = h("span", "dt " + cls); d.style.left = `${X(i)}%`; d.style.top = `${Y(ys[i])}%`; if (tip) d.title = tip; box.append(d); };
     dot(0, "s", `Session start · ${s.start.toLocaleString()} Elo`);
     s.games.forEach((x, i) => dot(i + 1, x.win ? "w" : "l",
@@ -6481,7 +6514,8 @@
     const lg = h("span", "lg");
     const le = h("span", ""); const lsw = h("i", ""); lsw.style.borderTopColor = M.level(s.end).color;
     le.append(lsw, document.createTextNode(`Elo ${s.start.toLocaleString()} → ${s.end.toLocaleString()}`)); lg.append(le);
-    if (fs[0] !== null && fs[fs.length - 1] !== null) { const lf = h("span", "fv"); lf.append(h("i", "f"), document.createTextNode(`Form ${fs[0].toLocaleString()} → ${fs[fs.length - 1].toLocaleString()}`)); lg.append(lf); }
+    if (fs[0] !== null && fs[fs.length - 1] !== null) { const lf = h("span", "fv"); const fcl = M.level(fs[fs.length - 1]).color; lf.style.color = fcl;
+      const fi = h("i", ""); fi.style.borderTopColor = fcl; lf.append(fi, document.createTextNode(`Form ${fs[0].toLocaleString()} → ${fs[fs.length - 1].toLocaleString()}`)); lg.append(lf); }
     ft.append(lg);
     gw.append(swGraph(s, t, fs), ft);
     gd.append(swTiles(s, c.games), gw, swRight(s, t));
