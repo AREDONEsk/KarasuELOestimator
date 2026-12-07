@@ -15,7 +15,8 @@
   // Match result count-up state (see "Match result count-up" below); declared up here because the
   // queue page and refresh() use it before that section has run.
   const XBOX = "data-kee-result";
-  const RES_KEY = "lastResult"; // { k, from, to, at, id, ff, ft, fs: "wait" | "ok" | "none", floatDone, queueDone, closed }
+  const RES_KEY = "lastResult"; // { k, from, to, at, id, ff, ft, fs: "wait" | "ok" | "none", floatDone, queueDone, closed,
+                                //   gf, gt, cf, ct, cc, lb: "wait" | "ok" | "none" (leaderboard places before / after, v4.6.6) }
   const RES_MAX = 90;           // bigger jumps aren't one game (or a misread)
   const RES_QUEUE_FOR = 20 * 60e3;
   let pageElo = null;           // your sidebar Elo as last read on this page
@@ -23,6 +24,9 @@
   const QUEUE_COUNT_MS = 2600; // the queue strip's Elo count and the ladder slide (v3.6.8, Miroslav: slower than the card's 1.3 s)
   let ladderAnim = null; // queue ladder after-game slide { k, from, to, t0, sched } (v3.6.7)
   const resultViews = new Set(); // shown rows waiting for the form: { k, form }
+  const RANK_KEY = "myRank";     // your leaderboard places as last seen: { steam, elo, g, c, cc, at } (v4.6.6)
+  let rankSnap = null, rankAsk = 0;
+  const rankViews = new Set();   // queue strips waiting for the after-game places: { k, set(r) }
   const liveSeen = new Set();    // match pages seen Live on this page
 
   // After the extension is reloaded or updated, this copy of the script keeps running in tabs that
@@ -1050,6 +1054,7 @@
     if (v === null) return;
     if (pageElo !== null && v !== pageElo) eloMoved(pageElo, v);
     pageElo = v;
+    rankRemember(karasuMe() || (settings.mySteam ? String(settings.mySteam) : null), v);
     const now = Date.now();
     if (v !== settings.myElo) {
       if (settings.myElo != null) sessionDirty = true; // your Elo moved: a game just ended
@@ -5705,13 +5710,31 @@
     .sp i { position: absolute; bottom: 0; width: var(--s); height: var(--s); border-radius: 50%; background: var(--k); box-shadow: 0 0 6px var(--k);
       opacity: 0; animation: rise var(--d) var(--dl) linear infinite; }
     @keyframes rise { 0% { opacity: 0; transform: translate(0, 0); } 12% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--sx), -130px); } }
-    @media (prefers-reduced-motion: reduce) { .c, .c.out, .v.tick, .v.done, .hx.up, .d, .ring, .sh, .hx.land, .lvb, .fl.go, .swp.go, .c.cel .uw, .c.cel .us, .c.rim, .sp i { animation: none; } .sh, .ring { display: none; } .c.cel .us { opacity: 1; } }`;
+    /* Leaderboard change (v4.6.6): podium, global and country place, counted place by place after Elo and form.
+       Text in the Clashes cyan; the change in green / red. HIDE stays on the top row. */
+    :host(.wide) .c.lbx:not(.cel) .x { top: 25px; }
+    .lbr { flex-basis: 100%; display: flex; align-items: center; gap: 10px; height: 20px; margin: 7px -64px 0 0; padding-top: 7px; border-top: 1px solid #23252f; }
+    .lbr .pod { width: 15px; height: 12px; flex: none; overflow: visible; margin-right: -4px;
+      fill: rgba(103,232,249,.16); stroke: #67e8f9; stroke-width: 1.4; stroke-linejoin: round; }
+    .lbr .lh, .lbr .lk { font: 700 10px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #67e8f9; white-space: nowrap; }
+    .lbr .lk { color: rgba(103,232,249,.7); }
+    .lbr .flg { font-family: "Twemoji Country Flags", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; letter-spacing: 0; margin-right: 4px; }
+    .lbr .rn { display: inline-block; font: 800 13px/1 Oxanium, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #67e8f9; }
+    .lbr .rn.wait { color: #6b6d78; animation: wait 1.1s ease-in-out infinite alternate; }
+    .lbr .rn.tick { animation: tick .12s ease-out; }
+    .lbr .rn.done { animation: rland .5s ease-out; }
+    @keyframes rland { 0% { text-shadow: none; transform: scale(1); } 35% { text-shadow: 0 0 12px #22d3ee; transform: scale(1.12); } 100% { text-shadow: none; transform: scale(1); } }
+    .lbr .rd { font: 800 12px/1 Oxanium, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--dc); }
+    .lbr .rd.res { min-width: 24px; } /* room for the change, so nothing shifts when it pops in */
+    .lbr .rd.pop { animation: pop .4s cubic-bezier(.2,.9,.3,1.4) both; }
+    .lbr .sep { color: #3d4150; font-size: 12px; }
+    @media (prefers-reduced-motion: reduce) { .c, .c.out, .v.tick, .v.done, .hx.up, .d, .ring, .sh, .hx.land, .lvb, .fl.go, .swp.go, .c.cel .uw, .c.cel .us, .c.rim, .sp i, .lbr .rn, .lbr .rd { animation: none; } .sh, .ring { display: none; } .c.cel .us { opacity: 1; } }`;
   const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n).toLocaleString()}`;
   const TONE_UP = "#4ade80", TONE_DOWN = "#f87171";
   const onQueuePage = () => !!document.querySelector("dl.queue-stats");
 
   let ultEver = {}; // steam ID -> true once that account's real Elo has reached Ultimate (seen here)
-  chrome.storage.local.get({ [RES_KEY]: null, ultEver: {} }, (v) => { lastResult = v[RES_KEY]; ultEver = v.ultEver || {}; });
+  chrome.storage.local.get({ [RES_KEY]: null, ultEver: {}, [RANK_KEY]: null }, (v) => { lastResult = v[RES_KEY]; ultEver = v.ultEver || {}; rankSnap = rankSnap || v[RANK_KEY]; });
   try { CSS.registerProperty({ name: "--kee-a", syntax: "<angle>", inherits: false, initialValue: "0deg" }); } catch { /* already, or not supported: the rim just doesn't spin */ }
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "local" || !alive()) return;
@@ -5720,7 +5743,10 @@
       lastResult = r;
       // Another tab got the form: count it here too.
       if (r && r.fs !== "wait") for (const v of resultViews) if (v.k === r.k) { resultViews.delete(v); r.fs === "ok" ? v.form?.set(r.ft, 1300) : v.form?.gone(); v.done?.(); }
+      // ... and the leaderboard places.
+      if (r && r.lb && r.lb !== "wait") for (const v of rankViews) if (v.k === r.k) { rankViews.delete(v); v.set(r); }
     }
+    if (c[RANK_KEY]) rankSnap = c[RANK_KEY].newValue || null;
     // A new game in the session cache (the way in when the sidebar is hidden).
     if (c.sessionCache) {
       const o = c.sessionCache.oldValue, n = c.sessionCache.newValue;
@@ -5754,9 +5780,14 @@
       if (lt.next) cel = "level";
       else { cel = steam && ultEver[steam] ? "back" : "ult"; if (steam) { ultEver[steam] = true; save("local", { ultEver }); } }
     }
-    lastResult = { k: String(now), from, to, at: now, id, ff, ft: null, fs: ff === null ? "none" : "wait", cel, floatDone: false, queueDone: false, closed: false };
+    // Your places before the game: the last ones seen at the old Elo, if that was in the last 90 minutes.
+    const snap = steam && rankSnap && String(rankSnap.steam) === steam ? rankSnap : null;
+    const pre = snap && snap.elo === from && now - snap.at < 90 * 60e3 ? snap : null;
+    lastResult = { k: String(now), from, to, at: now, id, ff, ft: null, fs: ff === null ? "none" : "wait", cel, floatDone: false, queueDone: false, closed: false,
+      gf: pre?.g ?? null, cf: pre?.c ?? null, cc: snap?.cc ?? null, gt: null, ct: null, lb: steam ? "wait" : "none" };
     saveResult();
     const k = lastResult.k;
+    if (steam) resultRanks(steam, to, k);
     if (ff !== null) resultForm(steam, to, (ft) => {
       const cur = lastResult;
       if (cur?.k === k) { cur.ft = ft; cur.fs = ft === null ? "none" : "ok"; saveResult(); }
@@ -5931,12 +5962,97 @@
     const formAfter = sched ? sched.total + 400 : 0;
     const formSet = (to) => (formAfter ? setTimeout(() => form.set(to, 1300), formAfter) : form.set(to, 1300));
     let formDone = !form || r.fs !== "wait";
+    // Leaderboard change (queue strip only, v4.6.6): counts place by place once the Elo and the form have landed.
+    const ranks = wide && r.lb && r.lb !== "none" ? rankRow(r) : null;
+    const t0 = performance.now();
+    const eloAt = animate ? t0 + 450 + (sched ? sched.total : QUEUE_COUNT_MS) : t0;
+    let formAt = !form || r.fs !== "wait" ? (form && r.fs === "ok" && animate ? t0 + formAfter + 450 + 1300 : t0) : null;
+    const kick = () => {
+      if (!ranks || ranks.started) return;
+      if (formAt === null && performance.now() < eloAt + 3000) return; // the form is late: don't hold the places for it
+      ranks.start(Math.max(eloAt, formAt ?? 0) + 250, animate);
+    };
+    if (ranks) { c.append(ranks.el); c.classList.add("lbx"); if (formAt === null) setTimeout(kick, eloAt + 3000 - t0); }
     if (form) {
       if (r.fs === "ok") animate ? formSet(r.ft) : form.final(r.ft);
       else if (r.fs === "none") form.gone();
-      else resultViews.add({ k: r.k, form: { set: (to) => formSet(to), gone: () => form.gone() }, done: () => onDone?.() });
+      else resultViews.add({ k: r.k, form: { set: (to) => { formAt = performance.now() + formAfter + 450 + 1300; formSet(to); kick(); },
+        gone: () => { formAt = performance.now(); form.gone(); kick(); } }, done: () => onDone?.() });
     }
+    kick();
     return { c, x, fx, formDone: () => formDone || !lastResult || lastResult.k !== r.k || lastResult.fs !== "wait" };
+  }
+  // "LEADERBOARD  GLOBAL #57 ▲3 | 🇸🇰 COUNTRY #4 ▲1" (v4.6.6). Shows the places before the game until
+  // start(at) counts them to the new ones, one place at a time (eased when it's a long way), global then country.
+  function rankRow(r) {
+    const row = h("div", "lbr");
+    const ns = "http://www.w3.org/2000/svg";
+    const pod = document.createElementNS(ns, "svg");
+    pod.setAttribute("viewBox", "0 0 16 13"); pod.setAttribute("class", "pod"); pod.setAttribute("aria-hidden", "true");
+    for (const d of ["M5.5 1.5h5v11h-5z", "M.7 5.5h4.8v7H.7z", "M10.5 8h4.8v4.5h-4.8z"]) { const p = document.createElementNS(ns, "path"); p.setAttribute("d", d); pod.append(p); }
+    row.append(pod, h("span", "lh", "Leaderboard"));
+    const part = (label, flag) => {
+      const k = h("span", "lk");
+      if (flag) k.append(h("span", "flg", flag));
+      k.append(label);
+      const n = h("span", "rn"), d = h("span", "rd");
+      return { k, n, d };
+    };
+    const g = part("Global", null);
+    const sep = h("span", "sep", "|");
+    const c = part("Country", flagEmoji(r.cc || ""));
+    if (r.cc) c.k.title = countryName(r.cc);
+    row.append(g.k, g.n, g.d, sep, c.k, c.n, c.d);
+    const fmt = (n) => `#${Math.round(n).toLocaleString()}`;
+    const show = (pt, n) => { pt.n.className = "rn"; pt.n.textContent = fmt(n); };
+    const wait = (pt) => { pt.n.className = "rn wait"; pt.n.textContent = "#···"; };
+    const pill = (pt, from, to) => {
+      pt.d.className = from == null ? "rd" : "rd res";
+      if (from == null) { pt.d.textContent = ""; return; }
+      const up = from - to; // a lower number is a better place
+      pt.d.style.setProperty("--dc", up > 0 ? TONE_UP : up < 0 ? TONE_DOWN : "#6b6d78");
+      pt.d.textContent = up > 0 ? `▲${up.toLocaleString()}` : up < 0 ? `▼${(-up).toLocaleString()}` : "±0";
+      pt.d.title = up > 0 ? `Up ${up} place${up === 1 ? "" : "s"}` : up < 0 ? `Down ${-up} place${up === -1 ? "" : "s"}` : "Same place as before the game";
+      void pt.d.offsetWidth; pt.d.classList.add("pop");
+    };
+    const countryOn = (x) => !!x.cc && x.ct != null;
+    // Before: the old places (or a waiting "#···").
+    const before = (pt, from) => { if (from != null) pt.d.className = "rd res"; return from != null ? show(pt, from) : wait(pt); };
+    before(g, r.gf);
+    before(c, r.cf);
+    if (!r.cc) { sep.remove(); c.k.remove(); c.n.remove(); c.d.remove(); }
+    const count = (pt, from, to, done) => {
+      if (from == null || from === to) { show(pt, to); pt.n.classList.add("done"); pill(pt, from, to); return done(); }
+      const steps = Math.abs(to - from), ms = Math.min(1600, Math.max(500, steps * 140));
+      const t0 = performance.now();
+      let shown = from;
+      const step = () => {
+        if (!row.isConnected) return;
+        const x = Math.min(1, (performance.now() - t0) / ms);
+        const n = Math.round(from + (to - from) * (steps > 12 ? 1 - Math.pow(1 - x, 3) : x));
+        if (n !== shown) { shown = n; show(pt, n); void pt.n.offsetWidth; pt.n.classList.add("tick"); }
+        if (x < 1) requestAnimationFrame(step);
+        else { show(pt, to); pt.n.classList.add("done"); pill(pt, from, to); setTimeout(done, 150); }
+      };
+      requestAnimationFrame(step);
+    };
+    let at = null, anim = true, data = r.lb === "ok" ? r : null;
+    const run = () => {
+      if (!data || at === null) return;
+      const x = data;
+      data = null;
+      if (x.gt == null) { row.remove(); return; }
+      if (!countryOn(x)) { sep.remove(); c.k.remove(); c.n.remove(); c.d.remove(); }
+      if (!anim) { show(g, x.gt); pill(g, x.gf, x.gt); g.d.classList.remove("pop"); if (countryOn(x)) { show(c, x.ct); pill(c, x.cf, x.ct); c.d.classList.remove("pop"); } return; }
+      setTimeout(() => count(g, x.gf, x.gt, () => { if (countryOn(x)) count(c, x.cf, x.ct, () => {}); }), Math.max(0, at - performance.now()));
+    };
+    const view = { k: r.k, set(x) { data = x; run(); } };
+    if (r.lb === "wait") rankViews.add(view);
+    return {
+      el: row,
+      started: false,
+      start(t, animate) { this.started = true; at = t; anim = animate; run(); },
+    };
   }
   function resultHost(attr, val) {
     const host = document.createElement("div");
@@ -6490,6 +6606,70 @@
   const RES_Q = `query ($s: bigint!) {
     e: v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 1) { match_id updated_elo }
     h: v_player_match_map_hltv(where: { steam_id: { _eq: $s } }, order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { match_id hltv_rating } }`;
+  // ---------- Leaderboard change (v4.6.6, Miroslav) ----------
+  // Karasu's /api/leaderboard returns `mine` ({ rank, elo }) for any player given me=<Steam ID>, on the
+  // global board and on board=country&country=XX, so this works far below the top 100. Your places are
+  // noted (RANK_KEY) whenever your Elo is read; after a game the places at the new Elo are compared with
+  // those. Your country comes from the public API (players.country).
+  async function rankFetch(steam, cc) {
+    const one = async (q) => {
+      const res = await fetch(new URL(`/api/leaderboard?${q}&page=0&me=${encodeURIComponent(steam)}`, location.origin).href, { credentials: "omit" });
+      if (!res.ok) throw new Error(res.status);
+      return (await res.json())?.mine || null;
+    };
+    const g = await one("board=global");
+    const c = cc ? await one(`board=country&country=${cc}`) : null;
+    return { g, c };
+  }
+  async function rankCountry(steam) {
+    if (rankSnap && String(rankSnap.steam) === steam && rankSnap.cc !== undefined) return rankSnap.cc;
+    const d = await gql("query ($s: bigint!) { players(where: { steam_id: { _eq: $s } }) { country } }", { s: steam });
+    const cc = d?.players?.[0]?.country || "";
+    return /^[A-Za-z]{2}$/.test(cc) ? cc.toUpperCase() : null;
+  }
+  // At most every 2 minutes, and only when the Elo changed or the note is 10+ minutes old (others play too).
+  async function rankRemember(steam, elo) {
+    const now = Date.now();
+    if (!steam || !Number.isFinite(elo) || now - rankAsk < 2 * MIN || !alive()) return;
+    if (rankSnap && String(rankSnap.steam) === steam && rankSnap.elo === elo && now - rankSnap.at < 10 * MIN) return;
+    rankAsk = now;
+    try {
+      const cc = await rankCountry(steam);
+      const { g, c } = await rankFetch(steam, cc);
+      // Only once the board has this Elo (it can trail a game for a few seconds).
+      if (!g || Number(g.elo) !== elo) return;
+      rankSnap = { steam, elo, g: g.rank, c: c && Number(c.elo) === elo ? c.rank : null, cc, at: Date.now() };
+      save("local", { [RANK_KEY]: rankSnap });
+    } catch { /* next time */ }
+  }
+  // After a game: ask until the board shows the new Elo (about a minute at most), then fill in the result.
+  function resultRanks(steam, to, k) {
+    const waits = [2000, 5000, 10000, 15000, 25000];
+    const done = (gt, ct, cc) => {
+      const cur = lastResult;
+      if (cur?.k !== k) return;
+      Object.assign(cur, { gt, ct, cc: cc ?? cur.cc, lb: gt == null ? "none" : "ok" });
+      saveResult();
+      for (const v of rankViews) if (v.k === k) { rankViews.delete(v); v.set(cur); }
+    };
+    const ask = async () => {
+      if (!alive()) return;
+      try {
+        const cc = await rankCountry(steam);
+        const { g, c } = await rankFetch(steam, cc);
+        if (g && Number(g.elo) === to) {
+          const ct = c && Number(c.elo) === to ? c.rank : null;
+          rankSnap = { steam, elo: to, g: g.rank, c: ct, cc, at: Date.now() };
+          save("local", { [RANK_KEY]: rankSnap });
+          return done(g.rank, ct, cc);
+        }
+      } catch { /* try again */ }
+      if (waits.length) setTimeout(ask, waits.shift());
+      else done(null, null, null);
+    };
+    setTimeout(ask, waits.shift());
+  }
+
   function resultForm(steam, to, cb) {
     const waits = [3000, 7000, 10000, 15000, 25000];
     const ask = async () => {
