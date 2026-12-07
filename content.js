@@ -5726,16 +5726,18 @@
     @keyframes rland { 0% { text-shadow: none; transform: scale(1); } 35% { text-shadow: 0 0 12px #22d3ee; transform: scale(1.12); } 100% { text-shadow: none; transform: scale(1); } }
     .lbr .rd { display: inline-flex; align-items: center; gap: 3px; font: 800 12px/1 Oxanium, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--dc); }
     .lbr .rd.res { min-width: 24px; } /* room for the change, so nothing shifts when it pops in */
-    .lbr .rd .chv { width: 10px; height: 14px; flex: none; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    .lbr .rd .chv.dn { transform: rotate(180deg); }
-    .lbr .rd .chv path:nth-child(1) { opacity: .35; } .lbr .rd .chv path:nth-child(2) { opacity: .65; }
-    /* the chevrons light up one after another from the tail to the tip when the change pops in */
-    .lbr .rd.pop .chv path { animation: chv .45s ease-out both; }
-    .lbr .rd.pop .chv path:nth-child(2) { animation-delay: .09s; } .lbr .rd.pop .chv path:nth-child(3) { animation-delay: .18s; }
-    @keyframes chv { from { opacity: 0; transform: translateY(3px); } }
+    .lbr .rd .ci { width: 15px; height: 15px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--dc);
+      box-shadow: 0 0 8px color-mix(in srgb, var(--dc) 70%, transparent); }
+    .lbr .rd .ci svg { width: 9px; height: 9px; overflow: visible; fill: none; stroke: #10131a; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+    .lbr .rd .ci.dn svg { transform: rotate(180deg); }
+    /* the arrow nudges in its direction when the change pops in */
+    .lbr .rd.pop .ci svg { animation: nudge .5s .15s ease-out both; }
+    .lbr .rd.pop .ci.dn svg { animation-name: nudgedn; }
+    @keyframes nudge { from { opacity: 0; transform: translateY(5px); } }
+    @keyframes nudgedn { from { opacity: 0; transform: rotate(180deg) translateY(5px); } to { transform: rotate(180deg); } }
     .lbr .rd.pop { animation: pop .4s cubic-bezier(.2,.9,.3,1.4) both; }
     .lbr .sep { color: #3d4150; font-size: 12px; }
-    @media (prefers-reduced-motion: reduce) { .c, .c.out, .v.tick, .v.done, .hx.up, .d, .ring, .sh, .hx.land, .lvb, .fl.go, .swp.go, .c.cel .uw, .c.cel .us, .c.rim, .sp i, .lbr .rn, .lbr .rd, .lbr .rd .chv path { animation: none; } .sh, .ring { display: none; } .c.cel .us { opacity: 1; } }`;
+    @media (prefers-reduced-motion: reduce) { .c, .c.out, .v.tick, .v.done, .hx.up, .d, .ring, .sh, .hx.land, .lvb, .fl.go, .swp.go, .c.cel .uw, .c.cel .us, .c.rim, .sp i, .lbr .rn, .lbr .rd, .lbr .rd .ci svg { animation: none; } .sh, .ring { display: none; } .c.cel .us { opacity: 1; } }`;
   const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n).toLocaleString()}`;
   const TONE_UP = "#4ade80", TONE_DOWN = "#f87171";
   const onQueuePage = () => !!document.querySelector("dl.queue-stats");
@@ -6018,16 +6020,16 @@
       if (from == null) { pt.d.textContent = ""; return; }
       const up = from - to; // a lower number is a better place
       pt.d.style.setProperty("--dc", up > 0 ? TONE_UP : up < 0 ? TONE_DOWN : "#6b6d78");
-      // Up / down: three stacked chevrons fading away from the tip (v4.6.8, Miroslav's pick), then the places.
+      // Up / down: a glowing round badge with an arrow in it (v4.6.9, Miroslav's pick), then the places.
       pt.d.replaceChildren();
       if (up) {
         const ns = "http://www.w3.org/2000/svg";
+        const ci = h("span", up > 0 ? "ci" : "ci dn");
         const svg = document.createElementNS(ns, "svg");
-        svg.setAttribute("viewBox", "0 0 10 14"); svg.setAttribute("class", up > 0 ? "chv" : "chv dn"); svg.setAttribute("aria-hidden", "true");
-        for (const d of ["M1.5 12.5 5 9.5 8.5 12.5", "M1.5 8.5 5 5.5 8.5 8.5", "M1.5 4.5 5 1.5 8.5 4.5"]) {
-          const pth = document.createElementNS(ns, "path"); pth.setAttribute("d", d); svg.append(pth);
-        }
-        pt.d.append(svg);
+        svg.setAttribute("viewBox", "0 0 12 12"); svg.setAttribute("aria-hidden", "true");
+        const pth = document.createElementNS(ns, "path"); pth.setAttribute("d", "M6 10V2.5M2.5 6 6 2.5 9.5 6"); svg.append(pth);
+        ci.append(svg);
+        pt.d.append(ci);
       }
       pt.d.append(up ? Math.abs(up).toLocaleString() : "±0");
       pt.d.title = up > 0 ? `Up ${up} place${up === 1 ? "" : "s"}` : up < 0 ? `Down ${-up} place${up === -1 ? "" : "s"}` : "Same place as before the game";
