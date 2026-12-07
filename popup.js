@@ -193,8 +193,8 @@ const featBoxes = [...document.querySelectorAll("[data-feat]")];
 const PRESETS = {
   minimal: { on: ["featHideWL", "featMatches", "featMaps", "featHidePromos", "featProfile", "featSynergy"],
     tip: "The match room (hide last-5, compact stats, map estimates), profile outlook, teammate synergy and no sidebar promos. No FACEIT Elo, session tracker, tilt warning, sanctions, nemeses or Level Bar." },
-  standard: { on: ["featHideWL", "featMatches", "featMaps", "featSession", "featTilt", "featLadder", "featProfile", "featSynergy", "featSanctions"],
-    tip: "The match room, session tracker with tilt warning, Level Bar, profile outlook, teammate synergy and sanctions. No FACEIT Elo, nemeses or sidebar changes." },
+  standard: { on: ["featHideWL", "featMatches", "featMaps", "featHidePromos", "featSession", "featTilt", "featLadder", "featProfile", "featSynergy"],
+    tip: "Everything except FACEIT Elo, nemeses and sanctions." },
   everything: { on: Object.keys(FEATS), tip: "Every feature switch on." },
 };
 const presetBtns = [...document.querySelectorAll("[data-preset]")];

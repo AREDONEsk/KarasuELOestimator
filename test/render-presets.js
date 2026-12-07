@@ -30,7 +30,7 @@ const path = require("path");
   await page.screenshot({ path: path.join(__dirname, "presets.png"), clip: { x: 0, y: 0, width: 780, height: r.height } });
   console.log(r);
   const ok = r.start === "everything" && r.minimal[0] === "minimal" && r.minimal[1] === "featHidePromos,featHideWL,featMaps,featMatches,featProfile,featSynergy" && r.standard[0] === "standard"
-    && !r.standard[1].includes("featFaceit") && r.custom === "" && r.height < 600;
+    && r.standard[1] === "featHidePromos,featHideWL,featLadder,featMaps,featMatches,featProfile,featSession,featSynergy,featTilt" && r.custom === "" && r.height < 600;
   console.log(ok ? "PASS" : "FAIL");
   await browser.close();
   process.exit(ok ? 0 : 1);
