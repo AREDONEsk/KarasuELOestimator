@@ -6187,8 +6187,10 @@
     .op { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 16px; overflow: hidden; }
     .bar:hover { background: linear-gradient(180deg, #1b1e27, #121319); }
     .op:focus-visible, .x:focus-visible { outline: 1px solid rgba(56,189,248,.7); outline-offset: -2px; }
-    .x { display: grid; place-items: center; width: 34px; height: 100%; flex: none; color: #62636e; border-left: 1px solid rgba(255,255,255,.07); }
-    .x:hover, .x:focus-visible { color: #fff; background: rgba(248,113,113,.15); }
+    /* v4.7.1: the hide × sits in a small red-stroked box. */
+    .x { display: grid; place-items: center; width: 20px; height: 20px; margin: 0 8px 0 4px; flex: none; border-radius: 5px;
+      color: #f87171; border: 1px solid rgba(248,113,113,.65); background: rgba(248,113,113,.06); }
+    .x:hover, .x:focus-visible { color: #fff; background: rgba(248,113,113,.25); border-color: #f87171; }
     .x svg { width: 10px; height: 10px; }
     .k { font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: #38bdf8; text-shadow: 0 0 6px rgba(56,189,248,.45); }
     .u { font-size: 9.5px; color: #8a8b96; letter-spacing: .06em; margin-left: 3px; }
@@ -6471,7 +6473,7 @@
     for (const g of s.games.slice(-10)) sq.append(h("i", g.win ? "" : "l"));
     bar.append(h("span", "sep s3"), sq, swSpark(s),
       h("span", "rg", `${s.start.toLocaleString()} → ${s.end.toLocaleString()} Elo · ${s.games.length} game${s.games.length === 1 ? "" : "s"}`));
-    if (t) { const tw = h("span", "tw"); tw.append(swWarn(), document.createTextNode("TILT")); bar.append(tw); }
+    if (t) { const tw = h("span", "tw"); tw.append(swWarn(), document.createTextNode("TILT WARNING")); bar.append(tw); }
     const hint = h("span", "hint");
     const ch = swSvg("svg", { viewBox: "0 0 10 10", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" });
     ch.append(swSvg("path", { d: "M2 6.5 5 3.5 8 6.5" }));

@@ -58,7 +58,7 @@ const hover = async (p) => { await p.mouse.move(900, 785); await p.waitForTimeou
   const b = await shot("hover", { games: goodGames, extra: async (p) => { await p.evaluate(() => scrollTo(0, 1e5)); await hover(p); } });
   check("hover opens", b.open && b.top < 700 && b.findBottom >= 30, b);
   const c = await shot("hover-tilt", { games: tiltGames, extra: hover });
-  check("tilt", c.open && /TILT/.test(c.text), c);
+  check("tilt", c.open && /TILT WARNING/.test(c.text), c);
   const d = await shot("narrow", { games: tiltGames, width: 820, height: 760, sidebar: false, extra: async (p) => { await p.mouse.move(400, 745); await p.waitForTimeout(600); } });
   check("narrow, no sidebar", d.left === 0 && d.open, d);
   const e = await shot("pinned", { games: goodGames, pin: true });
