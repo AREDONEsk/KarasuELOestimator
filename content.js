@@ -6298,8 +6298,16 @@
     if (hi - lo < 20) { const m = (hi + lo) / 2; lo = m - 10; hi = m + 10; }
     const X = (i) => (i / (ys.length - 1)) * 100, Y = (v) => (1 - (v - lo) / (hi - lo)) * 100;
     const g = swSvg("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none", "aria-hidden": "true" });
+    // v4.7.3 (Miroslav): each section of the Elo line is in the level colour of the Elo it reaches, not
+    // green / red by direction (that stays for the win / loss dots). One fill gradient per colour used.
     const defs = swSvg("defs", {});
-    for (const [id, c] of [["swUp", "#4ade80"], ["swDn", "#f87171"], ["swEv", "#8a8b96"]]) {
+    const segC = (i) => M.level(ys[i]).color;
+    const glow = (c) => c.replace("rgb(", "rgba(").replace(")", ",.5)");
+    const gid = new Map();
+    for (let i = 1; i < ys.length; i++) {
+      const c = segC(i);
+      if (gid.has(c)) continue;
+      const id = `swL${gid.size}`; gid.set(c, id);
       const grad = swSvg("linearGradient", { id, x1: 0, y1: 0, x2: 0, y2: 1 });
       grad.append(swSvg("stop", { offset: 0, "stop-color": c, "stop-opacity": 0.28 }), swSvg("stop", { offset: 1, "stop-color": c, "stop-opacity": 0 }));
       defs.append(grad);
@@ -6309,12 +6317,12 @@
     if (tn) { const x0 = X(Math.max(0, ys.length - 1 - tn)); g.append(swSvg("rect", { class: "tz", x: x0, y: -6, width: 100 - x0 + 1, height: 112 })); }
     g.append(swSvg("line", { class: "base", x1: 0, x2: 100, y1: Y(s.start), y2: Y(s.start) }));
     for (let i = 1; i < ys.length; i++) {
-      const c = swCol(ys[i - 1], ys[i]), id = c === "#4ade80" ? "swUp" : c === "#f87171" ? "swDn" : "swEv";
+      const id = gid.get(segC(i));
       g.append(swSvg("path", { d: `M${X(i - 1)},${Y(ys[i - 1])} L${X(i)},${Y(ys[i])} L${X(i)},100 L${X(i - 1)},100Z`, fill: `url(#${id})` }));
     }
     for (let i = 1; i < ys.length; i++) {
-      const c = swCol(ys[i - 1], ys[i]);
-      g.append(swSvg("polyline", { class: "ln", points: `${X(i - 1)},${Y(ys[i - 1])} ${X(i)},${Y(ys[i])}`, stroke: c, style: `filter: drop-shadow(0 0 4px ${c}80)` }));
+      const c = segC(i);
+      g.append(swSvg("polyline", { class: "ln", points: `${X(i - 1)},${Y(ys[i - 1])} ${X(i)},${Y(ys[i])}`, stroke: c, style: `filter: drop-shadow(0 0 4px ${glow(c)})` }));
     }
     // v4.7.2: your form Elo as a cyan line over the same scale (gaps where it's unknown).
     if (fv.length >= 2) {
@@ -6469,7 +6477,8 @@
     const ft = h("div", "ft");
     const fs = swFormLine(s, c.games);
     const lg = h("span", "lg");
-    const le = h("span", ""); le.append(h("i", ""), document.createTextNode(`Elo ${s.start.toLocaleString()} → ${s.end.toLocaleString()}`)); lg.append(le);
+    const le = h("span", ""); const lsw = h("i", ""); lsw.style.borderTopColor = M.level(s.end).color;
+    le.append(lsw, document.createTextNode(`Elo ${s.start.toLocaleString()} → ${s.end.toLocaleString()}`)); lg.append(le);
     if (fs[0] !== null && fs[fs.length - 1] !== null) { const lf = h("span", "fv"); lf.append(h("i", "f"), document.createTextNode(`Form ${fs[0].toLocaleString()} → ${fs[fs.length - 1].toLocaleString()}`)); lg.append(lf); }
     ft.append(lg);
     gw.append(swGraph(s, t, fs), ft);
