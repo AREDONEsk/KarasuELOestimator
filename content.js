@@ -15,6 +15,21 @@
   // Match result count-up state (see "Match result count-up" below); declared up here because the
   // queue page and refresh() use it before that section has run.
   const XBOX = "data-kee-result";
+  // Explanations for short labels, shown by the hover tooltips (v4.8.5).
+  const FORM_TIP = "Form Elo: the Elo their last-30 HLTV plays like. A 1.10 HLTV plays like their own Elo; higher plays above it, lower below.";
+  const TIPS = {
+    "result ELO": "Your Karasu Elo: before → after this match, and the change.",
+    "result FORM": "Form Elo: the Elo your last-30 HLTV plays like (a 1.10 HLTV plays like your own Elo), before → after this match.",
+    "Net Elo": "Elo won or lost in today's session.",
+    "W–L": "Wins and losses in today's session.",
+    "Avg HLTV": "Your average HLTV rating over today's games.",
+    "K/D": "Kills per death over today's games.",
+    "ADR": "Average damage per round over today's games.",
+    "Form Elo": FORM_TIP + " Before your first game today → now.",
+    Streak: "Your current run of wins (W) or losses (L).",
+    Longest: "Your longest run of wins / losses today.",
+    "Avg kills": "Average kills per game today.",
+  };
   const RES_KEY = "lastResult"; // { k, from, to, at, id, ff, ft, fs: "wait" | "ok" | "none", floatDone, queueDone, closed,
                                 //   gf, gt, cf, ct, cc, lb: "wait" | "ok" | "none" (leaderboard places before / after, v4.6.6) }
   const RES_MAX = 90;           // bigger jumps aren't one game (or a misread)
@@ -3069,7 +3084,7 @@
       background: color-mix(in srgb, var(--pc) 3%, transparent); }
     .pl { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 3px;
       padding: 1px 7px; border-radius: 9px; background: #101217; border: 1px solid var(--pc); color: var(--pc); white-space: nowrap;
-      font: 800 9px/13px Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+      font: 800 9px/13px Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; pointer-events: auto; cursor: help; }
     .pl svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
   `;
   const pfResize = new ResizeObserver(() => { if (alive()) decoratePartyFrames(); });
@@ -3109,6 +3124,7 @@
         f.style.cssText = `--pc:${b.r.party.color};left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.hgt}px`;
         const l = partyBadge(b.r.party);
         l.className = "pl";
+        l.title = `${partyName(b.r.party.names.length)}: ${b.r.party.names.join(", ")} queued together (one matchmaking party)`;
         f.append(l);
         root.append(f);
       }
@@ -4398,6 +4414,7 @@
     const box = h("div", "rv");
     const top = h("div", "top");
     top.append(h("span", "tag", r.nems.length === 1 ? "Nemesis" : `Top ${r.nems.length} nemeses`), h("small", "", `last ${r.games} game${r.games === 1 ? "" : "s"}`));
+    top.title = `The opponents this player lost to most often in their last ${r.games} finished game${r.games === 1 ? "" : "s"}: games against them, won–lost, and the latest run.`;
     const pr = you ? "You" : "They";
     const list = h("div", "list");
     r.nems.forEach((o, i) => {
@@ -6084,6 +6101,7 @@
     v.append(hx, num);
     const d = h("span", "d wait", "···");
     row.append(h("span", "l", label), v, d);
+    if (TIPS["result " + label]) row.title = TIPS["result " + label];
     let cur = null, quiet = false;
     const paint = (n) => {
       const lv = M.level(n);
@@ -6688,7 +6706,7 @@
   // current streak, longest W / L runs, avg kills. Kills, deaths and ADR are "–" until the cache has them.
   function swTiles(s, all) {
     const st = h("div", "st");
-    const cell = (b, lbl) => { const d = h("div"); d.append(b, h("small", "", lbl)); st.append(d); };
+    const cell = (b, lbl) => { const d = h("div"); d.append(b, h("small", "", lbl)); if (TIPS[lbl]) d.title = TIPS[lbl]; st.append(d); };
     const wl = h("b", ""); wl.append(h("span", "pos", String(s.w)), h("i", "", "–"), h("span", "neg", String(s.l)));
     cell(h("b", s.net > 0 ? "pos" : s.net < 0 ? "neg" : "", signed(s.net)), "Net Elo");
     cell(wl, "W–L");
@@ -6720,7 +6738,7 @@
       sb.parentTitle = `Win-streak bonus: your next win above your team's average gets ×${hot >= 3 ? "1.20" : "1.15"} Elo`;
     }
     cell(sb, "Streak");
-    if (hot >= 2) { st.lastChild.classList.add("hot"); st.lastChild.title = sb.parentTitle; }
+    if (hot >= 2) { st.lastChild.classList.add("hot"); st.lastChild.title = `${TIPS.Streak}\n${sb.parentTitle}`; }
     const lb = h("b", ""); lb.append(h("span", "pos", `${bestW}W`), h("i", "", "/"), h("span", "neg", `${worstL}L`));
     cell(lb, "Longest");
     cell(h("b", "", ak === null ? "–" : ak.toFixed(1)), "Avg kills");
@@ -7145,6 +7163,68 @@
     };
     setTimeout(ask, waits.shift());
   }
+
+  // ---------- hover tooltips (v4.8.5) ----------
+  // Short labels (FORM, pills, badges, tiles) keep their explanation in a title. Over anything the
+  // extension drew, that title shows in our own small dark tooltip after a short pause instead of the
+  // browser's slow plain one: " · " parts and line breaks become separate lines, the first in bold.
+  // Karasu's own titles are left alone. No setting and nothing visible until you hover.
+  const TIP_DELAY = 180;
+  const TIPCSS = `
+    :host { all: initial; position: fixed; z-index: 2147483647; pointer-events: none; left: 0; top: 0; }
+    .t { box-sizing: border-box; max-width: 300px; padding: 7px 10px; border-radius: 7px; background: rgba(16,18,23,.97);
+      border: 1px solid rgba(255,255,255,.14); box-shadow: 0 8px 24px rgba(0,0,0,.45); color: #d4d4d8;
+      font: 500 11.5px/1.45 "Segoe UI", system-ui, sans-serif; opacity: 0; transform: translateY(2px); transition: opacity .12s, transform .12s; }
+    .t.on { opacity: 1; transform: none; }
+    .t div + div { margin-top: 2px; }
+    .t .h { color: #fafafa; font-weight: 700; }
+  `;
+  let tipHost = null, tipBox = null, tipEl = null, tipTimer = 0;
+  const isOurs = (n) => n?.nodeType === 1 && [...n.attributes].some((a) => a.name.startsWith("data-kee"));
+  function tipShow(el, text) {
+    if (!tipHost || !tipHost.isConnected) {
+      tipHost = document.createElement("div");
+      tipHost.setAttribute(RBOX, "tip");
+      const root = tipHost.attachShadow({ mode: "open" });
+      root.append(h("style", "", TIPCSS));
+      tipBox = h("div", "t");
+      root.append(tipBox);
+      document.body.append(tipHost);
+    }
+    tipBox.textContent = "";
+    const lines = text.split(/\n| · /).map((x) => x.trim()).filter(Boolean);
+    lines.forEach((ln, i) => tipBox.append(h("div", i === 0 && lines.length > 1 ? "h" : "", ln)));
+    tipBox.classList.remove("on");
+    const r = el.getBoundingClientRect(), b = tipBox.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+    let x = Math.min(Math.max(6, r.left + r.width / 2 - b.width / 2), vw - b.width - 6);
+    let y = r.top - b.height - 7;
+    if (y < 6) y = Math.min(r.bottom + 7, vh - b.height - 6);
+    tipHost.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    requestAnimationFrame(() => tipBox?.classList.add("on"));
+  }
+  function tipHide() {
+    clearTimeout(tipTimer);
+    if (tipEl && tipEl.dataset?.keeTip != null) { if (!tipEl.getAttribute("title")) tipEl.setAttribute("title", tipEl.dataset.keeTip); delete tipEl.dataset.keeTip; }
+    tipEl = null;
+    tipBox?.classList.remove("on");
+  }
+  document.addEventListener("mouseover", (e) => {
+    if (!alive()) return;
+    const path = e.composedPath();
+    const el = path.find((n) => n.nodeType === 1 && (n.dataset?.keeTip != null || (n.getAttribute("title") || "").trim()));
+    if (el === tipEl) return;
+    tipHide();
+    if (!el || !path.slice(path.indexOf(el)).some(isOurs)) return;
+    // Take the title off while hovering, so the browser's own tooltip doesn't show as well.
+    el.dataset.keeTip = el.getAttribute("title");
+    el.removeAttribute("title");
+    tipEl = el;
+    tipTimer = setTimeout(() => { if (tipEl === el && el.isConnected) tipShow(el, el.dataset.keeTip); }, TIP_DELAY);
+  }, true);
+  document.addEventListener("mouseout", (e) => { if (tipEl && !e.relatedTarget) tipHide(); }, true);
+  window.addEventListener("scroll", tipHide, true);
+  document.addEventListener("mousedown", tipHide, true);
 
   // Karasu is a single-page app: re-check when the page changes, at most ~4 times a second.
   // Stop quietly once this copy has been orphaned (see alive() at the top); the fresh copy takes over when the tab is reloaded.
