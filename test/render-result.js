@@ -9,6 +9,7 @@ const ME = "76561198082306844";
 const run = async (from, to, prior, after, tag) => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 760, height: 520 }, deviceScaleFactor: 2 });
+  require("./gq-split").install(page);
   await page.addInitScript(({ ME, prior }) => {
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...data }), set: () => {} });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ mySteam: ME }),
@@ -47,6 +48,7 @@ const run = async (from, to, prior, after, tag) => {
 const noSidebar = async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 760, height: 520 }, deviceScaleFactor: 2 });
+  require("./gq-split").install(page);
   await page.addInitScript(({ ME }) => {
     const ls = [];
     const area = (name, data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }),

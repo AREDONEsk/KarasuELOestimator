@@ -36,6 +36,7 @@ async function run(browser, name) {
   const c = CASES[name];
   const rows = board(c);
   const page = await browser.newPage({ viewport: { width: 520, height: 420 }, deviceScaleFactor: 2 });
+  require("./gq-split").install(page);
   await page.addInitScript(() => {
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {} });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ mySteam: "1" }), local: area({}), onChanged: { addListener() {} } } };

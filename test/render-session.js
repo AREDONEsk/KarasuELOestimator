@@ -7,6 +7,7 @@ const ME = "76561198082306844";
 const shot = async (tag, { pin = false, games, extra, width = 1440, height = 800, sidebar = true, live = null, start = 1420 } = {}) => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
+  require("./gq-split").install(page);
   await page.addInitScript(({ ME, pin, games, live, start }) => {
     const ls = [];
     const now = Date.now();

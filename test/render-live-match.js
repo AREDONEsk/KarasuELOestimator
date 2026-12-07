@@ -9,6 +9,7 @@ const ID = "ae894e7f-0000-4000-8000-000000000001";
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1140, height: 900 } });
+  require("./gq-split").install(page);
   await page.addInitScript(() => {
     const sync = { on: true, rating: 1.02, ratingAuto: true, myElo: 830, ratingLow: 0.52, ratingHigh: 1.41 };
     window.__local = {};

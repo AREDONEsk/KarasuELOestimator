@@ -12,6 +12,7 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1480, height: 720 }, deviceScaleFactor: 2 });
+  require("./gq-split").install(page);
   const TILT = process.argv[2] === "tilt", ULT = process.argv[2] === "ultimate", RESULT = process.argv[2] === "result" || ULT;
   // Leaderboard change row (v4.6.6). RANKS=up (default) | down | same | none | noprev | nocountry
   const RK = { up: { gf: 60, gt: 57, cf: 5, ct: 4 }, down: { gf: 57, gt: 60, cf: 4, ct: 5 }, same: { gf: 57, gt: 57, cf: 4, ct: 4 },

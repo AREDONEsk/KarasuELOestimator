@@ -10,6 +10,7 @@ Object.keys(P).forEach((n, i) => P[n].unshift(`7656119800000${String(i).padStart
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1000, height: 720 }, deviceScaleFactor: 2 });
+  require("./gq-split").install(page);
   await page.addInitScript(() => {
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...data }), set: () => {} });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area({}), local: area({}), onChanged: { addListener() {} } } };

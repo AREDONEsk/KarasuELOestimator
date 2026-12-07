@@ -31,6 +31,7 @@ const DELAY = 2500;
   };
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1140, height: 1500 } });
+  require("./gq-split").install(page);
   await page.addInitScript((local) => {
     const sync = { rating: 1.02, ratingAuto: true, myElo: null, ratingLow: 0.52, ratingHigh: 1.41 };
     const area = (data) => ({ get: (d, cb) => { const keys = d == null ? Object.keys(data) : typeof d === "string" ? [d] : Array.isArray(d) ? d : Object.keys(d);
