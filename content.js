@@ -6143,131 +6143,125 @@
     if (host.previousElementSibling !== bar) bar.after(host);
   }
 
-  // ---------- Session tracker, floating at the bottom right (v3.9.3, moved out of the popup) ----------
-  // Your current session (games started less than 3 hours apart, from session.js's cache): net Elo,
-  // W–L, average HLTV, the Elo graph and the tilt warning. Shown on every Karasu page: your last
-  // session when you're not playing (v3.9.5; only today's / a live one before that). "–" shrinks
-  // it to a small pill (remembered in chrome.storage.local "sessionWidgetMin", shared by all tabs),
-  // clicking the pill opens it again.
-  // Switches: featSession (the whole card), featTilt (the warning). It moves up out of the way of
-  // anything Karasu pins to the bottom right, and the post-match card floats above it.
+  // ---------- Session bar, across the bottom of the page (v4.7.0; a floating card at the bottom right v3.9.3–v4.6.9) ----------
+  // Your current session (games started less than 3 hours apart, from session.js's cache), or your
+  // last one when you're not playing. A slim strip along the bottom edge (right of Karasu's left
+  // sidebar) shows the headline numbers; hovering it (or focusing it) opens a wide drawer upward with
+  // every stat, the Elo graph, the tilt warning, best / worst game and the games list. Clicking the
+  // strip pins the drawer open (chrome.storage.local "sessionBarPin", shared by all tabs); the pin
+  // button or another click unpins it. Karasu's page gets bottom padding the height of the strip, so
+  // the strip never covers the end of the page, and Karasu's toasts are lifted above it.
+  // Switches: featSession (the whole bar), featTilt (the warning).
   const SWBOX = "data-kee-session";
-  const SW_MIN = "sessionWidgetMin";
-  const SW_DET = "sessionWidgetDetail"; // v4.0.9: the DETAILED VIEW is open (shared by all tabs, like SW_MIN)
-  let swCache = null, swMin = false, swDet = false, swHost = null, swKey = "";
-  chrome.storage.local.get({ sessionCache: null, [SW_MIN]: false, [SW_DET]: false }, (v) => { swCache = v.sessionCache; swMin = !!v[SW_MIN]; swDet = !!v[SW_DET]; if (alive()) decorateSession(); });
+  const SW_PIN = "sessionBarPin";
+  const SW_H = 30; // strip height in px
+  let swCache = null, swPin = false, swOpen = false, swHost = null, swKey = "", swT = 0;
+  chrome.storage.local.get({ sessionCache: null, [SW_PIN]: false }, (v) => { swCache = v.sessionCache; swPin = !!v[SW_PIN]; if (alive()) decorateSession(); });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "local" || !alive()) return;
     if (c.sessionCache) swCache = c.sessionCache.newValue || null;
-    if (c[SW_MIN]) swMin = !!c[SW_MIN].newValue;
-    if (c[SW_DET]) swDet = !!c[SW_DET].newValue;
-    if (c.sessionCache || c[SW_MIN] || c[SW_DET]) decorateSession();
+    if (c[SW_PIN]) swPin = !!c[SW_PIN].newValue;
+    if (c.sessionCache || c[SW_PIN]) decorateSession();
   });
   setInterval(() => { if (alive() && swHost) decorateSession(); }, 60e3); // "live" ends 3 h after your last game
   addEventListener("resize", () => { if (swHost) placeSession(); });
 
   const SW_CSS = `
-    :host { all: initial; position: fixed; right: 20px; bottom: 20px; z-index: 2147482990;
-      font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea; }
+    :host { all: initial; position: fixed; left: 0; right: 0; bottom: 0; z-index: 2147482990; display: flex; flex-direction: column;
+      font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea; font-variant-numeric: tabular-nums; container-type: inline-size; }
     * { box-sizing: border-box; }
-    .c { width: 284px; padding: 11px 13px 11px; border-radius: 12px; position: relative;
-      background: linear-gradient(180deg, #1a1c24, #121319); border: 1px solid rgba(56,189,248,.35);
-      box-shadow: 0 14px 38px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.4), 0 0 14px rgba(56,189,248,.12); animation: swin .3s cubic-bezier(.2,.9,.25,1.1) both; }
-    .c { max-height: calc(100vh - 40px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(56,189,248,.35) transparent; } /* v4.0.9: tall detailed view scrolls */
-    @keyframes swin { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
-    .hd { display: flex; align-items: center; gap: 6px; font: 700 10px/1 Oxanium, "Segoe UI", system-ui, sans-serif;
-      letter-spacing: .1em; text-transform: uppercase; color: #8a8b96; white-space: nowrap; }
-    /* v3.9.9: the title never clips (it used to ellipsis-cut "Today's session"); cyan like the pill's SESSION label (the graph line stays green / red by direction, v4.0.1). */
-    .hd .t { flex: 1 0 auto; padding: 2px 0; line-height: 1.2; color: #38bdf8; text-shadow: 0 0 6px rgba(56,189,248,.45); }
-    .hd .ago { margin-left: auto; }
-    .hd .ago { letter-spacing: .04em; text-transform: none; font-weight: 600; color: #62636e; }
-    .live { width: 6px; height: 6px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 6px #38bdf8; flex: none;
-      animation: pulse 1.8s ease-in-out infinite; }
-    @keyframes pulse { 50% { opacity: .35; } }
     button { all: unset; cursor: pointer; }
-    .mn { display: grid; place-items: center; width: 20px; height: 20px; margin: -5px -6px -5px 0; border-radius: 6px; color: #8a8b96; }
-    .mn:hover, .mn:focus-visible { background: rgba(255,255,255,.08); color: #fff; }
-    .mn svg { width: 12px; height: 12px; }
-    .st { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 9px; }
-    .st div { padding: 6px 8px; border-radius: 9px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.07); }
-    .st b { display: block; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .st small { display: block; font-size: 9px; letter-spacing: .06em; text-transform: uppercase; color: #8a8b96; font-weight: 700; }
-    .pos { color: #4ade80; } .neg { color: #f87171; }
-    .wl i { font-style: normal; color: #62636e; margin: 0 2px; }
+    .pos { color: #4ade80; } .neg { color: #f87171; } .mu { color: #62636e; }
     .hl-bad { color: #f87171; } .hl-low { color: #fb7a3c; } .hl-mid { color: #fff; } .hl-good { color: #4ade80; }
     .hl-gold { width: fit-content; color: #fbbf24; -webkit-text-fill-color: transparent;
-      background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) 0 0 / 200% 100%;
-      -webkit-background-clip: text; background-clip: text; }
-    /* v4.1.2: still gold like the shared HLTV tiers elsewhere (no sweep); right-aligned in the games list. */
+      background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; }
     .rt.hl-gold { justify-self: end; }
-    .tl { display: flex; gap: 9px; align-items: flex-start; margin-top: 9px; padding: 8px 10px; border-radius: 9px;
-      background: linear-gradient(90deg, rgba(248,113,113,.13), rgba(248,113,113,.04)); border: 1px solid rgba(248,113,113,.32);
-      box-shadow: inset 3px 0 0 #f87171; }
-    .tl svg { width: 16px; height: 16px; flex: none; margin-top: 1px; color: #f87171; }
-    .tl b { display: block; font-size: 11.5px; color: #fca5a5; letter-spacing: .02em; }
-    .tl span { display: block; font-size: 10.5px; color: #c4c4cc; }
-    .tl small { display: block; margin-top: 3px; font-size: 10px; color: #8a8b96; }
-    .gr { display: block; width: 100%; height: 58px; margin-top: 10px; overflow: visible; }
-    .gr .base { stroke: rgba(255,255,255,.18); stroke-dasharray: 3 3; stroke-width: 1; }
-    .gr .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-    .gr circle { stroke: #121319; stroke-width: 1.5; }
+    .live { width: 6px; height: 6px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 6px #38bdf8; flex: none; animation: pulse 1.8s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: .35; } }
+    /* The strip; its top rim glows with your net Elo: green up, red down, white even (like the old pill). */
+    .bar { --g: 255,255,255; display: flex; align-items: center; height: ${SW_H}px; width: 100%;
+      background: linear-gradient(180deg, #16181f, #101117); border-top: 1px solid rgba(var(--g),.5);
+      box-shadow: 0 -6px 18px rgba(0,0,0,.45), 0 -1px 12px rgba(var(--g),.2);
+      font: 700 12px/1 Oxanium, "Segoe UI", system-ui, sans-serif; white-space: nowrap; overflow: hidden; }
+    .bar.up { --g: 74,222,128; } .bar.dn { --g: 248,113,113; }
+    .op { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 16px; overflow: hidden; }
+    .bar:hover { background: linear-gradient(180deg, #1b1e27, #121319); }
+    .op:focus-visible, .x:focus-visible { outline: 1px solid rgba(56,189,248,.7); outline-offset: -2px; }
+    .x { display: grid; place-items: center; width: 34px; height: 100%; flex: none; color: #62636e; border-left: 1px solid rgba(255,255,255,.07); }
+    .x:hover, .x:focus-visible { color: #fff; background: rgba(248,113,113,.15); }
+    .x svg { width: 10px; height: 10px; }
+    .k { font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: #38bdf8; text-shadow: 0 0 6px rgba(56,189,248,.45); }
+    .u { font-size: 9.5px; color: #8a8b96; letter-spacing: .06em; margin-left: 3px; }
+    .sep { width: 2px; height: 13px; border-radius: 1px; background: #38bdf8; box-shadow: 0 0 6px rgba(56,189,248,.6); flex: none; }
+    .sq { display: flex; gap: 3px; } .sq i { width: 7px; height: 7px; border-radius: 2px; background: #4ade80; } .sq i.l { background: #f87171; }
+    .spk { width: 90px; height: 16px; flex: none; overflow: visible; }
+    .spk polyline { fill: none; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+    .rg { font-size: 10.5px; font-weight: 600; color: #7a7b86; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .tw { display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px; border-radius: 6px; color: #fca5a5;
+      background: rgba(248,113,113,.12); border: 1px solid rgba(248,113,113,.4); font-size: 9.5px; letter-spacing: .1em; }
+    .tw svg { width: 11px; height: 11px; color: #f87171; }
+    .hint { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: #38bdf8; font-size: 9.5px; letter-spacing: .12em; flex: none; }
+    .hint svg { width: 10px; height: 10px; transition: transform .2s; }
+    :host(.open) .hint svg { transform: rotate(180deg); }
+    :host(.open) .hint .ht { display: none; }
+    /* Narrow windows drop the extras from the strip, least useful first. */
+    @container (max-width: 760px) { .rg, .spk { display: none; } }
+    @container (max-width: 560px) { .sq, .hint .ht, .s3 { display: none; } }
+    /* The drawer: closed it takes no room and catches no pointer; open it slides up above the strip. */
+    .dw { max-height: 0; overflow: hidden; opacity: 0; transform: translateY(8px); pointer-events: none;
+      transition: max-height .25s cubic-bezier(.2,.9,.25,1), opacity .18s, transform .25s; }
+    :host(.open) .dw { max-height: calc(100vh - ${SW_H + 40}px); overflow-y: auto; opacity: 1; transform: none; pointer-events: auto;
+      scrollbar-width: thin; scrollbar-color: rgba(56,189,248,.35) transparent; }
+    .pn { padding: 13px 16px 12px; background: linear-gradient(180deg, #1a1c24, #121319); border-top: 1px solid rgba(56,189,248,.35);
+      box-shadow: 0 -18px 40px rgba(0,0,0,.6), 0 -1px 14px rgba(56,189,248,.14); }
+    .hd { display: flex; align-items: center; gap: 8px; font: 700 10px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+    .hd .t { color: #38bdf8; text-shadow: 0 0 6px rgba(56,189,248,.45); }
+    .hd .ago { margin-left: auto; letter-spacing: .04em; text-transform: none; font-weight: 600; color: #62636e; overflow: hidden; text-overflow: ellipsis; }
+    .pin { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 6px; color: #8a8b96; border: 1px solid rgba(255,255,255,.1);
+      font: 700 9px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .1em; }
+    .pin:hover, .pin:focus-visible { color: #fff; background: rgba(255,255,255,.06); }
+    .pin.on { color: #38bdf8; border-color: rgba(56,189,248,.45); background: rgba(56,189,248,.08); }
+    .pin svg { width: 10px; height: 10px; }
+    .gd { display: grid; grid-template-columns: minmax(290px, 340px) minmax(0, 1fr) minmax(290px, 360px); gap: 12px; margin-top: 11px; align-items: stretch; }
+    @container (max-width: 1050px) { .gd { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .gd .gw { grid-column: 1 / -1; order: 3; min-height: 120px; } }
+    @container (max-width: 620px) { .gd { grid-template-columns: minmax(0, 1fr); } }
+    .st { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-content: start; }
+    .st > div, .bw > div { padding: 6px 9px; border-radius: 9px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.07); min-width: 0; }
+    .st b { display: block; font-size: 16px; font-weight: 800; white-space: nowrap; }
+    .st b em { font-style: normal; font-size: 10px; font-weight: 700; margin-left: 3px; }
+    .st b i { font-style: normal; color: #62636e; margin: 0 2px; }
+    .st small, .bw small { display: block; font-size: 9px; letter-spacing: .06em; text-transform: uppercase; color: #8a8b96; font-weight: 700; white-space: nowrap; }
+    .gw { position: relative; min-height: 150px; border-radius: 9px; background: rgba(255,255,255,.02); border: 1px solid rgba(255,255,255,.07); padding: 10px 12px 22px; }
+    .gr { position: absolute; inset: 10px 12px 22px; }
+    .gr svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .gr .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+    .gr .base { stroke: rgba(255,255,255,.18); stroke-dasharray: 3 3; stroke-width: 1; vector-effect: non-scaling-stroke; }
     .gr .tz { fill: rgba(248,113,113,.10); }
-    .ft { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 10.5px; white-space: nowrap; color: #7a7b86; font-variant-numeric: tabular-nums; }
-    .pill { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 16px;
-      background: linear-gradient(180deg, #1a1c24, #121319); border: 1px solid #2a2d38;
-      box-shadow: 0 8px 24px rgba(0,0,0,.5); font: 700 12px/1 Oxanium, "Segoe UI", system-ui, sans-serif;
-      font-variant-numeric: tabular-nums; white-space: nowrap; animation: swin .25s ease-out both; }
-    .pill .k { font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: #38bdf8; text-shadow: 0 0 6px rgba(56,189,248,.45); }
-    /* v3.9.6: the pill's rim glows with your net Elo: green up, red down, white even. */
-    .pill { --g: 255,255,255; border-color: rgba(var(--g),.5); box-shadow: 0 8px 24px rgba(0,0,0,.5), 0 0 12px rgba(var(--g),.3), inset 0 0 8px rgba(var(--g),.08); }
-    .pill.up { --g: 74,222,128; } .pill.dn { --g: 248,113,113; } .pill.even { --g: 255,255,255; }
-    .pill:hover, .pill:focus-visible { border-color: rgba(var(--g),.8); }
-    .pill .pw { display: inline-flex; align-items: baseline; gap: 4px; }
-    .pill .pw small { font-size: 9.5px; font-weight: 700; letter-spacing: .06em; color: #8a8b96; margin-left: 4px; }
-    .pill .pe::after { content: "ELO"; margin-left: 4px; font-size: 9.5px; font-weight: 700; letter-spacing: .06em; color: #8a8b96; }
-    .pill .bar { width: 2px; height: 14px; border-radius: 1px; background: #38bdf8; box-shadow: 0 0 6px rgba(56,189,248,.6); }
-    .pill .pw i { font-style: normal; color: #62636e; }
-    .pill .wa { width: 12px; height: 12px; color: #f87171; }
-    /* v4.0.9: DETAILED VIEW button and the extended stats under the graph. */
-    .dv { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 9px; padding: 6px 0;
-      border-radius: 8px; border: 1px solid rgba(56,189,248,.28); background: rgba(56,189,248,.06);
-      font: 700 9.5px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase;
-      color: #38bdf8; text-shadow: 0 0 6px rgba(56,189,248,.45); }
-    .dv:hover, .dv:focus-visible { background: rgba(56,189,248,.13); border-color: rgba(56,189,248,.55); }
-    .dv svg { width: 10px; height: 10px; transition: transform .2s; }
-    .dv.on svg { transform: rotate(180deg); }
-    .dt { margin-top: 9px; animation: dtin .25s ease-out both; }
-    @keyframes dtin { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-    .dt .st { margin-top: 0; }
-    .dt .st + .st { margin-top: 6px; }
-    .dt .st b { font-size: 14px; }
-    .dt .st b em { font-style: normal; font-size: 10px; font-weight: 700; margin-left: 3px; }
-    .sec { margin-top: 10px; font: 700 9px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase;
-      color: #38bdf8; opacity: .85; display: flex; align-items: center; gap: 6px; }
-    .sec::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(56,189,248,.35), transparent); }
-    .bw { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
-    .bw > div { padding: 6px 8px; border-radius: 9px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.07); min-width: 0; }
+    .gr .dt { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; border: 1.5px solid #121319; }
+    .gr .dt.w { background: #4ade80; } .gr .dt.l { background: #f87171; } .gr .dt.s { width: 6px; height: 6px; margin: -3px 0 0 -3px; background: #62636e; }
+    .gw .ft { position: absolute; left: 12px; right: 12px; bottom: 6px; display: flex; justify-content: space-between; gap: 8px; font-size: 10px; color: #7a7b86; white-space: nowrap; }
+    .rc { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .tl { display: flex; gap: 9px; align-items: flex-start; padding: 7px 10px; border-radius: 9px;
+      background: linear-gradient(90deg, rgba(248,113,113,.13), rgba(248,113,113,.04)); border: 1px solid rgba(248,113,113,.32); box-shadow: inset 3px 0 0 #f87171; }
+    .tl svg { width: 15px; height: 15px; flex: none; margin-top: 1px; color: #f87171; }
+    .tl b { display: block; font-size: 11px; color: #fca5a5; letter-spacing: .02em; }
+    .tl span { display: block; font-size: 10.5px; color: #c4c4cc; }
+    .tl small { display: block; margin-top: 2px; font-size: 10px; color: #8a8b96; }
+    .bw { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .bw .bst { box-shadow: inset 2px 0 0 #4ade80; } .bw .wst { box-shadow: inset 2px 0 0 #f87171; }
-    .bw small { display: block; font-size: 9px; letter-spacing: .06em; text-transform: uppercase; color: #8a8b96; font-weight: 700; }
-    .bw b { display: block; margin-top: 2px; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
-    .bw span { display: block; margin-top: 1px; font-size: 10px; color: #8a8b96; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-    .tb { margin-top: 5px; font-size: 11px; font-variant-numeric: tabular-nums; }
-    .tb .r { display: grid; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 5px; white-space: nowrap; }
-    .tb .r:nth-child(odd) { background: rgba(255,255,255,.025); }
+    .bw b { display: block; margin-top: 2px; font-size: 14px; font-weight: 800; }
+    .bw span { display: block; margin-top: 1px; font-size: 10px; color: #8a8b96; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tb { font-size: 11px; }
+    .tb .r { display: grid; grid-template-columns: 58px 10px 1fr 36px 34px; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 5px; white-space: nowrap; }
     .tb .r > * { overflow: hidden; text-overflow: ellipsis; }
-    .tb .r .mu { color: #7a7b86; }
     .tb .r .rt { text-align: right; }
-    .gl { max-height: 150px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(56,189,248,.35) transparent; }
-    .gl .r, .gh .r { grid-template-columns: 58px 10px 1fr 36px 34px; }
-    /* v4.1.1: the games list's heading is a column header: GAMES (n) · MAP · ELO · HLTV */
-    .gh { margin-top: 10px; }
-    .gh .r { padding: 0 4px 4px; background: none !important; border-bottom: 1px solid rgba(56,189,248,.25); border-radius: 0;
+    .gl .r:nth-child(odd) { background: rgba(255,255,255,.025); }
+    .gl { max-height: 128px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(56,189,248,.35) transparent; margin-top: 3px; }
+    .gh .r { padding: 0 4px 4px; border-bottom: 1px solid rgba(56,189,248,.25); border-radius: 0;
       font: 700 9px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #38bdf8; }
     .gh .r > :first-child { grid-column: span 2; }
-    .gh + .gl { margin-top: 3px; }
-    .dt .st small { white-space: nowrap; }
     .gl .wd { width: 8px; height: 8px; border-radius: 2px; } .gl .wd.w { background: #4ade80; } .gl .wd.l { background: #f87171; }
-    @media (prefers-reduced-motion: reduce) { .c, .pill, .live, .hl-gold, .dt { animation: none; } }`;
+    @media (prefers-reduced-motion: reduce) { .live, .dw { animation: none; transition: none; } }`;
 
   const swSvg = (tag, attrs) => {
     const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -6282,17 +6276,20 @@
     return s;
   };
   const swHl = (r) => r === null ? "" : `hl-${r < 1 ? "bad" : r < 1.1 ? "low" : r < 1.25 ? "mid" : r < 1.6 ? "good" : "gold"}`;
+  const swCol = (a, b) => b > a ? "#4ade80" : b < a ? "#f87171" : "#8a8b96";
+  const swYs = (s) => [s.start, ...s.games.map((x) => x.post ?? x.pre + x.d)];
 
+  // The Elo across the session, stretched to whatever room it gets: the lines are a 0–100 SVG drawn
+  // with non-scaling strokes, the game dots are HTML placed by percent (so they stay round).
+  // Each section is coloured by its direction (rising green, falling red, flat grey; v4.0.1).
   function swGraph(s, t) {
-    const W = 258, H = 58, PX = 6, PT = 6, PB = 6;
-    const g = swSvg("svg", { class: "gr", viewBox: `0 0 ${W} ${H}`, "aria-label": "Elo across the session" });
-    const ys = [s.start, ...s.games.map((x) => x.post ?? x.pre + x.d)];
+    const box = h("div", "gr");
+    box.setAttribute("role", "img"); box.setAttribute("aria-label", "Elo across the session");
+    const ys = swYs(s);
     let lo = Math.min(...ys), hi = Math.max(...ys);
     if (hi - lo < 20) { const m = (hi + lo) / 2; lo = m - 10; hi = m + 10; }
-    const X = (i) => PX + (i / (ys.length - 1)) * (W - 2 * PX);
-    const Y = (v) => PT + (1 - (v - lo) / (hi - lo)) * (H - PT - PB);
-    // v4.0.1: each section of the line is coloured by its direction: rising green, falling red (flat grey).
-    const segCol = (a, b) => b > a ? "#4ade80" : b < a ? "#f87171" : "#8a8b96";
+    const X = (i) => (i / (ys.length - 1)) * 100, Y = (v) => (1 - (v - lo) / (hi - lo)) * 100;
+    const g = swSvg("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none", "aria-hidden": "true" });
     const defs = swSvg("defs", {});
     for (const [id, c] of [["swUp", "#4ade80"], ["swDn", "#f87171"], ["swEv", "#8a8b96"]]) {
       const grad = swSvg("linearGradient", { id, x1: 0, y1: 0, x2: 0, y2: 1 });
@@ -6301,86 +6298,101 @@
     }
     g.append(defs);
     const tn = t ? Math.max(t.streak, t.drop ? 3 : 0) : 0;
-    if (tn) {
-      const x0 = X(Math.max(0, ys.length - 1 - tn)), x1 = X(ys.length - 1);
-      g.append(swSvg("rect", { class: "tz", x: x0, y: 0, width: Math.max(0, x1 - x0) + PX, height: H, rx: 4 }));
-    }
-    const pts = ys.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`);
-    g.append(swSvg("line", { class: "base", x1: PX, x2: W - PX, y1: Y(s.start), y2: Y(s.start) }));
+    if (tn) { const x0 = X(Math.max(0, ys.length - 1 - tn)); g.append(swSvg("rect", { class: "tz", x: x0, y: -6, width: 100 - x0 + 1, height: 112 })); }
+    g.append(swSvg("line", { class: "base", x1: 0, x2: 100, y1: Y(s.start), y2: Y(s.start) }));
     for (let i = 1; i < ys.length; i++) {
-      const c = segCol(ys[i - 1], ys[i]), id = c === "#4ade80" ? "swUp" : c === "#f87171" ? "swDn" : "swEv";
-      g.append(swSvg("path", { d: `M${pts[i - 1]} L${pts[i]} L${X(i).toFixed(1)},${H} L${X(i - 1).toFixed(1)},${H}Z`, fill: `url(#${id})` }));
+      const c = swCol(ys[i - 1], ys[i]), id = c === "#4ade80" ? "swUp" : c === "#f87171" ? "swDn" : "swEv";
+      g.append(swSvg("path", { d: `M${X(i - 1)},${Y(ys[i - 1])} L${X(i)},${Y(ys[i])} L${X(i)},100 L${X(i - 1)},100Z`, fill: `url(#${id})` }));
     }
     for (let i = 1; i < ys.length; i++) {
-      const c = segCol(ys[i - 1], ys[i]);
-      g.append(swSvg("polyline", { class: "ln", points: `${pts[i - 1]} ${pts[i]}`, stroke: c, style: `filter: drop-shadow(0 0 4px ${c}80)` }));
+      const c = swCol(ys[i - 1], ys[i]);
+      g.append(swSvg("polyline", { class: "ln", points: `${X(i - 1)},${Y(ys[i - 1])} ${X(i)},${Y(ys[i])}`, stroke: c, style: `filter: drop-shadow(0 0 4px ${c}80)` }));
     }
-    g.append(swSvg("circle", { cx: X(0), cy: Y(s.start), r: 2.5, fill: "#62636e" }));
-    s.games.forEach((x, i) => {
-      const c = swSvg("circle", { cx: X(i + 1), cy: Y(ys[i + 1]), r: 3.5, fill: x.win ? "#4ade80" : "#f87171" });
-      const tip = swSvg("title", {});
-      tip.textContent = `${swTime(x.t)} · ${x.win ? "Win" : "Loss"} ${signed(x.d)} → ${ys[i + 1]} Elo` + (x.h !== null ? ` · HLTV ${x.h.toFixed(2)}` : "");
-      c.append(tip); g.append(c);
-    });
+    box.append(g);
+    const dot = (i, cls, tip) => { const d = h("span", "dt " + cls); d.style.left = `${X(i)}%`; d.style.top = `${Y(ys[i])}%`; if (tip) d.title = tip; box.append(d); };
+    dot(0, "s", `Session start · ${s.start.toLocaleString()} Elo`);
+    s.games.forEach((x, i) => dot(i + 1, x.win ? "w" : "l",
+      `${swTime(x.t)} · ${x.win ? "Win" : "Loss"} ${signed(x.d)} → ${ys[i + 1].toLocaleString()} Elo` + (x.h !== null ? ` · HLTV ${x.h.toFixed(2)}` : "")));
+    return box;
+  }
+
+  // A tiny line of the Elo for the strip.
+  function swSpark(s) {
+    const ys = swYs(s);
+    let lo = Math.min(...ys), hi = Math.max(...ys);
+    if (hi - lo < 20) { const m = (hi + lo) / 2; lo = m - 10; hi = m + 10; }
+    const X = (i) => (i / Math.max(1, ys.length - 1)) * 90, Y = (v) => 1 + (1 - (v - lo) / (hi - lo)) * 14;
+    const g = swSvg("svg", { class: "spk", viewBox: "0 0 90 16", preserveAspectRatio: "none", "aria-hidden": "true" });
+    for (let i = 1; i < ys.length; i++)
+      g.append(swSvg("polyline", { points: `${X(i - 1)},${Y(ys[i - 1])} ${X(i)},${Y(ys[i])}`, stroke: swCol(ys[i - 1], ys[i]) }));
     return g;
   }
 
-  const swSetMin = (v) => { swMin = v; save("local", { [SW_MIN]: v }); decorateSession(true); };
-  const swSetDet = (v) => { swDet = v; save("local", { [SW_DET]: v }); decorateSession(true); };
-
-  // v4.0.9: the DETAILED VIEW: K/D, ADR, avg kills; form Elo at the start of the session → now; streaks;
-  // best and worst game (by HLTV); and every game (maps section removed in v4.1.0) with its Elo change and HLTV.
-  // Kills, deaths, ADR and maps come with session.js's cache from v4.0.9 on ("–" until it refreshes).
-  function swDetail(s, all) {
-    const dt = h("div", "dt");
-    const cell = (b, lbl) => { const d = h("div"); d.append(b, h("small", "", lbl)); return d; };
-    const st = s.games.filter((g) => g.k !== null && g.k !== undefined && g.n);
-    const kills = st.reduce((t, g) => t + g.k, 0), deaths = st.reduce((t, g) => t + g.x, 0), rounds = st.reduce((t, g) => t + g.n, 0);
-    const kd = st.length && deaths ? kills / deaths : null;
-    const adr = st.length && rounds ? st.reduce((t, g) => t + g.a * g.n, 0) / rounds : null;
-    const ak = st.length ? kills / st.length : null;
-    const r1 = h("div", "st");
-    r1.append(cell(h("b", kd === null ? "" : kd >= 1.1 ? "pos" : kd < 0.9 ? "neg" : "", kd === null ? "–" : kd.toFixed(2)), "K/D"),
-      cell(h("b", adr === null ? "" : adr >= 85 ? "pos" : adr < 65 ? "neg" : "", adr === null ? "–" : String(Math.round(adr))), "ADR"),
-      cell(h("b", "", ak === null ? "–" : ak.toFixed(1)), "Avg kills"));
+  // Every stat tile of the drawer: net Elo, W–L, avg HLTV; K/D, ADR, form Elo (start → now);
+  // current streak, longest W / L runs, avg kills. Kills, deaths and ADR are "–" until the cache has them.
+  function swTiles(s, all) {
+    const st = h("div", "st");
+    const cell = (b, lbl) => { const d = h("div"); d.append(b, h("small", "", lbl)); st.append(d); };
+    const wl = h("b", ""); wl.append(h("span", "pos", String(s.w)), h("i", "", "–"), h("span", "neg", String(s.l)));
+    cell(h("b", s.net > 0 ? "pos" : s.net < 0 ? "neg" : "", signed(s.net)), "Net Elo");
+    cell(wl, "W–L");
+    cell(h("b", swHl(s.hltv), s.hltv === null ? "–" : s.hltv.toFixed(2)), "Avg HLTV");
+    const sg = s.games.filter((g) => g.k !== null && g.k !== undefined && g.n);
+    const kills = sg.reduce((t, g) => t + g.k, 0), deaths = sg.reduce((t, g) => t + g.x, 0), rounds = sg.reduce((t, g) => t + g.n, 0);
+    const kd = sg.length && deaths ? kills / deaths : null;
+    const adr = sg.length && rounds ? sg.reduce((t, g) => t + g.a * g.n, 0) / rounds : null;
+    const ak = sg.length ? kills / sg.length : null;
+    cell(h("b", kd === null ? "" : kd >= 1.1 ? "pos" : kd < 0.9 ? "neg" : "", kd === null ? "–" : kd.toFixed(2)), "K/D");
+    cell(h("b", adr === null ? "" : adr >= 85 ? "pos" : adr < 65 ? "neg" : "", adr === null ? "–" : String(Math.round(adr))), "ADR");
     // Form Elo (your Elo plus the last-30 HLTV form, as everywhere else) before the session's first game and now.
     const form = (elo, games) => {
       const r = games.filter((g) => g.h !== null).slice(0, 30);
       return r.length ? Math.max(0, Math.round(M.formElo(elo, M.fadeAvg(r.map((g) => g.h)), r.length))) : null;
     };
     const newest = [...all].sort((a, b) => b.t - a.t);
-    const first = s.games[0].t;
-    const f0 = form(s.start, newest.filter((g) => g.t < first)), f1 = form(s.end, newest);
+    const f0 = form(s.start, newest.filter((g) => g.t < s.games[0].t)), f1 = form(s.end, newest);
     const fb = h("b", "");
     if (f0 !== null && f1 !== null) { fb.textContent = f1.toLocaleString(); fb.append(h("em", f1 > f0 ? "pos" : f1 < f0 ? "neg" : "", signed(f1 - f0))); }
     else fb.textContent = f1 !== null ? f1.toLocaleString() : "–";
-    // Streaks: now (W/L in a row at the end), best win run and worst loss run of the session.
-    let cur = 0, bestW = 0, worstL = 0, run = 0, last = null;
+    cell(fb, "Form Elo");
+    let bestW = 0, worstL = 0, run = 0, last = null;
     for (const g of s.games) { run = g.win === last ? run + 1 : 1; last = g.win; if (g.win) bestW = Math.max(bestW, run); else worstL = Math.max(worstL, run); }
-    cur = run;
-    const sb = h("b", last ? "pos" : "neg", `${cur}${last ? "W" : "L"}`);
-    const lb = h("b", "");
-    lb.append(h("span", "pos", `${bestW}W`), h("i", "", " / "), h("span", "neg", `${worstL}L`));
-    lb.querySelector("i").style.cssText = "font-style:normal;color:#62636e";
-    const r2 = h("div", "st");
-    r2.append(cell(fb, "Form Elo"), cell(sb, "Streak"), cell(lb, "Longest"));
-    dt.append(r1, r2);
-    // Best and worst game by HLTV.
+    cell(h("b", last ? "pos" : "neg", `${run}${last ? "W" : "L"}`), "Streak");
+    const lb = h("b", ""); lb.append(h("span", "pos", `${bestW}W`), h("i", "", "/"), h("span", "neg", `${worstL}L`));
+    cell(lb, "Longest");
+    cell(h("b", "", ak === null ? "–" : ak.toFixed(1)), "Avg kills");
+    return st;
+  }
+
+  // Right column: tilt warning, best and worst game by HLTV, every game newest first.
+  function swRight(s, t) {
+    const rc = h("div", "rc");
+    if (t) {
+      const tl = h("div", "tl"); tl.setAttribute("role", "status");
+      const tx = h("div");
+      tx.append(h("b", "", "Tilt warning"));
+      if (t.streak) tx.append(h("span", "", `${t.streak} losses in a row (${signed(t.lost)} Elo)`));
+      if (t.drop) tx.append(h("span", "", `HLTV falling: ${t.drop.from.toFixed(2)} → ${t.drop.to.toFixed(2)} in the last ${t.drop.n} games`));
+      tx.append(h("small", "", "A short break usually helps more than one more game."));
+      tl.append(swWarn(), tx);
+      rc.append(tl);
+    }
     const rated = s.games.filter((g) => g.h !== null);
     if (rated.length >= 2) {
       const best = rated.reduce((a, b) => (b.h > a.h ? b : a)), worst = rated.reduce((a, b) => (b.h < a.h ? b : a));
       const bw = h("div", "bw");
       const box = (g, cls, lbl) => {
         const d = h("div", cls);
-        d.append(h("small", "", lbl), h("b", swHl(g.h), g.h.toFixed(2)),
-          h("span", "", `${g.m || "Map ?"} · ${g.win ? "W" : "L"} ${signed(g.d)}`));
+        d.append(h("small", "", lbl), h("b", swHl(g.h), g.h.toFixed(2)), h("span", "", `${g.m || "Map ?"} · ${g.win ? "W" : "L"} ${signed(g.d)}`));
         if (g.k !== null && g.k !== undefined) d.title = `${g.k} kills, ${g.x} deaths, ${g.a} ADR`;
         return d;
       };
       bw.append(box(best, "bst", "Best game"), box(worst, "wst", "Worst game"));
-      dt.append(h("div", "sec", "Best and worst"), bw);
+      rc.append(bw);
     }
-    // Every game, newest first.
+    const gh = h("div", "tb gh"), hr = h("div", "r");
+    hr.append(h("span", "", `Games (${s.games.length})`), h("span", "", "Map"), h("span", "rt", "Elo"), h("span", "rt", "HLTV"));
+    gh.append(hr);
     const gl = h("div", "tb gl");
     for (const g of [...s.games].reverse()) {
       const r = h("div", "r");
@@ -6390,129 +6402,147 @@
         h("span", "rt " + (g.d > 0 ? "pos" : g.d < 0 ? "neg" : "mu"), signed(g.d)), h("span", "rt " + swHl(g.h), g.h === null ? "–" : g.h.toFixed(2)));
       gl.append(r);
     }
-    const gh = h("div", "tb gh"), hr = h("div", "r");
-    hr.append(h("span", "", `Games (${s.games.length})`), h("span", "", "Map"), h("span", "rt", "Elo"), h("span", "rt", "HLTV"));
-    gh.append(hr);
-    dt.append(gh, gl);
-    return dt;
+    const gb = h("div", ""); gb.append(gh, gl);
+    rc.append(gb);
+    return rc;
   }
+
+  // Open = hovered, focused or pinned. Hover opens after a short pause (so a pointer passing on its
+  // way to the taskbar doesn't flash it) and closes a moment after the pointer leaves.
+  const swSync = () => swHost?.classList.toggle("open", swOpen || swPin);
+  const swSetPin = (v) => { swPin = v; save("local", { [SW_PIN]: v }); swSync(); swHost?.shadowRoot?.querySelector(".op")?.setAttribute("aria-expanded", String(swOpen || swPin)); decorateSession(true); };
 
   function decorateSession(force) {
     const S = globalThis.KarasuSession;
     const c = feat("featSession") && S && swCache && settings.mySteam && String(swCache.steam) === String(settings.mySteam) ? swCache : null;
     const s = c && S.session(c.games);
-    if (!s) { swHost?.remove(); swHost = null; swKey = ""; return; }
+    if (!s) { swHost?.remove(); swHost = null; swKey = ""; swPad(false); return; }
     const t = feat("featTilt") && s.live ? S.tilt(s) : null;
-    const key = `${c.t}|${swMin}|${swDet}|${s.live}|${!!t}|${s.today}`;
+    const key = `${c.t}|${swPin}|${s.live}|${!!t}|${s.today}`;
     if (!force && key === swKey && swHost?.isConnected) { placeSession(); return; }
     swKey = key;
-    const focused = swHost?.shadowRoot?.activeElement?.classList?.[0] || ""; // keep focus on the same button (v4.0.9)
+    const focused = swHost?.shadowRoot?.activeElement?.classList?.[0] || "";
+    const keepDw = swHost?.shadowRoot?.querySelector(".dw")?.scrollTop || 0;
     swHost?.remove();
     const host = document.createElement("div");
     host.setAttribute(SWBOX, "");
     const root = host.attachShadow({ mode: "open" });
     const st = document.createElement("style"); st.textContent = SW_CSS; root.append(st);
-    const wl = (el) => { el.append(h("span", "pos", String(s.w)), h("i", "", "–"), h("span", "neg", String(s.l))); return el; };
-    if (swMin) {
-      const p = h("button", "pill " + (s.net > 0 ? "up" : s.net < 0 ? "dn" : "even") + (t ? " tilt" : ""));
-      p.setAttribute("aria-label", `Session: ${signed(s.net)} Elo, ${s.w} wins ${s.l} losses${t ? ", tilt warning" : ""}. Open the session tracker`);
-      if (s.live) p.append(h("span", "live"));
-      p.append(h("span", "k", "Session"), h("span", "pe " + (s.net > 0 ? "pos" : s.net < 0 ? "neg" : ""), signed(s.net)), h("span", "bar"));
-      // "+42 ELO | 2 W – 0 L" (v3.9.7; the ELO label is added in CSS)
-      const pw = h("span", "pw");
-      const w = h("span", "pos", String(s.w)); w.append(h("small", "", "W"));
-      const l = h("span", "neg", String(s.l)); l.append(h("small", "", "L"));
-      pw.append(w, h("i", "", "–"), l);
-      p.append(pw);
-      if (t) { const w = swWarn(); w.setAttribute("class", "wa"); p.append(w); }
-      p.addEventListener("click", () => swSetMin(false));
-      root.append(p);
-    } else {
-      const card = h("div", "c");
-      card.setAttribute("role", "region");
-      card.setAttribute("aria-label", "Session tracker");
-      const hd = h("div", "hd");
-      if (s.live) hd.append(h("span", "live"));
-      const day = new Date(s.games[0].t).toLocaleDateString([], { day: "numeric", month: "short" });
-      hd.append(h("span", "t", s.today ? "Today's session" : `Last session · ${day}`), h("span", "ago", swAgo(c.t)));
-      const mn = h("button", "mn");
-      mn.title = "Minimise"; mn.setAttribute("aria-label", "Minimise the session tracker");
-      const ic = swSvg("svg", { viewBox: "0 0 12 12", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round" });
-      ic.append(swSvg("path", { d: "M2.5 6h7" })); mn.append(ic);
-      mn.addEventListener("click", () => swSetMin(true));
-      hd.append(mn);
-      const stats = h("div", "st");
-      const cell = (b, lbl) => { const d = h("div"); d.append(b, h("small", "", lbl)); return d; };
-      stats.append(cell(h("b", s.net > 0 ? "pos" : s.net < 0 ? "neg" : "", signed(s.net)), "Net Elo"),
-        cell(wl(h("b", "wl")), "W–L"),
-        cell(h("b", swHl(s.hltv), s.hltv === null ? "–" : s.hltv.toFixed(2)), "Avg HLTV"));
-      card.append(hd, stats);
-      if (t) {
-        const tl = h("div", "tl"); tl.setAttribute("role", "status");
-        const tx = h("div");
-        tx.append(h("b", "", "Tilt warning"));
-        if (t.streak) tx.append(h("span", "", `${t.streak} losses in a row (${signed(t.lost)} Elo)`));
-        if (t.drop) tx.append(h("span", "", `HLTV falling: ${t.drop.from.toFixed(2)} → ${t.drop.to.toFixed(2)} in the last ${t.drop.n} games`));
-        tx.append(h("small", "", "A short break usually helps more than one more game."));
-        tl.append(swWarn(), tx);
-        card.append(tl);
-      }
-      const ft = h("div", "ft");
-      ft.append(h("span", "", `${s.games.length} game${s.games.length === 1 ? "" : "s"} · ${swTime(s.games[0].t)}–${swTime(s.games[s.games.length - 1].t)}`),
-        h("span", "", `${s.start.toLocaleString()} → ${s.end.toLocaleString()} Elo`));
-      card.append(swGraph(s, t), ft);
-      const dv = h("button", "dv" + (swDet ? " on" : ""));
-      dv.setAttribute("aria-expanded", String(swDet));
-      dv.title = swDet ? "Hide the detailed view" : "Show K/D, ADR, form Elo, maps and every game";
-      dv.append(document.createTextNode("Detailed view"));
-      const ch = swSvg("svg", { viewBox: "0 0 10 10", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" });
-      ch.append(swSvg("path", { d: "M2 3.5 5 6.5 8 3.5" })); dv.append(ch);
-      dv.addEventListener("click", () => swSetDet(!swDet));
-      card.append(dv);
-      if (swDet) card.append(swDetail(s, c.games));
-      root.append(card);
-    }
+    const day = new Date(s.games[0].t).toLocaleDateString([], { day: "numeric", month: "short" });
+    const title = s.today ? (s.live ? "Today's session" : "Today's session") : `Last session · ${day}`;
+
+    // Drawer (above the strip).
+    const dw = h("div", "dw");
+    dw.setAttribute("role", "region"); dw.setAttribute("aria-label", "Session details");
+    const pn = h("div", "pn");
+    const hd = h("div", "hd");
+    if (s.live) hd.append(h("span", "live"));
+    hd.append(h("span", "t", title),
+      h("span", "ago", `Updated ${swAgo(c.t)} · ${s.games.length} game${s.games.length === 1 ? "" : "s"} · ${swTime(s.games[0].t)}–${swTime(s.games[s.games.length - 1].t)}`));
+    const pin = h("button", "pin" + (swPin ? " on" : ""));
+    pin.setAttribute("aria-pressed", String(swPin));
+    pin.title = swPin ? "Let the panel close when the mouse leaves" : "Keep the panel open";
+    const pi = swSvg("svg", { viewBox: "0 0 10 10", fill: "none", stroke: "currentColor", "stroke-width": 1.6, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" });
+    pi.append(swSvg("path", { d: swPin ? "M2 2l6 6M8 2 2 8" : "M5 1v5M3 3.5h4L6 6H4ZM5 6v3" }));
+    pin.append(pi, document.createTextNode(swPin ? "Unpin" : "Pin open"));
+    pin.addEventListener("click", (e) => { e.stopPropagation(); swSetPin(!swPin); });
+    hd.append(pin);
+    const gd = h("div", "gd");
+    const gw = h("div", "gw");
+    const ft = h("div", "ft");
+    ft.append(h("span", "", "Elo"), h("span", "", `${s.start.toLocaleString()} → ${s.end.toLocaleString()}`));
+    gw.append(swGraph(s, t), ft);
+    gd.append(swTiles(s, c.games), gw, swRight(s, t));
+    pn.append(hd, gd);
+    dw.append(pn);
+
+    // The strip.
+    const strip = h("div", "bar " + (s.net > 0 ? "up" : s.net < 0 ? "dn" : "even"));
+    const bar = h("button", "op");
+    bar.setAttribute("aria-expanded", String(swOpen || swPin));
+    bar.setAttribute("aria-label", `${title}: ${signed(s.net)} Elo, ${s.w} wins ${s.l} losses${t ? ", tilt warning" : ""}. ${swPin ? "Unpin" : "Pin"} the session details`);
+    if (s.live) bar.append(h("span", "live"));
+    bar.append(h("span", "k", s.today ? "Session" : `Last session · ${day}`));
+    const ne = h("span", s.net > 0 ? "pos" : s.net < 0 ? "neg" : ""); ne.textContent = signed(s.net); ne.append(h("span", "u", "ELO"));
+    const wl = h("span", ""); wl.append(h("span", "pos", String(s.w)), h("span", "u", "W"), document.createTextNode(" "), h("span", "mu", "–"), document.createTextNode(" "), h("span", "neg", String(s.l)), h("span", "u", "L"));
+    bar.append(ne, h("span", "sep"), wl);
+    if (s.hltv !== null) { const hv = h("span", "s3 " + swHl(s.hltv)); hv.textContent = s.hltv.toFixed(2); hv.append(h("span", "u", "HLTV")); bar.append(h("span", "sep s3"), hv); }
+    const sq = h("span", "sq");
+    for (const g of s.games.slice(-10)) sq.append(h("i", g.win ? "" : "l"));
+    bar.append(h("span", "sep s3"), sq, swSpark(s),
+      h("span", "rg", `${s.start.toLocaleString()} → ${s.end.toLocaleString()} Elo · ${s.games.length} game${s.games.length === 1 ? "" : "s"}`));
+    if (t) { const tw = h("span", "tw"); tw.append(swWarn(), document.createTextNode("TILT")); bar.append(tw); }
+    const hint = h("span", "hint");
+    const ch = swSvg("svg", { viewBox: "0 0 10 10", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" });
+    ch.append(swSvg("path", { d: "M2 6.5 5 3.5 8 6.5" }));
+    hint.append(h("span", "ht", "Hover for details"), ch);
+    bar.append(hint);
+    bar.addEventListener("click", () => swSetPin(!swPin));
+    // Hide button (v4.7.0): turns the Session tracker switch off, the same as in the popup's Settings.
+    const x = h("button", "x");
+    x.title = "Hide the session bar (turn it back on under Session tracker in the extension's Settings)";
+    x.setAttribute("aria-label", "Hide the session bar");
+    const xi = swSvg("svg", { viewBox: "0 0 10 10", fill: "none", stroke: "currentColor", "stroke-width": 1.6, "stroke-linecap": "round", "aria-hidden": "true" });
+    xi.append(swSvg("path", { d: "M2 2l6 6M8 2 2 8" }));
+    x.append(xi);
+    x.addEventListener("click", () => { settings.featSession = false; save("sync", { featSession: false }); decorateSession(true); });
+    strip.append(bar, x);
+
+    root.append(dw, strip);
+    host.addEventListener("mouseenter", () => { clearTimeout(swT); swT = setTimeout(() => { swOpen = true; swSync(); bar.setAttribute("aria-expanded", "true"); }, 120); });
+    host.addEventListener("mouseleave", () => { clearTimeout(swT); swT = setTimeout(() => { swOpen = false; swSync(); bar.setAttribute("aria-expanded", String(swPin)); }, 250); });
+    host.addEventListener("focusin", () => { clearTimeout(swT); swOpen = true; swSync(); });
+    host.addEventListener("focusout", (e) => { if (!host.contains(e.relatedTarget) && !root.contains(e.relatedTarget)) { swOpen = host.matches(":hover"); swSync(); } });
     document.body.append(host);
     swHost = host;
+    swOpen = swOpen && host.matches(":hover");
+    swSync();
+    if (keepDw) dw.scrollTop = keepDw;
+    swPad(true);
     placeSession();
-    if (focused) (root.querySelector(`button.${focused}`) || root.querySelector("button"))?.focus();
+    if (focused) (root.querySelector(`button.${focused}`) || bar).focus();
   }
 
-  // Bottom right, lifted above anything of Karasu's pinned there (a toast, a chat or invite popup):
-  // probe a few points of our corner and, for each fixed element of theirs found under it, sit
-  // above it, or left of it when it's a tall side panel.
+  // Room for the strip: Karasu's page gets bottom padding the strip's height (the site scrolls the
+  // document, so its last row ends above the strip), and Karasu's toast list is lifted above it.
+  function swPad(on) {
+    let st = document.getElementById("kee-session-pad");
+    if (!on) { st?.remove(); return; }
+    if (st) return;
+    st = document.createElement("style");
+    st.id = "kee-session-pad";
+    st.textContent = `body { padding-bottom: ${SW_H}px !important; }
+      ol.fixed[class*="max-h-screen"], [data-sonner-toaster] { margin-bottom: ${SW_H}px !important; }`;
+    document.head.append(st);
+  }
+
+  // Left edge: just right of Karasu's left sidebar (a tall fixed or sticky column at the left edge),
+  // so your profile block stays visible; full width when the sidebar is hidden. Same on the right
+  // for a tall side panel there.
   function placeSession() {
     const host = swHost;
     if (!host?.isConnected) return;
-    host.style.right = "20px"; host.style.bottom = "20px";
-    let right = 20, bottom = 20;
-    for (let pass = 0; pass < 3; pass++) {
-      const r = host.getBoundingClientRect();
-      if (!r.width) return;
-      let moved = false;
-      for (const [px, py] of [[r.right - 4, r.bottom - 4], [r.left + 4, r.bottom - 4], [r.right - 4, r.top + 4], [r.left + 4, r.top + 4], [(r.left + r.right) / 2, (r.top + r.bottom) / 2]]) {
-        for (const el of document.elementsFromPoint(px, py)) {
-          if (el === host || el === document.body || el === document.documentElement || el.closest(`[${SWBOX}],[${XBOX}]`)) continue;
-          let f = el;
-          while (f && f !== document.body && getComputedStyle(f).position !== "fixed") f = f.parentElement;
-          if (!f || f === document.body) continue;
+    const edge = (x) => {
+      for (const el of document.elementsFromPoint(x, innerHeight - 4)) {
+        if (el === host || el === document.body || el === document.documentElement || el.closest(`[${SWBOX}]`)) continue;
+        for (let f = el; f && f !== document.body; f = f.parentElement) {
+          const p = getComputedStyle(f).position;
+          if (p !== "fixed" && p !== "sticky") continue;
           const b = f.getBoundingClientRect();
-          if (b.width >= innerWidth * 0.6 || b.height >= innerHeight * 0.6 && b.width >= innerWidth * 0.5) continue; // a full-page layer, not a corner widget
-          if (b.height >= innerHeight * 0.6) right = Math.max(right, innerWidth - b.left + 12);
-          else bottom = Math.max(bottom, innerHeight - b.top + 12);
-          moved = true;
-          break;
+          if (b.height >= innerHeight * 0.6 && b.width <= Math.min(420, innerWidth * 0.4)) return b;
         }
-        if (moved) break;
       }
-      if (!moved) break;
-      host.style.right = `${Math.min(right, innerWidth - 120)}px`;
-      host.style.bottom = `${Math.min(bottom, innerHeight - 60)}px`;
-    }
+      return null;
+    };
+    host.style.visibility = "hidden"; // let the probes see through the strip itself
+    const l = edge(4), r = edge(innerWidth - 4);
+    host.style.visibility = "";
+    host.style.left = `${l && l.left < 40 ? Math.round(l.right) : 0}px`;
+    host.style.right = `${r && innerWidth - r.right < 40 ? Math.round(innerWidth - r.left) : 0}px`;
   }
-  // The post-match card floats above the tracker when both sit bottom right.
-  const sessionTop = () => (swHost?.isConnected ? innerHeight - swHost.getBoundingClientRect().top + 10 : 20);
-  const sessionRight = () => (swHost?.isConnected ? Math.round(innerWidth - swHost.getBoundingClientRect().right) : 20);
+  // The post-match card floats just above the strip at the bottom right.
+  const sessionTop = () => (swHost?.isConnected ? SW_H + 12 : 20);
+  const sessionRight = () => (swHost?.isConnected ? Math.round(innerWidth - swHost.getBoundingClientRect().right) + 20 : 20);
 
   // ---------- The Ultimate moment (v3.4.5) ----------
   // Reaching Ultimate (4,500 Elo) for real, on the queue strip: the count slows to single points as a
