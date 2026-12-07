@@ -69,7 +69,7 @@ const hover = async (p) => { await p.mouse.move(900, 785); await p.waitForTimeou
     await p.evaluate(() => document.querySelector("[data-kee-session]").shadowRoot.querySelector(".x").click()); await p.waitForTimeout(300); } });
   check("× hides and turns featSession off", g.gone && g.set?.featSession === false, g);
   const w = await shot("winstreak", { games: [[-12, 1.0], [21, 1.18], [24, 1.3], [26, 1.45]], extra: hover });
-  check("win-streak bonus label replaces the Elo range", /WINSTREAK BONUS ×1.2/.test(w.text) && !/Elo · 4 games/.test(w.text), w);
+  check("win-streak bonus label replaces the Elo range", /WINSTREAK ELO BONUS ×1.2/.test(w.text) && !/Elo · 4 games/.test(w.text), w);
   check("no win-streak label without the streak", !/WINSTREAK/.test(a.text), a.text);
   process.exit(fail ? 1 : 0);
 })();
