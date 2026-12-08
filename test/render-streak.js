@@ -1,5 +1,5 @@
 // Renders the team cards with a stubbed 3-game hot streak (wins above the team average) for the
-// first player and saves test/streak.png: the win tile shows "Streak ×1.2" and the boosted win (v4.2.7).
+// first player and saves test/streak.png: the win bar shows the streak extra in gold past the usual range (v5.0.6).
 // Usage: node test/render-streak.js
 const { chromium } = require("playwright");
 const path = require("path");

@@ -356,6 +356,9 @@
     .w .meter i { background: #4ade80; box-shadow: 0 0 10px rgba(74,222,128,.55); }
     .l .meter i { background: #f87171; box-shadow: 0 0 10px rgba(248,113,113,.55); }
     .meter.rng b { width: 6px; height: 6px; margin: -3px 0 0 -3px; box-shadow: 0 0 0 2px #0f1116; }
+    .w .meter i.sb { background: linear-gradient(90deg, #fbbf24, #fde68a); box-shadow: 0 0 10px rgba(251,191,36,.6); }
+    .ends .sbx { color: #fbbf24; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: .9em; }
+    .ends .sbe { color: #fbbf24; font-weight: 700; }
     .streak { margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: 9px; letter-spacing: .04em; color: #fbbf24;
       background: rgba(251,191,36,.12); border: 1px solid rgba(251,191,36,.35); vertical-align: 1px; }
     .fire { margin-left: 5px; letter-spacing: 0; font-size: 11px; filter: drop-shadow(0 0 4px rgba(251,146,60,.7)); }
@@ -585,22 +588,45 @@
   // A win or loss tile. With your usual rating range known, the big number is the range of
   // Elo from your usual bad game to your usual good game, the meter highlights that band and
   // a small dot marks your average. Without it, one number and a dot at your average.
-  function tile(kind, label, sign, at, worst, best, usual, flame) {
+  // streak (win tile only, v5.0.6): { x, hi } — the streak multiplier and the top of the usual range
+  // WITHOUT it. The range in the big number stays the plain one; the extra the streak adds on a strong
+  // game is a gold piece of the bar past it, and the right end turns gold.
+  function tile(kind, label, sign, at, worst, best, usual, flame, streak) {
     const t = h("div", `tile ${kind}`);
     const big = h("div", "big");
     const m = h("div", "meter");
     if (usual) {
       // Same order as the bar: your weak game (left end side) first, your strong game second.
-      const a = usual.lo, b = usual.hi;
+      const a = usual.lo, b = streak ? Math.min(usual.hi, streak.hi) : usual.hi;
       if (a === b) big.textContent = `${sign}${a}`;
       else big.append(`${sign}${a}`, h("span", "to", "to"), `${sign}${b}`);
       m.classList.add("rng");
       const band = h("i");
-      const p1 = pos(usual.lo, worst, best), p2 = pos(usual.hi, worst, best);
+      const p1 = pos(usual.lo, worst, best), p2 = pos(b, worst, best);
       band.style.left = `${Math.min(p1, p2)}%`;
       band.style.width = `${Math.max(Math.abs(p2 - p1), 2)}%`;
       m.append(band);
-    } else big.textContent = `${sign}${at}`;
+      if (streak && usual.hi > b) {
+        const g = h("i", "sb");
+        const p3 = pos(usual.hi, worst, best);
+        g.style.left = `${p2}%`;
+        g.style.width = `${Math.max(p3 - p2, 2)}%`;
+        g.title = `Streak ×${streak.x}: a win above the team's average can reach ${sign}${usual.hi}`;
+        m.append(g);
+      }
+    } else {
+      // No usual range: one plain number; the streak's extra is gold from the plain top of the bar to its end.
+      big.textContent = `${sign}${streak ? streak.at : at}`;
+      if (streak && best > streak.hi) {
+        const g = h("i", "sb");
+        const p2 = pos(streak.hi, worst, best);
+        g.style.left = `${p2}%`;
+        g.style.width = `${Math.max(100 - p2, 2)}%`;
+        g.title = `Streak ×${streak.x}: a win above the team's average can reach ${sign}${best}`;
+        m.classList.add("rng");
+        m.append(g);
+      }
+    }
     // Equal tiles (v5.0.4): the label text shortens with "…" so the 🔥 and Streak pill never widen one tile.
     const lbl = h("div", "lbl");
     lbl.append(h("span", "lt", label));
@@ -611,11 +637,17 @@
     }
     t.append(lbl, big);
     const dot = h("b");
-    dot.style.left = `${pos(at, worst, best)}%`;
+    dot.style.left = `${pos(streak && !usual ? streak.at : at, worst, best)}%`;
     dot.title = `At your average: ${sign}${at}`;
     m.append(dot);
     const ends = h("div", "ends");
-    ends.append(h("span", "", `${sign}${worst}`), h("span", "", `${sign}${best}`));
+    if (streak) {
+      const sx = h("span", "sbx", `streak ×${streak.x}`);
+      sx.title = streak.title;
+      const e = h("span", "sbe", `${sign}${best}`);
+      e.title = streak.title;
+      ends.append(h("span", "", `${sign}${worst}`), sx, e);
+    } else ends.append(h("span", "", `${sign}${worst}`), h("span", "", `${sign}${best}`));
     t.append(m, ends);
     return t;
   }
@@ -765,16 +797,19 @@
     const tiles = h("div", "tiles");
     // Win: a bad game gains least, a great game most. Loss: a great game loses least.
     // 🔥 when the average, or the top of your usual range, reaches the flame threshold.
-    const flame = (range ? range[1] : r) >= M.FLAME_RATING;
+    // Not on a finished match (v5.0.6, Miroslav): the game is over, a "could be a flame game" hint is noise.
+    const flame = !finished && (range ? range[1] : r) >= M.FLAME_RATING;
     const nm = who ? shortName(who.name) : "you"; // capped like the badges (v5.0.5): a long name no longer widens the tiles
-    const tw = tile("w", `If ${nm} win${who ? "s" : ""}`, "+", now.win, bad.win, great.win, range && { lo: lo.win, hi: hi.win }, flame);
-    const tl = tile("l", `If ${nm} lose${who ? "s" : ""}`, "−", now.loss, bad.loss, great.loss, range && { lo: lo.loss, hi: hi.loss });
+    // Hot streak (v5.0.6): no pill in the label any more; the win bar shows it in gold past the usual range.
+    let streak = null;
     if (hot >= 2) {
-      const x = M.streakBonus(hot, 9);
-      const sk = h("span", "streak", `Streak ×${x.toFixed(2).replace(/0$/, "")}`);
-      sk.title = `${who ? who.name : "You"} won the last ${hot} games above the team's average. Karasu multiplies a win by ×${x.toFixed(2).replace(/0$/, "")} (after the 40 cap) when this game is above the team's average too, about HLTV 1.15+. Below that the win is normal.`;
-      tw.querySelector(".lbl").append(sk);
+      const x = M.streakBonus(hot, 9).toFixed(2).replace(/0$/, "");
+      const plain = (rr) => M.estimate(ownAvg, enemyAvg, rr, capElo ?? undefined, 0).win;
+      streak = { x, hi: plain(range ? range[1] : highR), at: plain(r),
+        title: `${who ? who.name : "You"} won the last ${hot} games above the team's average. Karasu multiplies a win by ×${x} (after the 40 cap) when this game is above the team's average too, about HLTV 1.15+. Below that the win is normal.` };
     }
+    const tw = tile("w", `If ${nm} win${who ? "s" : ""}`, "+", now.win, bad.win, great.win, range && { lo: lo.win, hi: hi.win }, flame, streak);
+    const tl = tile("l", `If ${nm} lose${who ? "s" : ""}`, "−", now.loss, bad.loss, great.loss, range && { lo: lo.loss, hi: hi.loss });
     if (who) [tw, tl].forEach((t) => t.querySelector("b").title = `At ${who.name}'s ${r.toFixed(2)} average`);
     if (elo !== null && !finished) { tw.append(proj(elo, now.win)); tl.append(proj(elo, -now.loss)); }
     tiles.append(tw, tl);
