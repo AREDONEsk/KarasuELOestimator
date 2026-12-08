@@ -356,7 +356,11 @@
     .w .meter i { background: #4ade80; box-shadow: 0 0 10px rgba(74,222,128,.55); }
     .l .meter i { background: #f87171; box-shadow: 0 0 10px rgba(248,113,113,.55); }
     .meter.rng b { width: 6px; height: 6px; margin: -3px 0 0 -3px; box-shadow: 0 0 0 2px #0f1116; }
-    .w .meter i.sb { background: linear-gradient(90deg, #fbbf24, #fde68a); box-shadow: 0 0 10px rgba(251,191,36,.6); }
+    /* Streak (v5.0.7): one piece with the green band, fading green into gold, no seam. */
+    .w .meter i.to-sb { border-radius: 4px 0 0 4px; }
+    .w .meter i.sb { background: linear-gradient(90deg, #4ade80, #fbbf24 65%, #fde68a); border-radius: 0 4px 4px 0;
+      box-shadow: 0 0 10px rgba(251,191,36,.45); margin-left: -1px; padding-left: 1px; }
+    .w .meter i.sb.fade { background: linear-gradient(90deg, rgba(74,222,128,.55), #fbbf24 65%, #fde68a); }
     .ends .sbx { color: #fbbf24; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: .9em; }
     .ends .sbe { color: #fbbf24; font-weight: 700; }
     .streak { margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: 9px; letter-spacing: .04em; color: #fbbf24;
@@ -607,6 +611,7 @@
       band.style.width = `${Math.max(Math.abs(p2 - p1), 2)}%`;
       m.append(band);
       if (streak && usual.hi > b) {
+        band.classList.add("to-sb"); // square right end so the gold carries straight on from it
         const g = h("i", "sb");
         const p3 = pos(usual.hi, worst, best);
         g.style.left = `${p2}%`;
@@ -618,13 +623,12 @@
       // No usual range: one plain number; the streak's extra is gold from the plain top of the bar to its end.
       big.textContent = `${sign}${streak ? streak.at : at}`;
       if (streak && best > streak.hi) {
-        const g = h("i", "sb");
+        const g = h("i", "sb fade");
         const p2 = pos(streak.hi, worst, best);
         g.style.left = `${p2}%`;
         g.style.width = `${Math.max(100 - p2, 2)}%`;
         g.title = `Streak ×${streak.x}: a win above the team's average can reach ${sign}${best}`;
-        m.classList.add("rng");
-        m.append(g);
+        m.append(g); // the meter keeps its normal green fade underneath (v5.0.7)
       }
     }
     // Equal tiles (v5.0.4): the label text shortens with "…" so the 🔥 and Streak pill never widen one tile.
