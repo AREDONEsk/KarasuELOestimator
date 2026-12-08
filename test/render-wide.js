@@ -45,6 +45,7 @@ const state = (page) => page.evaluate(() => {
     pcts: [...r.querySelectorAll(".chs .pct")].map((p) => parseInt(p.textContent, 10)),
     sel: [...r.querySelectorAll(".pb.sel .pn")].map((x) => x.textContent),
     label: r.querySelector(".tile.w .lbl")?.textContent || "",
+    tileW: [...r.querySelectorAll(".tiles > .tile")].map((x) => Math.round(x.getBoundingClientRect().width)),
     tiles: [...r.querySelectorAll(".tile .big")].map((b) => b.textContent.replace(/\s+/g, "")),
     mode: r.querySelector(".tg button.on")?.textContent || null,
     avgs: [...r.querySelectorAll(".side .tn .lvl")].map((x) => x.textContent),
@@ -68,7 +69,8 @@ const state = (page) => page.evaluate(() => {
   const m = s.live;
   check(m && s.pcts.includes(m.chance) && s.tiles[0] === `+${m.winLo}to+${m.winHi}` && s.tiles[1] === `−${m.lossHi}to−${m.lossLo}`, "live match saved with the same numbers as your tiles");
   check(!s.overflow, "no overflow at 1140px");
-  check(s.groups.length === 3 && s.groups.includes("Trio: hidan, Sannis Livisa enjoyer, xBUGx"), "premades framed together");
+  check(s.tileW.length === 2 && s.tileW[0] === s.tileW[1], `win and lose tiles equally wide (${s.tileW})`);
+  check(s.groups.length === 3 && s.groups.includes("Trio: hidan, Sannis Liv…, xBUGx"), "premades framed together, long names capped at 10 characters");
   await box.screenshot({ path: path.join(__dirname, "wide-elo.png") });
   const eloBadges = s.badges;
   await page.locator("[data-kee-box] .tg button", { hasText: "FORM" }).click();
@@ -105,9 +107,10 @@ const state = (page) => page.evaluate(() => {
   }
   await narrow.close();
 
+  // The Legacy UI switch was removed (v5.0.4): an old stored featLegacy must not bring the cards back.
   const legacy = await open(browser, 1140, { featLegacy: true });
   s = await state(legacy);
-  check(!s.wide && s.cards === 2, "Legacy UI shows the two team cards");
+  check(s.wide && !s.cards, "a stored featLegacy is ignored (compact panel)");
   await browser.close();
   console.log(fails.length ? `${fails.length} failed` : "all passed");
   process.exit(fails.length ? 1 : 0);

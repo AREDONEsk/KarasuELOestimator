@@ -340,8 +340,8 @@
       background: rgba(255,255,255,.35); }
     @keyframes grow { from { width: 0 !important; } }
 
-    .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .tile { padding: 8px 10px 9px; border-radius: 9px; border: 1px solid; }
+    .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .tile { min-width: 0; padding: 8px 10px 9px; border-radius: 9px; border: 1px solid; }
     .tile.w { background: rgba(74,222,128,.07); border-color: rgba(74,222,128,.18); }
     .tile.l { background: rgba(248,113,113,.07); border-color: rgba(248,113,113,.18); }
     .big { font-size: 21px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
@@ -403,7 +403,9 @@
     .chip:focus-visible { outline: 2px solid rgba(255,255,255,.5); outline-offset: 1px; }
     .chip.sel { border-color: rgba(255,255,255,.7); background: rgba(255,255,255,.07);
       box-shadow: 0 0 0 1px rgba(255,255,255,.35), 0 0 12px rgba(255,255,255,.12); }
-    .tile .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tile .lbl { display: flex; align-items: center; white-space: nowrap; overflow: hidden; }
+    .tile .lbl .lt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .tile .lbl .fire, .tile .lbl .streak { flex: none; }
     .chips.has-grp { margin-top: 15px; }
     .grp { position: relative; display: flex; flex: var(--n); min-width: 0; border-radius: 8px;
       box-shadow: 0 0 0 1.5px var(--pc), 0 0 12px color-mix(in srgb, var(--pc) 30%, transparent); }
@@ -599,7 +601,9 @@
       band.style.width = `${Math.max(Math.abs(p2 - p1), 2)}%`;
       m.append(band);
     } else big.textContent = `${sign}${at}`;
-    const lbl = h("div", "lbl", label);
+    // Equal tiles (v5.0.4): the label text shortens with "…" so the 🔥 and Streak pill never widen one tile.
+    const lbl = h("div", "lbl");
+    lbl.append(h("span", "lt", label));
     if (flame) {
       const f = h("span", "fire", "🔥");
       f.title = `Flame game (HLTV ${M.FLAME_RATING}+): Karasu's bonus tops out around here (1.5x)`;
@@ -1015,7 +1019,9 @@
       const num = h("span", "bv", Math.round(v).toLocaleString());
       const hb = h("span", "hb");
       hb.append(h("i", "", "HLTV"), Number.isFinite(p.rating) ? h("b", hltvTone(p.rating), p.rating.toFixed(2)) : h("b", "", "–"));
-      b.append(h("span", "pn", p.name), hx, num, hb);
+      // Names capped at NAME_MAX characters (v5.0.4, Miroslav: long names spread the badges out); full name on hover.
+      const chars = [...p.name];
+      b.append(h("span", "pn", chars.length > NAME_MAX ? chars.slice(0, NAME_MAX).join("") + "…" : p.name), hx, num, hb);
       const party = partyOf(p.name);
       const cc = lineupInfo(p.name)?.country;
       b.title = `${p.name}${cc ? ` (${countryName(cc)})` : ""}: Elo ${Math.round(p.pre).toLocaleString()}`
@@ -1114,6 +1120,7 @@
 
   // Widens each badge to its name (60-110px, the row shrinks them back if space runs out), then shrinks any
   // name that still doesn't fit (10.5px down to 7px); below that the ellipsis is left.
+  const NAME_MAX = 10;
   function fitNames(card) {
     const pns = [...card.querySelectorAll(".pb .pn")];
     for (const pn of pns) pn.style.fontSize = "";
@@ -1202,7 +1209,9 @@
     const me = myName();
     const meIn = !forms || !forms.some((f) => f && f.players.length) || (!!me && forms.some((f) => f?.players.some((p) => p.name === me)));
     let grid;
-    if (settings.featLegacy === true) {
+    // The Legacy UI switch is gone (v5.0.4): a stored featLegacy is ignored. The old two-card layout
+    // (buildCard) is still drawn for the test fixtures that set window.__keeLegacyTest.
+    if (settings.featLegacy === true && globalThis.__keeLegacyTest === true) {
       grid = h("div", "grid");
       grid.append(buildCard(teams[0], avg[0], avg[1], finished, approx, forms && forms[0], 0, meIn),
                   buildCard(teams[1], avg[1], avg[0], finished, approx, forms && forms[1], 1, meIn));
