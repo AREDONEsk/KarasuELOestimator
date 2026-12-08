@@ -1211,7 +1211,8 @@
     root.append(grid);
     const maps = mapStrip(teams, avg, forms, meIn);
     if (maps) root.append(maps);
-    section.insertAdjacentElement("beforebegin", host);
+    if (prev?.isConnected) prev.replaceWith(host);
+    else section.insertAdjacentElement("beforebegin", host);
     tweenNumbers(root);
   }
 
@@ -1347,8 +1348,11 @@
     if (!force && key === lastKey && old.length === 1 && old[0].isConnected) return;
     if (!old.length && holdFirstDraw(pageMatchId())) return;
     const prev = old.length && panelPath === location.pathname ? old[old.length - 1] : null;
-    old.forEach((b) => b.remove());
+    // The new panel takes the old one's place in a single step (v5.0.2). Removing the old one first
+    // let the page get shorter for a moment, and the browser clamped the scroll position: people
+    // scrolled down the match room were thrown back up on every redraw.
     drawPanel(teams, avg, finished, approx, forms, prev);
+    old.forEach((b) => { if (b.isConnected) b.remove(); });
     lastKey = key;
     panelPath = location.pathname;
   }
