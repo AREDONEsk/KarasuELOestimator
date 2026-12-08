@@ -238,9 +238,8 @@ chrome.storage.sync.get({ ...FEATS, featMatches: null, featNemeses: null, featHi
 });
 // "Legacy UI" (v4.9.2): the old two team cards in the match room. Off unless set, and not part of
 // the presets (a layout choice, not a feature).
-const legacyBox = document.querySelector('[data-opt="featLegacy"]');
-chrome.storage.sync.get({ featLegacy: false }, (v) => { legacyBox.checked = v.featLegacy === true; countFeats(); });
-legacyBox.addEventListener("change", () => { chrome.storage.sync.set({ featLegacy: legacyBox.checked }); countFeats(); });
+// The Legacy UI switch was removed (v5.0.4): clear it so nobody stays on the old two-card layout.
+chrome.storage.sync.remove("featLegacy");
 for (const b of featBoxes) {
   b.addEventListener("change", () => {
     chrome.storage.sync.set({ [b.dataset.feat]: b.checked });

@@ -14,6 +14,7 @@ const lineup = { lineup_1: team(["rdo1337", "AREDONE", "Hrdina", "Killua", "Vlas
   const page = await browser.newPage({ viewport: { width: 1140, height: 1300 } });
   require("./gq-split").install(page);
   await page.addInitScript(() => {
+    window.__keeLegacyTest = true;
     const sync = { featLegacy: true, rating: 1.02, ratingAuto: true, myElo: null, ratingLow: 0.52, ratingHigh: 1.41 };
     const area = (data) => ({ get: (d, cb) => { const keys = d == null ? Object.keys(data) : typeof d === "string" ? [d] : Array.isArray(d) ? d : Object.keys(d);
       const out = d && typeof d === "object" && !Array.isArray(d) ? { ...d } : {}; for (const x of keys) if (x in data) out[x] = data[x]; cb(out); },
