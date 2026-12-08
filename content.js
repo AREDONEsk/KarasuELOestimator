@@ -766,7 +766,7 @@
     // Win: a bad game gains least, a great game most. Loss: a great game loses least.
     // 🔥 when the average, or the top of your usual range, reaches the flame threshold.
     const flame = (range ? range[1] : r) >= M.FLAME_RATING;
-    const nm = who ? who.name : "you";
+    const nm = who ? shortName(who.name) : "you"; // capped like the badges (v5.0.5): a long name no longer widens the tiles
     const tw = tile("w", `If ${nm} win${who ? "s" : ""}`, "+", now.win, bad.win, great.win, range && { lo: lo.win, hi: hi.win }, flame);
     const tl = tile("l", `If ${nm} lose${who ? "s" : ""}`, "−", now.loss, bad.loss, great.loss, range && { lo: lo.loss, hi: hi.loss });
     if (hot >= 2) {
@@ -782,7 +782,7 @@
     const foot = h("div", "foot");
     const ends = ` · ends = ${lowR.toFixed(2)} to ${highR.toFixed(2)} game`;
     if (who) {
-      foot.append(h("b", "", who.name), range ? "'s usual HLTV " : " at ");
+      foot.append(h("b", "", shortName(who.name)), range ? "'s usual HLTV " : " at ");
       if (range) foot.append(h("b", "", `${range[0].toFixed(2)}–${range[1].toFixed(2)}`), " · dot = their ", h("b", hltvTone(r), r.toFixed(2)), " average");
       else if (who.map) foot.append(`their ${who.map} HLTV `, h("b", hltvTone(r), r.toFixed(2)), ` (${who.mapGames} game${who.mapGames === 1 ? "" : "s"} there, blended with their usual form)`);
       else if (Number.isFinite(who.rating)) foot.append("their last-30 HLTV ", h("b", hltvTone(r), r.toFixed(2)),
@@ -1020,8 +1020,7 @@
       const hb = h("span", "hb");
       hb.append(h("i", "", "HLTV"), Number.isFinite(p.rating) ? h("b", hltvTone(p.rating), p.rating.toFixed(2)) : h("b", "", "–"));
       // Names capped at NAME_MAX characters (v5.0.4, Miroslav: long names spread the badges out); full name on hover.
-      const chars = [...p.name];
-      b.append(h("span", "pn", chars.length > NAME_MAX ? chars.slice(0, NAME_MAX).join("") + "…" : p.name), hx, num, hb);
+      b.append(h("span", "pn", shortName(p.name)), hx, num, hb);
       const party = partyOf(p.name);
       const cc = lineupInfo(p.name)?.country;
       b.title = `${p.name}${cc ? ` (${countryName(cc)})` : ""}: Elo ${Math.round(p.pre).toLocaleString()}`
@@ -1121,6 +1120,7 @@
   // Widens each badge to its name (60-110px, the row shrinks them back if space runs out), then shrinks any
   // name that still doesn't fit (10.5px down to 7px); below that the ellipsis is left.
   const NAME_MAX = 10;
+  const shortName = (n) => { const c = [...(n || "")]; return c.length > NAME_MAX ? c.slice(0, NAME_MAX).join("") + "…" : n; };
   function fitNames(card) {
     const pns = [...card.querySelectorAll(".pb .pn")];
     for (const pn of pns) pn.style.fontSize = "";

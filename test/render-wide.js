@@ -91,6 +91,14 @@ const state = (page) => page.evaluate(() => {
   await page.waitForTimeout(300);
   s = await state(page);
   check(s.sel[0] === "AREDONE" && /you win/i.test(s.label), "clicking again goes back to you");
+  // A long name (v5.0.5): the tiles say "If Sannis Liv… wins" and stay equal, nothing overflows.
+  await page.locator("[data-kee-box] .side.right .pb").nth(1).click();
+  await page.waitForTimeout(300);
+  s = await state(page);
+  check(/If Sannis Liv… wins/i.test(s.label) && s.tileW[0] === s.tileW[1] && !s.overflow, `long picked name capped in the tiles (${s.label}, ${s.tileW})`);
+  await page.screenshot({ path: path.join(__dirname, "wide-long-pick.png"), clip: await page.locator("[data-kee-box]").boundingBox() });
+  await page.locator("[data-kee-box] .side.right .pb").nth(1).click();
+  await page.waitForTimeout(300);
   await page.close();
 
   const narrow = await open(browser, 860, { panelMode: "form" });
