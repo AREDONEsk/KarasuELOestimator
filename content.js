@@ -1213,6 +1213,7 @@
     if (maps) root.append(maps);
     if (prev?.isConnected) prev.replaceWith(host);
     else section.insertAdjacentElement("beforebegin", host);
+    panelHost = host;
     tweenNumbers(root);
   }
 
@@ -1250,6 +1251,15 @@
   // same page are quiet (see drawPanel's prev).
   let booting = 2;
   let panelPath = "";
+  // The panel on the page, so it can be put straight back if Karasu's own re-render drops it (v5.0.3).
+  // Karasu scrolls the match room inside its own container; when the panel (about 500 px tall) is
+  // missing for even one frame while you're scrolled down, the container jumps back to the top.
+  let panelHost = null;
+  function keepPanel() {
+    if (!panelHost || panelHost.isConnected || location.pathname !== panelPath) return;
+    const section = document.querySelector("section.match-overview");
+    if (section) section.insertAdjacentElement("beforebegin", panelHost);
+  }
   const HOLD_MS = 1500;
   let holdFor = "", holdT0 = 0, holdTimer = 0;
   function holdFirstDraw(id) {
@@ -1293,14 +1303,17 @@
     decorateFriends();
     decorateMapPrefs();
     const dropVeto = () => document.querySelectorAll(`[${VBOX}]`).forEach((x) => x.remove());
-    if (!feat("featPanel")) { old.forEach((b) => b.remove()); dropVeto(); lastKey = ""; return; }
+    if (!feat("featPanel")) { old.forEach((b) => b.remove()); panelHost = null; dropVeto(); lastKey = ""; return; }
     rememberScoreboard();
     const { teams, finished } = readTeams();
     // A match room going from Live to Finished: a game just ended, ask for your games now (this is
     // how the result card notices the game when your sidebar is hidden).
     if (teams.length === 2) { if (!finished) liveSeen.add(location.pathname); else if (liveSeen.delete(location.pathname)) sessionDirty = true; }
     if (finished && swLiveM?.id && swLiveM.id === pageMatchId()) { swLiveM = null; liveKey = ""; save("local", { liveMatch: null }); } // v4.8.0
-    if (teams.length !== 2) { old.forEach((b) => b.remove()); dropVeto(); lastKey = ""; holdFor = ""; return; }
+    // Same match page but the overview is mid-redraw (Karasu re-rendering): keep the panel where it is
+    // so the page doesn't get shorter (v5.0.3). It goes only when you leave the match.
+    if (teams.length !== 2 && old.length && location.pathname === panelPath) { dropVeto(); return; }
+    if (teams.length !== 2) { old.forEach((b) => b.remove()); panelHost = null; dropVeto(); lastKey = ""; holdFor = ""; return; }
     // Finished match: rebuild pre-match Elo from the scoreboard. If it can't be read, fall back
     // to the overview's (current) Elo and mark the estimate approximate.
     const shownAvg = (t) => t.elos.reduce((a, b) => a + b, 0) / t.elos.length;
@@ -7506,6 +7519,7 @@
   let pending = false;
   const watcher = new MutationObserver((records) => {
     if (!alive()) { watcher.disconnect(); return; }
+    keepPanel(); // before the next frame, so a dropped panel never shows as a gap
     // Ignore changes inside our own boxes and the row decorations being added or removed.
     const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX) || n.hasAttribute(PFBOX) || n.hasAttribute(DBOX) || n.hasAttribute(QBOX) || n.hasAttribute(XBOX) || n.hasAttribute(FBOX) || n.hasAttribute(SWBOX));
     if (records.every((r) => (r.target.closest && r.target.closest(`[${BOX}]`))
