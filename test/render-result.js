@@ -75,7 +75,42 @@ const noSidebar = async () => {
   await browser.close();
   return out;
 };
+// v5.0.9: another player's ELO button down the left edge (the minimal match room opened from a
+// profile's match history, the sidebar gone or covered) is never taken as your Elo changing.
+const otherPlayer = async (keepSidebar) => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 760, height: 520 } });
+  require("./gq-split").install(page);
+  await page.addInitScript(({ ME }) => {
+    const area = (data) => ({ get: (d, cb) => cb({ ...d, ...data }), set: () => {} });
+    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ mySteam: ME }),
+      local: area({ lbForm: { [ME]: { r: 1.2, n: 30, r10: 1.2, t: Date.now() } } }), onChanged: { addListener() {} } } };
+  }, { ME });
+  await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: fs.readFileSync(path.join(__dirname, "match-result.html")) }));
+  await page.route("https://api.karasu.live/**", (r) => r.fulfill({ contentType: "application/json", body: '{"data":{}}' }));
+  await page.goto("https://karasu.live/matches/demo");
+  await page.evaluate(() => { document.getElementById("elo").firstChild.textContent = "1551"; });
+  for (const f of ["model.js", "session.js", "content.js"]) await page.addScriptTag({ path: path.join(__dirname, "..", f) });
+  await page.waitForTimeout(800);
+  await page.evaluate((keep) => {
+    if (!keep) document.querySelector("aside").remove();
+    const row = document.createElement("div");
+    row.style.cssText = "position:fixed;left:20px;bottom:40px;z-index:5;display:flex;gap:8px;background:#222";
+    row.innerHTML = '<div class="min-w-0"><div class="truncate"><a href="/players/76561190000000001">someone</a></div>'
+      + '<button aria-label="ELO, primary Level 4 1462"><span>1462</span></button></div>';
+    document.body.append(row);
+  }, keepSidebar);
+  await page.waitForTimeout(3000);
+  const out = await page.evaluate(() => !!document.querySelector("[data-kee-result]"));
+  await browser.close();
+  return out;
+};
 (async () => {
+  for (const keep of [true, false]) {
+    const shown = await otherPlayer(keep);
+    console.log(`other player's Elo, sidebar ${keep ? "kept" : "gone"}: card ${shown ? "SHOWN" : "not shown"}`);
+    if (shown) { console.error("FAIL"); process.exit(1); }
+  }
   const ns = await noSidebar();
   console.log("no sidebar:", ns);
   if (!ns || ns.right !== "20px" || !/1,503\+21/.test(ns.text)) { console.error("FAIL"); process.exit(1); }

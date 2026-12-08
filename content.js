@@ -1430,21 +1430,46 @@
   // Other players can get the same button, so take the visible one lowest down the left edge.
   // Karasu removes the sidebar on narrow windows; then nothing is read and the last value stays.
   let meBlock = null; // your sidebar user block, once found
+  // The button your Elo was last read from. Once found it is kept for as long as it stays on the
+  // page (v5.0.9): a fresh scan of the left edge could pick another player's ELO button, e.g. the
+  // bottom row of the left team in the minimal match room opened from a profile's match history,
+  // which made the Match result card show "1,462 −89" for a −12 game. A value from a fresh scan is
+  // never taken as an Elo change (myEloFresh); a real game still reaches the card through the
+  // session cache.
+  let meBtn = null, myEloFresh = false;
   function readMyElo() {
-    let best = null, bestTop = -1;
+    if (meBtn && meBtn.isConnected && visible(meBtn)) {
+      const v = toInt(meBtn.textContent);
+      if (Number.isFinite(v) && v < 10000) { myEloFresh = false; return v; }
+    }
+    let best = null, bestTop = -1, bestBtn = null;
+    const me = karasuMe() || (settings.mySteam ? String(settings.mySteam) : null);
+    const lu = me ? lineups.get(pageMatchId()) : null;
     for (const b of document.querySelectorAll('button[aria-label^="ELO"]')) {
       if (b.closest(`[${BOX}]`) || !visible(b)) continue;
       // Hover cards, menus and tooltips can show another player's ELO button down the left edge
       // (v4.6.2): never take your Elo or name from one of those.
       if (b.closest('[role="dialog"], [role="tooltip"], [role="menu"], [data-radix-popper-content-wrapper], section.match-overview')) continue;
+      // Nor from a player row of the match on this page: a button next to a link to another
+      // player's profile, or next to the name of another player in this match (v5.0.9).
+      const blk = b.closest(".min-w-0:has(.truncate)") || b.parentElement?.parentElement?.parentElement;
+      if (me && blk) {
+        const link = b.closest('a[href*="/players/"]') || blk.querySelector?.('a[href*="/players/"]');
+        const id = link?.getAttribute("href").match(/\/players\/(\d+)/)?.[1];
+        if (id && id !== me) continue;
+        const name = blk.querySelector?.(".truncate")?.textContent.trim();
+        const p = name && lu ? lu.get(name) : null;
+        if (p && p.steam != null && String(p.steam) !== me) continue;
+      }
       const r = b.getBoundingClientRect();
       if (r.left > 340 || r.top < innerHeight * 0.5 || r.top < bestTop) continue;
       const v = toInt(b.textContent);
       if (Number.isFinite(v) && v < 10000) {
-        best = v; bestTop = r.top;
-        meBlock = b.closest(".min-w-0:has(.truncate)") || b.parentElement?.parentElement?.parentElement;
+        best = v; bestTop = r.top; bestBtn = b;
+        meBlock = blk;
       }
     }
+    if (bestBtn) { meBtn = bestBtn; myEloFresh = true; }
     return best;
   }
 
@@ -1453,7 +1478,8 @@
   function rememberMyElo() {
     const v = readMyElo();
     if (v === null) return;
-    if (pageElo !== null && v !== pageElo) eloMoved(pageElo, v);
+    // Only a change on the same sidebar button is a game ending (v5.0.9, see meBtn).
+    if (pageElo !== null && v !== pageElo && !myEloFresh) eloMoved(pageElo, v);
     pageElo = v;
     rankRemember(karasuMe() || (settings.mySteam ? String(settings.mySteam) : null), v);
     const now = Date.now();
