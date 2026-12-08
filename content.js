@@ -356,13 +356,13 @@
     .w .meter i { background: #4ade80; box-shadow: 0 0 10px rgba(74,222,128,.55); }
     .l .meter i { background: #f87171; box-shadow: 0 0 10px rgba(248,113,113,.55); }
     .meter.rng b { width: 6px; height: 6px; margin: -3px 0 0 -3px; box-shadow: 0 0 0 2px #0f1116; }
-    /* Streak (v5.0.7): one piece with the green band, fading green into gold, no seam. */
+    /* Streak (v5.0.7/5.0.8): one piece with the green band, a short green-to-gold fade, then gold. */
     .w .meter i.to-sb { border-radius: 4px 0 0 4px; }
-    .w .meter i.sb { background: linear-gradient(90deg, #4ade80, #fbbf24 65%, #fde68a); border-radius: 0 4px 4px 0;
-      box-shadow: 0 0 10px rgba(251,191,36,.45); margin-left: -1px; padding-left: 1px; }
+    .w .meter i.sb { background: linear-gradient(90deg, #4ade80, #fbbf24 22%, #fbbf24 70%, #fde68a); border-radius: 0 4px 4px 0;
+      box-shadow: 0 0 10px rgba(251,191,36,.5); margin-left: -1px; padding-left: 1px; }
     .w .meter i.sb.fade { background: linear-gradient(90deg, rgba(74,222,128,.55), #fbbf24 65%, #fde68a); }
+    .ends .sbl { color: #f87171; opacity: .8; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: .9em; }
     .ends .sbx { color: #fbbf24; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: .9em; }
-    .ends .sbe { color: #fbbf24; font-weight: 700; }
     .streak { margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: 9px; letter-spacing: .04em; color: #fbbf24;
       background: rgba(251,191,36,.12); border: 1px solid rgba(251,191,36,.35); vertical-align: 1px; }
     .fire { margin-left: 5px; letter-spacing: 0; font-size: 11px; filter: drop-shadow(0 0 4px rgba(251,146,60,.7)); }
@@ -603,6 +603,7 @@
       // Same order as the bar: your weak game (left end side) first, your strong game second.
       const a = usual.lo, b = streak ? Math.min(usual.hi, streak.hi) : usual.hi;
       if (a === b) big.textContent = `${sign}${a}`;
+      else if (streak && usual.hi > b) big.append(`${sign}${a}`, h("span", "to", "to"), h("span", "sbn kee-hl kee-hl-gold", `${sign}${usual.hi}`));
       else big.append(`${sign}${a}`, h("span", "to", "to"), `${sign}${b}`);
       m.classList.add("rng");
       const band = h("i");
@@ -814,6 +815,12 @@
     }
     const tw = tile("w", `If ${nm} win${who ? "s" : ""}`, "+", now.win, bad.win, great.win, range && { lo: lo.win, hi: hi.win }, flame, streak);
     const tl = tile("l", `If ${nm} lose${who ? "s" : ""}`, "−", now.loss, bad.loss, great.loss, range && { lo: lo.loss, hi: hi.loss });
+    if (streak) {
+      const ends = tl.querySelector(".ends");
+      const x = h("span", "sbl", "breaks streak");
+      x.title = `A loss ends the ${hot}-win streak: the next wins go back to normal until ${who ? "they win" : "you win"} 2 in a row above the team's average again.`;
+      ends.insertBefore(x, ends.lastElementChild);
+    }
     if (who) [tw, tl].forEach((t) => t.querySelector("b").title = `At ${who.name}'s ${r.toFixed(2)} average`);
     if (elo !== null && !finished) { tw.append(proj(elo, now.win)); tl.append(proj(elo, -now.loss)); }
     tiles.append(tw, tl);
