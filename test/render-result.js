@@ -1,5 +1,6 @@
-// Renders test/match-result.html (Karasu's sidebar user block), changes the sidebar Elo as if a game
-// just ended, and captures the post-match count-up card while it counts and once it has landed.
+// Renders test/match-result.html (Karasu's sidebar user block) and changes the sidebar Elo as if a game
+// just ended. Since v5.1.0 no floating Match result card may appear anywhere but the queue page's
+// Last match strip (test/render-queue.js covers that); this checks that none does.
 // The API is mocked: the first form request finds the game not recorded yet, the second has it.
 // Saves test/result-win-*.png / result-loss-*.png. Usage: node test/render-result.js
 const { chromium } = require("playwright");
@@ -36,7 +37,7 @@ const run = async (from, to, prior, after, tag) => {
   await page.waitForTimeout(12500);
   await page.mouse.move(130, 300);
   const card = await page.$("[data-kee-result]");
-  await card.hover();
+  if (card) await card.hover();
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(__dirname, `result-${tag}-landed.png`) });
   const text = await page.evaluate(() => document.querySelector("[data-kee-result]")?.shadowRoot.querySelector(".c").textContent);
@@ -113,10 +114,10 @@ const otherPlayer = async (keepSidebar) => {
   }
   const ns = await noSidebar();
   console.log("no sidebar:", ns);
-  if (!ns || ns.right !== "20px" || !/1,503\+21/.test(ns.text)) { console.error("FAIL"); process.exit(1); }
+  if (ns) { console.error("FAIL"); process.exit(1); }
   const win = await run(1482, 1503, 1.18, 1.24, "win");
   const loss = await run(1503, 1481, 1.24, 1.17, "loss");
   console.log("win:", win, "\nloss:", loss);
-  if (!/1,503\+21/.test(win) || !/FORM/.test(win) || !/1,481−22/.test(loss)) { console.error("FAIL"); process.exit(1); }
+  if (win || loss) { console.error("FAIL"); process.exit(1); }
   console.log("OK");
 })();

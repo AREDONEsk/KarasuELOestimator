@@ -35,7 +35,7 @@
   const RES_MAX = 90;           // bigger jumps aren't one game (or a misread)
   const RES_QUEUE_FOR = 20 * 60e3;
   let pageElo = null;           // your sidebar Elo as last read on this page
-  let lastResult = null, resultCard = null, resultLater = false;
+  let lastResult = null;
   const QUEUE_COUNT_MS = 2600; // the queue strip's Elo count and the ladder slide (v3.6.8, Miroslav: slower than the card's 1.3 s)
   let ladderAnim = null; // queue ladder after-game slide { k, from, to, t0, sched } (v3.6.7)
   const resultViews = new Set(); // shown rows waiting for the form: { k, form }
@@ -6444,20 +6444,13 @@
     presentResult();
   }
 
-  // Float it now, unless the queue page is open (its strip shows it) or the tab is hidden.
+  // Show it on the queue page's Last match strip. The floating card at the bottom of other pages
+  // was removed in v5.1.0 (Miroslav's request).
   function presentResult() {
     const r = lastResult;
-    if (!r || r.floatDone || r.closed) return;
-    if (onQueuePage()) { decorateQueue(); return; }
-    if (document.hidden) { resultLater = true; return; }
-    r.floatDone = true; saveResult();
-    showResult(r);
+    if (!r || r.closed) return;
+    if (onQueuePage()) decorateQueue();
   }
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden || !resultLater || !alive()) return;
-    resultLater = false;
-    if (lastResult && Date.now() - lastResult.at < 10 * 60e3) presentResult();
-  });
 
   // One row: "ELO  [hex] 1,482 → counts → 1,500  [+18]". onLevel(lv, prev) runs when the count
   // climbs into a new level (after the ring / shatter on the hex).
@@ -6725,36 +6718,6 @@
     return { host, root };
   }
 
-  // The floating card (not on the queue page).
-  function showResult(r) {
-    resultCard?.close(true);
-    const { host, root } = resultHost(XBOX, "");
-    host.setAttribute("aria-label", `Elo ${r.from} to ${r.to} (${signed(r.to - r.from)})`);
-    let timer = 0, closed = false, hover = false;
-    const box = resultBox(r, "Match result", true, () => arm());
-    root.append(box.c);
-    // Bottom right, just above the session tracker (v3.9.4; above your sidebar block before that).
-    host.style.right = `${sessionRight()}px`; host.style.bottom = `${Math.max(20, sessionTop())}px`;
-    document.body.append(host);
-    const close = (now) => {
-      if (closed) return;
-      closed = true; clearTimeout(timer);
-      if (resultCard === card) resultCard = null;
-      if (now) { host.remove(); return; }
-      box.c.classList.add("out");
-      setTimeout(() => host.remove(), 340);
-    };
-    const arm = () => { clearTimeout(timer); if (!hover && !closed && box.formDone()) timer = setTimeout(() => close(false), 9000); };
-    host.addEventListener("mouseenter", () => { hover = true; clearTimeout(timer); });
-    host.addEventListener("mouseleave", () => { hover = false; arm(); });
-    box.x.addEventListener("click", () => close(false));
-    const card = { close };
-    resultCard = card;
-    arm();
-    // Form never arrives: let it go anyway after a minute.
-    setTimeout(() => { if (!closed && !hover) close(false); }, 75000);
-  }
-
   // The queue page strip, under the stat bar (decorateQueue calls this).
   function decorateResult(bar) {
     const r = lastResult;
@@ -6763,7 +6726,6 @@
     if (host && host.dataset.key !== want) { host.remove(); host = null; }
     if (!want) return;
     if (!host) {
-      resultCard?.close(true); // counting here instead
       const animate = !r.queueDone;
       const made = resultHost(QBOX, "result");
       host = made.host;
