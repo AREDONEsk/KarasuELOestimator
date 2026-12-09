@@ -6748,7 +6748,7 @@
   // ---------- Session bar, across the bottom of the page (v4.7.0; a floating card at the bottom right v3.9.3–v4.6.9) ----------
   // Your current session (games started less than 3 hours apart, from session.js's cache), or your
   // last one when you're not playing. A slim strip along the bottom edge (right of Karasu's left
-  // sidebar) shows the headline numbers; hovering it (or focusing it) opens a wide drawer upward with
+  // sidebar) shows the headline numbers; hovering its highlighted expand button (v5.1.1; or focusing it) opens a wide drawer upward with
   // every stat, the Elo graph, the tilt warning, best / worst game and the games list. Clicking the
   // strip pins the drawer open (chrome.storage.local "sessionBarPin", shared by all tabs); the pin
   // button or another click unpins it. Karasu's page gets bottom padding the height of the strip, so
@@ -6813,10 +6813,14 @@
     .tw { display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px; border-radius: 6px; color: #fca5a5;
       background: rgba(248,113,113,.12); border: 1px solid rgba(248,113,113,.4); font-size: 9.5px; letter-spacing: .1em; }
     .tw svg { width: 11px; height: 11px; color: #f87171; }
-    .hint { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: #38bdf8; font-size: 9.5px; letter-spacing: .12em; flex: none; }
+    /* v5.1.1: the expand button. Only hovering this opens the drawer (not the whole strip). */
+    .hint { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; flex: none; height: 20px; padding: 0 9px;
+      border-radius: 6px; color: #e0f2fe; font-size: 9.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+      background: rgba(56,189,248,.18); border: 1px solid rgba(56,189,248,.7); box-shadow: 0 0 8px rgba(56,189,248,.35), inset 0 0 6px rgba(56,189,248,.15);
+      cursor: pointer; transition: background .15s, box-shadow .15s, color .15s; }
+    .hint:hover, :host(.open) .hint { color: #fff; background: rgba(56,189,248,.32); box-shadow: 0 0 12px rgba(56,189,248,.6), inset 0 0 6px rgba(56,189,248,.25); }
     .hint svg { width: 10px; height: 10px; transition: transform .2s; }
     :host(.open) .hint svg { transform: rotate(180deg); }
-    :host(.open) .hint .ht { display: none; }
     /* Narrow windows drop the extras from the strip, least useful first. */
     @container (max-width: 760px) { .rg, .spk { display: none; } }
     @container (max-width: 560px) { .sq, .hint .ht, .s3 { display: none; } }
@@ -7222,6 +7226,7 @@
     const hint = h("span", "hint");
     const ch = swSvg("svg", { viewBox: "0 0 10 10", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" });
     ch.append(swSvg("path", { d: "M2 6.5 5 3.5 8 6.5" }));
+    hint.title = "Hover to expand the session details (click the bar to pin them open)";
     hint.append(h("span", "ht", "Hover for details"), ch);
     bar.append(hint);
     bar.addEventListener("click", () => swSetPin(!swPin));
@@ -7236,13 +7241,19 @@
     strip.append(bar, x);
 
     root.append(dw, strip);
-    host.addEventListener("mouseenter", () => { clearTimeout(swT); swT = setTimeout(() => { swOpen = true; swSync(); bar.setAttribute("aria-expanded", "true"); }, 120); });
-    host.addEventListener("mouseleave", () => { clearTimeout(swT); swT = setTimeout(() => { swOpen = false; swSync(); bar.setAttribute("aria-expanded", String(swPin)); }, 250); });
-    host.addEventListener("focusin", () => { clearTimeout(swT); swOpen = true; swSync(); });
-    host.addEventListener("focusout", (e) => { if (!host.contains(e.relatedTarget) && !root.contains(e.relatedTarget)) { swOpen = host.matches(":hover"); swSync(); } });
+    // v5.1.1: only the highlighted expand button opens the drawer on hover; once open, the drawer
+    // itself keeps it open, so you can move up into it. The rest of the strip no longer expands.
+    const swIn = () => { clearTimeout(swT); swT = setTimeout(() => { swOpen = true; swSync(); bar.setAttribute("aria-expanded", "true"); }, 120); };
+    const swOut = () => { clearTimeout(swT); swT = setTimeout(() => { swOpen = false; swSync(); bar.setAttribute("aria-expanded", String(swPin)); }, 250); };
+    hint.addEventListener("mouseenter", swIn);
+    hint.addEventListener("mouseleave", swOut);
+    dw.addEventListener("mouseenter", () => { if (swOpen) clearTimeout(swT); });
+    dw.addEventListener("mouseleave", swOut);
+    host.addEventListener("focusin", (e) => { if (!e.composedPath()[0]?.matches?.(":focus-visible")) return; clearTimeout(swT); swOpen = true; swSync(); });
+    host.addEventListener("focusout", (e) => { if (!host.contains(e.relatedTarget) && !root.contains(e.relatedTarget)) { swOpen = hint.matches(":hover") || dw.matches(":hover"); swSync(); } });
     document.body.append(host);
     swHost = host;
-    swOpen = swOpen && host.matches(":hover");
+    swOpen = swOpen && (hint.matches(":hover") || dw.matches(":hover"));
     swSync();
     if (keepDw) dw.scrollTop = keepDw;
     swPad(true);

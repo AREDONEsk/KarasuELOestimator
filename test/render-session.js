@@ -50,7 +50,9 @@ const shot = async (tag, { pin = false, games, extra, width = 1440, height = 800
 };
 const tiltGames = [[21, 1.32], [18, 1.25], [-19, 1.21], [22, 1.18], [-20, 0.92], [-21, 0.84], [-18, 0.78]];
 const goodGames = [[21, 1.18], [-11, 1.04], [21, 1.05], [12, 1.41]];
-const hover = async (p) => { await p.mouse.move(900, 785); await p.waitForTimeout(600); };
+// v5.1.1: only the highlighted expand button (.hint) opens the drawer on hover.
+const hintAt = (p) => p.evaluate(() => { const r = document.querySelector("[data-kee-session]").shadowRoot.querySelector(".hint").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+const hover = async (p) => { const [x, y] = await hintAt(p); await p.mouse.move(x, y); await p.waitForTimeout(600); };
 (async () => {
   let fail = false;
   const check = (n, ok, v) => { console.log(n, ok ? "ok" : "FAIL", JSON.stringify(v)); if (!ok) fail = true; };
@@ -58,9 +60,13 @@ const hover = async (p) => { await p.mouse.move(900, 785); await p.waitForTimeou
   check("collapsed: right of sidebar, at the bottom, 30px, page padded", a.left === 230 && a.right === 0 && a.bottom === 0 && a.barH === 30 && !a.open && /Hover for details/i.test(a.text), a);
   const b = await shot("hover", { games: goodGames, extra: async (p) => { await p.evaluate(() => scrollTo(0, 1e5)); await hover(p); } });
   check("hover opens", b.open && b.top < 700 && b.findBottom >= 30, b);
+  const bs = await shot("hover-strip", { games: goodGames, extra: async (p) => { await p.mouse.move(500, 785); await p.waitForTimeout(600); } });
+  check("hovering the strip (not the button) stays closed", !bs.open, bs);
+  const bd = await shot("hover-into-drawer", { games: goodGames, extra: async (p) => { await hover(p); await p.mouse.move(800, 650, { steps: 8 }); await p.waitForTimeout(600); } });
+  check("moving from the button into the drawer keeps it open", bd.open, bd);
   const c = await shot("hover-tilt", { games: tiltGames, extra: hover });
   check("tilt", c.open && /TILT WARNING/.test(c.text), c);
-  const d = await shot("narrow", { games: tiltGames, width: 820, height: 760, sidebar: false, extra: async (p) => { await p.mouse.move(400, 745); await p.waitForTimeout(600); } });
+  const d = await shot("narrow", { games: tiltGames, width: 820, height: 760, sidebar: false, extra: hover });
   check("narrow, no sidebar", d.left === 0 && d.open, d);
   const e = await shot("pinned", { games: goodGames, pin: true });
   check("pinned stays open", e.open, e);
