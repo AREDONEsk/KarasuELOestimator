@@ -5244,6 +5244,10 @@
       100% { opacity: 0; transform: translate(calc(var(--sx) * -.5), -28px) scale(.3); } }
     [${QBOX}="card"] { position: absolute; left: 50%; top: calc(50% - 94px); transform: translateX(-50%); z-index: 25; pointer-events: auto; }
     [${QBOX}="syn"] { position: absolute; left: 50%; top: 100%; transform: translate(-50%, -50%); z-index: 25; pointer-events: auto; }
+    /* Roles (v5.1.3): one row below the synergy pill, the same height on every card; the page switch sits above the cards' right end. */
+    [${QBOX}="role"] { position: absolute; left: 50%; top: calc(100% + 15px); transform: translateX(-50%); z-index: 25; pointer-events: auto; }
+    [${QBOX}="roletog"] { position: absolute; z-index: 25; }
+    .party-slots[data-kee-roles] { padding-bottom: 70px !important; } /* room for the role row above the Level Bar */
     @media (prefers-reduced-motion: reduce) { [${QSLOT}], [${QBOX}="glow"] { animation: none !important; } [${QBOX}="embers"] { display: none; } }
     /* Karasu puts a loss's "-22" chip to the LEFT of Your ELO (right: calc(100% + 6px)), where it covered
        our level hex; with the hex there it goes on the right like a win's "+12" (v4.0.2, Miroslav). */
@@ -5266,6 +5270,23 @@
     .syn .sp { font-weight: 700; color: var(--sc); font-variant-numeric: tabular-nums; }
     .syn.new { border-color: rgba(255,255,255,.1); color: #8a8b96; }
     .syn.few .sp { opacity: .7; }
+    :host([${QBOX}="role"]) { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
+    .rl { --rc: #94a3b8; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 6px; white-space: nowrap;
+      background: rgba(10, 11, 15, .88); border: 1px solid color-mix(in srgb, var(--rc) 40%, transparent);
+      font-size: 9px; line-height: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+    .rl .r2 { opacity: .72; font-weight: 600; }
+    .rl .sep { color: #52525b; }
+    .rl.none { border-color: rgba(255,255,255,.1); color: #71717a; font-weight: 600; }
+    :host([${QBOX}="roletog"]) { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
+    .rt { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 5px; border-radius: 6px; cursor: pointer;
+      background: rgba(10, 11, 15, .72); border: 1px solid rgba(255,255,255,.1); color: #8a8b96; font: inherit;
+      font-size: 9px; line-height: 14px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+    .rt:hover { color: #d4d4d8; border-color: rgba(255,255,255,.2); }
+    .rt .tk { position: relative; width: 20px; height: 11px; border-radius: 6px; background: #3f3f46; transition: background .15s; }
+    .rt .tk::after { content: ""; position: absolute; left: 2px; top: 2px; width: 7px; height: 7px; border-radius: 50%; background: #a1a1aa; transition: transform .15s, background .15s; }
+    .rt.on { color: #e4e4e7; border-color: rgba(56,189,248,.35); }
+    .rt.on .tk { background: rgba(56,189,248,.45); }
+    .rt.on .tk::after { transform: translateX(9px); background: #e0f2fe; }
     .sv { --lc: #8a8b96; display: inline-flex; align-items: center; gap: .22em; font: inherit; line-height: inherit; min-height: 1lh; }
     .sv .hx { width: .62em; height: .68em; margin-right: .06em; }
     /* Level 10 / Ultimate hexes glow like the popup's level list and the friend lists (v3.8.9), glows
@@ -5406,6 +5427,117 @@
     if (mates.length) loadSynergy(me, mates);
   }
 
+  // ---------- Player roles on queue party cards (v5.1.3) ----------
+  // Under each card's synergy pill: the player's Primary (and Secondary) role, worked out exactly like the
+  // Combat tab on their Karasu profile (PlayerPreferredRoles): their last 30 finished Karasu maps from the
+  // public v_player_match_map_roles view; Sniper / Entry / Support count when they make up 20%+ of the
+  // rounds, ranked by maps, at most two; otherwise Rifler. Under 30 rounds in all = no role yet.
+  // One request for the whole party. A "Roles" switch on the page itself (sync key queueRoles, off until turned on).
+  const ROLE_LIMIT = 30, ROLE_MIN_ROUNDS = 30, ROLE_SHARE = 0.2;
+  const ROLE_LOOK = { sniper: ["Sniper", "rgb(167, 139, 250)"], entry: ["Entry", "rgb(248, 113, 113)"],
+    support: ["Support", "#38bdf8"], rifler: ["Rifler", "rgb(148, 163, 184)"] };
+  const roleKey = (r) => { const s = String(r ?? "").toLowerCase(); return s === "sniper" || s === "awper" ? "sniper" : s === "entry" || s === "support" ? s : "rifler"; };
+  function pickRoles(rows) {
+    const by = new Map();
+    let total = 0;
+    for (const x of rows || []) {
+      const k = roleKey(x.role), n = Number(x.rounds ?? 0), s = by.get(k) || { role: k, rounds: 0, maps: 0 };
+      s.rounds += n; s.maps += 1; total += n; by.set(k, s);
+    }
+    if (total < ROLE_MIN_ROUNDS) return { none: true, maps: (rows || []).length };
+    const top = [...by.values()].filter((s) => s.role !== "rifler" && s.rounds / total >= ROLE_SHARE)
+      .sort((a, b) => b.maps - a.maps || b.rounds - a.rounds).slice(0, 2);
+    return { roles: top.length ? top : [{ role: "rifler", maps: by.get("rifler")?.maps || 0, rifler: true }], maps: (rows || []).length };
+  }
+  const roleCache = new Map(); // steam -> pickRoles() answer | null while loading
+  let roleAskedAt = 0, roleRetry = 0;
+  async function loadRoles(steams) {
+    const want = [...new Set(steams)].filter((s) => !roleCache.has(s)).slice(0, 5);
+    if (!want.length) return;
+    const wait = roleAskedAt + 3000 - Date.now();
+    if (wait > 0) { if (!roleRetry) roleRetry = setTimeout(() => { roleRetry = 0; if (alive()) decorateQueue(); }, wait + 50); return; }
+    roleAskedAt = Date.now();
+    want.forEach((s) => roleCache.set(s, null));
+    try {
+      const data = await api(`query (${want.map((_, i) => `$s${i}: bigint!`).join(", ")}) {`
+        + want.map((_, i) => ` r${i}: v_player_match_map_roles(where: { steam_id: { _eq: $s${i} },`
+          + ` match: { status: { _eq: Finished }, source: { _eq: "5stack" } } },`
+          + ` order_by: { match: { started_at: desc_nulls_last } }, limit: ${ROLE_LIMIT}) { role rounds }`).join("") + " }",
+        Object.fromEntries(want.map((s, i) => [`s${i}`, s])), TTL.match);
+      want.forEach((s, i) => roleCache.set(s, pickRoles(data[`r${i}`])));
+    } catch { want.forEach((s) => roleCache.delete(s)); roleAskedAt = Date.now() + 27000; }
+    if (alive()) decorateQueue();
+  }
+  function roleTip(name, got) {
+    if (got.none) return `${name}: not enough Karasu games yet to tell a role (${got.maps} map${got.maps === 1 ? "" : "s"}) · Karasu Elo Estimator`;
+    const [a, b] = got.roles;
+    if (a.rifler) return `${name}: Rifler, no Sniper, Entry or Support role in their last ${got.maps} maps · as on the Combat tab of their profile · Karasu Elo Estimator`;
+    return `${name}: Primary ${ROLE_LOOK[a.role][0]} (${a.maps} maps)` + (b ? ` · Secondary ${ROLE_LOOK[b.role][0]} (${b.maps} maps)` : "")
+      + ` · last ${got.maps} maps, as on the Combat tab of their profile · Karasu Elo Estimator`;
+  }
+  function roleToggle(slots, on) {
+    const strip = slots[0]?.parentElement?.parentElement;
+    let host = document.querySelector(`[${QBOX}="roletog"]`);
+    if (!strip) { host?.remove(); return; }
+    if (host && host.parentElement !== strip) { host.remove(); host = null; }
+    if (!host) {
+      host = shadowHost("span", "roletog", "", () => {
+        const b = h("button", "rt");
+        b.type = "button";
+        b.append(h("span", "tk"), h("span", "", "Roles"));
+        b.addEventListener("click", () => {
+          settings.queueRoles = !settings.queueRoles;
+          try { chrome.storage.sync.set({ queueRoles: settings.queueRoles }); } catch { /* reloaded */ }
+          decorateQueue();
+        });
+        return b;
+      });
+      strip.append(host);
+    }
+    if (getComputedStyle(strip).position === "static") strip.style.position = "relative";
+    const btn = host.shadowRoot.querySelector(".rt");
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-pressed", String(on));
+    host.title = on ? "Hide each player's role" : "Show each player's role under their card (Primary / Secondary, as on the Combat tab of their profile)";
+    // Above the right end of the party cards.
+    const last = slots.filter((w) => w.offsetWidth).at(-1);
+    if (!last) return;
+    const sr = strip.getBoundingClientRect(), lr = last.getBoundingClientRect();
+    host.style.right = `${Math.max(0, Math.round(sr.right - lr.right))}px`;
+    host.style.top = `${Math.max(0, Math.round(lr.top - sr.top - 48))}px`;
+  }
+  function decorateRoles(players, slots) {
+    const on = !!settings.queueRoles;
+    roleToggle(slots, on);
+    const ask = [];
+    for (const p of players) {
+      const old = p.w.querySelector(`:scope > [${QBOX}="role"]`);
+      const got = on && p.steam ? roleCache.get(p.steam) : undefined;
+      if (on && p.steam && got === undefined) ask.push(p.steam);
+      if (!got) { old?.remove(); continue; }
+      const key = got.none ? "none" : got.roles.map((r) => `${r.role}${r.maps}`).join("|");
+      if (old?.dataset.key === key) continue;
+      old?.remove();
+      const host = shadowHost("div", "role", key, () => {
+        const v = h("span", `rl${got.none ? " none" : ""}`);
+        if (got.none) { v.append("No role yet"); return v; }
+        v.style.setProperty("--rc", ROLE_LOOK[got.roles[0].role][1]);
+        got.roles.forEach((r, i) => {
+          if (i) v.append(h("span", "sep", "·"));
+          const s = h("span", i ? "r2" : "r1", ROLE_LOOK[r.role][0]);
+          s.style.color = ROLE_LOOK[r.role][1];
+          v.append(s);
+        });
+        return v;
+      });
+      host.title = roleTip(p.name, got);
+      p.w.append(host);
+    }
+    if (ask.length) loadRoles(ask);
+    const box = slots[0]?.parentElement;
+    if (box) box.toggleAttribute("data-kee-roles", on && players.some((p) => p.w.querySelector(`:scope > [${QBOX}="role"]`)));
+  }
+
   function decorateQueue() {
     const bar = document.querySelector("dl.queue-stats");
     const slots = [...document.querySelectorAll(".party-slots > div")];
@@ -5414,6 +5546,7 @@
       document.querySelectorAll(`[${QBOX}]`).forEach((x) => x.remove());
       document.querySelectorAll(`[${QSLOT}]`).forEach((w) => { w.removeAttribute(QSLOT); w.style.removeProperty("--kee-lc"); });
       document.querySelectorAll(`[${QELO}]`).forEach((x) => { x.removeAttribute(QELO); x.style.removeProperty("color"); });
+      document.querySelectorAll("[data-kee-roles]").forEach((x) => x.removeAttribute("data-kee-roles"));
       if (bar) { bar.style.removeProperty("grid-template-columns"); bar.style.removeProperty("max-width"); }
       queueCss(false);
       return;
@@ -5444,7 +5577,7 @@
       players.push({ w, card, name, own, steam, invited: !!card?.classList.contains("is-invited"), f });
       // The card: glow behind it, border in the form level's colour, form label above the avatar.
       if (!f) {
-        w.querySelectorAll(`:scope > [${QBOX}]:not([${QBOX}="syn"])`).forEach((x) => x.remove());
+        w.querySelectorAll(`:scope > [${QBOX}]:not([${QBOX}="syn"]):not([${QBOX}="role"])`).forEach((x) => x.remove());
         if (w.hasAttribute(QSLOT)) { w.removeAttribute(QSLOT); w.style.removeProperty("--kee-lc"); }
         continue;
       }
@@ -5493,6 +5626,7 @@
     if (people.length) loadSteamIds(people);
     if (steams.length && lbCache) loadForms(steams);
     decorateSynergy(players);
+    decorateRoles(players, slots);
 
     // The stat bar: "Your form". (A "Party form" column was tried in v2.6.4–2.7.0 and removed in
     // v2.7.1: Miroslav found it too much text for too little information.)
@@ -7587,7 +7721,7 @@
   chrome.storage.local.get({ [SB_KEY]: {}, [LB_KEY]: {}, [LB_SORT]: false, [LB_SORT_FC]: false }, (v) => { saved = v[SB_KEY] || {}; lbCache = v[LB_KEY] || {}; lbSort = !!v[LB_SORT]; lbSortFc = !lbSort && !!v[LB_SORT_FC]; booting--; refresh(true); });
   // featMatches (v4.0.5) is on until it is set (v4.3.8; before that it started as the last-5 switch was).
   // featNemeses (v4.0.8) starts as the opposite of v4.0.6's "Hide nemeses" (featHideNemeses).
-  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, featLegacy: false, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => {
+  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, featLegacy: false, queueRoles: false, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => {
     if (typeof v.featMatches !== "boolean") v.featMatches = true;
     if (typeof v.featNemeses !== "boolean") v.featNemeses = v.featHideNemeses !== true;
     settings = v; booting--; refresh(true);
