@@ -5234,7 +5234,7 @@
   const CON_W = { r: 0.4, b: 0.25, a: 0.2, k: 0.15 };
   const CON_BAD = 0.35;
   const CON_TIERS = [ // score floor, word, colour (the HLTV tier colours)
-    [80, "Rock solid", "#fbbf24"], [60, "Steady", "#34d399"], [40, "Average", "#e4e4e7"], [20, "Streaky", "#fb7a3c"], [0, "Rollercoaster", "#f05252"]];
+    [80, "Locked in", "#fbbf24"], [60, "Reliable", "#34d399"], [40, "Average", "#e4e4e7"], [20, "Erratic", "#fb7a3c"], [0, "Coinflip", "#f05252"]];
   const conTier = (s) => CON_TIERS.find((t) => s >= t[0]);
   // Percentile of x in a quantile table (ties take the middle of their run).
   function conPct(q, x) {
@@ -5407,7 +5407,7 @@
     [/did not join/, "Didn't join", 4, "min"],
     [/did not accept/, "Missed accept", 2, "min"],
   ];
-  const BEH_TIERS = [[90, "Clean", "#34d399"], [75, "Good", "#e4e4e7"], [50, "Shaky", "#fb7a3c"], [25, "Troublemaker", "#f05252"], [0, "Toxic", "#dc2626"]];
+  const BEH_TIERS = [[90, "Trusted", "#34d399"], [75, "Good", "#e4e4e7"], [50, "Warned", "#fb7a3c"], [25, "Risky", "#f05252"], [0, "Toxic", "#dc2626"]];
   const behaviours = new Map(); // steam -> result, null while loading, { failed }
   const behTitle = (s) => s.trim().replace(/\s+/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
   function behaviourOf(rows) {
