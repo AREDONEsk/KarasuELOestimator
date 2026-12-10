@@ -1347,6 +1347,7 @@
     compactStats();
     decorateRows();
     tintSiteRatings();
+    decorateProfileBroke();
     decoratePartyFrames();
     hideRecentResults();
     hideSidebarPromos();
@@ -3077,6 +3078,9 @@
       border: 1.5px solid rgba(248,113,113,.18); border-radius: 4px; transform: translateY(-50%) rotate(-7deg); pointer-events: auto; cursor: help; }
     .w { color: transparent; -webkit-text-stroke: .7px rgba(248,113,113,.42); font-size: 13px; font-weight: 900; line-height: 1; letter-spacing: .12em; }
     .b { color: rgba(251,191,36,.48); font-size: 8px; font-weight: 800; line-height: 1; letter-spacing: .16em; }
+    .sm { padding: 2px 6px; gap: 2px; border-width: 1px; }
+    .sm .w { font-size: 9px; -webkit-text-stroke-width: .55px; letter-spacing: .1em; }
+    .sm .b { font-size: 6.5px; letter-spacing: .12em; }
   `;
   // The stamp sits centred in the free space between the name / FORM line and the FACEIT block
   // (or the row's stats), and hides when that space is too narrow.
@@ -3100,6 +3104,34 @@
     host.classList.toggle("on", ok);
     if (ok) host.style.left = `${Math.round(from - box.left + (to - from - w) / 2 + 6)}px`;
   }
+  // The trigger, shared by the match room and the profile (v5.1.5). p: { hot, wins, avg, n } from the
+  // games before the match, r: their HLTV in it. Returns { key, bonus, title } or null.
+  function brokeCheck(p, r) {
+    if (!p || !Number.isFinite(r) || p.avg == null || !p.n) return null;
+    const tier = formTier(M.formElo(0, p.avg, p.n));
+    if (!(p.hot >= 2 || p.wins >= 3 || tier) || !(r < BS_POOR && r <= p.avg - BS_DROP)) return null;
+    const bonus = p.hot >= 2 ? (p.hot >= 3 ? "1.2" : "1.15") : "";
+    const was = p.hot >= 2 ? `a ${Math.max(p.hot, p.wins)}-win streak with the ×${bonus} Elo bonus`
+      : p.wins >= 3 ? `a ${p.wins}-win streak` : tier === "hot" ? "an Overperforming run" : "a Strong form run";
+    const title = `Broke streak: went in on ${was}, then lost with ${r.toFixed(2)} HLTV (their usual is ${p.avg.toFixed(2)} over the last ${p.n} games before this match)`
+      + (bonus ? ". The bonus is gone until they win 2 in a row above their team's average again." : ".");
+    return { key: `${bonus}|${r.toFixed(2)}|${p.avg.toFixed(2)}`, bonus, title };
+  }
+  // The stamp element: data-kee-row="bs", shadow DOM. small: the profile's Recent matches card.
+  function brokeHost(b, small) {
+    const host = document.createElement("span");
+    host.setAttribute(RBOX, "bs");
+    host.dataset.key = b.key + (small ? "|s" : "");
+    const root = host.attachShadow({ mode: "open" });
+    const st = document.createElement("style");
+    st.textContent = BSCSS;
+    const s = h("span", small ? "s sm" : "s");
+    s.append(h("span", "w", "BROKE STREAK"));
+    if (b.bonus) s.append(h("span", "b", `×${b.bonus} BONUS LOST`));
+    s.title = b.title;
+    root.append(st, s);
+    return host;
+  }
   function decorateBroke(rows) {
     rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
     const id = pageMatchId();
@@ -3114,35 +3146,109 @@
       const steam = name ? lineupInfo(name)?.steam : null;
       const p = res && steam ? res.get(String(steam)) : null;
       const r = p && ratings ? ratings.get(String(steam)) : undefined;
-      const gap = p && p.avg != null ? M.formElo(0, p.avg, p.n) : 0;
-      const tier = formTier(gap);
-      const run = p && (p.hot >= 2 || p.wins >= 3 || tier);
-      const poor = p && r !== undefined && p.avg != null && r < BS_POOR && r <= p.avg - BS_DROP;
+      const b = brokeCheck(p, r);
       const idBox = li.querySelector(".match-overview__identity");
-      if (!run || !poor || !idBox) { host?.remove(); continue; }
-      const bonus = p.hot >= 2 ? (p.hot >= 3 ? "1.20" : "1.15") : "";
-      const key = `${bonus}|${r.toFixed(2)}|${p.avg.toFixed(2)}`;
-      if (!host || host.dataset.key !== key || host.parentElement !== idBox) {
+      if (!b || !idBox) { host?.remove(); continue; }
+      if (!host || host.dataset.key !== b.key || host.parentElement !== idBox) {
         host?.remove();
-        host = document.createElement("span");
-        host.setAttribute(RBOX, "bs");
-        host.dataset.key = key;
-        const root = host.attachShadow({ mode: "open" });
-        const st = document.createElement("style");
-        st.textContent = BSCSS;
-        const s = h("span", "s");
-        s.append(h("span", "w", "BROKE STREAK"));
-        if (bonus) s.append(h("span", "b", `×${bonus.replace(/0$/, "")} BONUS LOST`));
-        const was = p.hot >= 2 ? `a ${Math.max(p.hot, p.wins)}-win streak with the ×${bonus.replace(/0$/, "")} Elo bonus`
-          : p.wins >= 3 ? `a ${p.wins}-win streak` : tier === "hot" ? "an Overperforming run" : "a Strong form run";
-        s.title = `Broke streak: went in on ${was}, then lost with ${r.toFixed(2)} HLTV (their usual is ${p.avg.toFixed(2)} over the last ${p.n} games before this match)`
-          + (bonus ? ". The bonus is gone until they win 2 in a row above their team's average again." : ".");
-        root.append(st, s);
+        host = brokeHost(b);
         idBox.style.position ||= "relative";
         idBox.append(host);
       }
       placeBroke(li, host);
     }
+  }
+
+  // ---------- BROKE STREAK on the profile (v5.1.5) ----------
+  // The same stamp on the profile's Recent matches card (small) and its Matches tab rows. One request
+  // per profile: their last 80 Competitive results and last 130 HLTV map rows, newest first. Each lost
+  // match's streak, last-30 HLTV before it and its own HLTV all come from those two lists.
+  const PB_ELO = 80, PB_MAPS = 130;
+  const pbCache = new Map(); // Steam ID -> { elo: [{ id, win, pm }], maps: [{ id, r, n }], full } | null while loading
+  async function loadProfileBroke(steam, re) {
+    if (!re) pbCache.set(steam, null);
+    try {
+      const d = await lq(`query ($s: bigint!) { v_player_elo(where: { player_steam_id: { _eq: $s }, type: { _eq: "Competitive" } },
+        order_by: { match_created_at: desc }, limit: ${PB_ELO}) { match_id match_result performance_multiplier }
+        v_player_match_map_hltv(where: { steam_id: { _eq: $s } }, order_by: { match: { started_at: desc_nulls_last } }, limit: ${PB_MAPS}) { match_id hltv_rating rounds_played } }`,
+        { s: steam }, TTL.player, null, null, () => loadProfileBroke(steam, true).then(() => alive() && decorateProfileBroke()));
+      if (!d) throw new Error("no data");
+      const maps = (d.v_player_match_map_hltv || []).map((x) => ({ id: x.match_id, r: Number(x.hltv_rating), n: Number(x.rounds_played) || 1 })).filter((x) => Number.isFinite(x.r));
+      pbCache.set(steam, { elo: (d.v_player_elo || []).map((x) => ({ id: x.match_id, win: x.match_result === "win", loss: x.match_result === "loss", pm: Number(x.performance_multiplier) })),
+        maps, full: (d.v_player_match_map_hltv || []).length < PB_MAPS });
+      if (alive()) decorateProfileBroke();
+    } catch { if (!re) setTimeout(() => pbCache.delete(steam), 60000); }
+  }
+  function profileBroke(hist, id) {
+    const i = hist.elo.findIndex((x) => x.id === id);
+    if (i < 0 || !hist.elo[i].loss) return null;
+    let hot = 0, wins = 0;
+    for (const x of hist.elo.slice(i + 1)) { if (x.win && x.pm >= 1) hot++; else break; }
+    for (const x of hist.elo.slice(i + 1)) { if (x.win) wins++; else break; }
+    let last = -1, t = 0, n = 0;
+    hist.maps.forEach((x, j) => { if (x.id === id) { last = j; t += x.r * x.n; n += x.n; } });
+    if (last < 0) return null;
+    const prev = hist.maps.slice(last + 1, last + 31).map((x) => x.r);
+    // Older matches near the end of what we fetched would get a short "usual": skip them.
+    if (prev.length < 30 && !hist.full) return null;
+    if (!prev.length) return null;
+    return brokeCheck({ hot, wins, avg: prev.reduce((a, b) => a + b, 0) / prev.length, n: prev.length }, t / n);
+  }
+  // Puts the stamp in cell (made relative) at its right end, if the cell has room beside its content.
+  function placeInCell(cell, b, small) {
+    let host = cell.querySelector(`:scope > [${RBOX}="bs"]`);
+    const key = b.key + (small ? "|s" : "");
+    if (!host || host.dataset.key !== key) { host?.remove(); host = brokeHost(b, small); cell.append(host); }
+    if (getComputedStyle(cell).position === "static") cell.style.position = "relative";
+    host.style.left = "auto";
+    host.style.right = "4px";
+    const s = host.shadowRoot.querySelector(".s"), box = cell.getBoundingClientRect();
+    let used = box.left;
+    for (const c of cell.querySelectorAll(":scope > *")) {
+      if (c === host || c.classList.contains("sr-only")) continue;
+      // Measure the content, not the box (block cells span the whole column).
+      const rg = document.createRange();
+      rg.selectNodeContents(c);
+      const r = rg.getBoundingClientRect(), cr = c.getBoundingClientRect();
+      if (!r.width) continue;
+      used = Math.max(used, Math.min(r.right, cr.right));
+    }
+    host.classList.toggle("on", box.right - 4 - used >= s.offsetWidth + 14);
+  }
+  function decorateProfileBroke() {
+    const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
+    const all = () => document.querySelectorAll(`.profile-form-match [${RBOX}="bs"], [data-kee-pbrow] [${RBOX}="bs"]`);
+    if (!steam || !feat("featProfile") || !feat("featRows")) { all().forEach((x) => x.remove()); return; }
+    const recent = [...document.querySelectorAll("a.profile-form-match")];
+    // The Matches tab: rows of the grid table that has an "HLTV Rating" header (see tintSiteRatings).
+    const rows = [];
+    for (const hdr of document.querySelectorAll("div.grid")) {
+      if (![...hdr.children].some((c) => c.textContent.trim() === "HLTV Rating")) continue;
+      const tok = [...hdr.classList].find((c) => c.startsWith("grid-cols-["));
+      for (const row of tok ? hdr.parentElement?.parentElement?.querySelectorAll("div.grid") || [] : []) if (row !== hdr && row.classList.contains(tok)) rows.push(row);
+    }
+    if (!recent.length && !rows.length) return;
+    const hist = pbCache.get(steam);
+    if (hist === undefined) { loadProfileBroke(steam); return; }
+    if (!hist) return;
+    const idOf = (a) => a?.getAttribute("href")?.match(/\/matches\/([0-9a-f-]{36})/i)?.[1];
+    const keep = new Set();
+    for (const a of recent) {
+      const b = a.classList.contains("is-loss") ? profileBroke(hist, idOf(a)) : null;
+      const cell = a.querySelector(".profile-form-cell.is-kda");
+      if (!b || !cell) continue;
+      placeInCell(cell, b, true);
+      keep.add(cell.querySelector(`:scope > [${RBOX}="bs"]`));
+    }
+    for (const row of rows) {
+      const b = profileBroke(hist, idOf(row.querySelector('a[href*="/matches/"]')));
+      const cell = [...row.children].find((c) => c.querySelector('img[src*="/maps/"]'));
+      if (!b || !cell) continue;
+      row.setAttribute("data-kee-pbrow", "");
+      placeInCell(cell, b, false);
+      keep.add(cell.querySelector(`:scope > [${RBOX}="bs"]`));
+    }
+    all().forEach((x) => keep.has(x) || x.remove());
   }
 
   // ---------- Misbehaviour: players' past conduct sanctions (v4.1.3; all 10 players + switch featSanctions in v4.1.4) ----------
