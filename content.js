@@ -1343,6 +1343,7 @@
     rememberMySession();
     refreshProfile();
     decorateRivals();
+    decorateConsistency();
     decorateClashes();
     compactStats();
     decorateRows();
@@ -5197,6 +5198,173 @@
     box.append(top, list);
     root.append(st, box);
     if (est) est.after(host); else standing.append(host);
+  }
+
+  // ---------- Consistency: how steady a player's last 30 games are (v5.3.2) ----------
+  // A small section at the bottom of Karasu's "Last 30 games" card on profiles: a 0–100 score in a ring,
+  // a 5-step bar per stat and one plain sentence. One request per profile (cached like the others).
+  // The score (Miroslav picked mockup 3, 2026-12-10) mixes four parts, each compared with 731 Karasu
+  // players' last 30 games (Dec 2026) so 50 is a typical player:
+  //   rating swing 40%, bad games 25%, ADR swing 20%, K/D swing 15%.
+  // A swing is the spread of that stat over the games, divided by the spread usual for players with
+  // the same average (better players swing more in raw numbers). A bad game is one 0.35+ below the
+  // player's own average (a fixed line like 0.85 just measures skill). Elo change spread is left out:
+  // it is ~±23 for everyone, because each game is a win or a loss. Needs 15 games with 10+ rounds.
+  const CON_BOX = "data-kee-consistency";
+  const CON_MIN = 15;
+  const CON_QUERY = `query ($s: bigint!) { v_player_match_map_hltv(where: { steam_id: { _eq: $s } },
+    order_by: { match: { started_at: desc_nulls_last } }, limit: 40) { hltv_rating adr kpr dpr rounds_played } }`;
+  // Quantiles (0,5,10,20,…,90,95,100th percentile) of each part across the 731 players.
+  const CON_PS = [0, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100];
+  const CON_Q = {
+    r: [0.593, 0.765, 0.815, 0.871, 0.914, 0.956, 0.999, 1.035, 1.08, 1.126, 1.192, 1.248, 1.467],
+    a: [0.607, 0.77, 0.811, 0.87, 0.918, 0.951, 0.99, 1.022, 1.067, 1.117, 1.202, 1.296, 1.534],
+    k: [0.54, 0.704, 0.775, 0.836, 0.885, 0.928, 0.972, 1.016, 1.085, 1.163, 1.267, 1.395, 1.949],
+    b: [0, 0.067, 0.071, 0.1, 0.133, 0.138, 0.167, 0.167, 0.192, 0.2, 0.233, 0.25, 0.333],
+  };
+  const CON_W = { r: 0.4, b: 0.25, a: 0.2, k: 0.15 };
+  const CON_BAD = 0.35;
+  const CON_TIERS = [ // score floor, word, colour (the HLTV tier colours)
+    [80, "Rock solid", "#fbbf24"], [60, "Steady", "#34d399"], [40, "Average", "#e4e4e7"], [20, "Streaky", "#fb7a3c"], [0, "Rollercoaster", "#f05252"]];
+  const conTier = (s) => CON_TIERS.find((t) => s >= t[0]);
+  // Percentile of x in a quantile table (ties take the middle of their run).
+  function conPct(q, x) {
+    if (x <= q[0]) return 0;
+    if (x >= q[q.length - 1]) return 100;
+    let lo = -1, hi = -1;
+    for (let i = 0; i < q.length; i++) if (q[i] === x) { if (lo < 0) lo = i; hi = i; }
+    if (lo >= 0) return (CON_PS[lo] + CON_PS[hi]) / 2;
+    const i = q.findIndex((v) => v > x);
+    return CON_PS[i - 1] + ((x - q[i - 1]) / (q[i] - q[i - 1])) * (CON_PS[i] - CON_PS[i - 1]);
+  }
+  const conMean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const conSd = (a) => { const m = conMean(a); return Math.sqrt(conMean(a.map((x) => (x - m) ** 2))); };
+  function consistencyOf(rows) {
+    const g = rows.map((x) => ({ r: Number(x.hltv_rating), a: Number(x.adr), kpr: Number(x.kpr), dpr: Number(x.dpr), n: Number(x.rounds_played) }))
+      .filter((x) => x.n >= 10 && [x.r, x.a, x.kpr, x.dpr].every(Number.isFinite)).slice(0, 30);
+    if (g.length < CON_MIN) return { games: g.length };
+    const r = g.map((x) => x.r), a = g.map((x) => x.a), k = g.map((x) => Math.min(4, x.kpr / Math.max(0.05, x.dpr)));
+    const mr = conMean(r), ma = conMean(a), mk = conMean(k);
+    const sr = conSd(r), sa = conSd(a), sk = conSd(k);
+    const bad = r.filter((x) => x < mr - CON_BAD).length;
+    // Each part as 0–100, higher = steadier than more players.
+    const part = {
+      r: 100 - conPct(CON_Q.r, sr / (0.204 + 0.128 * mr)),
+      a: 100 - conPct(CON_Q.a, sa / (8.69 + 0.154 * ma)),
+      k: 100 - conPct(CON_Q.k, sk / (0.019 + 0.47 * mk)),
+      b: 100 - conPct(CON_Q.b, bad / g.length),
+    };
+    const score = Math.round(Object.keys(CON_W).reduce((s, x) => s + CON_W[x] * part[x], 0));
+    return { games: g.length, score, part, mr, sr, sa, sk, bad, usual: { r: 0.204 + 0.128 * mr, a: 8.69 + 0.154 * ma, k: 0.019 + 0.47 * mk } };
+  }
+  const consistencies = new Map(); // steam -> result, null while loading, { failed } on error
+  async function loadConsistency(steam, re) {
+    if (!re) consistencies.set(steam, null);
+    try {
+      const data = await lq(CON_QUERY, { s: steam }, TTL.player, null, null, () => loadConsistency(steam, true));
+      if (!data?.v_player_match_map_hltv) throw new Error("no data");
+      consistencies.set(steam, consistencyOf(data.v_player_match_map_hltv));
+    } catch { if (!re) consistencies.set(steam, { failed: true }); }
+    if (alive()) decorateConsistency();
+  }
+  const CON_CSS = `
+    :host { display: block; font-family: inherit; }
+    .cs { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
+    @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
+    @media (prefers-reduced-motion: reduce) { .cs, .ring .arc { animation: none; } }
+    .rw { display: flex; gap: 16px; align-items: center; }
+    .ring { position: relative; width: 84px; height: 84px; flex: none; }
+    .ring svg { display: block; }
+    .ring .arc { animation: draw .8s cubic-bezier(.16,1,.3,1) both; }
+    @keyframes draw { from { stroke-dasharray: 0 999; } }
+    .ring .in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .ring .n { font-size: 24px; font-weight: 800; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
+    .ring .w { font-size: 10px; max-width: 72px; overflow: hidden; text-overflow: ellipsis; font-weight: 700; margin-top: 4px; white-space: nowrap; }
+    .rows { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+    .ttl { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 2px; }
+    .info { width: 13px; height: 13px; border-radius: 50%; border: 1px solid #55555e; color: #77777f; font-size: 9px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; cursor: help; }
+    .row { display: grid; grid-template-columns: 70px minmax(0, 1fr) 52px; gap: 8px; align-items: center; font-size: 11.5px; }
+    .row .v { text-align: right; color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .pips { display: flex; gap: 3px; } .pips i { flex: 1; height: 5px; border-radius: 2px; background: #25252b; }
+    .say { font-size: 11.5px; margin-top: 10px; line-height: 1.45; } .say b { color: #fff; }
+    .few { font-size: 11.5px; }
+  `;
+  let conKey = "";
+  function decorateConsistency() {
+    const old = document.querySelectorAll(`[${CON_BOX}]`);
+    const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
+    const card = document.querySelector('section.profile-summary-panel[aria-label="Last 30 games"]')
+      || document.querySelector(".profile-form-tiles")?.closest("section");
+    if (!steam || !card || !feat("featProfile")) { old.forEach((x) => x.remove()); conKey = ""; return; }
+    if (!consistencies.has(steam)) loadConsistency(steam);
+    const c = consistencies.get(steam);
+    const you = onMyProfile();
+    const key = `${steam}|${you}|${c ? `${c.games}|${c.score}|${c.bad}|${c.sr}` : "…"}`;
+    // After the Current ELO / Peak block, above the "View history" footer when there is one.
+    const after = card.querySelector(":scope > .profile-rating-range") || card.querySelector(":scope > .profile-form-tiles");
+    const host0 = old[0];
+    if (key === conKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
+    old.forEach((x) => x.remove());
+    conKey = key;
+    if (!c || c.failed || !c.games) return;
+    const host = document.createElement("div");
+    host.setAttribute(CON_BOX, "");
+    const root = host.attachShadow({ mode: "open" });
+    const st = document.createElement("style");
+    st.textContent = CON_CSS;
+    const box = h("div", "cs");
+    const info = h("span", "info", "i");
+    info.title = `How steady the last ${c.games} games were, from 0 to 100 (50 is a typical player). It looks at how much the rating, ADR and K/D`
+      + ` jump around from game to game, compared with players who average about the same, and at bad games: ones at least ${CON_BAD.toFixed(2)}`
+      + " below the player's own average rating. Rating counts most (40%), then bad games (25%), ADR (20%) and K/D (15%).";
+    const ttl = h("div", "ttl");
+    ttl.append("Consistency", info);
+    if (c.score === undefined) {
+      box.append(ttl, h("div", "few", `Needs ${CON_MIN} games to score (${c.games} so far).`));
+      root.append(st, box);
+      if (after) after.after(host); else card.append(host);
+      return;
+    }
+    const [, word, col] = conTier(c.score);
+    const R = 37, C = 2 * Math.PI * R;
+    const ring = h("div", "ring");
+    ring.innerHTML = `<svg width="84" height="84" viewBox="0 0 84 84"><circle cx="42" cy="42" r="${R}" fill="none" stroke="#202026" stroke-width="6"/>`
+      + `<circle class="arc" cx="42" cy="42" r="${R}" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round"`
+      + ` stroke-dasharray="${(C * Math.max(1, c.score)) / 100} ${C}" transform="rotate(-90 42 42)"/></svg>`;
+    const inn = h("div", "in");
+    const wd = h("span", "w", word);
+    wd.style.color = col;
+    inn.append(h("span", "n", String(c.score)), wd);
+    ring.append(inn);
+    ring.title = `${c.score} out of 100: steadier than about ${c.score}% of players.`;
+    const rows = h("div", "rows");
+    rows.append(ttl);
+    const line = (label, p, value, tip) => {
+      const row = h("div", "row");
+      const pips = h("div", "pips");
+      const n = Math.max(1, Math.min(5, Math.ceil(p / 20))), pc = conTier(p)[2];
+      for (let i = 0; i < 5; i++) { const x = h("i"); if (i < n) x.style.background = pc; pips.append(x); }
+      row.append(h("span", "", label), pips, h("span", "v", value));
+      row.title = tip;
+      rows.append(row);
+    };
+    const pm = (x, d) => `±${x.toFixed(d)}`;
+    const vs = (p) => (p >= 60 ? "steadier than most" : p >= 40 ? "about as steady as most" : "less steady than most");
+    line("Rating", c.part.r, pm(c.sr, 2), `Rating usually lands within ${pm(c.sr, 2)} of the ${c.mr.toFixed(2)} average (players who average the same: ${pm(c.usual.r, 2)}), ${vs(c.part.r)}.`);
+    line("Bad games", c.part.b, `${c.bad} / ${c.games}`, `${c.bad} of the last ${c.games} games were under ${Math.max(0, c.mr - CON_BAD).toFixed(2)} rating, well below ${you ? "your" : "their"} own average. A typical player has 5 in 30.`);
+    line("ADR", c.part.a, pm(c.sa, 1), `ADR usually lands within ${pm(c.sa, 1)} of the average (players who average the same: ${pm(c.usual.a, 1)}), ${vs(c.part.a)}.`);
+    line("K/D", c.part.k, pm(c.sk, 2), `K/D usually lands within ${pm(c.sk, 2)} of the average (players who average the same: ${pm(c.usual.k, 2)}), ${vs(c.part.k)}.`);
+    const rw = h("div", "rw");
+    rw.append(ring, rows);
+    const say = h("div", "say");
+    const avg = h("b", "", c.mr.toFixed(2));
+    if (c.score >= 60) say.append(`${you ? "You stay" : "Stays"} close to ${you ? "your" : "their"} `, avg, " average more often than most players who average about the same.");
+    else if (c.score >= 40) say.append(`About as steady around ${you ? "your" : "their"} `, avg, " average as most players who average about the same.");
+    else say.append(`${you ? "You swing" : "Swings"} further from ${you ? "your" : "their"} `, avg, " average than most players who average about the same.");
+    box.append(rw, say);
+    root.append(st, box);
+    if (after) after.after(host); else card.append(host);
   }
 
   // ---------- Clashes: have you played with or against this player? ----------
