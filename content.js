@@ -2473,7 +2473,7 @@
       filter: drop-shadow(0 0 2px #22d3ee) drop-shadow(0 0 6px rgba(14,165,201,.9)); }
     ${sel} .kb path { fill: none; stroke: #ecfeff; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
     @keyframes keeBolt { 0%, 78% { opacity: 0; } 80% { opacity: 1; } 83% { opacity: .15; } 86% { opacity: .95; } 92%, 100% { opacity: 0; } }
-    @media (prefers-reduced-motion: reduce) { ${sel} { display: none; } }`;
+    @media (prefers-reduced-motion: reduce) { ${sel} .kb { animation: none; opacity: .5; } }`;
   // The tier mark next to a form number (leaderboard and match rows): Overperforming gets a gold
   // double chevron pulsing upward with a few very faint sparks; Strong form a single, slower chevron
   // running red to yellow. Returns the number wrapped with its mark, or the number alone.
