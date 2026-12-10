@@ -186,14 +186,14 @@ $("acceptDelay").addEventListener("change", (e) => {
 });
 // Settings tab: feature switches; the page scripts read the same keys.
 // Defaults (v4.5.1): every switch starts on, FACEIT Elo and the tilt warning included; a saved choice is kept. Every other feature is always on.
-const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featTilt: true, featSynergy: true, featHidePromos: true, featNemeses: true, featSanctions: true };
+const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featTilt: true, featSynergy: true, featHidePromos: true, featNemeses: true, featSanctions: true, queueRoles: true };
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
 // Presets (v4.8.6): one click sets every feature switch (auto-accept is left alone). The button
 // whose set matches the switches lights up; after changing a switch by hand none does (custom).
 const PRESETS = {
   minimal: { on: ["featHideWL", "featMatches", "featMaps", "featHidePromos", "featProfile", "featSynergy"],
     tip: "The match room (hide last-5, compact stats, map estimates), profile outlook, teammate synergy and no sidebar promos. No FACEIT Elo, session tracker, tilt warning, sanctions, nemeses or Level Bar." },
-  standard: { on: ["featHideWL", "featMatches", "featMaps", "featHidePromos", "featSession", "featTilt", "featLadder", "featProfile", "featSynergy"],
+  standard: { on: ["featHideWL", "featMatches", "featMaps", "featHidePromos", "featSession", "featTilt", "featLadder", "featProfile", "featSynergy", "queueRoles"],
     tip: "Everything except FACEIT Elo, nemeses and sanctions." },
   fancy: { on: Object.keys(FEATS), tip: "Every feature switch on (the default)." },
 };
