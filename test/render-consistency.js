@@ -1,5 +1,7 @@
-// Renders a profile's "Last 30 games" card with the API mocked, so the Consistency section (v5.3.2) shows.
-// Usage: node test/render-consistency.js [steady|average|streaky|few]   Saves test/consistency.png.
+// Renders a profile's "Last 30 games" and "Recent matches" cards with the API mocked, so the Consistency (v5.3.2),
+// Behaviour and Best map (v5.3.3) sections show.
+// Usage: BEH=clean|shaky|none|cheat BM_OPEN=1 node test/render-consistency.js [steady|average|streaky|few]
+// Saves test/consistency.png (middle card) and test/bestmap.png (right card).
 const { chromium } = require("playwright");
 const path = require("path");
 const kind = process.argv[2] || "steady";
@@ -27,7 +29,28 @@ section{width:440px;background:#070708;border:1px solid #1d1d21;border-radius:12
 <div class="profile-form-tile"><dt>ADR</dt><dd>80.2 <span class="profile-form-tile-sub">Damage / round</span></dd></div>
 <div class="profile-form-tile"><dt>Rating</dt><dd>1.22 <span class="profile-form-tile-sub">Average</span></dd></div></dl>
 <div class="profile-rating-range"><div>Current ELO<b>1 311</b></div><div>Peak / lowest<b>1 311 / 1 029</b></div></div>
-<div class="profile-panel-footer" style="margin-top:12px">View history</div></section></body></html>`;
+<div class="profile-panel-footer" style="margin-top:12px">View history</div></section>
+<section class="profile-summary-panel" aria-label="Recent matches" style="margin-top:12px"><div class="profile-panel-heading"><h2 class="profile-panel-title">Recent matches</h2></div>
+<ul class="profile-form-matches" style="margin:0;padding:0;list-style:none">${[1, 2, 3].map((i) => `<li style="padding:10px;margin-bottom:6px;border-radius:8px;background:#0e1110;color:#fff">Match ${i}</li>`).join("")}</ul>
+<div class="profile-panel-footer" style="margin-top:12px">Matches</div></section></body></html>`;
+const day = 86400000, ago = (d) => new Date(Date.now() - d * day).toISOString();
+const SANC = { none: [], clean: [{ type: "queue_restriction", reason: "Did not accept a match", created_at: ago(13), remove_sanction_date: ago(13) }],
+  shaky: [{ type: "queue_restriction", reason: "Toxicity", created_at: ago(1), remove_sanction_date: new Date(Date.now() + 5 * 3600000).toISOString() },
+    { type: "queue_restriction", reason: "Left a match before it ended", created_at: ago(4), remove_sanction_date: ago(4) },
+    { type: "queue_restriction", reason: "Left a match before it ended", created_at: ago(8), remove_sanction_date: ago(8) },
+    { type: "queue_restriction", reason: "Team damage", created_at: ago(10), remove_sanction_date: ago(10) },
+    { type: "queue_restriction", reason: "Did not accept a match", created_at: ago(18), remove_sanction_date: ago(18) },
+    { type: "queue_restriction", reason: "Did not accept a match", created_at: ago(20), remove_sanction_date: ago(20) }],
+  cheat: [{ type: "ban", reason: "Cheating", created_at: ago(2), remove_sanction_date: null }] }[process.env.BEH || "clean"];
+const MAPS = [["de_mirage", 4, 1, 1.47], ["de_inferno", 4, 1, 1.21], ["de_anubis", 3, 0, 1.16], ["de_dust2", 3, 1, 1.19], ["de_nuke", 2, 1, 1.26],
+  ["de_cache", 2, 2, 1.14], ["de_train", 2, 4, 1.29, "OG Train"], ["de_ancient", 1, 0, 0.88]];
+const W = [], L = [], H = [];
+let k = 0;
+for (const [name, w, l, r, label] of MAPS) for (let i = 0; i < w + l; i++, k++) {
+  const id = `mm${k}`, at = ago(k * 0.3);
+  (i < w ? W : L).push({ match_id: id, started_at: at, map: { name, label: label || null } });
+  H.push({ match_id: id, hltv_rating: (r + ((i % 3) - 1) * 0.05).toFixed(2), adr: (70 + r * 15).toFixed(1) });
+}
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 520, height: 600 }, deviceScaleFactor: 2 });
@@ -39,7 +62,10 @@ section{width:440px;background:#070708;border:1px solid #1d1d21;border-radius:12
   await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: html }));
   await page.route("https://api.karasu.live/**", (r) => {
     const body = r.request().postData() || "";
-    r.fulfill({ contentType: "application/json", body: JSON.stringify({ data: body.includes("kpr dpr rounds_played") ? { v_player_match_map_hltv: rows } : {} }) });
+    const data = body.includes("kpr dpr rounds_played") ? { v_player_match_map_hltv: rows }
+      : body.includes("player_sanctions") ? { player_sanctions: SANC }
+      : body.includes("v_player_map_wins") ? { w: W, l: L, h: H } : {};
+    r.fulfill({ contentType: "application/json", body: JSON.stringify({ data }) });
   });
   page.on("pageerror", (x) => console.error("page error:", x.message));
   await page.goto("https://karasu.live/players/76561198000000042");
@@ -49,6 +75,11 @@ section{width:440px;background:#070708;border:1px solid #1d1d21;border-radius:12
   await page.waitForTimeout(1000);
   const s = page.locator("[data-kee-consistency]");
   console.log(await s.evaluate((x) => [x.previousElementSibling.className, x.shadowRoot.textContent.replace(/\s+/g, " ").slice(-260)]));
-  await page.locator("section").screenshot({ path: path.join(__dirname, "consistency.png") });
+  await page.waitForFunction(() => document.querySelector("[data-kee-behaviour]") && document.querySelector("[data-kee-bestmap]"), null, { timeout: 8000 }).catch(() => console.error("behaviour / best map missing"));
+  if (process.env.BM_OPEN) { await page.evaluate(() => document.querySelector("[data-kee-bestmap]").shadowRoot.querySelector(".tog").click()); await page.waitForTimeout(500); }
+  await page.waitForTimeout(400);
+  console.log(await page.evaluate(() => ["behaviour", "bestmap"].map((x) => { const e = document.querySelector(`[data-kee-${x}]`); return e ? `${x} after ${e.previousElementSibling.getAttribute("data-kee-consistency") !== null ? "consistency" : e.previousElementSibling.className}: ${e.shadowRoot.lastElementChild.innerText.replace(/\s+/g, " ")}` : `${x}: none`; })));
+  await page.locator("section").first().screenshot({ path: path.join(__dirname, "consistency.png") });
+  await page.locator("section").nth(1).screenshot({ path: path.join(__dirname, "bestmap.png") });
   await browser.close();
 })();

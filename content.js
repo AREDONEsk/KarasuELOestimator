@@ -1344,6 +1344,8 @@
     refreshProfile();
     decorateRivals();
     decorateConsistency();
+    decorateBehaviour();
+    decorateBestMap();
     decorateClashes();
     compactStats();
     decorateRows();
@@ -5366,6 +5368,342 @@
     root.append(st, box);
     if (after) after.after(host); else card.append(host);
   }
+  // ---------- Behaviour index: sanctions in the last 30 days (v5.3.3) ----------
+  // A section under Consistency in the "Last 30 games" card (Miroslav picked mockup 2: shield, score bar,
+  // count chips). Starts at 100; each sanction in the last BEH_DAYS days takes points, fading from full
+  // (today) to half (30 days ago). Cheating / anti-cheat / smurf / account sharing caps the score at 10.
+  // On 1,338 active players (Dec 2026): 85% Clean, 11% Good, ~4% lower; 55% had at least one sanction,
+  // nearly all missed accepts, so those cost little. One request per profile, cached like the others.
+  const BEH_BOX = "data-kee-behaviour";
+  const BEH_DAYS = 30;
+  const BEH_QUERY = `query ($s: bigint!, $d: timestamptz!) { player_sanctions(where: { player_steam_id: { _eq: $s }, created_at: { _gte: $d } },
+    order_by: { created_at: desc }) { type reason created_at remove_sanction_date } }`;
+  // [match, chip label, points, kind]; the first match wins. kind: min (grey), mid (orange), bad (red), cap.
+  const BEH_RULES = [
+    [/cheat|aim assist|mercurial|smurf|account shar|multiple acc/, null, 0, "cap"],
+    [/toxic|hate|grief|ghost|unsports|harass|discrim/, null, 25, "bad"],
+    [/team damage/, "Team damage", 10, "mid"],
+    [/left a match/, "Abandoned", 8, "mid"],
+    [/did not join/, "Didn't join", 4, "min"],
+    [/did not accept/, "Missed accept", 2, "min"],
+  ];
+  const BEH_TIERS = [[90, "Clean", "#34d399"], [75, "Good", "#e4e4e7"], [50, "Shaky", "#fb7a3c"], [25, "Troublemaker", "#f05252"], [0, "Toxic", "#dc2626"]];
+  const behaviours = new Map(); // steam -> result, null while loading, { failed }
+  const behTitle = (s) => s.trim().replace(/\s+/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
+  function behaviourOf(rows) {
+    const now = Date.now();
+    let pts = 0, cap = false;
+    const chips = new Map(); // label -> { n, kind, dates }
+    let active = null;
+    for (const x of rows) {
+      const reason = (x.reason || "").toLowerCase(), at = new Date(x.created_at).getTime();
+      if (!Number.isFinite(at)) continue;
+      const age = Math.max(0, (now - at) / 86400000);
+      const rule = BEH_RULES.find((r) => r[0].test(reason)) || [null, null, x.type === "warn" ? 10 : 5, x.type === "warn" ? "mid" : "min"];
+      let [, label, p, kind] = rule;
+      if (!label) label = x.type === "warn" && kind !== "cap" ? "Warning" : behTitle(x.reason || x.type || "Sanction");
+      if (x.type === "warn" && kind !== "cap") p = Math.max(p, 10);
+      if (kind === "cap") cap = true;
+      else pts += p * (1 - 0.5 * Math.min(1, age / BEH_DAYS));
+      const c = chips.get(label) || { n: 0, kind: kind === "cap" ? "bad" : kind, dates: [] };
+      c.n++; c.dates.push(at);
+      chips.set(label, c);
+      const until = x.remove_sanction_date ? new Date(x.remove_sanction_date).getTime() : null;
+      if (x.type !== "warn" && (until === null ? kind === "cap" : until > now) && (!active || until === null || (active.until !== null && until > active.until))) active = { until, label };
+    }
+    let score = Math.max(0, Math.round(100 - pts));
+    if (cap) score = Math.min(10, score);
+    const order = { bad: 0, mid: 1, min: 2 };
+    return { score, n: rows.length, active, chips: [...chips].map(([label, c]) => ({ label, ...c })).sort((a, b) => order[a.kind] - order[b.kind] || b.n - a.n) };
+  }
+  async function loadBehaviour(steam, re) {
+    if (!re) behaviours.set(steam, null);
+    try {
+      // Day-rounded start so the cache key stays the same all day.
+      const d = new Date(Date.now() - BEH_DAYS * 86400000); d.setUTCHours(0, 0, 0, 0);
+      const data = await lq(BEH_QUERY, { s: steam, d: d.toISOString() }, TTL.sanctions, null, null, () => loadBehaviour(steam, true));
+      if (!data?.player_sanctions) throw new Error("no data");
+      // The query starts at midnight; keep only the real last 30 days.
+      const from = Date.now() - BEH_DAYS * 86400000;
+      behaviours.set(steam, behaviourOf(data.player_sanctions.filter((x) => new Date(x.created_at).getTime() >= from)));
+    } catch { if (!re) behaviours.set(steam, { failed: true }); }
+    if (alive()) decorateBehaviour();
+  }
+  const BEH_CSS = `
+    :host { display: block; font-family: inherit; }
+    .bh { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
+    @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
+    @media (prefers-reduced-motion: reduce) { .bh, .bar i { animation: none; } }
+    .top { display: flex; align-items: center; gap: 11px; }
+    .top svg { flex: none; display: block; }
+    .mid { flex: 1; min-width: 0; }
+    .line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .ttl { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #fff; }
+    .info { width: 13px; height: 13px; border-radius: 50%; border: 1px solid #55555e; color: #77777f; font-size: 9px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; cursor: help; }
+    .sc { white-space: nowrap; } .sc b { font-size: 20px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
+    .sc span { font-size: 12px; font-weight: 700; margin-left: 6px; }
+    .bar { position: relative; height: 6px; border-radius: 3px; background: #1c1c21; margin-top: 8px; overflow: hidden; }
+    .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; animation: grow .8s cubic-bezier(.16,1,.3,1) both; }
+    @keyframes grow { from { width: 0; } }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+    .chip { flex: none; white-space: nowrap; font-size: 11px; padding: 3px 7px; border-radius: 5px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); color: #c9c9cf; cursor: default; }
+    .chip b { color: #fff; margin-left: 2px; }
+    .chip.mid { border-color: rgba(251,122,60,.4); color: #fdba74; background: rgba(251,122,60,.07); }
+    .chip.bad { border-color: rgba(240,82,82,.45); color: #fca5a5; background: rgba(240,82,82,.08); }
+    .chip.ok { border-color: rgba(52,211,153,.3); color: #6ee7b7; background: rgba(52,211,153,.06); }
+    .chip.now { border-color: rgba(240,82,82,.6); color: #fff; background: rgba(240,82,82,.18); }
+    .foot { font-size: 11px; color: #6f6f78; margin-top: 6px; }
+  `;
+  const behShield = (col, ok) => `<svg width="32" height="37" viewBox="0 0 38 44" aria-hidden="true"><path d="M19 2 L35 8 V21 C35 32 27 39 19 42 C11 39 3 32 3 21 V8 Z" fill="${col}22" stroke="${col}" stroke-width="2.2"/>`
+    + (ok ? `<path d="M12 22 l5 5 l9 -11" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
+      : `<path d="M19 13 V24" stroke="${col}" stroke-width="3" stroke-linecap="round"/><circle cx="19" cy="30" r="1.9" fill="${col}"/>`) + "</svg>";
+  let behKey = "";
+  function decorateBehaviour() {
+    const old = document.querySelectorAll(`[${BEH_BOX}]`);
+    const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
+    const card = document.querySelector('section.profile-summary-panel[aria-label="Last 30 games"]')
+      || document.querySelector(".profile-form-tiles")?.closest("section");
+    if (!steam || !card || !feat("featProfile")) { old.forEach((x) => x.remove()); behKey = ""; return; }
+    if (!behaviours.has(steam)) loadBehaviour(steam);
+    const b = behaviours.get(steam);
+    // Under Consistency when it's there, else after the Current ELO / Peak block.
+    const after = card.querySelector(`:scope > [${CON_BOX}]`) || card.querySelector(":scope > .profile-rating-range") || card.querySelector(":scope > .profile-form-tiles");
+    const key = `${steam}|${b ? `${b.score}|${b.n}|${b.active?.until}` : "…"}`;
+    const host0 = old[0];
+    if (key === behKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
+    old.forEach((x) => x.remove());
+    behKey = key;
+    if (!b || b.failed) return;
+    const [, word, col] = BEH_TIERS.find((t) => b.score >= t[0]);
+    const you = onMyProfile();
+    const host = document.createElement("div");
+    host.setAttribute(BEH_BOX, "");
+    const root = host.attachShadow({ mode: "open" });
+    const st = document.createElement("style");
+    st.textContent = BEH_CSS;
+    const box = h("div", "bh");
+    const top = h("div", "top");
+    top.innerHTML = behShield(col, b.score >= 75);
+    const mid = h("div", "mid");
+    const line = h("div", "line");
+    const info = h("span", "info", "i");
+    info.title = `How well ${you ? "you have" : "this player has"} behaved in the last ${BEH_DAYS} days, from Karasu's sanctions. Everyone starts at 100.`
+      + " A missed accept costs 2, not joining 4, leaving a match 8, team damage or a warning 10, and toxicity, griefing, ghosting or hate speech 25."
+      + " Older sanctions count less, down to half at 30 days. A cheating or smurf sanction caps the score at 10.";
+    const ttl = h("span", "ttl");
+    ttl.append("Behaviour", info);
+    const sc = h("span", "sc");
+    const w = h("span", "", word);
+    w.style.color = col;
+    sc.append(h("b", "", String(b.score)), w);
+    sc.title = `${b.score} out of 100`;
+    line.append(ttl, sc);
+    const bar = h("div", "bar");
+    const fill = h("i");
+    fill.style.width = `${Math.max(2, b.score)}%`;
+    fill.style.background = `linear-gradient(90deg, ${col}88, ${col})`;
+    bar.append(fill);
+    mid.append(line, bar);
+    top.append(mid);
+    const chips = h("div", "chips");
+    const day = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    if (b.active) {
+      const c = h("span", "chip now", b.active.until === null ? "Banned" : `Restricted until ${new Date(b.active.until).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`);
+      c.title = `${you ? "You are" : "This player is"} restricted right now (${b.active.label.toLowerCase()}).`;
+      chips.append(c);
+    }
+    if (!b.chips.length) chips.append(h("span", "chip ok", `No sanctions in the last ${BEH_DAYS} days`));
+    for (const c of b.chips) {
+      const x = h("span", `chip ${c.kind}`, c.label);
+      x.append(h("b", "", `×${c.n}`));
+      x.title = `${c.label}: ${c.dates.map(day).join(", ")}`;
+      chips.append(x);
+    }
+    box.append(top, chips);
+    if (b.chips.length) box.append(h("div", "foot", `Sanctions in the last ${BEH_DAYS} days`));
+    root.append(st, box);
+    if (after) after.after(host); else card.append(host);
+  }
+
+  // ---------- Best map: under Recent matches (v5.3.3) ----------
+  // Miroslav picked mockup 1 (big banner for the best map, a line for the worst) with a toggle that opens
+  // mockup 2 (every map: win-rate bar, W–L, HLTV). Last BM_MAPS maps. Best = win rate plus half the map
+  // HLTV's lead over their overall HLTV, both pulled toward the player's overall numbers by BM_PRIOR
+  // games, so one 1–0 map doesn't win; a map needs BM_MIN games to be best or worst.
+  const BM_BOX = "data-kee-bestmap";
+  const BM_MAPS = 100, BM_MIN = 3, BM_PRIOR = 3;
+  const BM_QUERY = `query ($s: bigint!) {
+    w: v_player_map_wins(where: { steam_id: { _eq: $s } }, order_by: { started_at: desc }, limit: ${BM_MAPS}) { match_id started_at map { name label } }
+    l: v_player_map_losses(where: { steam_id: { _eq: $s } }, order_by: { started_at: desc }, limit: ${BM_MAPS}) { match_id started_at map { name label } }
+    h: v_player_match_map_hltv(where: { steam_id: { _eq: $s } }, order_by: { match: { started_at: desc_nulls_last } }, limit: ${BM_MAPS}) { match_id hltv_rating adr } }`;
+  const bestMaps = new Map(); // steam -> result, null while loading, { failed }
+  let bmOpen = false;
+  function bestMapOf(data) {
+    const games = [...(data.w || []).map((x) => ({ ...x, win: 1 })), ...(data.l || []).map((x) => ({ ...x, win: 0 }))]
+      .filter((x) => x.map?.name).sort((a, b) => String(b.started_at).localeCompare(String(a.started_at))).slice(0, BM_MAPS);
+    const hl = new Map((data.h || []).map((x) => [x.match_id, { r: Number(x.hltv_rating), a: Number(x.adr) }]));
+    const by = new Map();
+    for (const g of games) {
+      const m = by.get(g.map.name) || { name: g.map.name, label: mapLabel(g.map), w: 0, l: 0, r: [], a: [] };
+      g.win ? m.w++ : m.l++;
+      const s = hl.get(g.match_id);
+      if (s && Number.isFinite(s.r)) { m.r.push(s.r); if (Number.isFinite(s.a)) m.a.push(s.a); }
+      by.set(g.map.name, m);
+    }
+    if (!games.length) return { games: 0, maps: [] };
+    const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+    const wAll = games.filter((g) => g.win).length / games.length;
+    const allR = [...by.values()].flatMap((m) => m.r), rAll = avg(allR) ?? 1;
+    const maps = [...by.values()].map((m) => {
+      const n = m.w + m.l, hr = avg(m.r);
+      const ws = (m.w + BM_PRIOR * wAll) / (n + BM_PRIOR);
+      const rs = hr == null ? rAll : (hr * m.r.length + BM_PRIOR * rAll) / (m.r.length + BM_PRIOR);
+      return { ...m, n, wr: m.w / n, hr, adr: avg(m.a), score: ws + 0.5 * (rs - rAll) };
+    }).sort((a, b) => b.n - a.n || b.score - a.score);
+    const ok = maps.filter((m) => m.n >= BM_MIN).sort((a, b) => b.score - a.score);
+    const best = ok[0] || null, worst = ok.length >= 2 ? ok[ok.length - 1] : null;
+    return { games: games.length, maps: [...maps].sort((a, b) => (b.n >= BM_MIN) - (a.n >= BM_MIN) || b.score - a.score), best, worst };
+  }
+  async function loadBestMap(steam, re) {
+    if (!re) bestMaps.set(steam, null);
+    try {
+      const data = await lq(BM_QUERY, { s: steam }, TTL.player, null, null, () => loadBestMap(steam, true));
+      if (!data?.w) throw new Error("no data");
+      bestMaps.set(steam, bestMapOf(data));
+    } catch { if (!re) bestMaps.set(steam, { failed: true }); }
+    if (alive()) decorateBestMap();
+  }
+  const BM_CSS = `
+    :host { display: block; font-family: inherit; }
+    .bm { margin-top: 12px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
+    @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
+    @media (prefers-reduced-motion: reduce) { .bm, .list { animation: none; } }
+    .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .ttl { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #fff; }
+    .info { width: 13px; height: 13px; border-radius: 50%; border: 1px solid #55555e; color: #77777f; font-size: 9px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; cursor: help; }
+    .head small { font-size: 11px; color: #6f6f78; }
+    .art { position: relative; border-radius: 10px; overflow: hidden; background: #1a1712 center / cover no-repeat; }
+    .hero { height: 112px; padding: 12px 14px; display: flex; flex-direction: column; justify-content: flex-end; border: 1px solid rgba(251,191,36,.25); }
+    .hero .sh { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,6,8,.93) 0%, rgba(5,6,8,.6) 60%, rgba(5,6,8,.3)); }
+    .hero > * { position: relative; }
+    .crown { position: absolute; top: 11px; left: 14px; font-size: 9.5px; letter-spacing: .14em; font-weight: 800; color: #fbbf24; }
+    .mn { font-size: 24px; font-weight: 900; letter-spacing: .04em; color: #fff; text-transform: uppercase; line-height: 1; }
+    .ms { display: flex; gap: 12px; margin-top: 7px; font-size: 11.5px; color: #c4c4cc; }
+    .ms b { color: #fff; font-size: 13.5px; margin-right: 3px; font-variant-numeric: tabular-nums; }
+    .wr { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); text-align: right; }
+    .wr .p { font-size: 28px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+    .wr small { display: block; font-size: 10.5px; color: #c4c4cc; margin-top: 3px; }
+    .worst { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; margin-top: 7px; padding: 7px 11px; border-radius: 8px;
+      background: rgba(240,82,82,.06); border: 1px solid rgba(240,82,82,.18); }
+    .worst b { color: #fff; }
+    .tog { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; margin-top: 7px; padding: 5px; border-radius: 7px;
+      background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.07); color: #a1a1aa; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+    .tog:hover { background: rgba(255,255,255,.06); color: #fff; }
+    .tog i { font-style: normal; transition: transform .2s; } .tog.open i { transform: rotate(180deg); }
+    .list { display: flex; flex-direction: column; gap: 3px; margin-top: 7px; animation: in .25s ease-out both; }
+    .lr { display: grid; grid-template-columns: 42px minmax(0, 120px) 1fr 38px 34px; gap: 8px; align-items: center; font-size: 11.5px;
+      padding: 3px 7px 3px 3px; border-radius: 7px; border: 1px solid transparent; }
+    .lr .th { height: 24px; border-radius: 5px; }
+    .lr .nm { color: #fff; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lr .bar { height: 5px; border-radius: 3px; background: #1c1c21; position: relative; overflow: hidden; }
+    .lr .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; }
+    .lr .wl { text-align: right; color: #8f8c84; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .lr .hl { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .lr.best { border-color: rgba(251,191,36,.45); background: rgba(251,191,36,.05); }
+    .lr.worst { border-color: rgba(240,82,82,.35); background: rgba(240,82,82,.05); }
+    .lr.few { opacity: .45; }
+    .pill { font-size: 8px; font-weight: 800; letter-spacing: .1em; padding: 2px 4px; border-radius: 3px; margin-left: 5px; vertical-align: 1px; }
+    .pill.b { background: rgba(251,191,36,.15); color: #fbbf24; } .pill.w { background: rgba(240,82,82,.14); color: #fca5a5; }
+    .foot { font-size: 10.5px; color: #6f6f78; margin-top: 5px; }
+    ${HL_CSS}`;
+  const bmWinCol = (p) => (p >= 0.6 ? "#34d399" : p >= 0.45 ? "#e4e4e7" : "#f05252");
+  let bmKey = "";
+  function decorateBestMap() {
+    const old = document.querySelectorAll(`[${BM_BOX}]`);
+    const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
+    const card = document.querySelector('section.profile-summary-panel[aria-label="Recent matches"]')
+      || document.querySelector("ul.profile-form-matches")?.closest("section");
+    if (!steam || !card || !feat("featProfile")) { old.forEach((x) => x.remove()); bmKey = ""; return; }
+    if (!bestMaps.has(steam)) loadBestMap(steam);
+    const r = bestMaps.get(steam);
+    const after = card.querySelector(":scope > ul.profile-form-matches");
+    const key = `${steam}|${bmOpen}|${r ? `${r.games}|${r.best?.name}|${r.best?.w}-${r.best?.l}|${r.worst?.name}` : "…"}`;
+    const host0 = old[0];
+    if (key === bmKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
+    old.forEach((x) => x.remove());
+    bmKey = key;
+    if (!r || r.failed || !r.best) return; // nothing to show until one map has BM_MIN games
+    const host = document.createElement("div");
+    host.setAttribute(BM_BOX, "");
+    const root = host.attachShadow({ mode: "open" });
+    const st = document.createElement("style");
+    st.textContent = BM_CSS;
+    const box = h("div", "bm");
+    const head = h("div", "head");
+    const ttl = h("span", "ttl");
+    const info = h("span", "info", "i");
+    info.title = `The map with the best mix of win rate and HLTV rating in the last ${r.games} maps. Maps with few games are pulled toward the`
+      + ` player's usual numbers, and a map needs ${BM_MIN} games to count as best or worst.`;
+    ttl.append("Best map", info);
+    head.append(ttl, h("small", "", `last ${r.games} map${r.games === 1 ? "" : "s"}`));
+    const b = r.best;
+    const hero = h("div", "art hero");
+    hero.style.backgroundImage = `url("${mapArt(b.name)}")`;
+    const sh = h("div", "sh");
+    const ms = h("div", "ms");
+    const stat = (v, lab, cls) => { const s = h("span"); const x = h("b", cls || "", v); s.append(x, lab); return s; };
+    ms.append(stat(`${b.w}–${b.l}`, "W–L"));
+    if (b.hr != null) ms.append(stat(b.hr.toFixed(2), "HLTV", hltvTone(b.hr)));
+    if (b.adr != null) ms.append(stat(String(Math.round(b.adr)), "ADR"));
+    const wr = h("div", "wr");
+    const p = h("div", "p", `${Math.round(b.wr * 100)}%`);
+    p.style.color = bmWinCol(b.wr);
+    wr.append(p, h("small", "", `win rate · ${b.n} maps`));
+    hero.append(sh, h("span", "crown", "★ BEST MAP"), h("div", "mn", b.label), ms, wr);
+    hero.title = `${b.label}: won ${b.w} of ${b.n}${b.hr != null ? `, average HLTV ${b.hr.toFixed(2)}` : ""}.`;
+    box.append(head, hero);
+    if (r.worst) {
+      const w = r.worst, row = h("div", "worst");
+      const l = h("span", "", "Worst: "); l.append(h("b", "", w.label));
+      const rt = h("span");
+      const wp = h("b", "", `${Math.round(w.wr * 100)}%`); wp.style.color = bmWinCol(w.wr);
+      rt.append(wp, ` · ${w.w}–${w.l}`);
+      if (w.hr != null) { rt.append(" · HLTV "); rt.append(h("b", hltvTone(w.hr), w.hr.toFixed(2))); }
+      row.append(l, rt);
+      box.append(row);
+    }
+    if (r.maps.length > 1) {
+      const tog = h("button", `tog${bmOpen ? " open" : ""}`);
+      tog.type = "button";
+      tog.append(bmOpen ? "Hide maps" : `All ${r.maps.length} maps`, h("i", "", "▾"));
+      tog.addEventListener("click", () => { bmOpen = !bmOpen; bmKey = ""; decorateBestMap(); });
+      box.append(tog);
+      if (bmOpen) {
+        const list = h("div", "list");
+        for (const m of r.maps) {
+          const isB = m === r.best, isW = m === r.worst;
+          const row = h("div", `lr${isB ? " best" : ""}${isW ? " worst" : ""}${m.n < BM_MIN ? " few" : ""}`);
+          const th = h("div", "th art");
+          th.style.backgroundImage = `url("${mapArt(m.name)}")`;
+          const nm = h("span", "nm", m.label);
+          if (isB) nm.append(h("span", "pill b", "BEST"));
+          if (isW) nm.append(h("span", "pill w", "WORST"));
+          const bar = h("div", "bar");
+          const fi = h("i"); fi.style.width = `${Math.round(m.wr * 100)}%`; fi.style.background = bmWinCol(m.wr);
+          bar.append(fi);
+          row.append(th, nm, bar, h("span", "wl", `${m.w}–${m.l}`), h("span", `hl ${m.hr != null ? hltvTone(m.hr) : ""}`, m.hr != null ? m.hr.toFixed(2) : "–"));
+          row.title = `${m.label}: won ${m.w} of ${m.n} (${Math.round(m.wr * 100)}%)${m.hr != null ? `, average HLTV ${m.hr.toFixed(2)}` : ""}${m.n < BM_MIN ? `. Under ${BM_MIN} games, so it can't be best or worst yet` : ""}.`;
+          list.append(row);
+        }
+        box.append(list, h("div", "foot", `Faded maps have under ${BM_MIN} games.`));
+      }
+    }
+    root.append(st, box);
+    if (after) after.after(host); else card.append(host);
+  }
+
 
   // ---------- Clashes: have you played with or against this player? ----------
   // On someone else's profile, a small "Clashes" button floats next to Karasu's ⋮ menu (its host is
