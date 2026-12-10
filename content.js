@@ -5376,12 +5376,12 @@
     [${QBOX}="rbar"] .lb.none { justify-content: center; color: #71717a; }
     [${QBOX}="rbar"] .bar { display: flex; gap: 2px; height: 3px; }
     [${QBOX}="rbar"] .bar i { background: var(--rc); border-radius: 2px; box-shadow: 0 0 6px color-mix(in srgb, var(--rc) 60%, transparent); }
-    /* Square-ish like Karasu's avatar frames (v5.1.6, Miroslav), not round. */
-    [${QBOX}="remb"] { position: absolute; display: grid; place-items: center; border-radius: 6px; color: var(--rc); background: #0b0c10; z-index: 2;
+    /* Round (Miroslav: emblems stay round; the square-ish try in v5.1.6 was reverted in v5.1.7). */
+    [${QBOX}="remb"] { position: absolute; display: grid; place-items: center; border-radius: 50%; color: var(--rc); background: #0b0c10; z-index: 2;
       border: 1.5px solid var(--rc); box-shadow: 0 0 8px color-mix(in srgb, var(--rc) 45%, transparent); pointer-events: auto; }
     [${QBOX}="remb"].r1 { width: 24px; height: 24px; right: -6px; bottom: -4px; }
     [${QBOX}="remb"].r1 svg { width: 13px; height: 13px; }
-    [${QBOX}="remb"].r2 { width: 18px; height: 18px; left: -4px; bottom: -2px; opacity: .85; border-radius: 5px; }
+    [${QBOX}="remb"].r2 { width: 18px; height: 18px; left: -4px; bottom: -2px; opacity: .85; }
     [${QBOX}="remb"].r2 svg { width: 10px; height: 10px; }
     @media (prefers-reduced-motion: reduce) { [${QSLOT}], [${QBOX}="glow"] { animation: none !important; } [${QBOX}="embers"] { display: none; } }
     /* Karasu puts a loss's "-22" chip to the LEFT of Your ELO (right: calc(100% + 6px)), where it covered
