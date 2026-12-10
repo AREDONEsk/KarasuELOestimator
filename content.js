@@ -5363,10 +5363,25 @@
       100% { opacity: 0; transform: translate(calc(var(--sx) * -.5), -28px) scale(.3); } }
     [${QBOX}="card"] { position: absolute; left: 50%; top: calc(50% - 94px); transform: translateX(-50%); z-index: 25; pointer-events: auto; }
     [${QBOX}="syn"] { position: absolute; left: 50%; top: 100%; transform: translate(-50%, -50%); z-index: 25; pointer-events: auto; }
-    /* Roles (v5.1.3): one row below the synergy pill, the same height on every card; the page switch sits above the cards' right end. */
-    [${QBOX}="role"] { position: absolute; left: 50%; top: calc(100% + 15px); transform: translateX(-50%); z-index: 25; pointer-events: auto; }
+    /* Roles inside the card (v5.1.5); the page switch sits above the cards' right end. */
     [${QBOX}="roletog"] { position: absolute; z-index: 25; }
-    .party-slots[data-kee-roles] { padding-bottom: 70px !important; } /* room for the role row above the Level Bar */
+    [${QBOX}="rtint"] { position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(180deg, transparent 38%, color-mix(in srgb, var(--rc) 14%, transparent) 76%, color-mix(in srgb, var(--rc) 24%, transparent) 100%); }
+    [data-kee-qrole] .bottom-0.text-center { padding-bottom: 30px !important; }
+    [${QBOX}="rbar"] { position: absolute; left: 16px; right: 16px; bottom: 12px; z-index: 21; pointer-events: auto; }
+    [${QBOX}="rbar"] .lb { display: flex; justify-content: space-between; margin-bottom: 4px; white-space: nowrap;
+      font: 700 8.5px/1 Oxanium, "Segoe UI", Inter, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+    [${QBOX}="rbar"] .lb .r2 { opacity: .7; }
+    [${QBOX}="rbar"] .lb span:only-child { margin: 0 auto; }
+    [${QBOX}="rbar"] .lb.none { justify-content: center; color: #71717a; }
+    [${QBOX}="rbar"] .bar { display: flex; gap: 2px; height: 3px; }
+    [${QBOX}="rbar"] .bar i { background: var(--rc); border-radius: 2px; box-shadow: 0 0 6px color-mix(in srgb, var(--rc) 60%, transparent); }
+    [${QBOX}="remb"] { position: absolute; display: grid; place-items: center; border-radius: 50%; color: var(--rc); background: #0b0c10; z-index: 2;
+      border: 1.5px solid var(--rc); box-shadow: 0 0 8px color-mix(in srgb, var(--rc) 45%, transparent); pointer-events: auto; }
+    [${QBOX}="remb"].r1 { width: 24px; height: 24px; right: -6px; bottom: -4px; }
+    [${QBOX}="remb"].r1 svg { width: 13px; height: 13px; }
+    [${QBOX}="remb"].r2 { width: 18px; height: 18px; left: -4px; bottom: -2px; opacity: .85; }
+    [${QBOX}="remb"].r2 svg { width: 10px; height: 10px; }
     @media (prefers-reduced-motion: reduce) { [${QSLOT}], [${QBOX}="glow"] { animation: none !important; } [${QBOX}="embers"] { display: none; } }
     /* Karasu puts a loss's "-22" chip to the LEFT of Your ELO (right: calc(100% + 6px)), where it covered
        our level hex; with the hex there it goes on the right like a win's "+12" (v4.0.2, Miroslav). */
@@ -5389,13 +5404,6 @@
     .syn .sp { font-weight: 700; color: var(--sc); font-variant-numeric: tabular-nums; }
     .syn.new { border-color: rgba(255,255,255,.1); color: #8a8b96; }
     .syn.few .sp { opacity: .7; }
-    :host([${QBOX}="role"]) { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
-    .rl { --rc: #94a3b8; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 6px; white-space: nowrap;
-      background: rgba(10, 11, 15, .88); border: 1px solid color-mix(in srgb, var(--rc) 40%, transparent);
-      font-size: 9px; line-height: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
-    .rl .r2 { opacity: .72; font-weight: 600; }
-    .rl .sep { color: #52525b; }
-    .rl.none { border-color: rgba(255,255,255,.1); color: #71717a; font-weight: 600; }
     :host([${QBOX}="roletog"]) { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
     .rt { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 5px; border-radius: 6px; cursor: pointer;
       background: rgba(10, 11, 15, .72); border: 1px solid rgba(255,255,255,.1); color: #8a8b96; font: inherit;
@@ -5546,8 +5554,8 @@
     if (mates.length) loadSynergy(me, mates);
   }
 
-  // ---------- Player roles on queue party cards (v5.1.3) ----------
-  // Under each card's synergy pill: the player's Primary (and Secondary) role, worked out exactly like the
+  // ---------- Player roles on queue party cards (v5.1.5) ----------
+  // On each party card: the player's Primary (and Secondary) role, worked out exactly like the
   // Combat tab on their Karasu profile (PlayerPreferredRoles): their last 30 finished Karasu maps from the
   // public v_player_match_map_roles view; Sniper / Entry / Support count when they make up 20%+ of the
   // rounds, ranked by maps, at most two; otherwise Rifler. Under 30 rounds in all = no role yet.
@@ -5625,36 +5633,75 @@
     host.style.right = `${Math.max(0, Math.round(sr.right - lr.right))}px`;
     host.style.top = `${Math.max(0, Math.round(lr.top - sr.top - 48))}px`;
   }
+  // Inside the card (v5.1.5, Miroslav picked from mockups): the card's lower half tinted in the main role's
+  // colour, the role names over a split bar (widths = maps per role) along the bottom, and round role
+  // emblems on the avatar (main role bottom-right, second role smaller bottom-left).
+  const ROLE_ICON = {
+    sniper: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5"/><path d="M8 1v4M8 11v4M1 8h4M11 8h4"/><circle cx="8" cy="8" r=".8" fill="currentColor"/></svg>',
+    entry: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M9.5 1 3 9h4l-1 6 6.5-8h-4z"/></svg>',
+    support: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 1.5 2.5 3.5v4c0 3.3 2.3 5.8 5.5 7 3.2-1.2 5.5-3.7 5.5-7v-4z"/><path d="M8 5v5M5.5 7.5h5"/></svg>',
+    rifler: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 6.5c0-2 .7-3.5 1.5-4.5.8 1 1.5 2.5 1.5 4.5V14H3zM6.5 6.5c0-2 .7-3.5 1.5-4.5.8 1 1.5 2.5 1.5 4.5V14h-3zM10 6.5c0-2 .7-3.5 1.5-4.5.8 1 1.5 2.5 1.5 4.5V14h-3z"/></svg>',
+  };
+  const ROLE_PARTS = ["rtint", "rbar", "remb"];
+  function clearRoles(w) {
+    w.querySelectorAll(ROLE_PARTS.map((k) => `[${QBOX}="${k}"]`).join(",")).forEach((x) => x.remove());
+    w.removeAttribute("data-kee-qrole");
+  }
   function decorateRoles(players, slots) {
     const on = !!settings.queueRoles;
     roleToggle(slots, on);
     const ask = [];
     for (const p of players) {
-      const old = p.w.querySelector(`:scope > [${QBOX}="role"]`);
       const got = on && p.steam ? roleCache.get(p.steam) : undefined;
       if (on && p.steam && got === undefined) ask.push(p.steam);
-      if (!got) { old?.remove(); continue; }
+      const surf = p.card?.querySelector(".party-card-surface") || p.card;
+      if (!got || !surf) { clearRoles(p.w); continue; }
       const key = got.none ? "none" : got.roles.map((r) => `${r.role}${r.maps}`).join("|");
-      if (old?.dataset.key === key) continue;
-      old?.remove();
-      const host = shadowHost("div", "role", key, () => {
-        const v = h("span", `rl${got.none ? " none" : ""}`);
-        if (got.none) { v.append("No role yet"); return v; }
-        v.style.setProperty("--rc", ROLE_LOOK[got.roles[0].role][1]);
-        got.roles.forEach((r, i) => {
-          if (i) v.append(h("span", "sep", "·"));
-          const s = h("span", i ? "r2" : "r1", ROLE_LOOK[r.role][0]);
-          s.style.color = ROLE_LOOK[r.role][1];
-          v.append(s);
+      const bar = surf.querySelector(`:scope > [${QBOX}="rbar"]`);
+      // Karasu may redraw the card's insides: everything is checked, not only the bar.
+      const av = p.card.querySelector('[class*="top-1/2"] > .relative') || p.card.querySelector('[class*="top-1/2"] > *');
+      const embOk = got.none || !av || av.querySelector(`:scope > [${QBOX}="remb"]`);
+      if (bar?.dataset.key === key && embOk && (got.none || surf.querySelector(`:scope > [${QBOX}="rtint"]`))) continue;
+      clearRoles(p.w);
+      p.w.setAttribute("data-kee-qrole", "");
+      const tip = roleTip(p.name, got);
+      if (!got.none) {
+        const c = ROLE_LOOK[got.roles[0].role][1];
+        const tint = document.createElement("div");
+        tint.setAttribute(QBOX, "rtint");
+        tint.style.setProperty("--rc", c);
+        const under = surf.querySelector(":scope > .shade");
+        if (under) under.after(tint); else surf.prepend(tint); // above Karasu's dark shade, under the text
+        if (av) got.roles.forEach((r, i) => {
+          const e = document.createElement("span");
+          e.setAttribute(QBOX, "remb");
+          e.className = i ? "r2" : "r1";
+          e.style.setProperty("--rc", ROLE_LOOK[r.role][1]);
+          e.innerHTML = ROLE_ICON[r.role];
+          e.title = tip;
+          av.append(e);
         });
-        return v;
+      }
+      const b = document.createElement("div");
+      b.setAttribute(QBOX, "rbar");
+      b.dataset.key = key;
+      b.title = tip;
+      const lb = h("div", "lb" + (got.none ? " none" : ""));
+      const line = h("div", "bar");
+      if (got.none) { lb.append("No role yet"); const x = h("i"); x.style.flex = "1"; x.style.setProperty("--rc", "#3f3f46"); line.append(x); }
+      else got.roles.forEach((r, i) => {
+        const t = h("span", i ? "r2" : "r1", ROLE_LOOK[r.role][0]);
+        t.style.color = ROLE_LOOK[r.role][1];
+        lb.append(t);
+        const x = h("i");
+        x.style.flex = String(Math.max(1, r.maps));
+        x.style.setProperty("--rc", ROLE_LOOK[r.role][1]);
+        line.append(x);
       });
-      host.title = roleTip(p.name, got);
-      p.w.append(host);
+      b.append(lb, line);
+      surf.append(b);
     }
     if (ask.length) loadRoles(ask);
-    const box = slots[0]?.parentElement;
-    if (box) box.toggleAttribute("data-kee-roles", on && players.some((p) => p.w.querySelector(`:scope > [${QBOX}="role"]`)));
   }
 
   function decorateQueue() {
@@ -5665,7 +5712,7 @@
       document.querySelectorAll(`[${QBOX}]`).forEach((x) => x.remove());
       document.querySelectorAll(`[${QSLOT}]`).forEach((w) => { w.removeAttribute(QSLOT); w.style.removeProperty("--kee-lc"); });
       document.querySelectorAll(`[${QELO}]`).forEach((x) => { x.removeAttribute(QELO); x.style.removeProperty("color"); });
-      document.querySelectorAll("[data-kee-roles]").forEach((x) => x.removeAttribute("data-kee-roles"));
+      document.querySelectorAll("[data-kee-qrole]").forEach((x) => x.removeAttribute("data-kee-qrole"));
       if (bar) { bar.style.removeProperty("grid-template-columns"); bar.style.removeProperty("max-width"); }
       queueCss(false);
       return;
@@ -5696,7 +5743,7 @@
       players.push({ w, card, name, own, steam, invited: !!card?.classList.contains("is-invited"), f });
       // The card: glow behind it, border in the form level's colour, form label above the avatar.
       if (!f) {
-        w.querySelectorAll(`:scope > [${QBOX}]:not([${QBOX}="syn"]):not([${QBOX}="role"])`).forEach((x) => x.remove());
+        w.querySelectorAll(`:scope > [${QBOX}]:not([${QBOX}="syn"])`).forEach((x) => x.remove());
         if (w.hasAttribute(QSLOT)) { w.removeAttribute(QSLOT); w.style.removeProperty("--kee-lc"); }
         continue;
       }

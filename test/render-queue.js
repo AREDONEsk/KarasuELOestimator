@@ -55,7 +55,7 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
     const data = {};
     // "mls" is a shared name: two players, told apart by their latest Elo (940 is on the card).
     // "vex" is never found by name: its card carries the Steam ID in an attribute instead.
-    // Roles (v5.1.3): Kowal Entry + Sniper, vex Support, AREDONE Rifler, mls too few games.
+    // Roles (v5.1.5): Kowal Entry + Sniper, vex Support, AREDONE Rifler, mls too few games.
     if (/v_player_match_map_roles/.test(body.query)) for (const [k, v] of Object.entries(body.variables || {})) {
       const mk = (spec) => spec.flatMap(([role, maps, rounds]) => Array(maps).fill({ role, rounds }));
       data[k.replace("s", "r")] = mk({ [P.Kowal[0]]: [["Entry", 12, 21], ["Sniper", 8, 22], ["Rifler", 10, 20]], "76561198000000002": [["Support", 11, 22], ["Rifler", 14, 21], ["Entry", 5, 20]],
