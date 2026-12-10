@@ -1,6 +1,6 @@
 // Renders a profile's "Last 30 games" and "Recent matches" cards with the API mocked, so the Consistency (v5.3.2),
 // Behaviour and Best map (v5.3.3) sections show.
-// Usage: BEH=clean|shaky|none|cheat BM_OPEN=1 node test/render-consistency.js [steady|average|streaky|few]
+// Usage: DOG=1 BEH=clean|shaky|none|cheat BM_OPEN=1 node test/render-consistency.js [steady|average|streaky|few]
 // Saves test/consistency.png (middle card) and test/bestmap.png (right card).
 const { chromium } = require("playwright");
 const path = require("path");
@@ -13,8 +13,10 @@ const rows = [];
 for (let i = 0; i < (kind === "few" ? 9 : 34); i++) {
   const z = gauss() * SPREAD, r = Math.max(0.2, 1.22 + 0.35 * z);
   rows.push({ hltv_rating: r.toFixed(2), adr: Math.max(20, 80 + 20 * z + gauss() * 4).toFixed(1),
-    kpr: Math.max(0.1, 0.71 + 0.22 * z).toFixed(3), dpr: Math.max(0.2, 0.68 - 0.08 * z + gauss() * 0.04).toFixed(3), rounds_played: i === 3 ? 3 : 22 });
+    kpr: Math.max(0.1, 0.71 + 0.22 * z).toFixed(3), dpr: Math.max(0.2, 0.68 - 0.08 * z + gauss() * 0.04).toFixed(3), rounds_played: i === 3 ? 3 : 22, match_id: `c${i}` });
 }
+// DOG=1: the worst games were heavy-underdog matches (10% win chance), so they should count less.
+const elos = rows.map((x) => ({ match_id: x.match_id, expected_score: process.env.DOG && Number(x.hltv_rating) < 0.9 ? 0.1 : 0.5 }));
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;padding:16px;background:#000;font:12px Inter,sans-serif;color:#8f8c84}
 section{width:440px;background:#070708;border:1px solid #1d1d21;border-radius:12px;padding:14px;display:flex;flex-direction:column}
 .profile-panel-title{color:#fff;font-size:13px;margin:0 0 10px} dl{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:0}
@@ -62,7 +64,7 @@ for (const [name, w, l, r, label] of MAPS) for (let i = 0; i < w + l; i++, k++) 
   await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: html }));
   await page.route("https://api.karasu.live/**", (r) => {
     const body = r.request().postData() || "";
-    const data = body.includes("kpr dpr rounds_played") ? { v_player_match_map_hltv: rows }
+    const data = body.includes("kpr dpr rounds_played") ? { v_player_match_map_hltv: rows, v_player_elo: elos }
       : body.includes("player_sanctions") ? { player_sanctions: SANC }
       : body.includes("v_player_map_wins") ? { w: W, l: L, h: H } : {};
     r.fulfill({ contentType: "application/json", body: JSON.stringify({ data }) });

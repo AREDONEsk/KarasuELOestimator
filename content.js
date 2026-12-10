@@ -5217,7 +5217,13 @@
   const CON_BOX = "data-kee-consistency";
   const CON_MIN = 15;
   const CON_QUERY = `query ($s: bigint!) { v_player_match_map_hltv(where: { steam_id: { _eq: $s } },
-    order_by: { match: { started_at: desc_nulls_last } }, limit: 40) { hltv_rating adr kpr dpr rounds_played } }`;
+    order_by: { match: { started_at: desc_nulls_last } }, limit: 40) { hltv_rating adr kpr dpr rounds_played match_id }
+    v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 40) { match_id expected_score } }`;
+  // Underdog games count less (v5.3.5, Miroslav): a bad game in a match the team was expected to lose badly (the ones
+  // where a loss costs only ~3 Elo) says little about the player. Weight by Karasu's own win chance for that game:
+  // full from CON_DOG_FULL up, down to CON_DOG_MIN at CON_DOG_ZERO and below (10% → about a quarter).
+  const CON_DOG_FULL = 0.35, CON_DOG_ZERO = 0.05, CON_DOG_MIN = 0.15;
+  const conDogW = (e) => (Number.isFinite(e) ? Math.max(CON_DOG_MIN, Math.min(1, (e - CON_DOG_ZERO) / (CON_DOG_FULL - CON_DOG_ZERO))) : 1);
   // Quantiles (0,5,10,20,…,90,95,100th percentile) of each part across the 731 players.
   const CON_PS = [0, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100];
   const CON_Q = {
@@ -5244,27 +5250,32 @@
   const conMean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
   const conMed = (a) => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
   // Root-mean-square of the drops below the median (games above it count as 0).
-  const conDip = (a) => { const m = conMed(a); return Math.sqrt(conMean(a.map((x) => Math.min(0, x - m) ** 2))); };
+  // w: per-game weights (underdog games count less); the median itself uses every game as it is.
+  const conDip = (a, w) => { const m = conMed(a); return Math.sqrt(conMean(a.map((x, i) => (w ? w[i] : 1) * Math.min(0, x - m) ** 2))); };
   // Dip usual for players with the same median (fitted on the 731 players).
   const CON_FIT = { r: [0.0914, 0.1294], a: [3.4669, 0.132], k: [0.0108, 0.2345] };
-  function consistencyOf(rows) {
-    const g = rows.map((x) => ({ r: Number(x.hltv_rating), a: Number(x.adr), kpr: Number(x.kpr), dpr: Number(x.dpr), n: Number(x.rounds_played) }))
+  function consistencyOf(rows, elos) {
+    const exp = new Map((elos || []).map((e) => [e.match_id, Number(e.expected_score)]));
+    const g = rows.map((x) => ({ r: Number(x.hltv_rating), a: Number(x.adr), kpr: Number(x.kpr), dpr: Number(x.dpr), n: Number(x.rounds_played), e: exp.get(x.match_id) }))
       .filter((x) => x.n >= 10 && [x.r, x.a, x.kpr, x.dpr].every(Number.isFinite)).slice(0, 30);
     if (g.length < CON_MIN) return { games: g.length };
     const r = g.map((x) => x.r), a = g.map((x) => x.a), k = g.map((x) => Math.min(4, x.kpr / Math.max(0.05, x.dpr)));
     const mr = conMed(r), ma = conMed(a), mk = conMed(k);
-    const sr = conDip(r), sa = conDip(a), sk = conDip(k);
-    const bad = r.filter((x) => x < mr - CON_BAD).length;
+    const w = g.map((x) => conDogW(x.e));
+    const sr = conDip(r, w), sa = conDip(a, w), sk = conDip(k, w);
+    const badIdx = r.map((x, i) => i).filter((i) => r[i] < mr - CON_BAD);
+    const badW = badIdx.reduce((s, i) => s + w[i], 0);
+    const bad = badIdx.length, dogBad = badIdx.filter((i) => w[i] < 1).length;
     const usual = { r: CON_FIT.r[0] + CON_FIT.r[1] * mr, a: CON_FIT.a[0] + CON_FIT.a[1] * ma, k: CON_FIT.k[0] + CON_FIT.k[1] * mk };
     // Each part as 0–100, higher = steadier than more players.
     const part = {
       r: 100 - conPct(CON_Q.r, sr / usual.r),
       a: 100 - conPct(CON_Q.a, sa / usual.a),
       k: 100 - conPct(CON_Q.k, sk / usual.k),
-      b: 100 - conPct(CON_Q.b, bad / g.length),
+      b: 100 - conPct(CON_Q.b, badW / g.length),
     };
     const score = Math.round(Object.keys(CON_W).reduce((s, x) => s + CON_W[x] * part[x], 0));
-    return { games: g.length, score, part, mr, ma, mk, sr, sa, sk, bad, usual };
+    return { games: g.length, score, part, mr, ma, mk, sr, sa, sk, bad, dogBad, badShown: Math.round(badW), usual };
   }
   const consistencies = new Map(); // steam -> result, null while loading, { failed } on error
   async function loadConsistency(steam, re) {
@@ -5272,7 +5283,7 @@
     try {
       const data = await lq(CON_QUERY, { s: steam }, TTL.player, null, null, () => loadConsistency(steam, true));
       if (!data?.v_player_match_map_hltv) throw new Error("no data");
-      consistencies.set(steam, consistencyOf(data.v_player_match_map_hltv));
+      consistencies.set(steam, consistencyOf(data.v_player_match_map_hltv, data.v_player_elo));
     } catch { if (!re) consistencies.set(steam, { failed: true }); }
     if (alive()) decorateConsistency();
   }
@@ -5309,7 +5320,7 @@
     if (!consistencies.has(steam)) loadConsistency(steam);
     const c = consistencies.get(steam);
     const you = onMyProfile();
-    const key = `${steam}|${you}|${c ? `${c.games}|${c.score}|${c.bad}|${c.sr}` : "…"}`;
+    const key = `${steam}|${you}|${c ? `${c.games}|${c.score}|${c.bad}|${c.dogBad}|${c.sr}` : "…"}`;
     // After the Current ELO / Peak block, above the "View history" footer when there is one.
     const after = card.querySelector(":scope > .profile-rating-range") || card.querySelector(":scope > .profile-form-tiles");
     const host0 = old[0];
@@ -5326,7 +5337,8 @@
     const info = h("span", "info", "i");
     info.title = `How steady the last ${c.games} games were, from 0 to 100 (50 is a typical player). It looks at how far the rating, ADR and K/D`
       + " drop below the player's usual game, compared with players whose usual game is about the same (great games never lower it),"
-      + ` and at bad games: ones at least ${CON_BAD.toFixed(2)} below the usual rating. Rating counts most (40%), then bad games (25%), ADR (20%) and K/D (15%).`;
+      + ` and at bad games: ones at least ${CON_BAD.toFixed(2)} below the usual rating. Rating counts most (40%), then bad games (25%), ADR (20%) and K/D (15%).`
+      + ` Games in matches the team was expected to lose (under ${Math.round(CON_DOG_FULL * 100)}% win chance, where a loss costs only a few Elo) count less.`;
     const ttl = h("div", "ttl");
     ttl.append("Consistency", info);
     if (c.score === undefined) {
@@ -5362,7 +5374,9 @@
     const vs = (p) => (p >= 60 ? "steadier than most" : p >= 40 ? "about as steady as most" : "less steady than most");
     const dipTip = (what, d, usual, mid, p) => `${what} dips: typically ${d} below the usual ${mid} when a game goes worse than that (players with the same usual game: ${usual}), ${vs(p)}. Games above it don't count.`;
     line("Rating", c.part.r, pm(c.sr, 2), dipTip("Rating", c.sr.toFixed(2), c.usual.r.toFixed(2), c.mr.toFixed(2), c.part.r));
-    line("Bad games", c.part.b, `${c.bad} / ${c.games}`, `${c.bad} of the last ${c.games} games were under ${Math.max(0, c.mr - CON_BAD).toFixed(2)} rating, well below ${you ? "your" : "their"} usual ${c.mr.toFixed(2)}. A typical player has 4 in 30.`);
+    line("Bad games", c.part.b, `${c.badShown} / ${c.games}`, `${c.bad} of the last ${c.games} games were under ${Math.max(0, c.mr - CON_BAD).toFixed(2)} rating, well below ${you ? "your" : "their"} usual ${c.mr.toFixed(2)}.`
+      + (c.dogBad ? ` ${c.dogBad} of them came in match${c.dogBad === 1 ? "" : "es"} ${you ? "you were" : "they were"} expected to lose (under ${Math.round(CON_DOG_FULL * 100)}% win chance), so ${c.dogBad === 1 ? "it counts" : "they count"} less.` : "")
+      + " A typical player has 4 in 30.");
     line("ADR", c.part.a, pm(c.sa, 1), dipTip("ADR", c.sa.toFixed(1), c.usual.a.toFixed(1), c.ma.toFixed(1), c.part.a));
     line("K/D", c.part.k, pm(c.sk, 2), dipTip("K/D", c.sk.toFixed(2), c.usual.k.toFixed(2), c.mk.toFixed(2), c.part.k));
     const rw = h("div", "rw");
