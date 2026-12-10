@@ -1,10 +1,11 @@
-// Renders test/match-finished.html with a mocked API and checks the faint BROKE STREAK stamp (v5.1.4):
-//   steam 1 (rdo1337): 3 wins above team average going in, lost with 0.62 vs 1.30 usual -> stamp + "×1.2 BONUS LOST"
-//   steam 2 (AREDONE): 3 plain wins in a row (below team average, no bonus), lost with 0.70 vs 1.20 -> stamp, no bonus line
-//   steam 3 (Hrdina): Strong form (1.45 usual), no streak, lost with 0.80 -> stamp, no bonus line
-//   steam 4 (Killua): bonus streak but played 1.05 (not under 1.00) -> nothing
-//   steam 5 (Vlasticekk): no run (1.10 usual, last game a loss), lost with 0.50 -> nothing
-//   steam 6..10 won -> nothing
+// Renders test/match-finished.html with a mocked API and checks the faint BROKE STREAK stamp (v5.2.0 trigger:
+// the end of Karasu's win-streak bonus):
+//   steam 1 (rdo1337): 3 bonus wins going in, lost -> stamp + "×1.2 BONUS LOST"
+//   steam 2 (AREDONE): 2 bonus wins going in, won below team average (×0.90) -> stamp + "×1.15 BONUS LOST"
+//   steam 3 (Hrdina): 2 bonus wins going in, won above average (×1.10) -> nothing
+//   steam 4 (Killua): 3 plain wins (below average, no bonus), lost -> nothing
+//   steam 5 (Vlasticekk): 1 bonus win going in, lost -> nothing
+//   steam 6..10: no bonus going in -> nothing
 // Usage: node test/render-broke.js
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -29,9 +30,8 @@ const lineup = { data: { matches_by_pk: {
   lineup_2: team(["hidan", "Sannis Livisa enjoyer", "xBUGx", "Sevollta", "Torturak"]) } } };
 const T = "2026-12-09T20:00:00+00:00";
 const W = (pm) => ({ match_result: "win", performance_multiplier: String(pm) }), L = { match_result: "loss", performance_multiplier: "0.9" };
-const before = { 1: [[W(1.1), W(1.05), W(1.2), L], 1.30], 2: [[W(0.9), W(0.95), W(0.8), L], 1.20], 3: [[L, W(1.1)], 1.45],
-  4: [[W(1.1), W(1.1), L], 1.30], 5: [[L, W(1.2), W(1.1)], 1.10] };
-const matchHltv = { 1: 0.62, 2: 0.70, 3: 0.80, 4: 1.05, 5: 0.50, 6: 1.3, 7: 1.1, 8: 1.0, 9: 0.9, 10: 1.2 };
+const before = { 1: [W(1.1), W(1.05), W(1.2), L], 2: [W(1.1), W(1.05), L], 3: [W(1.1), W(1.05), L], 4: [W(0.9), W(0.95), W(0.8), L], 5: [W(1.2), L] };
+const RES = { 1: ["loss", 1.0], 2: ["win", 0.9], 3: ["win", 1.1], 4: ["loss", 0.9], 5: ["loss", 0.8], 6: ["win", 0.9], 7: ["win", 1.1], 8: ["loss", 1.0], 9: ["loss", 1.1], 10: ["win", 0.95] };
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: 1 });
@@ -47,10 +47,8 @@ const matchHltv = { 1: 0.62, 2: 0.70, 3: 0.80, 4: 1.05, 5: 0.50, 6: 1.3, 7: 1.1,
     let data = {};
     if (q.includes("matches_by_pk")) data = lineup.data;
     else if (q.includes("match_created_at: { _lt: $t }") && /\bg0\s*:/.test(q)) {
-      Object.keys(v).filter((x) => /^p\d+$/.test(x)).forEach((x) => { const i = x.slice(1), [g, avg] = before[v[x]] || [[], null];
-        data["g" + i] = g; data["h" + i] = avg == null ? [] : Array.from({ length: 30 }, (_, j) => ({ hltv_rating: String(avg + (j % 2 ? 0.05 : -0.05)) })); });
-    } else if (q.includes("v_player_elo(where: { match_id")) data = { v_player_elo: Array.from({ length: 10 }, (_, i) => ({ player_steam_id: String(i + 1), match_result: i < 5 ? "loss" : "win", match_created_at: T })) };
-    else if (q.includes("v_player_match_map_hltv(where: { match_id")) data = { v_player_match_map_hltv: Object.entries(matchHltv).map(([s, h]) => ({ steam_id: s, hltv_rating: String(h), rounds_played: 24 })) };
+      Object.keys(v).filter((x) => /^p\d+$/.test(x)).forEach((x) => { data["g" + x.slice(1)] = before[v[x]] || [L]; });
+    } else if (q.includes("v_player_elo(where: { match_id")) data = { v_player_elo: Array.from({ length: 10 }, (_, i) => ({ player_steam_id: String(i + 1), match_result: RES[i + 1][0], performance_multiplier: String(RES[i + 1][1]), match_created_at: T })) };
     else if (q.includes("total_matches")) data = { players: (v.s || []).map((id) => ({ steam_id: id, total_matches: 100 })) };
     r.fulfill({ contentType: "application/json", body: JSON.stringify({ data }) });
   });
@@ -75,7 +73,7 @@ const matchHltv = { 1: 0.62, 2: 0.70, 3: 0.80, 4: 1.05, 5: 0.50, 6: 1.3, 7: 1.1,
   console.log(res.filter((r) => r.title).map((r) => `${r.name}: ${r.title}`).join("\n"));
   await page.screenshot({ path: path.join(__dirname, "broke.png") });
   await browser.close();
-  const want = { rdo1337: "BROKE STREAK / ×1.2 BONUS LOST", AREDONE: "BROKE STREAK", Hrdina: "BROKE STREAK" };
+  const want = { rdo1337: "BROKE STREAK / ×1.2 BONUS LOST", AREDONE: "BROKE STREAK / ×1.15 BONUS LOST" };
   const bad = res.filter((r) => (want[r.name] || "") !== r.text || (want[r.name] && !r.shown) || r.overlap);
   if (bad.length) { console.error("FAIL", bad); process.exit(1); }
   console.log("OK");
