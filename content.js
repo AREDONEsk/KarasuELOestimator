@@ -5777,8 +5777,10 @@
         const tint = document.createElement("div");
         tint.setAttribute(QBOX, "rtint");
         tint.style.setProperty("--rc", c);
-        const under = surf.querySelector(":scope > .shade");
-        if (under) under.after(tint); else surf.prepend(tint); // above Karasu's dark shade, under the text
+        // After Karasu's background layers (custom profile banner, then its dark shade) and before the
+        // avatar block, so the tint shows over a custom banner too (v5.2.0: prepending put it under the banner).
+        const avBox = surf.querySelector(':scope > [class*="top-1/2"]');
+        if (avBox) avBox.before(tint); else surf.append(tint);
         if (av) got.roles.forEach((r, i) => {
           const e = document.createElement("span");
           e.setAttribute(QBOX, "remb");
