@@ -15,9 +15,9 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
   require("./gq-split").install(page);
   const TILT = process.argv[2] === "tilt", ULT = process.argv[2] === "ultimate", RESULT = process.argv[2] === "result" || ULT;
   // Leaderboard change row (v4.6.6). RANKS=up (default) | down | same | none | noprev | nocountry
-  //   | top10 (#13 → #9: the full-screen Top 10 countdown, v5.3.0) | top10far (#240 → #3) | intop10 (#9 → #5: strip count + TOP 10 pill only)
+  //   | top10 (#13 → #9: the full-screen Top 10 countdown, v5.3.0) | top10far (#240 → #3) | intop10 (#9 → #5: strip count + TOP 10 pill only) | top3 (#6 → #2: cyan Top 3, v5.3.1)
   const RK = { up: { gf: 60, gt: 57, cf: 5, ct: 4 }, down: { gf: 57, gt: 60, cf: 4, ct: 5 }, same: { gf: 57, gt: 57, cf: 4, ct: 4 },
-    noprev: { gf: null, gt: 3358, cf: null, ct: 167 }, nocountry: { gf: 3361, gt: 3358, cf: null, ct: null, cc: null }, none: { lb: "none" }, top10: { gf: 13, gt: 9, cf: 2, ct: 1 }, top10far: { gf: 240, gt: 3, cf: 30, ct: 1 }, intop10: { gf: 9, gt: 5, cf: 1, ct: 1 } }[process.env.RANKS || "up"];
+    noprev: { gf: null, gt: 3358, cf: null, ct: 167 }, nocountry: { gf: 3361, gt: 3358, cf: null, ct: null, cc: null }, none: { lb: "none" }, top10: { gf: 13, gt: 9, cf: 2, ct: 1 }, top10far: { gf: 240, gt: 3, cf: 30, ct: 1 }, intop10: { gf: 9, gt: 5, cf: 1, ct: 1 }, top3: { gf: 6, gt: 2, cf: 1, ct: 1 } }[process.env.RANKS || "up"];
   const ranks = { cc: "SK", lb: "ok", ...RK };
   await page.addInitScript(([tilt, result, ult, ranks, roles]) => {
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...data }), set: () => {} });
