@@ -7,10 +7,14 @@
   .name { font-size: 52px; }
   .sub { margin-top: 16px; font-size: 24px; line-height: 1.35; color: #c4c4cc; }
   .note { margin-top: 18px; font-size: 14px; }
-  .shot { position: absolute; right: 70px; top: 50%; width: 520px; transform: translateY(-50%) rotate(1.2deg); border-radius: 16px; overflow: hidden;
+  .shot { position: absolute; right: 60px; top: 26px; width: 520px; transform: rotate(1.2deg); border-radius: 16px; overflow: hidden;
     box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.06); }
   .shot img { display: block; width: 100%; }
   .levels { height: 8px; }
+  /* v5.4.0: a hover card (Consistency, Behaviour, Best map) over the panel's lower left */
+  .hc { position: absolute; left: 744px; bottom: 22px; width: 262px; transform: rotate(-2deg); border-radius: 14px; overflow: hidden;
+    box-shadow: 0 30px 70px rgba(0,0,0,.7), 0 0 0 1px rgba(34,211,238,.3); }
+  .hc img { display: block; width: 100%; }
 </style></head><body>
   <div class="left">
     <img class="logo" src="logo-512.png" alt="">
@@ -21,5 +25,6 @@
     </div>
   </div>
   <div class="shot"><img src="../v2/shots/team-card.png" alt=""></div>
+  <div class="hc"><img src="../v2/shots/hover-card-tile.png" alt=""></div>
   <div class="levels"><i style="--c:#94a3b8;--w:1"></i><i style="--c:#84cc16;--w:1"></i><i style="--c:#22c55e;--w:1"></i><i style="--c:#3b82f6;--w:1"></i><i style="--c:#6366f1;--w:1"></i><i style="--c:#a855f7;--w:1"></i><i style="--c:#ec4899;--w:1"></i><i style="--c:#f97316;--w:1"></i><i style="--c:#ef4444;--w:1"></i><i style="--c:#facc15;--w:1"></i><i style="--c:#22c5e8;--w:.6"></i></div>
 </body></html>

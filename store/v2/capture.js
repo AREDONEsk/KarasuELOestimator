@@ -1,6 +1,7 @@
 // Draws the real content.js decorations on the demo pages in store/v2/fixtures.js and saves crops
 // to store/v2/shots/ for the v2 showcase pages. The Karasu API is mocked with the demo data.
-// Usage: node store/v2/capture.js
+// Usage: node store/v2/capture.js   (ONLY=match | queue | new: just those shots; new = the v5.4.0 set:
+//   rows-finished, hover-card, profile-consistency, profile-bestmap(-open), top10-*)
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
@@ -21,6 +22,29 @@ function games(r, r10, lo = r - 0.32, hi = r + 0.34) {
   const a = spread(r10, 10), b = spread(rest, 20);
   const fix = (xs, m) => { const d = m - xs.reduce((s, x) => s + x, 0) / xs.length; return xs.map((x) => +(x + d).toFixed(3)); };
   return [...fix(a, r10), ...fix(b, rest)];
+}
+// Consistency rows (v5.3.2+): steady games around the player's own average.
+function conData(steam) {
+  const p = steam === PROFILE.steam ? PROFILE : bySteam.get(steam) || { r: 1.2 };
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const gauss = () => { let t = 0; for (let i = 0; i < 6; i++) t += rnd(); return (t - 3) / 0.707; };
+  const rows = Array.from({ length: 34 }, (_, i) => { const z = gauss() * 0.55, r = Math.max(0.3, p.r + 0.35 * z);
+    return { hltv_rating: r.toFixed(2), adr: Math.max(20, 70 + 18 * p.r + 20 * z).toFixed(1), kpr: Math.max(0.1, 0.6 * p.r + 0.22 * z).toFixed(3),
+      dpr: Math.max(0.2, 0.66 - 0.08 * z).toFixed(3), rounds_played: 22, match_id: `cn${i}` }; });
+  return { v_player_match_map_hltv: rows, v_player_elo: rows.map((x) => ({ match_id: x.match_id, expected_score: 0.5 })) };
+}
+// Best map (v5.3.3+): Quillon's last 100 maps; Ancient is the clear best, Train the worst.
+function bestMapData() {
+  const MAPS = [["de_ancient", 14, 4, 1.92], ["de_mirage", 11, 6, 1.71], ["de_anubis", 9, 6, 1.63], ["de_dust2", 8, 6, 1.58], ["de_inferno", 7, 6, 1.52], ["de_nuke", 6, 6, 1.49], ["de_train", 3, 6, 1.31]];
+  const w = [], l = [], h = [];
+  let k = 0;
+  for (const [name, wn, ln, r] of MAPS) for (let i = 0; i < wn + ln; i++, k++) {
+    const id = `bm${k}`, at = new Date(NOW - k * 0.3 * 864e5).toISOString();
+    (i < wn ? w : l).push({ match_id: id, started_at: at, map: { name, label: null } });
+    h.push({ match_id: id, hltv_rating: (r + ((i % 3) - 1) * 0.06).toFixed(2), adr: (70 + r * 15).toFixed(1) });
+  }
+  return { w, l, h };
 }
 // Map veto in progress: 3 of 7 maps banned. Each player gets a record per map (deterministic).
 const POOL = D.veto.pool;
@@ -89,11 +113,38 @@ const fcLevel = (e) => [500, 750, 900, 1050, 1200, 1350, 1530, 1750, 2000].filte
 const fcOf = (name) => { const e = D.faceit[name]; return e ? { faceit_elo: e, faceit_skill_level: fcLevel(e), faceit_nickname: name.toLowerCase() + "_fc" } : { faceit_elo: null, faceit_skill_level: null, faceit_nickname: null }; };
 const nameBySteam = new Map(everyone.map((p) => [F.steamOf(p.name), p.name]));
 function api(body) {
+  const r = api0(body);
+  if (process.env.LOGALL) { const q = JSON.parse(body || "{}"); console.error("Q", (q.query || "").slice(0, 160).replace(/\s+/g, " "), "=>", JSON.stringify(r).slice(0, 160)); }
+  return r;
+}
+function api0(body) {
   const q = JSON.parse(body || "{}");
   const text = q.query || "";
-  // v4.8.4+ merges simultaneous queries (q0__ aliases); the demo API refuses those, so content.js asks
-  // each query on its own (its own fallback) and the per-query mocks below keep working.
-  if (/\bq\d+__\w+:/.test(text)) return { errors: [{ message: "demo: merged requests not mocked" }] };
+  const sv = String(q.variables?.s ?? "");
+  // --- v5.4.0 store set: Consistency, Behaviour, Best map, hover cards, BROKE STREAK ---
+  // Consistency (v5.3.2+): 34 steady games for anyone asked (Locked in, the cyan top band).
+  if (text.includes("kpr dpr rounds_played")) return { data: conData(sv) };
+  // Behaviour (v5.3.3+): one sanction-free month, but a single missed accept for the profile player.
+  if (/player_sanctions\(where: \{ player_steam_id: \{ _eq: \$s/.test(text))
+    return { data: { player_sanctions: sv === PROFILE.steam ? [{ type: "queue_restriction", reason: "Did not accept a match", created_at: new Date(NOW - 13 * 864e5).toISOString(), remove_sanction_date: new Date(NOW - 13 * 864e5).toISOString() }] : [] } };
+  // Best map (v5.3.3+): the last 100 maps with dates and match IDs.
+  if (/v_player_map_wins\(where: \{ steam_id: \{ _eq: \$s \} \}, order_by: \{ started_at/.test(text)) return { data: bestMapData() };
+  // Hover cards (v5.3.6+): the player's latest Elo and name.
+  if (/limit: 1\) \{ updated_elo \}/.test(text)) return { data: { v_player_elo: [{ updated_elo: (bySteam.get(sv) || { elo: 3560 }).elo }] } };
+  if (/players\(where: \{ steam_id: \{ _eq: \$s \} \}, limit: 1\) \{ name \}/.test(text)) return { data: { players: [{ name: nameBySteam.get(sv) || "Quillon" }] } };
+  // BROKE STREAK (v5.2.7 rows): this finished match's results; Nightjar's team won.
+  if (/v_player_elo\(where: \{ match_id: \{ _eq: \$m \} \}\) \{ player_steam_id match_result performance_multiplier match_created_at/.test(text))
+    return { data: { v_player_elo: D.teams.flatMap((t, ti) => t.players.map((p, i) => ({ player_steam_id: F.steamOf(p.name), match_result: ti ? "loss" : "win",
+      performance_multiplier: ti ? "0.9" : i === 2 ? "0.92" : "1.1", match_created_at: "2026-12-01T19:00:00Z" }))) } };
+  // ... and the Competitive games before it: Kestrel came in on 3 bonus wins, Driftwood on 2.
+  if (/\bg0: v_player_elo\(where: \{ player_steam_id: \{ _eq: \$p0 \}, match_created_at: \{ _lt: \$t \}/.test(text)) {
+    const W = { match_result: "win", performance_multiplier: "1.12" }, L = { match_result: "loss", performance_multiplier: "0.9" };
+    const before = { Kestrel: [W, W, W, L], Driftwood: [W, W, L] }, data = {};
+    for (const [k, v] of Object.entries(q.variables || {})) if (/^p\d+$/.test(k)) data["g" + k.slice(1)] = before[nameBySteam.get(String(v))] || [L];
+    return { data };
+  }
+  // v4.8.4+ merges simultaneous queries (q0__ aliases); open() splits them back into single queries.
+  // (v5.4.0 store set: merged requests are now split back by test/gq-split.js, see open().)
   // Hot streak before this match (v4.2.7+): you (Nightjar) won your last 3, each above your team's average.
   if (text.includes("performance_multiplier")) return { data: { v_player_elo: String(q.variables?.s) === ME
     ? ["win", "win", "win", "loss", "win"].map((r, i) => ({ match_id: "h" + i, type: "Competitive", match_result: r, performance_multiplier: i < 3 ? "1.18" : "0.9" })) : [] } };
@@ -148,6 +199,29 @@ function api(body) {
     }
     return { data };
   }
+  // Roles (v5.1.3+, Combat tab Primary/Secondary) for queue cards and match room rows, all made up.
+  if (text.includes("v_player_match_map_roles")) {
+    const mk = (spec) => spec.flatMap(([role, maps, rounds]) => Array(maps).fill({ role, rounds }));
+    const R = { Brindle: [["Entry", 13, 21], ["Rifler", 12, 20], ["Support", 5, 20]], Tern: [["Support", 12, 22], ["Rifler", 14, 21], ["Entry", 4, 20]],
+      Nightjar: [["Sniper", 11, 22], ["Entry", 7, 21], ["Rifler", 12, 20]], Saffron: [["Entry", 14, 22], ["Sniper", 7, 21], ["Rifler", 9, 20]],
+      Moth: [["Rifler", 24, 21], ["Support", 4, 19], ["Entry", 2, 20]],
+      PixelFox: [["Entry", 12, 21], ["Rifler", 18, 20]], Quill: [["Support", 13, 21], ["Rifler", 17, 20]], Ember: [["Rifler", 26, 21], ["Entry", 4, 20]],
+      Halcyon: [["Sniper", 15, 22], ["Rifler", 15, 20]], Kestrel: [["Sniper", 14, 22], ["Entry", 7, 21], ["Rifler", 9, 20]],
+      Vortex: [["Support", 12, 21], ["Rifler", 18, 20]], Glacier: [["Entry", 13, 21], ["Support", 7, 20], ["Rifler", 10, 20]],
+      Mantis: [["Rifler", 27, 21], ["Support", 3, 20]], Driftwood: [["Support", 11, 21], ["Entry", 8, 21], ["Rifler", 11, 20]] };
+    const data = {};
+    for (const [k, v] of Object.entries(q.variables || {})) if (/^s\d+$/.test(k)) data[k.replace("s", "r")] = mk(R[nameBySteam.get(String(v))] || []);
+    return { data };
+  }
+  // Current form (v4.6.3+): the last 30 games per player, aliased p0, p1, ... with the Steam ID inline.
+  {
+    const ms = [...text.matchAll(/(p\d+): v_player_match_map_hltv\(where: \{ steam_id: \{ _eq: "(\d+)" \}/g)];
+    if (ms.length) {
+      const data = {};
+      for (const m of ms) { const p = bySteam.get(m[2]); data[m[1]] = p ? games(p.r, p.r10, p.lo, p.hi).map((h) => ({ hltv_rating: h })) : []; }
+      return { data };
+    }
+  }
   if (text.includes("v_player_map_wins")) return { data: { ...mapRecords(), s: VETO } };
   if (text.includes("map_veto_picks")) return { data: { s: VETO } };
   if (text.includes("lineup_1")) {
@@ -165,6 +239,11 @@ function api(body) {
   }
   // The profile's last 30 games with Elo after each (Plays like form graph, Level outlook win rate):
   // 59 HLTV rows rising toward the profile's form, and 30 results ending at the profile's Elo.
+  if (/v_player_elo\(where: \{ player_steam_id: \{ _eq: \$s/.test(text) && sv !== PROFILE.steam && bySteam.has(sv)) {
+    const p = bySteam.get(sv);
+    return { data: { v_player_match_map_hltv: games(p.r, p.r10, p.lo, p.hi).map((h, i) => ({ match_id: `x${i}`, hltv_rating: h })),
+      v_player_elo: Array.from({ length: 15 }, (_, i) => ({ match_id: `x${i}`, match_result: i % 3 ? "win" : "loss", updated_elo: p.elo })) } };
+  }
   if (/v_player_elo\(where: \{ player_steam_id: \{ _eq: \$s/.test(text)) {
     const n = Number(text.match(/limit: (\d+)\) \{ hltv_rating/)?.[1] || 30);
     const hl = [...games(PROFILE.r, PROFILE.r10, PROFILE.lo, PROFILE.hi), ...games(1.38, 1.30, 1.0, 1.75).slice(0, 29)]
@@ -181,6 +260,7 @@ function api(body) {
     const xs = p ? games(p.r, p.r10, p.lo, p.hi) : [];
     return { data: { v_player_match_map_hltv: xs.map((h) => ({ hltv_rating: h })) } };
   }
+  if (process.env.LOGQ) console.error("UNMOCKED", text.slice(0, 300).replace(/\s+/g, " "), JSON.stringify(q.variables || {}).slice(0, 200));
   return { data: {} };
 }
 
@@ -205,6 +285,7 @@ function queueLadder() {
   return { total: 1200, page: 0, pageSize: 50, rows };
 }
 let ladderFor = ladder;
+let PAUSE = true; // freeze CSS animations on the captured pages (off for the Top 10 moment frames)
 
 async function open(browser, url, html, sync, local, viewport, clock) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 3 });
@@ -223,6 +304,7 @@ async function open(browser, url, html, sync, local, viewport, clock) {
     if (r.request().resourceType() !== "document") return r.abort();
     return r.fulfill({ contentType: "text/html", body: html });
   });
+  require("../../test/gq-split").install(page);
   await page.route("https://api.karasu.live/**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(api(r.request().postData())) }));
   // Karasu badges (REST): Kestrel Verified, Glacier PC checked.
   const BADGES = { Kestrel: [["Verified", "verified"]], Glacier: [["Verified by Karasu Staff", "pc_checked"]] };
@@ -231,7 +313,7 @@ async function open(browser, url, html, sync, local, viewport, clock) {
     r.fulfill({ contentType: "application/json", body: JSON.stringify((BADGES[n] || []).map(([name, key]) => ({ name, description: name, system_key: key }))) });
   });
   await page.goto(url);
-  await page.addStyleTag({ content: "*, *::before, *::after { animation-play-state: paused !important; }" });
+  if (PAUSE) await page.addStyleTag({ content: "*, *::before, *::after { animation-play-state: paused !important; }" });
   for (const f of ["model.js", "session.js", "content.js"]) await page.addScriptTag({ path: path.join(ROOT, f) });
   return page;
 }
@@ -246,7 +328,10 @@ async function queueShots(browser) {
   await ql.addStyleTag({ content: ".queue-party { padding-bottom: 30px; }" });
   await ql.locator('[data-kee-queue="ladder"]').waitFor({ timeout: 10000 });
   await ql.waitForFunction(() => !!document.querySelector('[data-kee-queue="ladder"]')?.shadowRoot.querySelector(".pin.f"), null, { timeout: 10000 });
-  await ql.waitForTimeout(1500);
+  // Roles (v5.1.3+) are asked for at most once every 3 s, so the party's arrive after Nightjar's own.
+  await ql.waitForTimeout(5000);
+  // Unstoppable (v5.2.7): freeze Saffron's lightning mid-strike so the still shows it.
+  await ql.addStyleTag({ content: '[data-kee-queue="bolts"] .kb { animation: none !important; opacity: 1 !important; }' });
   await ql.evaluate(() => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 2000 + (a.effect?.getTiming().delay || 0); }));
   await ql.waitForTimeout(200);
   {
@@ -263,6 +348,95 @@ async function queueShots(browser) {
   }
   await ql.close();
   ladderFor = ladder;
+}
+
+// Queue page ladder for the Top 10 moment (v5.3.0): Nightjar climbed from #13 to #9.
+function top10Ladder() {
+  const named = { 6: ["Kite", 3452], 7: ["Corvid", 3389], 8: ["Larkspur", 3361], 9: ["Nightjar", 3346, ME], 10: ["Sable", 3340], 11: ["Pinion", 3331] };
+  const rows = Array.from({ length: 50 }, (_, i) => {
+    const rank = i + 1, n = named[rank];
+    return n ? { rank, steam_id: n[2] || `7656119800000${3000 + rank}`, name: n[0], elo: n[1], wins: 60, losses: 50 }
+      : { rank, steam_id: `7656119800000${3000 + rank}`, name: `Player${rank}`, elo: rank < 7 ? 3389 + (7 - rank) * 60 : 3331 - (rank - 11) * 9, wins: 60, losses: 50 };
+  });
+  return { total: 1200, page: 0, pageSize: 50, rows };
+}
+
+// Profile middle and right cards (Karasu's "Last 30 games" and "Recent matches" panels) for Consistency,
+// Behaviour (v5.3.3) and Best map (v5.3.3).
+const SECTIONS = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700;800&display=swap"><style>
+body{margin:0;padding:16px;background:#07080b;font:12px Oxanium,Inter,sans-serif;color:#8f8c84;display:flex;gap:16px;align-items:flex-start}
+section{width:430px;background:#0b0c10;border:1px solid #1d1d21;border-radius:12px;padding:14px;display:flex;flex-direction:column;box-sizing:border-box}
+.profile-panel-title{color:#fff;font-size:13px;margin:0 0 10px} dl{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:0}
+.profile-form-tile dt{font-size:11px} .profile-form-tile dd{margin:0;color:#fff;font-weight:700;font-size:17px}
+.profile-form-tile-sub{display:block;color:#8f8c84;font-size:11px;font-weight:400}
+.profile-rating-range{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #1f1f24;margin-top:14px;padding-top:14px}
+.profile-rating-range b{display:block;color:#fff;font-size:17px;margin-top:4px}
+.profile-form-matches{margin:0;padding:0;list-style:none} .profile-form-matches li{display:grid;grid-template-columns:8px 1fr auto auto;gap:10px;align-items:center;padding:9px 10px;margin-bottom:6px;border-radius:8px;background:#101218;color:#fff}
+.profile-form-matches i{width:4px;height:26px;border-radius:2px} .profile-form-matches small{display:block;color:#8f8c84;font-size:10.5px} .profile-form-matches .e{font-weight:700}
+</style></head><body>
+<div class="profile-identity-standing" style="display:none"><div class="profile-identity-elo">3,560</div></div>
+<section class="profile-summary-panel" aria-label="Last 30 games"><div class="profile-form-head"><h2 class="profile-panel-title">Last 30 games</h2></div>
+<dl class="profile-form-tiles"><div class="profile-form-tile"><dt>Wins / Losses</dt><dd>20/10 <span class="profile-form-tile-sub">67% win rate</span></dd></div>
+<div class="profile-form-tile"><dt>ELO gained</dt><dd>+352 <span class="profile-form-tile-sub">Over 30 games</span></dd></div>
+<div class="profile-form-tile"><dt>ADR</dt><dd>96.4 <span class="profile-form-tile-sub">Damage / round</span></dd></div>
+<div class="profile-form-tile"><dt>Rating</dt><dd>1.66 <span class="profile-form-tile-sub">Average</span></dd></div></dl>
+<div class="profile-rating-range"><div>Current ELO<b>3,560</b></div><div>Peak / lowest<b>3,574 / 3,208</b></div></div></section>
+<section class="profile-summary-panel" aria-label="Recent matches"><div class="profile-panel-heading"><h2 class="profile-panel-title">Recent matches</h2></div>
+<ul class="profile-form-matches">${[["Ancient", "13–6", "+26", "#4ade80"], ["Mirage", "13–10", "+23", "#4ade80"], ["Train", "9–13", "−18", "#f87171"]]
+  .map(([m, sc, e, c]) => `<li><i style="background:${c}"></i><span>${m}<small>${sc} · Competitive</small></span><span class="e" style="color:${c}">${e}</span><span></span></li>`).join("")}</ul></section></body></html>`;
+
+async function newShots(browser) {
+  const me = { on: true, featFaceit: true, featHideWL: true, featMatches: true, mySteam: ME, rating: 1.14, ratingAuto: true, myElo: 3346, ratingLow: 0.86, ratingHigh: 1.74 };
+  // (1) A finished match: enemy rows with the Role tile (v5.2.5) and the BROKE STREAK wash (v5.2.7).
+  const fm = await open(browser, `https://karasu.live/matches/${D.matchId}`, F.match().replace(">Live<", ">Finished<"), me, {}, { width: 1140, height: 2400 });
+  await fm.locator('[data-kee-row="bs"]').first().waitFor({ timeout: 10000 }).catch(() => console.error("no BROKE STREAK"));
+  await fm.locator('[data-kee-row="sc"]').first().waitFor({ timeout: 8000 }).catch(() => console.error("no sanctions pill"));
+  await fm.waitForTimeout(5000); // roles: one request per 3 s
+  await fm.evaluate(() => document.getAnimations().forEach((a) => a.finish?.()));
+  await fm.locator("article.match-overview__team").nth(1).screenshot({ path: path.join(OUT, "rows-finished.png") });
+  await fm.close();
+
+  // (2) Hover card (v5.3.6) on a leaderboard name.
+  const lb = await open(browser, "https://karasu.live/leaderboard", F.leaderboard(), { on: true, featFaceit: true, mySteam: ME }, { lbSortFaceit: true }, { width: 680, height: 900 });
+  await lb.waitForTimeout(2500);
+  await lb.locator('td.nm a:has-text("Wren")').first().hover();
+  await lb.waitForFunction(() => document.querySelector("[data-kee-hc]")?.shadowRoot.querySelector(".tiles"), null, { timeout: 8000 }).catch(() => console.error("no hover card"));
+  await lb.waitForTimeout(600);
+  {
+    const c = await lb.evaluate(() => { const r = document.querySelector("[data-kee-hc]").shadowRoot.querySelector(".c").getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+    const a = await lb.locator('td.nm a:has-text("Wren")').first().boundingBox();
+    console.log("hover card", c, a);
+    const x0 = Math.max(0, Math.min(a.x, c.x) - 16), y0 = Math.max(0, Math.min(a.y, c.y) - 12);
+    await lb.screenshot({ path: path.join(OUT, "hover-card.png"), clip: { x: x0, y: y0, width: Math.max(a.x + a.width, c.x + c.w) + 16 - x0, height: Math.max(a.y + a.height, c.y + c.h) + 16 - y0 } });
+    // The card alone, for the marquee tile.
+    await lb.screenshot({ path: path.join(OUT, "hover-card-tile.png"), clip: { x: c.x, y: c.y, width: c.w, height: c.h } });
+  }
+  await lb.close();
+
+  // (3) Profile sections: Consistency + Behaviour (middle card) and Best map, opened (right card).
+  const ps = await open(browser, `https://karasu.live/players/${PROFILE.steam}`, SECTIONS, { on: true, mySteam: ME }, {}, { width: 920, height: 900 }, NOW);
+  await ps.waitForFunction(() => document.querySelector("[data-kee-behaviour]") && document.querySelector("[data-kee-bestmap]"), null, { timeout: 10000 }).catch(() => console.error("no behaviour / best map"));
+  await ps.waitForTimeout(800);
+  await ps.locator("section").first().screenshot({ path: path.join(OUT, "profile-consistency.png") });
+  await ps.locator("section").nth(1).screenshot({ path: path.join(OUT, "profile-bestmap.png") });
+  await ps.evaluate(() => document.querySelector("[data-kee-bestmap]").shadowRoot.querySelector(".tog")?.click());
+  await ps.waitForTimeout(600);
+  await ps.locator("section").nth(1).screenshot({ path: path.join(OUT, "profile-bestmap-open.png") });
+  await ps.close();
+
+  // (4) Top 10 moment (v5.3.0): a win took Nightjar from #13 to #9 on the global leaderboard.
+  ladderFor = top10Ladder; PAUSE = false;
+  const lastResult = { k: "1", from: 3324, to: 3346, at: Date.now() - 60e3, id: "m0", ff: 3383, ft: 3416, fs: "ok", floatDone: true, queueDone: false, closed: false,
+    cc: "SK", lb: "ok", gf: 13, gt: 9, cf: 2, ct: 1 };
+  const tq = await open(browser, "https://karasu.live/play", F.queue(), { on: true, mySteam: ME, queueRoles: false }, { lastResult }, { width: 860, height: 760 });
+  // The countdown ticks #12, #11, #10 (gold, ring, confetti), then lands on #9 for ~1.4 s: shoot it just after it lands.
+  await tq.waitForFunction(() => [...document.querySelectorAll("*")].some((e) => e.shadowRoot?.querySelector(".n")?.textContent === "#9"), null, { timeout: 15000, polling: 20 });
+  await tq.waitForTimeout(220);
+  await tq.screenshot({ path: path.join(OUT, "top10-moment.png") });
+  await tq.waitForTimeout(6000);
+  await tq.screenshot({ path: path.join(OUT, "top10-end.png") });
+  await tq.close();
+  ladderFor = ladder; PAUSE = true;
 }
 
 const ONLY = process.env.ONLY;
@@ -325,6 +499,7 @@ const ONLY = process.env.ONLY;
 
   if (ONLY === "match") { await browser.close(); return; }
   if (ONLY === "queue") { await queueShots(browser); await browser.close(); return; }
+  if (ONLY === "new") { await newShots(browser); await browser.close(); return; }
   // Leaderboard with the FACEIT column, sorted by FACEIT Elo (Form and FACEIT sort pills in the header).
   const lb = await open(browser, "https://karasu.live/leaderboard", F.leaderboard(), { on: true, featFaceit: true }, { lbSortFaceit: true }, { width: 680, height: 800 });
   await lb.waitForTimeout(2500);
@@ -368,5 +543,6 @@ const ONLY = process.env.ONLY;
   await dr.waitForTimeout(300);
   await dr.locator(".overview-drawer").screenshot({ path: path.join(OUT, "drawer.png") });
   await dr.close();
+  await newShots(browser);
   await browser.close();
 })();

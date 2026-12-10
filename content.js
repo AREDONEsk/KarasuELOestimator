@@ -5233,8 +5233,8 @@
   };
   const CON_W = { r: 0.4, b: 0.25, a: 0.2, k: 0.15 };
   const CON_BAD = 0.35;
-  const CON_TIERS = [ // score floor, word, colour (the HLTV tier colours)
-    [80, "Locked in", "#fbbf24"], [60, "Reliable", "#34d399"], [40, "Average", "#e4e4e7"], [20, "Erratic", "#fb7a3c"], [0, "Coinflip", "#f05252"]];
+  const CON_TIERS = [ // score floor, word, colour (HLTV tier colours; the top band in Ultimate cyan)
+    [80, "Locked in", "#22d3ee"], [60, "Reliable", "#34d399"], [40, "Average", "#e4e4e7"], [20, "Erratic", "#fb7a3c"], [0, "Coinflip", "#f05252"]];
   const conTier = (s) => CON_TIERS.find((t) => s >= t[0]);
   // Percentile of x in a quantile table (ties take the middle of their run).
   function conPct(q, x) {

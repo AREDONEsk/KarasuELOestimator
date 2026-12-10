@@ -1,23 +1,27 @@
 <!doctype html>
-<!-- v3 store screenshot 5 (v5.0.0): the session bar pinned open along the page bottom, popup Settings with presets, and level badges on friend lists. Render: node store/v3/render.js -->
+<!-- v3 store screenshot 5 (v5.4.0): the session bar pinned open along the page bottom, the Top 10 moment on the queue page, and popup Settings with presets. Render: node store/v3/render.js -->
 <html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
   body { background: radial-gradient(60% 80% at 0% 0%, rgba(74,222,128,.14), transparent 60%),
-                     radial-gradient(55% 70% at 100% 100%, rgba(249,115,22,.10), transparent 60%), #0d0f13; }
+                     radial-gradient(55% 70% at 100% 100%, rgba(251,191,36,.12), transparent 60%), #0d0f13; }
   .head { position: absolute; left: 64px; top: 84px; }
   h1 { font-size: 36px; }
   .col { position: absolute; }
   .col p { font-size: 13px; color: #8a8b96; margin-bottom: 10px; } .col p b { color: #f4f4f5; font-size: 15px; margin-right: 6px; }
+  .col p .new { margin: 0 8px 0 0; }
   .s { left: 64px; top: 172px; width: 1152px; }
-  .p { left: 64px; top: 478px; width: 700px; } .p .shot { height: 270px; position: relative; background: #0d0f13; }
-  .p .shot img { width: 700px; }
-  .p .shot::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 70px; background: linear-gradient(transparent, #0d0f13); }
-  .f { left: 796px; top: 478px; width: 420px; } .f .shot { height: 270px; position: relative; background: #0d0d0f; }
-  .f .shot img { width: 420px; }
-  .f .shot::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 60px; background: linear-gradient(transparent, #0d0d0f); }
+  .t { left: 64px; top: 478px; width: 700px; } .t .shot { height: 270px; position: relative; background: #07080b; }
+  .t .shot > img { position: absolute; width: 700px; left: 0; top: -160px; }
+  .t .strip { position: absolute; left: 30px; right: 30px; bottom: 12px; border-radius: 10px; overflow: hidden; height: 72px;
+    box-shadow: 0 16px 40px rgba(0,0,0,.8), 0 0 0 1px rgba(251,191,36,.35); background: #07080b; }
+  .t .strip img { position: absolute; width: 676px; left: -14px; top: -94px; }
+  .p { left: 796px; top: 478px; width: 420px; } .p .shot { height: 270px; position: relative; background: #0d0f13; }
+  .p .shot img { width: 420px; }
+  .p .shot::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 60px; background: linear-gradient(transparent, #0d0f13); }
 </style></head><body>
-  <div class="head"><div class="tag">SESSION BAR · PRESETS · FRIENDS</div><h1>Your night, your setup, <em>your way</em>.</h1></div>
+  <div class="head"><div class="tag">SESSION BAR · TOP 10 MOMENT · SETTINGS</div><h1>Your night, your climb, <em>your way</em>.</h1></div>
   <div class="col s"><p><b>Session bar</b>Along the bottom of every Karasu page; hover or pin it open</p><div class="shot"><img src="../v2/shots/session-detail.png" alt=""></div></div>
-  <div class="col p"><p><b>Settings</b>Minimal, Standard or Fancy, then a switch per feature</p><div class="shot"><img src="../v2/shots/popup-settings.png" alt=""></div></div>
-  <div class="col f"><p><b>Friend lists</b>Every friend's level at a glance</p><div class="shot"><img src="../v2/shots/friends.png" alt=""></div></div>
+  <div class="col t"><p><b>Top 10 moment</b><span class="new">NEW</span>Break into the global top 10 (or top 3) and the queue page celebrates</p>
+    <div class="shot"><img src="../v2/shots/top10-moment.png" alt=""><div class="strip"><img src="../v2/shots/top10-end.png" alt=""></div></div></div>
+  <div class="col p"><p><b>Settings</b>Presets, then a switch for every feature</p><div class="shot"><img src="../v2/shots/popup-settings-col.png" alt=""></div></div>
   <script src="levels.js"></script>
 </body></html>
