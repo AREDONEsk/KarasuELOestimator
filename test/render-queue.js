@@ -18,7 +18,7 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
   const RK = { up: { gf: 60, gt: 57, cf: 5, ct: 4 }, down: { gf: 57, gt: 60, cf: 4, ct: 5 }, same: { gf: 57, gt: 57, cf: 4, ct: 4 },
     noprev: { gf: null, gt: 3358, cf: null, ct: 167 }, nocountry: { gf: 3361, gt: 3358, cf: null, ct: null, cc: null }, none: { lb: "none" } }[process.env.RANKS || "up"];
   const ranks = { cc: "SK", lb: "ok", ...RK };
-  await page.addInitScript(([tilt, result, ult, ranks]) => {
+  await page.addInitScript(([tilt, result, ult, ranks, roles]) => {
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...data }), set: () => {} });
     // A live session: 3 wins, then 3 losses with a falling HLTV (newest first).
     const now = Date.now();
@@ -28,8 +28,8 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
     if (result) local.lastResult = ult
       ? { k: "1", from: 4458, to: 4507, at: now - 60e3, id: "m0", ff: 4410, ft: 4515, fs: "ok", cel: "ult", floatDone: true, queueDone: false, closed: false }
       : { k: "1", from: 1394, to: 1415, at: now - 60e3, id: "m0", ff: 1588, ft: 1636, fs: "ok", floatDone: true, queueDone: false, closed: false, ...ranks };
-    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844" }), local: area(local), onChanged: { addListener() {} } } };
-  }, [TILT, RESULT, ULT, ranks]);
+    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844", queueRoles: roles }), local: area(local), onChanged: { addListener() {} } } };
+  }, [TILT, RESULT, ULT, ranks, process.env.ROLES !== "off"]);
   // Leaderboard (Queue Ladder Chase bar, v3.6.5): AREDONE (785) is #57 with #58 just behind and #54–56 ahead.
   // LADDER=off leaves AREDONE out of the top 100.
   const LB = [];
@@ -55,7 +55,13 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
     const data = {};
     // "mls" is a shared name: two players, told apart by their latest Elo (940 is on the card).
     // "vex" is never found by name: its card carries the Steam ID in an attribute instead.
-    if (/ s0: matches\(/.test(body.query)) for (const [k, v] of Object.entries(body.variables || {})) {
+    // Roles (v5.1.3): Kowal Entry + Sniper, vex Support, AREDONE Rifler, mls too few games.
+    if (/v_player_match_map_roles/.test(body.query)) for (const [k, v] of Object.entries(body.variables || {})) {
+      const mk = (spec) => spec.flatMap(([role, maps, rounds]) => Array(maps).fill({ role, rounds }));
+      data[k.replace("s", "r")] = mk({ [P.Kowal[0]]: [["Entry", 12, 21], ["Sniper", 8, 22], ["Rifler", 10, 20]], "76561198000000002": [["Support", 11, 22], ["Rifler", 14, 21], ["Entry", 5, 20]],
+        [P.AREDONE[0]]: [["Rifler", 24, 21], ["Entry", 4, 19], ["Support", 2, 20]], [P.mls[0]]: [["Entry", 1, 18]] }[v] || []);
+    }
+    else if (/ s0: matches\(/.test(body.query)) for (const [k, v] of Object.entries(body.variables || {})) {
       if (k === "a") continue;
       const wl = { [P.Kowal[0]]: [23, 9], "76561198000000002": [4, 2], [P.mls[0]]: [11, 16] }[v] || [0, 0];
       data[k.replace("b", "s")] = [...Array(wl[0]).fill({ winning_lineup_id: "L1", lineup_1_id: "L1", lineup_2_id: "L2", lineup_1: { lineup_players: [{}] } }),
