@@ -5,11 +5,19 @@
 </p>
 
 <p align="center">
-  <img src="store/v3/2-rows-1280x800.png" width="800" alt="Player rows with form, FACEIT Elo and tags">
+  <img src="store/v3/2-rows-1280x800.png" width="800" alt="Player rows with form, roles, broke streak and a hover card">
 </p>
 
 <p align="center">
-  <img src="store/v3/4-profile-1280x800.png" width="800" alt="Profile level outlook">
+  <img src="store/v3/3-queue-1280x800.png" width="800" alt="Queue page with party form, roles and the Level Bar">
+</p>
+
+<p align="center">
+  <img src="store/v3/4-profile-1280x800.png" width="800" alt="Profile with Plays like, Consistency, Behaviour and Best map">
+</p>
+
+<p align="center">
+  <img src="store/v3/5-session-1280x800.png" width="800" alt="Session bar, Top 10 moment and Settings">
 </p>
 
 
@@ -27,7 +35,9 @@
 - **Compact match room panel**: one card with each team's players as badges on its side (name up to 10 characters, full name on hover, level, Elo, "HLTV x.xx"; badges widen for long names and very long ones get a smaller font; premades framed together), and in the middle both win chances with a tug bar and your win/lose Elo. Click a badge to see that player's win/lose Elo, click again for yours. The ELO | FORM toggle switches the badges and team averages between Elo and form Elo (the level each player has been playing like) and is remembered.
 - **Premade parties marked**: players who queued together are joined into one coloured block on the player chips, with a "Duo" / "Trio" / "4-stack" / "Full stack" badge; solo players get a grey "Solo" badge. Karasu's own player rows get the same coloured frame and badge around each party (Karasu's own rows already bracket them). This comes from the same lineup request the flags use, so it adds no API calls. Across 2,000 recent 5v5 matches the team with more premade players won about 50% of the time, so premades don't change the win chance.
 - **Level outlook on player profiles**: from the last-30 HLTV rating and win rate, the average Elo per game and roughly how many games until the next level (or a level drop), plus the player's HLTV-form Elo.
-- **Consistency on player profiles**: under Karasu's "Last 30 games" card, a 0–100 consistency score in a ring (Locked in, Reliable, Average, Erratic, Coinflip; 50 is a typical player) with a 5-step bar each for rating swing (±), bad games, ADR swing and K/D swing. Swings are compared with players who average about the same; a bad game is one 0.35+ below the player's own average rating. Drops in matches the team was expected to lose (under 35% win chance by Karasu's own numbers, the ones where a loss costs only a few Elo) count less, down to about a sixth at 10%; great games always count. Needs 15 games. Shown with the profile level outlook switch. One extra request per profile.
+- **Form tiers**: players playing well above their Elo get a highlight wherever their form shows (profile Plays like card, queue cards, leaderboard, match rows, hover cards): **Strong form** from a last-30 HLTV of about 1.40, **Overperforming** from about 1.55 and **Unstoppable** from about 1.65, the top tier in Ultimate cyan with a triple chevron and small lightning strikes round the card (still with reduced motion).
+- **Top 10 moment**: when a game takes your global leaderboard place into the top 10, the queue page dims, counts your place down and lands on it in gold with a ring and confetti, then flies it into the Last match card's leaderboard row, which keeps a gold TOP 10 pill. Reaching the top 3 does the same in Ultimate cyan with a TOP 3 pill. Skipped with reduced motion; no extra requests (it uses the leaderboard place the card already reads).
+- **Consistency on player profiles**: under Karasu's "Last 30 games" card, a 0–100 consistency score in a ring (Locked in in Ultimate cyan, Reliable, Average, Erratic, Coinflip; 50 is a typical player) with a 5-step bar each for rating swing (±), bad games, ADR swing and K/D swing. Swings are compared with players who average about the same; a bad game is one 0.35+ below the player's own average rating. Drops in matches the team was expected to lose (under 35% win chance by Karasu's own numbers, the ones where a loss costs only a few Elo) count less, down to about a sixth at 10%; great games always count. Needs 15 games. Shown with the profile level outlook switch. One extra request per profile.
 - **Behaviour on player profiles**: under Consistency, a 0–100 behaviour score from the player's Karasu sanctions in the last 30 days (Trusted, Good, Warned, Risky, Toxic) with a shield, a score bar and a chip per kind of sanction (hover for dates), plus a chip while they are restricted right now. Missed accepts cost 2, not joining 4, leaving a match 8, team damage or a warning 10, toxicity / griefing / ghosting / hate speech 25; older sanctions count less (half at 30 days); cheating or smurf sanctions cap it at 10. One extra request per profile.
 - **Best map on player profiles**: under Karasu's Recent matches card, a banner with the player's best map over their last 100 maps (win rate, W–L, HLTV, ADR, on Karasu's map art) and a line for their worst; "All maps" opens every map with a win-rate bar, W–L and HLTV. Best = win rate and map HLTV together, with few-game maps pulled toward the player's usual numbers (3 games needed). One extra request per profile.
 - **Hover cards on player names**: rest the pointer on a player's name anywhere on Karasu (match room, leaderboard, queue party cards, friend lists, any profile link) for a mini profile: Elo and level, Plays like (form Elo, in its level's colour, with the Strong form / Overperforming / Unstoppable tag), Consistency, Behaviour and Best map. Nothing loads until the pointer has rested on a name for about a third of a second; it uses the same requests as the profile, sent together as one, and the shared lookup cache. Switch: "Hover cards" in Extra features.
@@ -77,6 +87,7 @@ The model is in [`model.js`](model.js).
 | `content.js` | Reads both teams' Elo on the match page and draws the estimate cards |
 | `session.js` | Loads your recent games for the session tracker |
 | `accept.js` | Optional auto-accept |
+| `profile-chart.js` | Recolours Karasu's profile Elo chart in the level colours (runs inside the page, only changes colours) |
 | `popup.html`, `popup.js` | Popup: Overview tab (level, rating) and Settings tab (feature switches, auto-accept) |
 | `icons/` | Icons |
 
@@ -87,7 +98,8 @@ The extension collects no data and sends nothing to the developer or any third p
 ## Permissions
 
 - `storage`: saves your settings, your own Elo and Steam ID, recent games for the session tracker, the match you're playing (for the session bar) and a short-lived cache of lookups.
-- Content scripts on `https://karasu.live/*`: read karasu.live pages and show the estimates there.
+- Content scripts on `https://karasu.live/*`: read karasu.live pages and show the estimates there. One small script (`profile-chart.js`) runs in the page itself, only to recolour the profile Elo chart; it makes no requests and reads no data.
+- No other permissions: no tabs, history, cookies, scripting or remote code.
 - Host access to `https://api.karasu.live/*`: read-only queries to karasu.live's public stats API (players' public HLTV ratings, line-ups, match results).
 
 ## License
