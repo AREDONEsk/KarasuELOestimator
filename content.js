@@ -3077,8 +3077,8 @@
       border: 1.5px solid rgba(248,113,113,.18); border-radius: 4px; transform: translateY(-50%) rotate(-7deg); pointer-events: auto; cursor: help; }
     .w { color: transparent; -webkit-text-stroke: .7px rgba(248,113,113,.42); font-size: 13px; font-weight: 900; line-height: 1; letter-spacing: .12em; }
     .b { color: rgba(251,191,36,.48); font-size: 8px; font-weight: 800; line-height: 1; letter-spacing: .16em; }
-    .sm { padding: 2px 5px; gap: 2px; border-width: 1px; }
-    .sm .w { font-size: 8.5px; -webkit-text-stroke-width: .55px; letter-spacing: .08em; }
+    .sm { padding: 2px 4px; gap: 2px; border-width: 1px; }
+    .sm .w { font-size: 8px; -webkit-text-stroke-width: .55px; letter-spacing: .05em; }
     .sm .b { font-size: 6.5px; letter-spacing: .12em; }
   `;
   // The stamp sits centred in the free space between the name / FORM line and the FACEIT block
@@ -3193,7 +3193,9 @@
       if (!r.width) continue;
       used = Math.max(used, Math.min(r.right, cr.right));
     }
-    host.classList.toggle("on", box.right - 4 - used >= s.offsetWidth + (small ? 6 : 14));
+    const on = box.right - 4 - used >= s.offsetWidth + (small ? 6 : 14);
+    host.classList.toggle("on", on);
+    return on;
   }
   function decorateProfileBroke() {
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
@@ -3225,8 +3227,15 @@
       const cell = [...row.children].find((c) => c.querySelector('img[src*="/maps/"]'));
       if (!b || !cell) continue;
       row.setAttribute("data-kee-pbrow", "");
-      placeInCell(cell, b, false);
-      keep.add(cell.querySelector(`:scope > [${RBOX}="bs"]`));
+      // v5.2.2: with Windows display scaling the map column can be ~110px (Miroslav), too narrow for the
+      // stamp. Try the map cell, then the small stamp there, then the small stamp in the Result cell.
+      const tries = [[cell, false], [cell, true], [cell.previousElementSibling, true]].filter(([c]) => c);
+      let at = null;
+      for (const [c, small] of tries) {
+        if (placeInCell(c, b, small)) { at = c; break; }
+      }
+      for (const [c] of tries) if (c !== at) c.querySelector(`:scope > [${RBOX}="bs"]`)?.remove();
+      if (at) keep.add(at.querySelector(`:scope > [${RBOX}="bs"]`));
     }
     all().forEach((x) => keep.has(x) || x.remove());
   }
