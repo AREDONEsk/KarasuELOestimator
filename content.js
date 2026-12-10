@@ -3028,23 +3028,22 @@
     }
   }
 
-  // ---------- BROKE STREAK stamp on finished match rows (v5.1.4) ----------
+  // ---------- BROKE STREAK stamp on finished match rows (v5.1.4; trigger changed v5.2.0) ----------
   // Miroslav picked mockup 3a (2026-12-10): a faint tilted outline stamp in the free space of a
-  // player's row when this match broke their good run. Shown only when all of these are true:
-  //   - before this match they were on a run: Karasu's win-streak bonus (2+ wins in a row above
-  //     their team's average), 3+ wins in a row, or Strong form or better (last-30 HLTV before it);
-  //   - they lost this match;
-  //   - their HLTV this match was under 1.00 and at least 0.25 below their last-30 average before it.
-  // With the win-streak bonus going in, a small gold "×1.15 BONUS LOST" (×1.20 at 3+) line sits under it.
-  // Two requests per finished match, both cached for good (a finished match's past never changes).
-  const BS_DROP = 0.25, BS_POOR = 1.0;
-  const bsCache = new Map(); // match ID -> Map(steam -> { hot, wins, avg, n, r }) | null while loading
+  // player's row, plus a small gold "×1.15 BONUS LOST" (×1.2 at 3+) line. v5.2.0 (Miroslav): it marks
+  // the end of Karasu's win-streak bonus. Shown when the player went in with the bonus (2+ Competitive
+  // wins in a row above their team's average, the same count as hotStreak) and this match ended it:
+  // a loss, or a win below their team's average (performance_multiplier < 1).
+  // Two requests per finished match, both cached for good (a finished match's past never changes);
+  // the second only for players whose match could have ended a streak.
+  const bsCache = new Map(); // match ID -> Map(steam -> { hot, wins, win, pm }) | null while loading
   async function loadBroke(id, re) {
     if (!re) bsCache.set(id, null);
     try {
-      const a = await lq(`query ($m: uuid!) { v_player_elo(where: { match_id: { _eq: $m } }) { player_steam_id match_result match_created_at } }`,
+      const a = await lq(`query ($m: uuid!) { v_player_elo(where: { match_id: { _eq: $m } }) { player_steam_id match_result performance_multiplier match_created_at } }`,
         { m: id }, TTL.done, (x) => x.v_player_elo?.length >= 10);
-      const pl = (a?.v_player_elo || []).filter((p) => p.match_result === "loss" && p.player_steam_id != null);
+      const pl = (a?.v_player_elo || []).filter((p) => p.player_steam_id != null
+        && (p.match_result === "loss" || (p.match_result === "win" && Number(p.performance_multiplier) < 1)));
       const t = a?.v_player_elo?.[0]?.match_created_at;
       if (!t) throw new Error("no data");
       const out = new Map();
@@ -3052,24 +3051,24 @@
         const ids = pl.map((p) => String(p.player_steam_id));
         const vars = ids.map((_, i) => `$p${i}: bigint!`).join(", ");
         const parts = ids.map((_, i) => `g${i}: v_player_elo(where: { player_steam_id: { _eq: $p${i} }, match_created_at: { _lt: $t }, type: { _eq: "Competitive" } },
-          order_by: { match_created_at: desc }, limit: 10) { match_result performance_multiplier }
-          h${i}: v_player_match_map_hltv(where: { steam_id: { _eq: $p${i} }, match: { started_at: { _lt: $t } } },
-          order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { hltv_rating }`).join("\n");
+          order_by: { match_created_at: desc }, limit: 10) { match_result performance_multiplier }`).join("\n");
         const v = { t };
         ids.forEach((s, i) => (v["p" + i] = s));
         const b = await lq(`query ($t: timestamptz!, ${vars}) { ${parts} }`, v, TTL.done);
         if (!b) throw new Error("no data");
-        ids.forEach((s, i) => {
-          const g = b["g" + i] || [], hs = (b["h" + i] || []).map((x) => Number(x.hltv_rating)).filter(Number.isFinite);
-          let hot = 0, wins = 0;
-          for (const x of g) { if (x.match_result === "win" && Number(x.performance_multiplier) >= 1) hot++; else break; }
-          for (const x of g) { if (x.match_result === "win") wins++; else break; }
-          out.set(s, { hot, wins, avg: hs.length ? hs.reduce((x, y) => x + y, 0) / hs.length : null, n: hs.length });
-        });
+        ids.forEach((s, i) => out.set(s, { ...streakBefore(b["g" + i] || []), win: pl[i].match_result === "win", pm: Number(pl[i].performance_multiplier) }));
       }
       bsCache.set(id, out);
       if (alive()) decorateRows();
     } catch { if (!re) setTimeout(() => bsCache.delete(id), 60000); }
+  }
+  // games: the Competitive games before the match, newest first ({ match_result | win, performance_multiplier | pm }).
+  function streakBefore(games) {
+    let hot = 0, wins = 0;
+    const w = (x) => x.win ?? x.match_result === "win", pm = (x) => Number(x.pm ?? x.performance_multiplier);
+    for (const x of games) { if (w(x) && pm(x) >= 1) hot++; else break; }
+    for (const x of games) { if (w(x)) wins++; else break; }
+    return { hot, wins };
   }
   const BSCSS = `
     :host { position: absolute; top: 50%; left: 0; z-index: 0; pointer-events: none; font-family: inherit; visibility: hidden; }
@@ -3104,18 +3103,15 @@
     host.classList.toggle("on", ok);
     if (ok) host.style.left = `${Math.round(from - box.left + (to - from - w) / 2 + 6)}px`;
   }
-  // The trigger, shared by the match room and the profile (v5.1.5). p: { hot, wins, avg, n } from the
-  // games before the match, r: their HLTV in it. Returns { key, bonus, title } or null.
-  function brokeCheck(p, r) {
-    if (!p || !Number.isFinite(r) || p.avg == null || !p.n) return null;
-    const tier = formTier(M.formElo(0, p.avg, p.n));
-    if (!(p.hot >= 2 || p.wins >= 3 || tier) || !(r < BS_POOR && r <= p.avg - BS_DROP)) return null;
-    const bonus = p.hot >= 2 ? (p.hot >= 3 ? "1.2" : "1.15") : "";
-    const was = p.hot >= 2 ? `a ${Math.max(p.hot, p.wins)}-win streak with the ×${bonus} Elo bonus`
-      : p.wins >= 3 ? `a ${p.wins}-win streak` : tier === "hot" ? "an Overperforming run" : "a Strong form run";
-    const title = `Broke streak: went in on ${was}, then lost with ${r.toFixed(2)} HLTV (their usual is ${p.avg.toFixed(2)} over the last ${p.n} games before this match)`
-      + (bonus ? ". The bonus is gone until they win 2 in a row above their team's average again." : ".");
-    return { key: `${bonus}|${r.toFixed(2)}|${p.avg.toFixed(2)}`, bonus, title };
+  // The trigger, shared by the match room and the profile (v5.1.5; v5.2.0 bonus streaks only).
+  // p: { hot, wins } before the match, win, pm (their performance multiplier in it). Returns { key, bonus, title } or null.
+  function brokeCheck(p) {
+    if (!p || p.hot < 2 || (p.win && !(p.pm < 1))) return null;
+    const bonus = p.hot >= 3 ? "1.2" : "1.15";
+    const how = p.win ? `won below the team's average (×${p.pm.toFixed(2)} performance)` : "lost";
+    const title = `Broke streak: went in on a ${Math.max(p.hot, p.wins)}-win streak with the ×${bonus} Elo bonus, then ${how}. `
+      + "The bonus is gone until they win 2 in a row above their team's average again.";
+    return { key: `${bonus}|${p.hot}|${p.win ? p.pm.toFixed(2) : "L"}`, bonus, title };
   }
   // The stamp element: data-kee-row="bs", shadow DOM. small: the profile's Recent matches card.
   function brokeHost(b, small) {
@@ -3138,15 +3134,12 @@
     const done = !!id && isFinished();
     let res = done ? bsCache.get(id) : null;
     if (done && res === undefined) loadBroke(id);
-    const ratings = done ? mvpRatings.get(id) : null;
-    if (done && res && res.size && ratings === undefined) loadMatchRatings(id);
     for (const li of new Set(rows)) {
       let host = li.querySelector(`[${RBOX}="bs"]`);
       const name = li.querySelector(".match-overview__player-name")?.textContent.trim();
       const steam = name ? lineupInfo(name)?.steam : null;
       const p = res && steam ? res.get(String(steam)) : null;
-      const r = p && ratings ? ratings.get(String(steam)) : undefined;
-      const b = brokeCheck(p, r);
+      const b = brokeCheck(p);
       const idBox = li.querySelector(".match-overview__identity");
       if (!b || !idBox) { host?.remove(); continue; }
       if (!host || host.dataset.key !== b.key || host.parentElement !== idBox) {
@@ -3159,40 +3152,27 @@
     }
   }
 
-  // ---------- BROKE STREAK on the profile (v5.1.5) ----------
+  // ---------- BROKE STREAK on the profile (v5.1.5; v5.2.0 bonus streaks only) ----------
   // The same stamp on the profile's Recent matches card (small) and its Matches tab rows. One request
-  // per profile: their last 80 Competitive results and last 130 HLTV map rows, newest first. Each lost
-  // match's streak, last-30 HLTV before it and its own HLTV all come from those two lists.
-  const PB_ELO = 80, PB_MAPS = 130;
-  const pbCache = new Map(); // Steam ID -> { elo: [{ id, win, pm }], maps: [{ id, r, n }], full } | null while loading
+  // per profile: their last 80 Competitive results with performance multipliers, newest first; every
+  // listed match's streak going in comes from that list.
+  const PB_ELO = 80;
+  const pbCache = new Map(); // Steam ID -> [{ id, win, pm }] | null while loading
   async function loadProfileBroke(steam, re) {
     if (!re) pbCache.set(steam, null);
     try {
       const d = await lq(`query ($s: bigint!) { v_player_elo(where: { player_steam_id: { _eq: $s }, type: { _eq: "Competitive" } },
-        order_by: { match_created_at: desc }, limit: ${PB_ELO}) { match_id match_result performance_multiplier }
-        v_player_match_map_hltv(where: { steam_id: { _eq: $s } }, order_by: { match: { started_at: desc_nulls_last } }, limit: ${PB_MAPS}) { match_id hltv_rating rounds_played } }`,
+        order_by: { match_created_at: desc }, limit: ${PB_ELO}) { match_id match_result performance_multiplier } }`,
         { s: steam }, TTL.player, null, null, () => loadProfileBroke(steam, true).then(() => alive() && decorateProfileBroke()));
       if (!d) throw new Error("no data");
-      const maps = (d.v_player_match_map_hltv || []).map((x) => ({ id: x.match_id, r: Number(x.hltv_rating), n: Number(x.rounds_played) || 1 })).filter((x) => Number.isFinite(x.r));
-      pbCache.set(steam, { elo: (d.v_player_elo || []).map((x) => ({ id: x.match_id, win: x.match_result === "win", loss: x.match_result === "loss", pm: Number(x.performance_multiplier) })),
-        maps, full: (d.v_player_match_map_hltv || []).length < PB_MAPS });
+      pbCache.set(steam, (d.v_player_elo || []).map((x) => ({ id: x.match_id, win: x.match_result === "win", pm: Number(x.performance_multiplier) })));
       if (alive()) decorateProfileBroke();
     } catch { if (!re) setTimeout(() => pbCache.delete(steam), 60000); }
   }
   function profileBroke(hist, id) {
-    const i = hist.elo.findIndex((x) => x.id === id);
-    if (i < 0 || !hist.elo[i].loss) return null;
-    let hot = 0, wins = 0;
-    for (const x of hist.elo.slice(i + 1)) { if (x.win && x.pm >= 1) hot++; else break; }
-    for (const x of hist.elo.slice(i + 1)) { if (x.win) wins++; else break; }
-    let last = -1, t = 0, n = 0;
-    hist.maps.forEach((x, j) => { if (x.id === id) { last = j; t += x.r * x.n; n += x.n; } });
-    if (last < 0) return null;
-    const prev = hist.maps.slice(last + 1, last + 31).map((x) => x.r);
-    // Older matches near the end of what we fetched would get a short "usual": skip them.
-    if (prev.length < 30 && !hist.full) return null;
-    if (!prev.length) return null;
-    return brokeCheck({ hot, wins, avg: prev.reduce((a, b) => a + b, 0) / prev.length, n: prev.length }, t / n);
+    const i = hist.findIndex((x) => x.id === id);
+    if (i < 0) return null;
+    return brokeCheck({ ...streakBefore(hist.slice(i + 1)), win: hist[i].win, pm: hist[i].pm });
   }
   // Puts the stamp in cell (made relative) at its right end, if the cell has room beside its content.
   function placeInCell(cell, b, small) {
@@ -3234,7 +3214,7 @@
     const idOf = (a) => a?.getAttribute("href")?.match(/\/matches\/([0-9a-f-]{36})/i)?.[1];
     const keep = new Set();
     for (const a of recent) {
-      const b = a.classList.contains("is-loss") ? profileBroke(hist, idOf(a)) : null;
+      const b = profileBroke(hist, idOf(a));
       const cell = a.querySelector(".profile-form-cell.is-kda");
       if (!b || !cell) continue;
       placeInCell(cell, b, true);
