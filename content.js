@@ -7,7 +7,7 @@
   // FEATURES can be switched off; every other feature is always on, so an "off" value stored by an
   // older version (featPanel, featRows, featParties, featLeaderboard, featClashes, featOverviewElo,
   // featQueue, or the old master "on" key) is ignored.
-  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featSynergy: true, featTilt: true, featHidePromos: true, featNemeses: true, featSession: true, featSanctions: true };
+  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featSynergy: true, featTilt: true, featHidePromos: true, featNemeses: true, featSession: true, featSanctions: true, featHover: true };
   let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => !(k in FEATURES) || settings[k] !== false;
   let lastKey = "";
@@ -5725,6 +5725,301 @@
     root.append(st, box);
     if (after) after.after(host); else card.append(host);
   }
+
+  // ---------- Hover cards on player names (v5.3.6) ----------
+  // Hover a player's name anywhere on Karasu (match room, leaderboard, queue party cards, friend lists, any
+  // profile link) for a mini profile: Elo, Plays like (form Elo, in its level's colour), Consistency,
+  // Behaviour and Best map. Miroslav picked mockup 1 (tiles). Nothing is asked for until the pointer has
+  // rested on a name for HC_DELAY ms, and every query is the same one the profile / match room uses, so
+  // they share the lookup cache (opening the profile afterwards is instant) and go out as one merged request.
+  const HC_DELAY = 350, HC_HIDE = 180;
+  const HC_ELO_QUERY = `query ($s: bigint!) { v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 1) { updated_elo } }`;
+  const HC_WHO_QUERY = `query ($s: bigint!) { players(where: { steam_id: { _eq: $s } }, limit: 1) { name } }`;
+  const HC_NAME_QUERY = "query ($n: String!) { players(where: { name: { _eq: $n } }, limit: 8) { steam_id } }";
+  const hcData = new Map(); // steam -> Promise of the card's numbers
+  const hcNames = new Map(); // "name|elo" -> Promise of a Steam ID or null (friend lists, queue cards without one)
+  async function hcLoad(steam) {
+    const d = new Date(Date.now() - BEH_DAYS * 86400000); d.setUTCHours(0, 0, 0, 0);
+    const safe = (p) => p.catch(() => null);
+    const [e, f, c, b, m, w] = await Promise.all([
+      safe(lq(HC_ELO_QUERY, { s: steam }, TTL.player)),
+      safe(lq(PLAYER_QUERY, { s: steam }, TTL.player)),
+      safe(lq(CON_QUERY, { s: steam }, TTL.player)),
+      safe(lq(BEH_QUERY, { s: steam, d: d.toISOString() }, TTL.sanctions)),
+      safe(lq(BM_QUERY, { s: steam }, TTL.player)),
+      safe(lq(HC_WHO_QUERY, { s: steam }, TTL.names)),
+    ]);
+    const elo = Number(e?.v_player_elo?.[0]?.updated_elo);
+    const recent = (f?.v_player_match_map_hltv || []).map((r) => Number(r.hltv_rating)).filter(Number.isFinite);
+    const out = { elo: Number.isFinite(elo) ? Math.round(elo) : null, n: recent.length, name: w?.players?.[0]?.name || null };
+    if (recent.length) out.r = Math.round(M.fadeAvg(recent) * 100) / 100;
+    if (out.elo !== null && recent.length) out.fe = Math.max(0, Math.round(M.formElo(out.elo, out.r, recent.length)));
+    if (c?.v_player_match_map_hltv) out.con = consistencyOf(c.v_player_match_map_hltv, c.v_player_elo);
+    if (b?.player_sanctions) {
+      const from = Date.now() - BEH_DAYS * 86400000;
+      out.beh = behaviourOf(b.player_sanctions.filter((x) => new Date(x.created_at).getTime() >= from));
+    }
+    if (m?.w) out.bm = bestMapOf(m);
+    if (!e && !f && !c && !b && !m) throw new Error("no data");
+    return out;
+  }
+  function hcGet(steam) {
+    if (!hcData.has(steam)) {
+      const p = hcLoad(steam);
+      hcData.set(steam, p);
+      p.catch(() => hcData.delete(steam));
+      setTimeout(() => { if (hcData.get(steam) === p) hcData.delete(steam); }, TTL.player); // the cache keeps it across tabs
+    }
+    return hcData.get(steam);
+  }
+  // Friend lists and some queue cards show only a name (and Elo): look the name up, and when several
+  // players share it, keep the one whose latest Elo matches the row.
+  function hcSteamByName(name, elo) {
+    const key = `${name}|${elo ?? ""}`;
+    if (!hcNames.has(key)) {
+      hcNames.set(key, (async () => {
+        const d = await lq(HC_NAME_QUERY, { n: name }, TTL.names);
+        const ids = [...new Set((d?.players || []).map((r) => String(r.steam_id)))];
+        if (ids.length <= 1) return ids[0] || null;
+        if (elo == null) return null;
+        const got = await Promise.all(ids.slice(0, 8).map((s) => lq(HC_ELO_QUERY, { s }, TTL.player).catch(() => null)));
+        const hit = ids.filter((s, i) => Math.round(Number(got[i]?.v_player_elo?.[0]?.updated_elo)) === elo);
+        return hit.length === 1 ? hit[0] : null;
+      })().catch(() => { hcNames.delete(key); return null; }));
+    }
+    return hcNames.get(key);
+  }
+  // The first bit of text in the element: the name, without the Elo or badges next to it.
+  function hcNameOf(el) {
+    const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) { const t = n.textContent.trim(); if (t && !/^[\d\s,.]+$/.test(t)) return t.slice(0, 32); }
+    return "";
+  }
+  const hcSteamIn = (a) => a?.getAttribute("href")?.match(/\/players\/(\d{6,})/)?.[1] || null;
+  // What the pointer is on: { el: the element the card hangs from, steam } or { el, name, elo }, or null.
+  function hcTarget(t) {
+    if (!t || t.nodeType !== 1 || t.closest("[data-kee-hc]")) return null;
+    const a = t.closest('a[href*="/players/"]');
+    if (a) {
+      const steam = hcSteamIn(a);
+      // Not a link to the profile you're already on, and not a big block (a whole card or row) that merely links.
+      if (!steam || location.pathname.startsWith(`/players/${steam}`)) return null;
+      const r = a.getBoundingClientRect();
+      if (r.height > 120 || r.width > 520) {
+        const leaf = t.closest("span, b, strong, p, div, h1, h2, h3, h4, img");
+        if (!leaf || !a.contains(leaf) || !/\S/.test(leaf.textContent) && leaf.tagName !== "IMG") return null;
+        return { el: leaf, steam };
+      }
+      return { el: a, steam };
+    }
+    const party = t.closest(".party-card");
+    if (party) {
+      const nm = party.querySelector(".bottom-0.text-center")?.firstElementChild;
+      if (!nm || !nm.contains(t)) return null;
+      const info = nm.parentElement;
+      const name = nm.textContent.trim(), elo = elosIn(info)[0] ?? null;
+      const own = party.closest(".party-card-own") || party.parentElement?.classList.contains("party-card-own");
+      const steam = cardSteam(party) || steamByName.get(`${name}|${elo ?? ""}`) || (own ? karasuMe() || (settings.mySteam ? String(settings.mySteam) : null) : null);
+      return name ? { el: nm, steam, name, elo } : null;
+    }
+    const inv = t.closest(".invite-friend-name");
+    if (inv) {
+      const row = inv.closest("li.invite-friend");
+      const meta = row?.querySelector(".invite-friend-meta");
+      return { el: inv, steam: cardSteam(row), name: inv.textContent.trim(), elo: meta ? elosIn(meta)[0] ?? null : null };
+    }
+    const fp = t.closest(".friend-card .friend-player .text-left > div:first-child");
+    if (fp) {
+      const meta = fp.parentElement.querySelector(".friend-meta");
+      return { el: fp, steam: cardSteam(fp.closest(".friend-card")), name: fp.textContent.trim(), elo: meta ? elosIn(meta)[0] ?? null : null };
+    }
+    return null;
+  }
+  const HC_CSS = `
+    :host { all: initial; position: fixed; z-index: 2147483000; font-family: Inter, system-ui, sans-serif; }
+    .c { width: 320px; box-sizing: border-box; padding: 13px; border-radius: 12px; background: #0d0d10; border: 1px solid #2a2a31;
+      box-shadow: 0 18px 40px rgba(0,0,0,.7), 0 0 0 1px rgba(0,0,0,.6); color: #a1a1aa; font-size: 12px; line-height: 1.3;
+      animation: hcIn .14s ease-out both; }
+    @keyframes hcIn { from { opacity: 0; transform: translateY(var(--dy, -4px)); } }
+    @media (prefers-reduced-motion: reduce) { .c, .sk i { animation: none !important; } }
+    .hd { display: flex; align-items: center; gap: 10px; }
+    .hx { --lc: #8a8b96; width: 30px; height: 33px; flex: none; }
+    .hx svg { display: block; width: 100%; height: 100%; }
+    .hx path { fill: color-mix(in srgb, var(--lc) 18%, #0d0d10); stroke: var(--lc); stroke-width: 2.5; }
+    .who { min-width: 0; flex: 1; }
+    .nm { font-size: 15px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sub { font-size: 11.5px; color: #8a8a93; margin-top: 1px; white-space: nowrap; }
+    .pill { flex: none; font-size: 9.5px; font-weight: 800; letter-spacing: .06em; padding: 3px 7px; border-radius: 999px; text-transform: uppercase; }
+    .pill.warm { background: rgba(239,68,68,.16); color: #fca5a5; }
+    .pill.hot { background: rgba(251,191,36,.16); color: #fbbf24; }
+    .pill.ultra { background: rgba(34,211,238,.16); color: #67e8f9; }
+    .fl { --lc: #8a8b96; margin: 11px 0; padding: 9px 11px; border-radius: 9px; display: flex; align-items: center; gap: 10px;
+      background: linear-gradient(90deg, color-mix(in srgb, var(--lc) 13%, transparent), color-mix(in srgb, var(--lc) 2%, transparent));
+      border: 1px solid color-mix(in srgb, var(--lc) 30%, transparent); }
+    .fl .hx { width: 24px; height: 27px; }
+    .fl .grow { flex: 1; min-width: 0; }
+    .k { font-size: 10.5px; color: #8a8a93; font-weight: 600; }
+    .fe { font-size: 19px; font-weight: 800; color: var(--lc); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .fe small { font-size: 12px; font-weight: 700; margin-left: 6px; } .up { color: #34d399; } .dn { color: #f87171; }
+    .hl { text-align: right; } .hl b { display: block; font-size: 16px; font-weight: 800; margin-top: 1px; font-variant-numeric: tabular-nums; }
+    .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .ti { position: relative; overflow: hidden; min-height: 80px; padding: 8px 8px 7px; border-radius: 9px; background: #131317; border: 1px solid #1f1f24; box-sizing: border-box; }
+    .ti .v { font-size: 19px; font-weight: 800; margin-top: 6px; line-height: 1; font-variant-numeric: tabular-nums; }
+    .ti .s { font-size: 10.5px; font-weight: 700; margin-top: 5px; }
+    .ti .none { font-size: 11px; color: #6b6b74; margin-top: 8px; line-height: 1.35; }
+    .ti svg.ic { position: absolute; right: 7px; top: 23px; width: 26px; height: 26px; }
+    .ti .s small { display: block; color: #8a8a93; font-weight: 600; margin-top: 2px; }
+    .map { background: #1a1712 center / cover no-repeat; }
+    .map::before { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(8,8,10,.92), rgba(8,8,10,.4)); }
+    .map > * { position: relative; }
+    .map .k { color: #fbbf24; } .map .v { font-size: 13.5px; color: #fff; text-transform: uppercase; letter-spacing: .02em; margin-top: 9px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .foot { display: flex; justify-content: space-between; font-size: 10.5px; color: #5f5f68; margin-top: 9px; }
+    .msg { font-size: 12px; color: #8a8a93; margin: 10px 0; }
+    .sk i { display: block; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #17171b, #222228, #17171b); background-size: 200% 100%;
+      animation: hcSk 1.1s linear infinite; margin-top: 8px; }
+    @keyframes hcSk { to { background-position: -200% 0; } }
+    ${HL_CSS}`;
+  let hcHost = null, hcFor = null, hcShowT = 0, hcHideT = 0, hcSeq = 0;
+  function hcClose() {
+    clearTimeout(hcShowT); clearTimeout(hcHideT);
+    hcSeq++;
+    hcHost?.remove(); hcHost = null; hcFor = null;
+  }
+  function hcPlace(anchor) {
+    if (!hcHost) return;
+    const r = anchor.getBoundingClientRect(), c = hcHost.shadowRoot.querySelector(".c");
+    const w = c.offsetWidth, ht = c.offsetHeight, vw = innerWidth, vh = innerHeight;
+    const below = r.bottom + 8 + ht <= vh - 8 || r.top - 8 - ht < 8;
+    const top = below ? r.bottom + 8 : r.top - 8 - ht;
+    const left = Math.max(8, Math.min(vw - w - 8, r.left));
+    hcHost.style.top = `${Math.round(Math.max(8, top))}px`;
+    hcHost.style.left = `${Math.round(left)}px`;
+    c.style.setProperty("--dy", below ? "-4px" : "4px");
+  }
+  function hcHexEl(lv) { const x = h("span", "hx"); x.style.setProperty("--lc", lv.color); x.append(hexSvg(lv, 21)); return x; }
+  function hcFill(c, tg, d) {
+    c.textContent = "";
+    const name = tg.name || hcNameOf(tg.el);
+    const hd = h("div", "hd");
+    const who = h("div", "who");
+    const nm = h("div", "nm", d?.name || name || "Player");
+    who.append(nm);
+    if (d && d.elo !== null) {
+      const lv = M.level(d.elo);
+      hd.append(hcHexEl(lv));
+      who.append(h("div", "sub", `${d.elo.toLocaleString()} Elo · ${lv.label}`));
+    } else if (d) who.append(h("div", "sub", "No rated games yet"));
+    hd.append(who);
+    const tier = d?.fe != null ? formTier(d.fe - d.elo) : "";
+    if (tier) hd.append(h("span", `pill ${tier}`, TIER_NAME[tier]));
+    c.append(hd);
+    if (!d) { // still loading
+      const sk = h("div", "sk"); sk.append(h("i"), h("i"), h("i")); sk.lastChild.style.width = "60%";
+      c.append(sk);
+      return;
+    }
+    if (d.failed) { c.append(h("div", "msg", "Couldn't load this player right now.")); return; }
+    if (d.fe != null) {
+      const flv = M.level(d.fe), gap = d.fe - d.elo;
+      const fl = h("div", "fl");
+      fl.style.setProperty("--lc", flv.color);
+      const g = h("div", "grow");
+      const fe = h("div", "fe", d.fe.toLocaleString());
+      if (gap) fe.append(h("small", gap > 0 ? "up" : "dn", `${gap > 0 ? "+" : "−"}${Math.abs(gap).toLocaleString()}`));
+      g.append(h("div", "k", "Plays like"), fe);
+      const hl = h("div", "hl");
+      hl.append(h("div", "k", `HLTV · last ${d.n}`), h("b", hltvTone(d.r), d.r.toFixed(2)));
+      fl.append(g, hl, hcHexEl(flv));
+      fl.title = formPlain(d.elo, d.fe, d.r, d.n);
+      c.append(fl);
+    } else c.append(h("div", "msg", "Not enough rated games for Plays like yet."));
+    const tiles = h("div", "tiles");
+    // Consistency
+    const ct = h("div", "ti");
+    ct.append(h("div", "k", "Consistency"));
+    if (d.con?.score !== undefined) {
+      const [, word, col] = conTier(d.con.score);
+      const v = h("div", "v", String(d.con.score)); v.style.color = col;
+      const s = h("div", "s", word); s.style.color = col;
+      const C = 2 * Math.PI * 14;
+      ct.insertAdjacentHTML("beforeend", `<svg class="ic" viewBox="0 0 34 34"><circle cx="17" cy="17" r="14" fill="none" stroke="#24242a" stroke-width="4.5"/>`
+        + `<circle cx="17" cy="17" r="14" fill="none" stroke="${col}" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${(C * Math.max(1, d.con.score)) / 100} ${C}" transform="rotate(-90 17 17)"/></svg>`);
+      ct.append(v, s);
+      ct.title = `${d.con.score} out of 100 over the last ${d.con.games} games: steadier than about ${d.con.score}% of players.`;
+    } else ct.append(h("div", "none", `Needs ${CON_MIN} games${d.con ? ` (${d.con.games} so far)` : ""}`));
+    // Behaviour
+    const bt = h("div", "ti");
+    bt.append(h("div", "k", "Behaviour"));
+    if (d.beh) {
+      const [, word, col] = BEH_TIERS.find((t) => d.beh.score >= t[0]);
+      const v = h("div", "v", String(d.beh.score)); v.style.color = col;
+      const s = h("div", "s", d.beh.active ? (d.beh.active.until === null ? "Banned" : "Restricted") : word);
+      s.style.color = d.beh.active ? "#f05252" : col;
+      const ok = d.beh.score >= 75;
+      bt.insertAdjacentHTML("beforeend", `<svg class="ic" viewBox="0 0 40 40"><path d="M20 4 33 9v10c0 9-6 15-13 17C13 34 7 28 7 19V9Z" fill="${col}" fill-opacity=".14" stroke="${col}" stroke-width="2"/>`
+        + (ok ? `<path d="m14 20 4 4 8-9" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
+          : `<path d="M20 13v9" stroke="${col}" stroke-width="2.8" stroke-linecap="round"/><circle cx="20" cy="27" r="1.7" fill="${col}"/>`) + "</svg>");
+      bt.append(v, s);
+      bt.title = d.beh.chips.length ? `Last ${BEH_DAYS} days: ${d.beh.chips.map((x) => `${x.label} ×${x.n}`).join(", ")}` : `No sanctions in the last ${BEH_DAYS} days`;
+    } else bt.append(h("div", "none", "Couldn't load"));
+    // Best map
+    const mt = h("div", "ti map");
+    const best = d.bm?.best;
+    mt.append(h("div", "k", "★ Best map"));
+    if (best) {
+      mt.style.backgroundImage = `url("${mapArt(best.name)}")`;
+      const s = h("div", "s up", `${Math.round(best.wr * 100)}% won`);
+      s.append(h("small", "", `${best.n} games`));
+      mt.append(h("div", "v", best.label), s);
+      mt.title = `${best.label}: won ${best.w} of ${best.n}${best.hr != null ? `, average HLTV ${best.hr.toFixed(2)}` : ""}`
+        + (d.bm.worst ? `. Worst: ${d.bm.worst.label}, won ${d.bm.worst.w} of ${d.bm.worst.n}.` : ".");
+    } else mt.append(h("div", "none", `Needs ${BM_MIN} games on a map`));
+    tiles.append(ct, bt, mt);
+    const foot = h("div", "foot");
+    foot.append(h("span", "", d.n ? `Last ${Math.min(30, d.n)} games` : "No games yet"), h("span", "", "Click name for full profile"));
+    c.append(tiles, foot);
+  }
+  async function hcOpen(tg) {
+    const seq = ++hcSeq;
+    hcHost?.remove();
+    hcHost = document.createElement("div");
+    hcHost.setAttribute("data-kee-hc", "");
+    hcFor = tg.el;
+    const root = hcHost.attachShadow({ mode: "open" });
+    const st = document.createElement("style");
+    st.textContent = HC_CSS;
+    const c = h("div", "c");
+    root.append(st, c);
+    hcHost.addEventListener("mouseenter", () => clearTimeout(hcHideT));
+    hcHost.addEventListener("mouseleave", () => { clearTimeout(hcHideT); hcHideT = setTimeout(hcClose, HC_HIDE); });
+    document.body.append(hcHost);
+    hcFill(c, tg, null);
+    hcPlace(tg.el);
+    let steam = tg.steam;
+    if (!steam && tg.name) steam = await hcSteamByName(tg.name, tg.elo);
+    if (seq !== hcSeq) return;
+    let d;
+    if (!steam) d = { failed: true };
+    else { try { d = await hcGet(steam); } catch { d = { failed: true }; } }
+    if (seq !== hcSeq || !hcHost) return;
+    hcFill(c, tg, d);
+    hcPlace(tg.el);
+  }
+  function hcOver(e) {
+    if (!feat("featHover") || !alive()) return;
+    if (hcHost && (e.composedPath?.() || []).includes(hcHost)) { clearTimeout(hcHideT); return; }
+    const tg = hcTarget(e.target);
+    if (tg && tg.el === hcFor) { clearTimeout(hcHideT); return; }
+    clearTimeout(hcShowT);
+    if (!tg) { if (hcHost) { clearTimeout(hcHideT); hcHideT = setTimeout(hcClose, HC_HIDE); } return; }
+    if (hcHost) { clearTimeout(hcHideT); hcHideT = setTimeout(hcClose, HC_HIDE); }
+    hcShowT = setTimeout(() => { if (tg.el.isConnected && tg.el.matches(":hover")) hcOpen(tg); }, HC_DELAY);
+  }
+  document.addEventListener("mouseover", hcOver, { passive: true });
+  document.addEventListener("scroll", () => { if (hcHost) hcClose(); }, { passive: true, capture: true });
+  document.addEventListener("pointerdown", (e) => { if (hcHost && !(e.composedPath?.() || []).includes(hcHost)) hcClose(); }, true);
+  addEventListener("popstate", hcClose);
 
 
   // ---------- Clashes: have you played with or against this player? ----------
