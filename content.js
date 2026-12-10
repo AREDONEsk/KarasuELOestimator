@@ -3079,6 +3079,8 @@
     .b { color: rgba(251,191,36,.48); font-size: 8px; font-weight: 800; line-height: 1; letter-spacing: .16em; }
     .sm { padding: 2px 4px; gap: 2px; border-width: 1px; }
     .sm .w { font-size: 8px; -webkit-text-stroke-width: .55px; letter-spacing: .05em; }
+    .xs { padding: 2px 3px; gap: 1px; border-width: 1px; transform: translateY(-50%) rotate(-8deg); }
+    .xs .w { color: rgba(248,113,113,.55); -webkit-text-stroke: 0; font-size: 7px; font-weight: 800; letter-spacing: .04em; }
     .sm .b { font-size: 6.5px; letter-spacing: .12em; }
   `;
   // The stamp sits centred in the free space between the name / FORM line and the FACEIT block
@@ -3114,16 +3116,19 @@
     return { key: `${bonus}|${p.hot}|${p.win ? p.pm.toFixed(2) : "L"}`, bonus, title };
   }
   // The stamp element: data-kee-row="bs", shadow DOM. small: the profile's Recent matches card.
-  function brokeHost(b, small) {
+  // size: "" (match room, wide Matches tab), "sm" (small), "xs" (v5.2.3: tiny two-line BROKE / STREAK, the
+  // bonus only in the hover text, for the narrow Recent matches card with Windows display scaling).
+  function brokeHost(b, size = "") {
     const host = document.createElement("span");
     host.setAttribute(RBOX, "bs");
-    host.dataset.key = b.key + (small ? "|s" : "");
+    host.dataset.key = `${b.key}|${size}`;
     const root = host.attachShadow({ mode: "open" });
     const st = document.createElement("style");
     st.textContent = BSCSS;
-    const s = h("span", small ? "s sm" : "s");
-    s.append(h("span", "w", "BROKE STREAK"));
-    if (b.bonus) s.append(h("span", "b", `×${b.bonus} BONUS LOST`));
+    const s = h("span", `s ${size}`);
+    if (size === "xs") s.append(h("span", "w", "BROKE"), h("span", "w", "STREAK"));
+    else s.append(h("span", "w", "BROKE STREAK"));
+    if (b.bonus && size !== "xs") s.append(h("span", "b", `×${b.bonus} BONUS LOST`));
     s.title = b.title;
     root.append(st, s);
     return host;
@@ -3169,16 +3174,37 @@
       if (alive()) decorateProfileBroke();
     } catch { if (!re) setTimeout(() => pbCache.delete(steam), 60000); }
   }
+  // v5.2.3 (Miroslav): a win that got Karasu's win-streak bonus (2+ wins above the team's average going
+  // in, and this one above it too) has its +Elo in gold. Returns "1.15" / "1.2" or "".
+  function profileBonusWin(hist, id) {
+    const i = hist.findIndex((x) => x.id === id);
+    if (i < 0 || !hist[i].win || !(hist[i].pm >= 1)) return "";
+    const { hot } = streakBefore(hist.slice(i + 1));
+    return hot >= 2 ? (hot >= 3 ? "1.2" : "1.15") : "";
+  }
+  const GOLD_ELO_CSS = `
+    button[data-kee-gold] { color: #fbbf24 !important; border-color: rgba(251,191,36,.55) !important;
+      background: linear-gradient(180deg, rgba(251,191,36,.20), rgba(251,191,36,.07)) !important; }
+    button[data-kee-gold]:hover { box-shadow: 0 0 0 1px rgba(251,191,36,.25), 0 6px 16px -6px rgba(251,191,36,.6) !important; }
+    .profile-form-elo[data-kee-gold] > span:first-child { color: #fbbf24 !important; }`;
+  function goldElo(el, bonus) {
+    if (!el) return;
+    if (!bonus) { if (el.hasAttribute("data-kee-gold")) { el.removeAttribute("data-kee-gold"); if (el.dataset.keeTitle != null) { el.title = el.dataset.keeTitle; delete el.dataset.keeTitle; } } return; }
+    if (el.getAttribute("data-kee-gold") === bonus) return;
+    if (el.dataset.keeTitle == null) el.dataset.keeTitle = el.getAttribute("title") || "";
+    el.setAttribute("data-kee-gold", bonus);
+    el.title = `Win-streak bonus: this win counted ×${bonus} Elo`;
+  }
   function profileBroke(hist, id) {
     const i = hist.findIndex((x) => x.id === id);
     if (i < 0) return null;
     return brokeCheck({ ...streakBefore(hist.slice(i + 1)), win: hist[i].win, pm: hist[i].pm });
   }
   // Puts the stamp in cell (made relative) at its right end, if the cell has room beside its content.
-  function placeInCell(cell, b, small) {
+  function placeInCell(cell, b, size) {
     let host = cell.querySelector(`:scope > [${RBOX}="bs"]`);
-    const key = b.key + (small ? "|s" : "");
-    if (!host || host.dataset.key !== key) { host?.remove(); host = brokeHost(b, small); cell.append(host); }
+    const key = `${b.key}|${size}`;
+    if (!host || host.dataset.key !== key) { host?.remove(); host = brokeHost(b, size); cell.append(host); }
     if (getComputedStyle(cell).position === "static") cell.style.position = "relative";
     host.style.left = "auto";
     host.style.right = "4px";
@@ -3193,14 +3219,14 @@
       if (!r.width) continue;
       used = Math.max(used, Math.min(r.right, cr.right));
     }
-    const on = box.right - 4 - used >= s.offsetWidth + (small ? 6 : 14);
+    const on = box.right - 4 - used >= s.offsetWidth + (size === "xs" ? 0 : size ? 6 : 14);
     host.classList.toggle("on", on);
     return on;
   }
   function decorateProfileBroke() {
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
     const all = () => document.querySelectorAll(`.profile-form-match [${RBOX}="bs"], [data-kee-pbrow] [${RBOX}="bs"]`);
-    if (!steam || !feat("featProfile") || !feat("featRows")) { all().forEach((x) => x.remove()); return; }
+    if (!steam || !feat("featProfile") || !feat("featRows")) { all().forEach((x) => x.remove()); document.querySelectorAll("[data-kee-gold]").forEach((x) => goldElo(x, "")); return; }
     const recent = [...document.querySelectorAll("a.profile-form-match")];
     // The Matches tab: rows of the grid table that has an "HLTV Rating" header (see tintSiteRatings).
     const rows = [];
@@ -3215,12 +3241,29 @@
     if (!hist) return;
     const idOf = (a) => a?.getAttribute("href")?.match(/\/matches\/([0-9a-f-]{36})/i)?.[1];
     const keep = new Set();
+    // The first spot (cell, size) that has room gets the stamp; the others lose theirs.
+    const fit = (b, tries) => {
+      tries = tries.filter(([c]) => c);
+      let at = null;
+      for (const [c, size] of tries) if (placeInCell(c, b, size)) { at = c; break; }
+      for (const [c] of tries) if (c !== at) c.querySelector(`:scope > [${RBOX}="bs"]`)?.remove();
+      if (at) keep.add(at.querySelector(`:scope > [${RBOX}="bs"]`));
+    };
+    if (!document.getElementById("kee-gold-elo")) {
+      const st = document.createElement("style");
+      st.id = "kee-gold-elo";
+      st.textContent = GOLD_ELO_CSS;
+      document.head.append(st);
+    }
+    for (const a of recent) goldElo(a.querySelector(".profile-form-elo"), profileBonusWin(hist, idOf(a)));
+    for (const row of rows) {
+      const elo = [...row.querySelectorAll("button")].find((x) => /^[▲▼]?\s*[+\-−]\d+$/.test(x.textContent.trim()));
+      goldElo(elo, profileBonusWin(hist, idOf(row.querySelector('a[href*="/matches/"]'))));
+    }
     for (const a of recent) {
       const b = profileBroke(hist, idOf(a));
       const cell = a.querySelector(".profile-form-cell.is-kda");
-      if (!b || !cell) continue;
-      placeInCell(cell, b, true);
-      keep.add(cell.querySelector(`:scope > [${RBOX}="bs"]`));
+      if (b && cell) fit(b, [[cell, "sm"], [cell, "xs"]]);
     }
     for (const row of rows) {
       const b = profileBroke(hist, idOf(row.querySelector('a[href*="/matches/"]')));
@@ -3228,14 +3271,9 @@
       if (!b || !cell) continue;
       row.setAttribute("data-kee-pbrow", "");
       // v5.2.2: with Windows display scaling the map column can be ~110px (Miroslav), too narrow for the
-      // stamp. Try the map cell, then the small stamp there, then the small stamp in the Result cell.
-      const tries = [[cell, false], [cell, true], [cell.previousElementSibling, true]].filter(([c]) => c);
-      let at = null;
-      for (const [c, small] of tries) {
-        if (placeInCell(c, b, small)) { at = c; break; }
-      }
-      for (const [c] of tries) if (c !== at) c.querySelector(`:scope > [${RBOX}="bs"]`)?.remove();
-      if (at) keep.add(at.querySelector(`:scope > [${RBOX}="bs"]`));
+      // stamp. Smaller stamps, and the Result cell after the score, are the fallbacks.
+      const res = cell.previousElementSibling;
+      fit(b, [[cell, ""], [cell, "sm"], [res, "sm"], [cell, "xs"], [res, "xs"]]);
     }
     all().forEach((x) => keep.has(x) || x.remove());
   }
