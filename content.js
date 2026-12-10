@@ -2664,6 +2664,7 @@
     decorateArchenemy(rows);
     decorateSanctions(rows);
     decorateBroke(rows);
+    decorateRowRoles(rows);
   }
 
   // ---------- Our form tier as a text pill after the name (v3.2.0) ----------
@@ -3672,7 +3673,7 @@
   // one-line cutoff is 500px, because Windows display scaling made his roster ~530 CSS px.
   const COMPACT_CSS = `
     .match-overview__team .match-overview__history { grid-template-columns: repeat(4, max-content) !important; justify-content: end !important; column-gap: 4px !important; }
-    .match-overview__team .match-overview__history > div:not(.match-overview__rating):not(:is([title="Matches"], [data-karasu-title="Matches"])):not(:is([title="Win rate"], [data-karasu-title="Win rate"])):not(:is([title="ADR"], [data-karasu-title="ADR"])) { display: none !important; }
+    .match-overview__team .match-overview__history > div:not(.match-overview__rating):not([${RBOX}]):not(:is([title="Matches"], [data-karasu-title="Matches"])):not(:is([title="Win rate"], [data-karasu-title="Win rate"])):not(:is([title="ADR"], [data-karasu-title="ADR"])) { display: none !important; }
     .match-overview__team .match-overview__history > div { flex-direction: column !important; align-items: flex-end !important; justify-content: flex-start !important; gap: 1px !important; border: 0 !important; padding: 3px 6px !important; border-radius: 6px !important; background: hsl(var(--foreground) / .04) !important; }
     .match-overview__team .match-overview__history > :is([title="Matches"], [data-karasu-title="Matches"]) { order: 1; }
     .match-overview__team .match-overview__history > :is([title="ADR"], [data-karasu-title="ADR"]) { order: 2; }
@@ -5697,7 +5698,8 @@
   // Combat tab on their Karasu profile (PlayerPreferredRoles): their last 30 finished Karasu maps from the
   // public v_player_match_map_roles view; Sniper / Entry / Support count when they make up 20%+ of the
   // rounds, ranked by maps, at most two; otherwise Rifler. Under 30 rounds in all = no role yet.
-  // One request for the whole party. A "Roles" switch on the page itself (sync key queueRoles, on by default since v5.1.9).
+  // One request for the whole party. A "Roles" switch on the page itself (sync key queueRoles, on by default since v5.1.9),
+  // also the popup's "Display Roles" switch (v5.2.5), which covers the match room rows too.
   const ROLE_LIMIT = 30, ROLE_MIN_ROUNDS = 30, ROLE_SHARE = 0.2;
   const ROLE_LOOK = { sniper: ["Sniper", "rgb(167, 139, 250)"], entry: ["Entry", "rgb(248, 113, 113)"],
     support: ["Support", "#38bdf8"], rifler: ["Rifler", "rgb(148, 163, 184)"] };
@@ -5716,11 +5718,12 @@
   }
   const roleCache = new Map(); // steam -> pickRoles() answer | null while loading
   let roleAskedAt = 0, roleRetry = 0;
-  async function loadRoles(steams) {
-    const want = [...new Set(steams)].filter((s) => !roleCache.has(s)).slice(0, 5);
+  // Queue cards ask for a party (5); match room rows (v5.2.5) for all 10 players at once.
+  async function loadRoles(steams, max = 5) {
+    const want = [...new Set(steams)].filter((s) => !roleCache.has(s)).slice(0, max);
     if (!want.length) return;
     const wait = roleAskedAt + 3000 - Date.now();
-    if (wait > 0) { if (!roleRetry) roleRetry = setTimeout(() => { roleRetry = 0; if (alive()) decorateQueue(); }, wait + 50); return; }
+    if (wait > 0) { if (!roleRetry) roleRetry = setTimeout(() => { roleRetry = 0; if (alive()) { decorateQueue(); decorateRows(); } }, wait + 50); return; }
     roleAskedAt = Date.now();
     want.forEach((s) => roleCache.set(s, null));
     try {
@@ -5731,7 +5734,7 @@
         Object.fromEntries(want.map((s, i) => [`s${i}`, s])), TTL.match);
       want.forEach((s, i) => roleCache.set(s, pickRoles(data[`r${i}`])));
     } catch { want.forEach((s) => roleCache.delete(s)); roleAskedAt = Date.now() + 27000; }
-    if (alive()) decorateQueue();
+    if (alive()) { decorateQueue(); decorateRows(); }
   }
   function roleTip(name, got) {
     if (got.none) return `${name}: not enough Karasu games yet to tell a role (${got.maps} map${got.maps === 1 ? "" : "s"}) · Karasu Elo Estimator`;
@@ -5780,6 +5783,89 @@
     support: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 1.5 2.5 3.5v4c0 3.3 2.3 5.8 5.5 7 3.2-1.2 5.5-3.7 5.5-7v-4z"/><path d="M8 5v5M5.5 7.5h5"/></svg>',
     rifler: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 6.5c0-2 .7-3.5 1.5-4.5.8 1 1.5 2.5 1.5 4.5V14H3zM6.5 6.5c0-2 .7-3.5 1.5-4.5.8 1 1.5 2.5 1.5 4.5V14h-3zM10 6.5c0-2 .7-3.5 1.5-4.5.8 1 1.5 2.5 1.5 4.5V14h-3z"/></svg>',
   };
+  // ---------- Role tile in match room rows (v5.2.5) ----------
+  // Miroslav's pick from mockups (style 2, cut down): a tile in front of the row's stat tiles,
+  // shaped like Karasu's own (label over value, so it is the same height): "Role" over the main
+  // role's round emblem, with the second role as a small emblem on its corner. Hovering the tile
+  // slides out the role names ("ENTRY" / "+ SUPPORT"); no maps count. Same rule and cache as the
+  // queue cards. The tile copies a Karasu stat cell (its classes and scoped attribute) so the
+  // label looks like theirs; it is appended and placed first with order, so Vue's own cells keep
+  // their places.
+  const ROW_ROLE_CSS = `
+    .match-overview__team .match-overview__history:has(> [${RBOX}="role"]) { grid-template-columns: repeat(5, max-content) !important; }
+    .match-overview__team .match-overview__history > div[${RBOX}="role"] { display: flex !important; order: -1 !important; flex-direction: row !important;
+      align-items: center !important; justify-content: flex-start !important; gap: 0 !important; position: relative; cursor: default;
+      padding: 3px 7px 3px 9px !important; border: 0 !important; border-radius: 6px !important;
+      background: linear-gradient(90deg, color-mix(in srgb, var(--kc) 14%, transparent), transparent 90%) !important; transition: background .2s; }
+    .match-overview__team .match-overview__history > div[${RBOX}="role"]:hover {
+      background: linear-gradient(90deg, color-mix(in srgb, var(--kc) 22%, transparent), color-mix(in srgb, var(--kc2) 10%, transparent)) !important; }
+    [${RBOX}="role"]::before { content: ""; position: absolute; left: 0; top: 3px; bottom: 3px; width: 2px; border-radius: 2px; background: var(--kc); box-shadow: 0 0 6px var(--kc); }
+    [${RBOX}="role"] .kee-rc { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+    [${RBOX}="role"] dt { margin: 0 !important; }
+    [${RBOX}="role"] .kee-ems { position: relative; width: 17px; height: 17px; flex: none; }
+    [${RBOX}="role"] .kee-em { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; color: var(--kc); background: #0b0c10;
+      border: 1.5px solid var(--kc); box-shadow: 0 0 8px color-mix(in srgb, var(--kc) 50%, transparent); box-sizing: border-box; }
+    [${RBOX}="role"] .kee-em svg { width: 10px; height: 10px; }
+    [${RBOX}="role"] .kee-em2 { position: absolute; right: -5px; bottom: -2px; width: 10px; height: 10px; border-radius: 50%; display: grid; place-items: center;
+      color: var(--kc2); background: #0b0c10; border: 1px solid var(--kc2); opacity: .9; box-sizing: border-box; }
+    [${RBOX}="role"] .kee-em2 svg { width: 6px; height: 6px; }
+    [${RBOX}="role"] .kee-more { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; max-width: 0; opacity: 0; overflow: hidden;
+      white-space: nowrap; transition: max-width .25s ease, opacity .2s, margin .25s; }
+    [${RBOX}="role"]:hover .kee-more { max-width: 120px; opacity: 1; margin-left: 9px; }
+    [${RBOX}="role"] .kee-rn { font-weight: 800; letter-spacing: .08em; text-transform: uppercase; font-size: 11px; line-height: 1.1; color: var(--kc); }
+    [${RBOX}="role"] .kee-r2 { font-size: 8.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; line-height: 1.1; color: var(--kc2); }
+  `;
+  function rowRoleTile(cell, got, name) {
+    const [a, b] = got.roles;
+    const t = cell.cloneNode(false);
+    t.removeAttribute("title");
+    t.removeAttribute("data-karasu-title");
+    t.removeAttribute("aria-label");
+    t.setAttribute(RBOX, "role");
+    t.style.setProperty("--kc", ROLE_LOOK[a.role][1]);
+    t.style.setProperty("--kc2", ROLE_LOOK[(b || a).role][1]);
+    const dt = (cell.querySelector("dt") || document.createElement("dt")).cloneNode(false);
+    dt.textContent = "Role";
+    const col = h("span", "kee-rc"), ems = h("span", "kee-ems"), em = h("span", "kee-em");
+    em.innerHTML = ROLE_ICON[a.role];
+    ems.append(em);
+    if (b) { const e2 = h("span", "kee-em2"); e2.innerHTML = ROLE_ICON[b.role]; ems.append(e2); }
+    col.append(dt, ems);
+    const more = h("span", "kee-more");
+    more.append(h("span", "kee-rn", ROLE_LOOK[a.role][0]));
+    if (b) more.append(h("span", "kee-r2", `+ ${ROLE_LOOK[b.role][0]}`));
+    t.append(col, more);
+    t.setAttribute("aria-label", a.rifler ? "Role: Rifler" : `Role: ${ROLE_LOOK[a.role][0]}${b ? `, secondary ${ROLE_LOOK[b.role][0]}` : ""}`);
+    return t;
+  }
+  function decorateRowRoles(rows) {
+    // "Display Roles" in the popup's Match room card (v5.2.5) is the same sync key as the queue's
+    // on-page Roles switch (queueRoles, on by default), so one setting covers both pages.
+    if (!settings.queueRoles) { document.querySelectorAll(`[${RBOX}="role"]`).forEach((x) => x.remove()); return; }
+    const ask = [];
+    let any = false;
+    for (const li of new Set(rows)) {
+      const hist = li.querySelector(".match-overview__history");
+      const old = hist?.querySelector(`:scope > [${RBOX}="role"]`) || li.querySelector(`[${RBOX}="role"]`);
+      const name = li.querySelector(".match-overview__player-name")?.textContent.trim();
+      const steam = hist && name ? lineupInfo(name)?.steam : null;
+      const s = steam ? String(steam) : null;
+      if (s && !roleCache.has(s)) ask.push(s);
+      const got = s ? roleCache.get(s) : null;
+      const cell = hist && [...hist.children].find((c) => c.tagName === "DIV" && !c.hasAttribute(RBOX) && !c.classList.contains("match-overview__rating") && c.querySelector("dt"));
+      if (!got || got.none || !cell) { old?.remove(); continue; }
+      any = true;
+      const key = got.roles.map((r) => r.role).join("|");
+      if (old && old.parentElement === hist && old.dataset.key === key) continue;
+      old?.remove();
+      const t = rowRoleTile(cell, got, name);
+      t.dataset.key = key;
+      hist.append(t);
+    }
+    let st = document.getElementById("kee-row-roles");
+    if (any && !st) { st = document.createElement("style"); st.id = "kee-row-roles"; st.textContent = ROW_ROLE_CSS; document.head.append(st); }
+    if (ask.length) loadRoles(ask, 10);
+  }
   const ROLE_PARTS = ["rtint", "rbar", "remb"];
   function clearRoles(w) {
     w.querySelectorAll(ROLE_PARTS.map((k) => `[${QBOX}="${k}"]`).join(",")).forEach((x) => x.remove());
