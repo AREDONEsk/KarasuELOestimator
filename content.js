@@ -7003,6 +7003,8 @@
     .sp { position: absolute; left: 0; right: 0; bottom: 40%; height: 150px; pointer-events: none; z-index: 4; }
     .sp i { position: absolute; bottom: 0; width: var(--s); height: var(--s); border-radius: 50%; background: var(--k); box-shadow: 0 0 6px var(--k);
       opacity: 0; animation: rise var(--d) var(--dl) linear infinite; }
+    .sp.soft { opacity: .4; }
+    .sp.soft i { box-shadow: none; transform-origin: center; scale: .75; }
     @keyframes rise { 0% { opacity: 0; transform: translate(0, 0); } 12% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--sx), -130px); } }
     /* Leaderboard change (v4.6.6): podium, global and country place, counted place by place after Elo and form.
        Text in the Clashes cyan; the change in green / red. HIDE stays on the top row. */
@@ -7368,7 +7370,7 @@
       if (three && x.gf != null && x.gf > 3) {
         row.parentNode?.classList?.add("rim", "t3rim"); row.parentNode?.style?.setProperty("--tone", ULT_CYAN); g.n.classList.add("t3g");
         const root = row.getRootNode();
-        if (root instanceof ShadowRoot) stripSparks(root);
+        if (root instanceof ShadowRoot) stripSparks(root, true);
       } else if (x.gf != null && x.gf > 10) { row.parentNode?.classList?.add("t10rim"); g.n.classList.add("t10g"); }
     };
     let at = null, anim = true, data = r.lb === "ok" ? r : null;
@@ -8129,10 +8131,11 @@
   }
 
   // Cyan and gold sparks rising off the strip, for as long as it's up (Ultimate, Top 3).
-  function stripSparks(root) {
+  // soft (Top 3, Miroslav): half as many, fainter and smaller, so they don't pull the eye.
+  function stripSparks(root, soft) {
     if (root.querySelector(".sp")) return;
-    const sp = h("div", "sp");
-    for (let i = 0; i < 26; i++) {
+    const sp = h("div", soft ? "sp soft" : "sp");
+    for (let i = 0; i < (soft ? 12 : 26); i++) {
       const k = h("i", "");
       const gold = i % 3 === 0;
       k.style.left = `${3 + Math.random() * 94}%`;
