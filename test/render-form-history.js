@@ -9,7 +9,7 @@ const rating = process.argv[2] || "1.38";
 let seed = 7;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const hl = [], elo = [];
-for (let i = 0; i < 59; i++) hl.push({ match_id: `m${i}`, hltv_rating: (1.45 - i * 0.007 + (rnd() - 0.5) * 0.7).toFixed(2) }); // newest first
+for (let i = 0; i < 59; i++) hl.push({ match_id: `m${i}`, hltv_rating: (+(process.env.HL_BASE || 1.45) - i * 0.007 + (rnd() - 0.5) * 0.7).toFixed(2) }); // newest first
 let e = 1486;
 for (let i = 0; i < 30; i++) {
   const win = Number(hl[i].hltv_rating) > 1.15 ? rnd() < 0.7 : rnd() < 0.35;
@@ -39,6 +39,7 @@ for (let i = 0; i < 30; i++) {
   await page.waitForFunction(() => document.querySelector("[data-kee-profile]")?.shadowRoot.querySelector(".spark"));
   await page.waitForTimeout(600);
   console.log(await page.evaluate(() => document.querySelector("[data-kee-profile]").shadowRoot.querySelector(".spark .cap").textContent));
+  if (process.env.BOLTS === "on") await page.evaluate(() => { const st = document.createElement("style"); st.textContent = ".bolts .kb { animation: none !important; opacity: 1 !important; }"; document.querySelector("[data-kee-profile]").shadowRoot.append(st); });
   await page.locator(".profile-identity-standing").screenshot({ path: path.join(__dirname, "form-history.png") });
   await browser.close();
 })();
