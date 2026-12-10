@@ -1,6 +1,7 @@
 // Hover cards on player names (v5.3.6): a mock page with match-room style player links and a friend row,
 // the API mocked. Hovers a name, waits for the card and saves test/hover.png (and hover-friend.png).
 // Usage: KIND=strong|ultra|new|clean node test/render-hover.js
+//        ROOM=1 node test/render-hover.js   (v5.4.1: Karasu's match room, where names are buttons; saves test/hover-room.png)
 const { chromium } = require("playwright");
 const path = require("path");
 const kind = process.env.KIND || "strong";
@@ -35,6 +36,9 @@ ${P("76561198000000001", "Koubek", "1,402")}${P("76561198000000042", "ervin", el
 </div><div style="height:420px"></div>
 <ul style="padding:0"><li class="invite-friend"><div class="invite-friend-identity"><div class="invite-friend-name"><span>stanly</span></div>
 <div class="invite-friend-meta"><span>1 258 <span>ELO</span></span></div></div></li></ul></body></html>`;
+const NAMES = ["rdo1337", "AREDONE", "Hrdina", "Killua", "Vlasticekk", "hidan", "Sannis", "Livisa", "enjoyer", "xBUGx"];
+const ROOM = !!process.env.ROOM;
+const roomHtml = ROOM ? require("fs").readFileSync(path.join(__dirname, "match-finished.html"), "utf8") : "";
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 600, height: 760 }, deviceScaleFactor: 2 });
@@ -45,7 +49,7 @@ ${P("76561198000000001", "Koubek", "1,402")}${P("76561198000000042", "ervin", el
   });
   let posts = 0;
   page.on("request", (q) => { if (q.url().startsWith("https://api.karasu.live")) posts++; });
-  await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: html }));
+  await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: ROOM ? roomHtml : html }));
   await page.route("https://api.karasu.live/**", (r) => {
     const body = r.request().postData() || "";
     const data = body.includes("kpr dpr rounds_played") ? { v_player_match_map_hltv: rows, v_player_elo: rows.map((x) => ({ match_id: x.match_id, expected_score: 0.5 })) }
@@ -53,15 +57,29 @@ ${P("76561198000000001", "Koubek", "1,402")}${P("76561198000000042", "ervin", el
       : body.includes("v_player_map_wins") ? { w: W, l: L, h: H }
       : body.includes("updated_elo") ? { v_player_elo: kind === "new" ? [] : [{ updated_elo: elo }] }
       : body.includes("hltv_rating") ? { v_player_match_map_hltv: rows.slice(0, 30), v_player_elo: [] }
+      : body.includes("lineup_1") ? { matches_by_pk: { lineup_1: { lineup_players: NAMES.slice(0, 5).map((n, i) => ({ party_id: null, player: { name: n, country: "SK", steam_id: `7656119800000010${i}` } })) },
+        lineup_2: { lineup_players: NAMES.slice(5, 10).map((n, i) => ({ party_id: null, player: { name: n, country: "SK", steam_id: `7656119800000020${i}` } })) } } }
       : body.includes("name: { _eq") ? { players: [{ steam_id: "76561198000000077" }] }
       : body.includes("{ name }") ? { players: [{ name: "ervin" }] } : {};
     r.fulfill({ contentType: "application/json", body: JSON.stringify({ data }) });
   });
   page.on("pageerror", (x) => console.error("page error:", x.message));
-  await page.goto("https://karasu.live/match/x");
+  await page.goto(ROOM ? "https://karasu.live/matches/0b6d0f1e-1234-4abc-9def-0123456789ab" : "https://karasu.live/match/x");
   await page.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
   await page.waitForTimeout(600);
+  if (ROOM) {
+    await page.waitForTimeout(1500);
+    await page.hover(".match-overview__player-name >> text=Hrdina");
+    const ok = await page.waitForFunction(() => document.querySelector("[data-kee-hc]")?.shadowRoot.querySelector(".tiles"), null, { timeout: 8000 }).then(() => true, () => false);
+    console.log(ok ? "match room card: " + await page.evaluate(() => document.querySelector("[data-kee-hc]").shadowRoot.querySelector(".c").innerText.replace(/\s+/g, " ").slice(0, 120)) : "FAIL: no card in the match room");
+    if (ok) {
+      const r = await page.evaluate(() => { const a = document.querySelector("[data-kee-hc]").shadowRoot.querySelector(".c").getBoundingClientRect(); return [a.x, a.y, a.width, a.height]; });
+      await page.screenshot({ path: path.join(__dirname, "hover-room.png"), clip: { x: Math.max(0, r[0] - 40), y: Math.max(0, r[1] - 80), width: r[2] + 80, height: r[3] + 100 } });
+    }
+    await browser.close();
+    return;
+  }
   // A quick pass over a name loads nothing.
   const before = posts;
   await page.hover("text=Koubek"); await page.waitForTimeout(120); await page.mouse.move(590, 700); await page.waitForTimeout(500);
