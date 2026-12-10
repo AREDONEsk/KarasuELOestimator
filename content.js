@@ -5666,7 +5666,7 @@
   // Combat tab on their Karasu profile (PlayerPreferredRoles): their last 30 finished Karasu maps from the
   // public v_player_match_map_roles view; Sniper / Entry / Support count when they make up 20%+ of the
   // rounds, ranked by maps, at most two; otherwise Rifler. Under 30 rounds in all = no role yet.
-  // One request for the whole party. A "Roles" switch on the page itself (sync key queueRoles, off until turned on).
+  // One request for the whole party. A "Roles" switch on the page itself (sync key queueRoles, on by default since v5.1.9).
   const ROLE_LIMIT = 30, ROLE_MIN_ROUNDS = 30, ROLE_SHARE = 0.2;
   const ROLE_LOOK = { sniper: ["Sniper", "rgb(167, 139, 250)"], entry: ["Entry", "rgb(248, 113, 113)"],
     support: ["Support", "#38bdf8"], rifler: ["Rifler", "rgb(148, 163, 184)"] };
@@ -7994,7 +7994,7 @@
   chrome.storage.local.get({ [SB_KEY]: {}, [LB_KEY]: {}, [LB_SORT]: false, [LB_SORT_FC]: false }, (v) => { saved = v[SB_KEY] || {}; lbCache = v[LB_KEY] || {}; lbSort = !!v[LB_SORT]; lbSortFc = !lbSort && !!v[LB_SORT_FC]; booting--; refresh(true); });
   // featMatches (v4.0.5) is on until it is set (v4.3.8; before that it started as the last-5 switch was).
   // featNemeses (v4.0.8) starts as the opposite of v4.0.6's "Hide nemeses" (featHideNemeses).
-  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, featLegacy: false, queueRoles: false, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => {
+  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, featLegacy: false, queueRoles: true, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => {
     if (typeof v.featMatches !== "boolean") v.featMatches = true;
     if (typeof v.featNemeses !== "boolean") v.featNemeses = v.featHideNemeses !== true;
     settings = v; booting--; refresh(true);
