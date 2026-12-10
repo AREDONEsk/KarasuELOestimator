@@ -5791,29 +5791,44 @@
   // queue cards. The tile copies a Karasu stat cell (its classes and scoped attribute) so the
   // label looks like theirs; it is appended and placed first with order, so Vue's own cells keep
   // their places.
+  // v5.2.6: with compact stats off (Karasu's full 4-column grid, label and value side by side),
+  // the tile is a plain cell like theirs, "Role" + emblem on one line, in the free slot after ADR
+  // at the end of the second line; the names pop up above it on hover instead of widening the
+  // column. The compact look (tinted tile first in the row, names sliding out) is scoped to
+  // html:has(#kee-compact), the compact stats style.
   const ROW_ROLE_CSS = `
-    .match-overview__team .match-overview__history:has(> [${RBOX}="role"]) { grid-template-columns: repeat(5, max-content) !important; }
-    .match-overview__team .match-overview__history > div[${RBOX}="role"] { display: flex !important; order: -1 !important; flex-direction: row !important;
-      align-items: center !important; justify-content: flex-start !important; gap: 0 !important; position: relative; cursor: default;
-      padding: 3px 7px 3px 9px !important; border: 0 !important; border-radius: 6px !important;
-      background: linear-gradient(90deg, color-mix(in srgb, var(--kc) 14%, transparent), transparent 90%) !important; transition: background .2s; }
-    .match-overview__team .match-overview__history > div[${RBOX}="role"]:hover {
-      background: linear-gradient(90deg, color-mix(in srgb, var(--kc) 22%, transparent), color-mix(in srgb, var(--kc2) 10%, transparent)) !important; }
-    [${RBOX}="role"]::before { content: ""; position: absolute; left: 0; top: 3px; bottom: 3px; width: 2px; border-radius: 2px; background: var(--kc); box-shadow: 0 0 6px var(--kc); }
-    [${RBOX}="role"] .kee-rc { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+    .match-overview__team .match-overview__history > div[${RBOX}="role"] { display: flex !important; order: 99 !important; flex-direction: row !important;
+      align-items: center !important; position: relative; cursor: default; border-right: 0 !important; }
+    [${RBOX}="role"] .kee-rc { display: flex; flex-direction: row; align-items: center; gap: 6px; }
     [${RBOX}="role"] dt { margin: 0 !important; }
-    [${RBOX}="role"] .kee-ems { position: relative; width: 17px; height: 17px; flex: none; }
+    [${RBOX}="role"] .kee-ems { position: relative; width: 15px; height: 15px; flex: none; }
     [${RBOX}="role"] .kee-em { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; color: var(--kc); background: #0b0c10;
       border: 1.5px solid var(--kc); box-shadow: 0 0 8px color-mix(in srgb, var(--kc) 50%, transparent); box-sizing: border-box; }
-    [${RBOX}="role"] .kee-em svg { width: 10px; height: 10px; }
-    [${RBOX}="role"] .kee-em2 { position: absolute; right: -5px; bottom: -2px; width: 10px; height: 10px; border-radius: 50%; display: grid; place-items: center;
+    [${RBOX}="role"] .kee-em svg { width: 9px; height: 9px; }
+    [${RBOX}="role"] .kee-em2 { position: absolute; right: -5px; bottom: -2px; width: 9px; height: 9px; border-radius: 50%; display: grid; place-items: center;
       color: var(--kc2); background: #0b0c10; border: 1px solid var(--kc2); opacity: .9; box-sizing: border-box; }
-    [${RBOX}="role"] .kee-em2 svg { width: 6px; height: 6px; }
-    [${RBOX}="role"] .kee-more { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; max-width: 0; opacity: 0; overflow: hidden;
-      white-space: nowrap; transition: max-width .25s ease, opacity .2s, margin .25s; }
-    [${RBOX}="role"]:hover .kee-more { max-width: 120px; opacity: 1; margin-left: 9px; }
+    [${RBOX}="role"] .kee-em2 svg { width: 5px; height: 5px; }
+    [${RBOX}="role"] .kee-more { position: absolute; z-index: 30; right: 0; bottom: calc(100% + 6px); display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+      padding: 5px 9px; border-radius: 6px; background: #0b0c10; border: 1px solid color-mix(in srgb, var(--kc) 45%, transparent);
+      box-shadow: 0 6px 18px rgba(0,0,0,.5); white-space: nowrap; opacity: 0; pointer-events: none; transform: translateY(3px); transition: opacity .15s, transform .15s; }
+    [${RBOX}="role"]:hover .kee-more { opacity: 1; transform: none; }
     [${RBOX}="role"] .kee-rn { font-weight: 800; letter-spacing: .08em; text-transform: uppercase; font-size: 11px; line-height: 1.1; color: var(--kc); }
     [${RBOX}="role"] .kee-r2 { font-size: 8.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; line-height: 1.1; color: var(--kc2); }
+    html:has(#kee-compact) .match-overview__team .match-overview__history:has(> [${RBOX}="role"]) { grid-template-columns: repeat(5, max-content) !important; }
+    html:has(#kee-compact) .match-overview__team .match-overview__history > div[${RBOX}="role"] { order: -1 !important; justify-content: flex-start !important; gap: 0 !important;
+      padding: 3px 7px 3px 9px !important; border: 0 !important; border-radius: 6px !important;
+      background: linear-gradient(90deg, color-mix(in srgb, var(--kc) 14%, transparent), transparent 90%) !important; transition: background .2s; }
+    html:has(#kee-compact) .match-overview__team .match-overview__history > div[${RBOX}="role"]:hover {
+      background: linear-gradient(90deg, color-mix(in srgb, var(--kc) 22%, transparent), color-mix(in srgb, var(--kc2) 10%, transparent)) !important; }
+    html:has(#kee-compact) [${RBOX}="role"]::before { content: ""; position: absolute; left: 0; top: 3px; bottom: 3px; width: 2px; border-radius: 2px; background: var(--kc); box-shadow: 0 0 6px var(--kc); }
+    html:has(#kee-compact) [${RBOX}="role"] .kee-rc { flex-direction: column; gap: 1px; }
+    html:has(#kee-compact) [${RBOX}="role"] .kee-ems { width: 17px; height: 17px; }
+    html:has(#kee-compact) [${RBOX}="role"] .kee-em svg { width: 10px; height: 10px; }
+    html:has(#kee-compact) [${RBOX}="role"] .kee-em2 { width: 10px; height: 10px; }
+    html:has(#kee-compact) [${RBOX}="role"] .kee-em2 svg { width: 6px; height: 6px; }
+    html:has(#kee-compact) [${RBOX}="role"] .kee-more { position: static; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; transform: none;
+      max-width: 0; overflow: hidden; transition: max-width .25s ease, opacity .2s, margin .25s; }
+    html:has(#kee-compact) [${RBOX}="role"]:hover .kee-more { max-width: 120px; margin-left: 9px; }
   `;
   function rowRoleTile(cell, got, name) {
     const [a, b] = got.roles;
