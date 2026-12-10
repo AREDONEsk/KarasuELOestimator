@@ -5207,12 +5207,11 @@
   // a 5-step bar per stat and one plain sentence. One request per profile (cached like the others).
   // The score (Miroslav picked mockup 3, 2026-12-10) mixes four parts, each compared with 731 Karasu
   // players' last 30 games (Dec 2026) so 50 is a typical player:
-  //   rating dips 40%, bad games 25%, ADR dips 20%, K/D dips 15%.
-  // A dip is how far games fall below the player's usual game (median), as a root-mean-square over all
-  // games where games above it count as 0, so a great game never lowers the score (v5.3.4, Miroslav).
-  // It is divided by the dip usual for players with the same median (better players dip more in raw
-  // numbers). A bad game is one 0.35+ below the player's own median (a fixed line like 0.85 just
-  // measures skill). Elo change spread is left out:
+  //   rating swing 40%, bad games 25%, ADR swing 20%, K/D swing 15%.
+  // A swing is the spread (±, standard deviation) of that stat over the games, divided by the spread usual
+  // for players with the same average (better players swing more in raw numbers). A bad game is one 0.35+
+  // below the player's own average (a fixed line like 0.85 just measures skill). v5.3.4 tried dips-only
+  // (great games ignored); Miroslav went back to ± in v5.3.7, keeping the underdog weights. Elo change spread is left out:
   // it is ~±23 for everyone, because each game is a win or a loss. Needs 15 games with 10+ rounds.
   const CON_BOX = "data-kee-consistency";
   const CON_MIN = 15;
@@ -5224,13 +5223,13 @@
   // full from CON_DOG_FULL up, down to CON_DOG_MIN at CON_DOG_ZERO and below (10% → about a quarter).
   const CON_DOG_FULL = 0.35, CON_DOG_ZERO = 0.05, CON_DOG_MIN = 0.15;
   const conDogW = (e) => (Number.isFinite(e) ? Math.max(CON_DOG_MIN, Math.min(1, (e - CON_DOG_ZERO) / (CON_DOG_FULL - CON_DOG_ZERO))) : 1);
-  // Quantiles (0,5,10,20,…,90,95,100th percentile) of each part across the 731 players.
+  // Quantiles (0,5,10,20,…,90,95,100th percentile) of each part across the 731 players (± model, v5.3.2).
   const CON_PS = [0, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100];
   const CON_Q = {
-    r: [0.497, 0.667, 0.739, 0.82, 0.882, 0.945, 1.003, 1.047, 1.106, 1.17, 1.277, 1.352, 1.714],
-    a: [0.365, 0.678, 0.737, 0.827, 0.897, 0.945, 0.985, 1.036, 1.093, 1.157, 1.273, 1.417, 1.964],
-    k: [0.508, 0.701, 0.759, 0.846, 0.91, 0.955, 1.007, 1.05, 1.092, 1.153, 1.235, 1.302, 1.588],
-    b: [0, 0.034, 0.067, 0.1, 0.107, 0.133, 0.143, 0.167, 0.2, 0.207, 0.241, 0.273, 0.4],
+    r: [0.593, 0.765, 0.815, 0.871, 0.914, 0.956, 0.999, 1.035, 1.08, 1.126, 1.192, 1.248, 1.467],
+    a: [0.607, 0.77, 0.811, 0.87, 0.918, 0.951, 0.99, 1.022, 1.067, 1.117, 1.202, 1.296, 1.534],
+    k: [0.54, 0.704, 0.775, 0.836, 0.885, 0.928, 0.972, 1.016, 1.085, 1.163, 1.267, 1.395, 1.949],
+    b: [0, 0.067, 0.071, 0.1, 0.133, 0.138, 0.167, 0.167, 0.192, 0.2, 0.233, 0.25, 0.333],
   };
   const CON_W = { r: 0.4, b: 0.25, a: 0.2, k: 0.15 };
   const CON_BAD = 0.35;
@@ -5248,21 +5247,20 @@
     return CON_PS[i - 1] + ((x - q[i - 1]) / (q[i] - q[i - 1])) * (CON_PS[i] - CON_PS[i - 1]);
   }
   const conMean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-  const conMed = (a) => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
-  // Root-mean-square of the drops below the median (games above it count as 0).
-  // w: per-game weights (underdog games count less); the median itself uses every game as it is.
-  const conDip = (a, w) => { const m = conMed(a); return Math.sqrt(conMean(a.map((x, i) => (w ? w[i] : 1) * Math.min(0, x - m) ** 2))); };
-  // Dip usual for players with the same median (fitted on the 731 players).
-  const CON_FIT = { r: [0.0914, 0.1294], a: [3.4669, 0.132], k: [0.0108, 0.2345] };
+  // ± spread around the average; w: per-game weights, applied to games BELOW the average only (an underdog
+  // game's drop counts less, a great game always counts in full).
+  const conSd = (a, w) => { const m = conMean(a); return Math.sqrt(conMean(a.map((x, i) => (w && x < m ? w[i] : 1) * (x - m) ** 2))); };
+  // Spread usual for players with the same average (fitted on the 731 players).
+  const CON_FIT = { r: [0.204, 0.128], a: [8.69, 0.154], k: [0.019, 0.47] };
   function consistencyOf(rows, elos) {
     const exp = new Map((elos || []).map((e) => [e.match_id, Number(e.expected_score)]));
     const g = rows.map((x) => ({ r: Number(x.hltv_rating), a: Number(x.adr), kpr: Number(x.kpr), dpr: Number(x.dpr), n: Number(x.rounds_played), e: exp.get(x.match_id) }))
       .filter((x) => x.n >= 10 && [x.r, x.a, x.kpr, x.dpr].every(Number.isFinite)).slice(0, 30);
     if (g.length < CON_MIN) return { games: g.length };
     const r = g.map((x) => x.r), a = g.map((x) => x.a), k = g.map((x) => Math.min(4, x.kpr / Math.max(0.05, x.dpr)));
-    const mr = conMed(r), ma = conMed(a), mk = conMed(k);
+    const mr = conMean(r), ma = conMean(a), mk = conMean(k);
     const w = g.map((x) => conDogW(x.e));
-    const sr = conDip(r, w), sa = conDip(a, w), sk = conDip(k, w);
+    const sr = conSd(r, w), sa = conSd(a, w), sk = conSd(k, w);
     const badIdx = r.map((x, i) => i).filter((i) => r[i] < mr - CON_BAD);
     const badW = badIdx.reduce((s, i) => s + w[i], 0);
     const bad = badIdx.length, dogBad = badIdx.filter((i) => w[i] < 1).length;
@@ -5335,9 +5333,9 @@
     st.textContent = CON_CSS;
     const box = h("div", "cs");
     const info = h("span", "info", "i");
-    info.title = `How steady the last ${c.games} games were, from 0 to 100 (50 is a typical player). It looks at how far the rating, ADR and K/D`
-      + " drop below the player's usual game, compared with players whose usual game is about the same (great games never lower it),"
-      + ` and at bad games: ones at least ${CON_BAD.toFixed(2)} below the usual rating. Rating counts most (40%), then bad games (25%), ADR (20%) and K/D (15%).`
+    info.title = `How steady the last ${c.games} games were, from 0 to 100 (50 is a typical player). It looks at how much the rating, ADR and K/D`
+      + " jump around from game to game, compared with players who average about the same,"
+      + ` and at bad games: ones at least ${CON_BAD.toFixed(2)} below the player's average rating. Rating counts most (40%), then bad games (25%), ADR (20%) and K/D (15%).`
       + ` Games in matches the team was expected to lose (under ${Math.round(CON_DOG_FULL * 100)}% win chance, where a loss costs only a few Elo) count less.`;
     const ttl = h("div", "ttl");
     ttl.append("Consistency", info);
@@ -5370,22 +5368,22 @@
       row.title = tip;
       rows.append(row);
     };
-    const pm = (x, d) => `−${x.toFixed(d)}`;
+    const pm = (x, d) => `±${x.toFixed(d)}`;
     const vs = (p) => (p >= 60 ? "steadier than most" : p >= 40 ? "about as steady as most" : "less steady than most");
-    const dipTip = (what, d, usual, mid, p) => `${what} dips: typically ${d} below the usual ${mid} when a game goes worse than that (players with the same usual game: ${usual}), ${vs(p)}. Games above it don't count.`;
+    const dipTip = (what, d, usual, mid, p) => `${what} usually lands within ±${d} of the ${mid} average (players who average the same: ±${usual}), ${vs(p)}. Drops in matches the team was expected to lose count less.`;
     line("Rating", c.part.r, pm(c.sr, 2), dipTip("Rating", c.sr.toFixed(2), c.usual.r.toFixed(2), c.mr.toFixed(2), c.part.r));
-    line("Bad games", c.part.b, `${c.badShown} / ${c.games}`, `${c.bad} of the last ${c.games} games were under ${Math.max(0, c.mr - CON_BAD).toFixed(2)} rating, well below ${you ? "your" : "their"} usual ${c.mr.toFixed(2)}.`
+    line("Bad games", c.part.b, `${c.badShown} / ${c.games}`, `${c.bad} of the last ${c.games} games were under ${Math.max(0, c.mr - CON_BAD).toFixed(2)} rating, well below ${you ? "your" : "their"} ${c.mr.toFixed(2)} average.`
       + (c.dogBad ? ` ${c.dogBad} of them came in match${c.dogBad === 1 ? "" : "es"} ${you ? "you were" : "they were"} expected to lose (under ${Math.round(CON_DOG_FULL * 100)}% win chance), so ${c.dogBad === 1 ? "it counts" : "they count"} less.` : "")
-      + " A typical player has 4 in 30.");
+      + " A typical player has 5 in 30.");
     line("ADR", c.part.a, pm(c.sa, 1), dipTip("ADR", c.sa.toFixed(1), c.usual.a.toFixed(1), c.ma.toFixed(1), c.part.a));
     line("K/D", c.part.k, pm(c.sk, 2), dipTip("K/D", c.sk.toFixed(2), c.usual.k.toFixed(2), c.mk.toFixed(2), c.part.k));
     const rw = h("div", "rw");
     rw.append(ring, rows);
     const say = h("div", "say");
     const avg = h("b", "", c.mr.toFixed(2));
-    if (c.score >= 60) say.append(`${you ? "You rarely drop" : "Rarely drops"} far below ${you ? "your" : "their"} usual `, avg, ", less often than most players at that level.");
-    else if (c.score >= 40) say.append(`${you ? "You drop" : "Drops"} below ${you ? "your" : "their"} usual `, avg, " about as often as most players at that level.");
-    else say.append(`${you ? "You drop" : "Drops"} far below ${you ? "your" : "their"} usual `, avg, " more often than most players at that level.");
+    if (c.score >= 60) say.append(`${you ? "You stay" : "Stays"} close to ${you ? "your" : "their"} `, avg, " average more often than most players who average about the same.");
+    else if (c.score >= 40) say.append(`About as steady around ${you ? "your" : "their"} `, avg, " average as most players who average about the same.");
+    else say.append(`${you ? "You swing" : "Swings"} further from ${you ? "your" : "their"} `, avg, " average than most players who average about the same.");
     box.append(rw, say);
     root.append(st, box);
     if (after) after.after(host); else card.append(host);
