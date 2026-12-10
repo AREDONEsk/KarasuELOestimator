@@ -5796,6 +5796,7 @@
   const hcSteamIn = (a) => a?.getAttribute("href")?.match(/\/players\/(\d{6,})/)?.[1] || null;
   // What the pointer is on: { el: the element the card hangs from, steam } or { el, name, elo }, or null.
   function hcTarget(t) {
+    if (t && t.nodeType === 3) t = t.parentElement;
     if (!t || t.nodeType !== 1 || t.closest("[data-kee-hc]")) return null;
     const a = t.closest('a[href*="/players/"]');
     if (a) {
@@ -5809,6 +5810,15 @@
         return { el: leaf, steam };
       }
       return { el: a, steam };
+    }
+    // Match room rows (v5.4.1): Karasu's name is a button, not a link, so the Steam ID comes from the
+    // match line-up we already load for the row badges (by name, falling back to a name lookup).
+    const mb = t.closest(".match-overview__player-name");
+    if (mb) {
+      const name = mb.textContent.trim();
+      const meta = mb.closest(".match-overview__player, li")?.querySelector(".match-overview__rank");
+      const info = name ? lineupInfo(name) : null;
+      return name ? { el: mb, steam: info?.steam ? String(info.steam) : null, name, elo: meta ? elosIn(meta)[0] ?? null : null } : null;
     }
     const party = t.closest(".party-card");
     if (party) {
@@ -6007,7 +6017,8 @@
   function hcOver(e) {
     if (!feat("featHover") || !alive()) return;
     if (hcHost && (e.composedPath?.() || []).includes(hcHost)) { clearTimeout(hcHideT); return; }
-    const tg = hcTarget(e.target);
+    // The innermost element, also inside our own (open) shadow roots, whose events are retargeted to the host.
+    const tg = hcTarget(e.composedPath?.()[0] || e.target);
     if (tg && tg.el === hcFor) { clearTimeout(hcHideT); return; }
     clearTimeout(hcShowT);
     if (!tg) { if (hcHost) { clearTimeout(hcHideT); hcHideT = setTimeout(hcClose, HC_HIDE); } return; }
