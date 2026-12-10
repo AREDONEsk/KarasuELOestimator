@@ -1,4 +1,4 @@
-// Renders test/match-finished.html with a mocked API and checks the faint BROKE STREAK stamp (v5.2.0 trigger:
+// Renders test/match-finished.html with a mocked API and checks the BROKE STREAK row (v5.2.7: wash + gold bottom line + tiny text under Elo / FORM) (v5.2.0 trigger:
 // the end of Karasu's win-streak bonus):
 //   steam 1 (rdo1337): 3 bonus wins going in, lost -> stamp + "×1.2 BONUS LOST"
 //   steam 2 (AREDONE): 2 bonus wins going in, won below team average (×0.90) -> stamp + "×1.15 BONUS LOST"
@@ -61,20 +61,21 @@ const RES = { 1: ["loss", 1.0], 2: ["win", 0.9], 3: ["win", 1.1], 4: ["loss", 0.
   await page.locator('[data-kee-row="form"]').first().waitFor();
   await page.waitForTimeout(2000);
   const res = await page.evaluate(() => [...document.querySelectorAll(".match-overview__player")].map((li) => {
-    const host = li.querySelector('[data-kee-row="bs"]'), s = host?.shadowRoot.querySelector(".s");
-    const r = s?.getBoundingClientRect();
-    // The stamp must not cover the name / FORM line or the FACEIT block.
-    const others = [...li.querySelectorAll(".match-overview__name > *, .match-overview__meta > *")].filter((e) => e !== host && e.getBoundingClientRect().width);
-    const hit = r && host.classList.contains("on") && others.some((e) => { const o = e.getBoundingClientRect(); return o.left < r.right && o.right > r.left && o.top < r.bottom && o.bottom > r.top; });
-    return { name: li.querySelector(".match-overview__player-name").textContent.trim(), shown: !!host && host.classList.contains("on"),
-      text: s ? [...s.children].map((c) => c.textContent).join(" / ") : "", overlap: !!hit, title: s?.title || "" };
+    const host = li.querySelector('[data-kee-row="bs"]'), s = host?.shadowRoot.querySelector(".t");
+    const r = s?.getBoundingClientRect(), row = li.getBoundingClientRect(), meta = li.querySelector(".match-overview__meta")?.getBoundingClientRect();
+    // The text line must sit under the Elo / FORM line, inside the row, and not cover any row content.
+    const others = [...li.querySelectorAll(".match-overview__name > *, .match-overview__meta > *, .match-overview__history > *")].filter((e) => e !== host && e.getBoundingClientRect().width);
+    const hit = r && others.some((e) => { const o = e.getBoundingClientRect(); return o.left < r.right && o.right > r.left && o.top < r.bottom && o.bottom > r.top; });
+    const place = r && (r.bottom > row.bottom || r.top < meta.top || Math.abs(r.left - meta.left) > 1);
+    return { name: li.querySelector(".match-overview__player-name").textContent.trim(), shown: !!s && r.width > 0,
+      text: s ? [...s.children].map((c) => c.textContent).join(" ") : "", overlap: !!hit, place: !!place, title: s?.title || "" };
   }));
   console.table(res.map(({ title, ...x }) => x));
   console.log(res.filter((r) => r.title).map((r) => `${r.name}: ${r.title}`).join("\n"));
   await page.screenshot({ path: path.join(__dirname, "broke.png") });
   await browser.close();
-  const want = { rdo1337: "BROKE STREAK / ×1.2 BONUS LOST", AREDONE: "BROKE STREAK / ×1.15 BONUS LOST" };
-  const bad = res.filter((r) => (want[r.name] || "") !== r.text || (want[r.name] && !r.shown) || r.overlap);
+  const want = { rdo1337: "BROKE STREAK ·  ×1.2 BONUS LOST", AREDONE: "BROKE STREAK ·  ×1.15 BONUS LOST" };
+  const bad = res.filter((r) => (want[r.name] || "") !== r.text || (want[r.name] && !r.shown) || r.overlap || r.place);
   if (bad.length) { console.error("FAIL", bad); process.exit(1); }
   console.log("OK");
 })();

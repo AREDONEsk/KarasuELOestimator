@@ -3084,27 +3084,51 @@
     .xs .w { color: rgba(248,113,113,.55); -webkit-text-stroke: 0; font-size: 7px; font-weight: 800; letter-spacing: .04em; }
     .sm .b { font-size: 6.5px; letter-spacing: .12em; }
   `;
-  // The stamp sits centred in the free space between the name / FORM line and the FACEIT block
-  // (or the row's stats), and hides when that space is too narrow.
+  // Match room look (v5.2.7, Miroslav's pick "3" for compact rows, where the stamp had no room): a faint red / gold
+  // wash behind the row, a gold line along its bottom, and a tiny "BROKE STREAK · ×1.15 BONUS LOST" line under
+  // the Elo / FORM line, just above the gold one. Nothing needs free space, so it shows at every width.
+  const BS_ROW_CSS = `
+    :host { position: absolute; inset: 3px; z-index: -1; pointer-events: none; border-radius: 10px; overflow: hidden; font-family: inherit; }
+    .wash { position: absolute; inset: 0; border-radius: inherit;
+      background: linear-gradient(90deg, rgba(239,68,68,.07), rgba(239,68,68,.05) 30%, rgba(251,191,36,.06) 60%, transparent);
+      box-shadow: inset 0 -1.5px 0 rgba(251,191,36,.38); }
+    .t { position: absolute; bottom: 3px; display: flex; gap: 5px; white-space: nowrap; font-size: 7px; font-weight: 800; line-height: 1;
+      letter-spacing: .14em; pointer-events: auto; cursor: help; }
+    .w { color: rgba(248,113,113,.6); }
+    .b { color: rgba(251,191,36,.6); }`;
+  function brokeRowHost(b) {
+    const host = document.createElement("span");
+    host.setAttribute(RBOX, "bs");
+    host.dataset.key = `${b.key}|row`;
+    const root = host.attachShadow({ mode: "open" });
+    const st = document.createElement("style");
+    st.textContent = BS_ROW_CSS;
+    const t = h("span", "t");
+    t.append(h("span", "w", "BROKE STREAK"));
+    if (b.bonus) t.append(h("span", "b", `·  ×${b.bonus} BONUS LOST`));
+    t.title = b.title;
+    root.append(st, h("span", "wash"), t);
+    return host;
+  }
+  // The text line starts under the Elo / FORM line (the identity column).
   function placeBroke(li, host) {
-    const id = li.querySelector(".match-overview__identity");
-    const s = host.shadowRoot?.querySelector(".s");
-    if (!id || !s) return;
-    const box = id.getBoundingClientRect();
-    let from = box.left, to = box.right - 6;
-    // Karasu wraps some parts in display:contents spans (no box of their own): look at their children.
-    const kids = (el) => [...(el?.children || [])].flatMap((c) => (getComputedStyle(c).display === "contents" ? [...c.children] : [c]));
-    for (const el of [...kids(li.querySelector(".match-overview__name")), ...kids(li.querySelector(".match-overview__meta"))]) {
-      if (el === host) continue;
-      const r = el.getBoundingClientRect();
-      if (!r.width) continue;
-      const fc = el.getAttribute?.(RBOX) === "fc";
-      if (fc) to = Math.min(to, r.left - 8); else from = Math.max(from, r.right + 10);
-    }
-    const w = s.offsetWidth + 12; // a little extra for the tilt
-    const ok = to - from >= w;
-    host.classList.toggle("on", ok);
-    if (ok) host.style.left = `${Math.round(from - box.left + (to - from - w) / 2 + 6)}px`;
+    const t = host.shadowRoot?.querySelector(".t");
+    const id = li.querySelector(".match-overview__meta") || li.querySelector(".match-overview__identity");
+    if (!t || !id) return;
+    const left = Math.round(id.getBoundingClientRect().left - host.getBoundingClientRect().left);
+    if (left >= 0) t.style.left = `${left}px`;
+    // Make room under the lowest line of the identity column (Elo / FORM, or the last-5 strip) when the row has none.
+    const idBox = li.querySelector(".match-overview__identity") || id;
+    const gap = host.getBoundingClientRect().bottom - 3 - idBox.getBoundingClientRect().bottom - t.offsetHeight;
+    const cur = parseFloat(getComputedStyle(li).paddingBottom) || 0;
+    li.dataset.keeBsPad ??= String(cur);
+    if (gap < 2) li.style.paddingBottom = `${Math.ceil(cur + 2 - gap)}px`;
+  }
+  function unBroke(li) {
+    li.querySelector(`[${RBOX}="bs"]`)?.remove();
+    if (li.dataset.keeBsPad == null) return;
+    li.style.paddingBottom = "";
+    delete li.dataset.keeBsPad;
   }
   // The trigger, shared by the match room and the profile (v5.1.5; v5.2.0 bonus streaks only).
   // p: { hot, wins } before the match, win, pm (their performance multiplier in it). Returns { key, bonus, title } or null.
@@ -3146,13 +3170,13 @@
       const steam = name ? lineupInfo(name)?.steam : null;
       const p = res && steam ? res.get(String(steam)) : null;
       const b = brokeCheck(p);
-      const idBox = li.querySelector(".match-overview__identity");
-      if (!b || !idBox) { host?.remove(); continue; }
-      if (!host || host.dataset.key !== b.key || host.parentElement !== idBox) {
+      if (!b) { if (host || li.dataset.keeBsPad != null) unBroke(li); continue; }
+      if (!host || host.dataset.key !== `${b.key}|row` || host.parentElement !== li) {
         host?.remove();
-        host = brokeHost(b);
-        idBox.style.position ||= "relative";
-        idBox.append(host);
+        host = brokeRowHost(b);
+        if (getComputedStyle(li).position === "static") li.style.position = "relative";
+        li.style.isolation = "isolate";
+        li.append(host);
       }
       placeBroke(li, host);
     }
