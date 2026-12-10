@@ -3078,8 +3078,8 @@
       border: 1.5px solid rgba(248,113,113,.18); border-radius: 4px; transform: translateY(-50%) rotate(-7deg); pointer-events: auto; cursor: help; }
     .w { color: transparent; -webkit-text-stroke: .7px rgba(248,113,113,.42); font-size: 13px; font-weight: 900; line-height: 1; letter-spacing: .12em; }
     .b { color: rgba(251,191,36,.48); font-size: 8px; font-weight: 800; line-height: 1; letter-spacing: .16em; }
-    .sm { padding: 2px 6px; gap: 2px; border-width: 1px; }
-    .sm .w { font-size: 9px; -webkit-text-stroke-width: .55px; letter-spacing: .1em; }
+    .sm { padding: 2px 5px; gap: 2px; border-width: 1px; }
+    .sm .w { font-size: 8.5px; -webkit-text-stroke-width: .55px; letter-spacing: .08em; }
     .sm .b { font-size: 6.5px; letter-spacing: .12em; }
   `;
   // The stamp sits centred in the free space between the name / FORM line and the FACEIT block
@@ -3213,7 +3213,7 @@
       if (!r.width) continue;
       used = Math.max(used, Math.min(r.right, cr.right));
     }
-    host.classList.toggle("on", box.right - 4 - used >= s.offsetWidth + 14);
+    host.classList.toggle("on", box.right - 4 - used >= s.offsetWidth + (small ? 6 : 14));
   }
   function decorateProfileBroke() {
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
