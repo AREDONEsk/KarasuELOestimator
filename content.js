@@ -3186,7 +3186,11 @@
     button[data-kee-gold] { color: #fbbf24 !important; border-color: rgba(251,191,36,.55) !important;
       background: linear-gradient(180deg, rgba(251,191,36,.20), rgba(251,191,36,.07)) !important; }
     button[data-kee-gold]:hover { box-shadow: 0 0 0 1px rgba(251,191,36,.25), 0 6px 16px -6px rgba(251,191,36,.6) !important; }
-    .profile-form-elo[data-kee-gold] > span:first-child { color: #fbbf24 !important; }`;
+    /* v5.2.4 (Miroslav): the same shiny gold text as HLTV 1.70+ ([data-kee-hl="gold"]). */
+    button[data-kee-gold] > span, .profile-form-elo[data-kee-gold] > span:first-child { color: #fbbf24 !important; -webkit-text-fill-color: transparent !important;
+      background-image: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) !important; background-size: 200% 100% !important;
+      background-repeat: repeat !important; background-position: 0 0 !important;
+      -webkit-background-clip: text !important; background-clip: text !important; }`;
   function goldElo(el, bonus) {
     if (!el) return;
     if (!bonus) { if (el.hasAttribute("data-kee-gold")) { el.removeAttribute("data-kee-gold"); if (el.dataset.keeTitle != null) { el.title = el.dataset.keeTitle; delete el.dataset.keeTitle; } } return; }
