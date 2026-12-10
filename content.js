@@ -5300,7 +5300,7 @@
   document.addEventListener("click", (e) => { if (!e.composedPath().some((n) => n.hasAttribute?.(CBOX))) closeClashes(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeClashes(); });
   addEventListener("resize", () => { if (clashOpen) { clashKey = ""; decorateClashes(); } });
-  addEventListener("resize", () => { if (!alive()) return; if (feat("featFaceit")) decorateFaceit(); if (feat("featRows")) decorateBroke(); });
+  addEventListener("resize", () => { if (!alive()) return; if (feat("featFaceit")) decorateFaceit(); if (feat("featRows")) { decorateBroke(); decorateProfileBroke(); } });
 
   // ---------- Elo change in the Match overview drawer ----------
   // The Matches page opens a quick "Match overview" drawer (div.overview-drawer) with a scoreboard
