@@ -7038,6 +7038,10 @@
     .lbr .t10.pop { animation: t10pop .6s cubic-bezier(.2,1.6,.3,1) both; }
     @keyframes t10pop { from { opacity: 0; transform: scale(.2); } }
     .lbr .rn.t10g { color: #fde68a; text-shadow: 0 0 10px rgba(251,191,36,.75); }
+    .lbr .t10.t3 { color: #04212a; background: linear-gradient(180deg, #ecfeff, #67e8f9 45%, #22d3ee); box-shadow: 0 0 12px rgba(34,211,238,.75); }
+    .lbr .t10.t3 svg { fill: #04212a; }
+    .lbr .rn.t3g { color: #a5f3fc; text-shadow: 0 0 10px rgba(34,211,238,.9); }
+    .c.t3rim { box-shadow: 0 0 0 1px rgba(34,211,238,.35), 0 0 28px rgba(34,211,238,.35); }
     .c.t10rim { box-shadow: 0 0 0 1px rgba(251,191,36,.75), 0 0 26px rgba(251,191,36,.3); }
     @media (prefers-reduced-motion: reduce) { .c, .c.out, .v.tick, .v.done, .hx.up, .d, .ring, .sh, .hx.land, .lvb, .fl.go, .swp.go, .c.cel .uw, .c.cel .us, .c.rim, .sp i, .lbr .rn, .lbr .rd, .lbr .rd .ci svg, .lbr .t10 { animation: none; } .sh, .ring { display: none; } .c.cel .us { opacity: 1; } }`;
   const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n).toLocaleString()}`;
@@ -7355,11 +7359,17 @@
     // Top 10: the crown pill while you're in it; the gold rim + glow when this game took you in.
     const top10 = (x, pop) => {
       if (x.gt > 10) return;
-      const t = h("span", pop ? "t10 pop" : "t10");
-      t.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18l-1.6-10-4.6 4.2L12 5l-2.8 7.2L4.6 8Z"/></svg>TOP 10';
+      const three = x.gt <= 3;
+      const t = h("span", `t10${three ? " t3" : ""}${pop ? " pop" : ""}`);
+      t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18l-1.6-10-4.6 4.2L12 5l-2.8 7.2L4.6 8Z"/></svg>TOP ${three ? 3 : 10}`;
       t.title = `#${x.gt} on the global leaderboard`;
       g.d.after(t);
-      if (x.gf != null && x.gf > 10) { row.parentNode?.classList?.add("t10rim"); g.n.classList.add("t10g"); }
+      // Top 3 (v5.3.1): the Ultimate treatment, cyan place + turning cyan rim + sparks, when this game took you in.
+      if (three && x.gf != null && x.gf > 3) {
+        row.parentNode?.classList?.add("rim", "t3rim"); row.parentNode?.style?.setProperty("--tone", ULT_CYAN); g.n.classList.add("t3g");
+        const root = row.getRootNode();
+        if (root instanceof ShadowRoot) stripSparks(root);
+      } else if (x.gf != null && x.gf > 10) { row.parentNode?.classList?.add("t10rim"); g.n.classList.add("t10g"); }
     };
     let at = null, anim = true, data = r.lb === "ok" ? r : null;
     const run = () => {
@@ -7371,7 +7381,7 @@
       if (!anim) { show(g, x.gt); pill(g, x.gf, x.gt); g.d.classList.remove("pop"); top10(x, false); if (countryOn(x)) { show(c, x.ct); pill(c, x.cf, x.ct); c.d.classList.remove("pop"); } return; }
       const next = () => { top10(x, true); if (countryOn(x)) count(c, x.cf, x.ct, () => {}); };
       // Into the top 10 with this game: the full-screen countdown plays the global place instead of the strip.
-      const enter = x.gf != null && x.gf > 10 && x.gt <= 10 && !calm();
+      const enter = x.gf != null && ((x.gf > 10 && x.gt <= 10) || (x.gf > 3 && x.gt <= 3)) && !calm();
       setTimeout(() => {
         if (!row.isConnected) return;
         if (enter) top10Moment(row, g.n, x.gf, x.gt, () => { show(g, x.gt); g.n.classList.add("done"); pill(g, x.gf, x.gt); setTimeout(next, 150); });
@@ -8002,20 +8012,7 @@
       if (rk?.rank) us.textContent = `${back ? "Back to the top level" : "Top level reached"} · #${rk.rank} on the leaderboard`;
     };
     if (steam && !ultRanks.has(steam)) loadUltRank(steam).then(rankLine); else rankLine();
-    const sparks = () => {
-      if (root.querySelector(".sp")) return;
-      const sp = h("div", "sp");
-      for (let i = 0; i < 26; i++) {
-        const k = h("i", "");
-        const gold = i % 3 === 0;
-        k.style.left = `${3 + Math.random() * 94}%`;
-        Object.entries({ "--s": `${(1.5 + Math.random() * 2.5).toFixed(1)}px`, "--k": gold ? "#fbbf24" : "#67e8f9",
-          "--d": `${(2.2 + Math.random() * 1.8).toFixed(2)}s`, "--dl": `${(Math.random() * 3).toFixed(2)}s`,
-          "--sx": `${Math.round(Math.random() * 40 - 20)}px` }).forEach(([a, b]) => k.style.setProperty(a, b));
-        sp.append(k);
-      }
-      root.append(sp);
-    };
+    const sparks = () => stripSparks(root);
     const endState = () => { c.classList.add("cel", "rim"); c.style.setProperty("--tone", ULT_CYAN); levelBadge(t, M.level(r.to), back ? "★ BACK TO ULTIMATE" : "★ ULTIMATE"); sparks(); };
     if (!animate) { endState(); return; }
     const sched = fx.sched;
@@ -8052,6 +8049,10 @@
     .n { font: 900 168px/1 Oxanium, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #67e8f9; filter: drop-shadow(0 0 22px rgba(103,232,249,.5)); }
     .n.g { color: transparent; background: linear-gradient(180deg, #fff7d1, #fde68a 35%, #f59e0b 75%, #b45309); -webkit-background-clip: text; background-clip: text;
       filter: drop-shadow(0 0 30px rgba(251,191,36,.6)); }
+    .n.c3 { color: transparent; background: linear-gradient(180deg, #ffffff, #a5f3fc 30%, #22d3ee 65%, #0e7490); -webkit-background-clip: text; background-clip: text;
+      filter: drop-shadow(0 0 34px rgba(34,211,238,.75)); }
+    .tag.c3 { color: #67e8f9; text-shadow: 0 0 14px rgba(34,211,238,.7); }
+    .ring.c3 { border-color: #67e8f9; box-shadow: 0 0 30px #22d3ee, inset 0 0 30px #22d3ee; }
     .ring { position: absolute; left: 50%; top: 44%; width: 160px; height: 160px; margin: -80px 0 0 -80px; border-radius: 50%; border: 3px solid #fbbf24;
       box-shadow: 0 0 30px #fbbf24, inset 0 0 30px #fbbf24; opacity: 0; }
     .cf { position: absolute; left: 50%; top: 44%; width: 8px; height: 14px; border-radius: 2px; }`;
@@ -8086,19 +8087,23 @@
         });
         await wait(200);
       }
+      // Crossing #10 turns gold; crossing #3 (v5.3.1) turns the Ultimate cyan with a second burst.
+      if (from <= 10) { num.classList.add("g"); tag.style.opacity = "1"; }
       for (let n = Math.min(from - 1, 11); n >= to; n--) {
         num.textContent = `#${n}`;
         num.animate([{ transform: "translateY(-18px)", opacity: .3 }, { transform: "none", opacity: 1 }], { duration: 160, easing: "ease-out" });
-        if (n === 10) {
-          num.classList.add("g");
-          const ring = h("div", "ring");
+        if (n === 10 || n === 3) {
+          const cy = n === 3;
+          num.classList.toggle("g", !cy); num.classList.toggle("c3", cy);
+          tag.textContent = `GLOBAL TOP ${n}`; tag.classList.toggle("c3", cy);
+          const ring = h("div", cy ? "ring c3" : "ring");
           root.append(ring);
           ring.animate([{ transform: "scale(.4)", opacity: 1 }, { transform: "scale(4.5)", opacity: 0 }], { duration: 900, easing: "ease-out", fill: "forwards" });
           num.animate([{ transform: "scale(1.35)" }, { transform: "none" }], { duration: 450, easing: "cubic-bezier(.2,1.6,.3,1)" });
           tag.animate([{ opacity: 0, transform: "scale(2)", letterSpacing: "1em" }, { opacity: 1, transform: "none", letterSpacing: ".4em" }], { duration: 450, easing: "ease-out", fill: "forwards" });
           for (let i = 0; i < 70; i++) {
             const k = h("div", "cf");
-            k.style.background = i % 3 ? "#fbbf24" : i % 2 ? "#67e8f9" : "#fff";
+            k.style.background = cy ? (i % 3 ? "#67e8f9" : i % 2 ? "#fbbf24" : "#fff") : i % 3 ? "#fbbf24" : i % 2 ? "#67e8f9" : "#fff";
             root.append(k);
             const a = Math.random() * Math.PI * 2, d = 180 + Math.random() * 420;
             k.animate([{ transform: "translate(-50%,-50%) rotate(0)", opacity: 1 },
@@ -8106,7 +8111,7 @@
               { duration: 1600 + Math.random() * 900, easing: "cubic-bezier(.1,.7,.3,1)", fill: "forwards" });
           }
         }
-        await wait(n === 10 ? 650 : 280);
+        await wait(n === 10 || n === 3 ? 650 : 280);
       }
       await wait(1100);
       if (!target.isConnected) return finish();
@@ -8121,6 +8126,22 @@
       finish();
       setTimeout(() => undim?.(), 2200);
     })().catch(finish);
+  }
+
+  // Cyan and gold sparks rising off the strip, for as long as it's up (Ultimate, Top 3).
+  function stripSparks(root) {
+    if (root.querySelector(".sp")) return;
+    const sp = h("div", "sp");
+    for (let i = 0; i < 26; i++) {
+      const k = h("i", "");
+      const gold = i % 3 === 0;
+      k.style.left = `${3 + Math.random() * 94}%`;
+      Object.entries({ "--s": `${(1.5 + Math.random() * 2.5).toFixed(1)}px`, "--k": gold ? "#fbbf24" : "#67e8f9",
+        "--d": `${(2.2 + Math.random() * 1.8).toFixed(2)}s`, "--dl": `${(Math.random() * 3).toFixed(2)}s`,
+        "--sx": `${Math.round(Math.random() * 40 - 20)}px` }).forEach(([a, b]) => k.style.setProperty(a, b));
+      sp.append(k);
+    }
+    root.append(sp);
   }
 
   // Everything but the strip dims for a moment: a box over the strip with a huge shadow around it.
