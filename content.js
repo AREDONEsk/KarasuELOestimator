@@ -5358,13 +5358,14 @@
       row.title = tip;
       rows.append(row);
     };
-    const pm = (x, d) => `−${x.toFixed(d)}`;
+    // Dips as a share of the player's usual game (v5.3.5, Miroslav), so the three stats compare at a glance.
+    const pc = (d, mid) => `−${Math.round((100 * d) / Math.max(1e-6, mid))}%`;
     const vs = (p) => (p >= 60 ? "steadier than most" : p >= 40 ? "about as steady as most" : "less steady than most");
-    const dipTip = (what, d, usual, mid, p) => `${what} dips: typically ${d} below the usual ${mid} when a game goes worse than that (players with the same usual game: ${usual}), ${vs(p)}. Games above it don't count.`;
-    line("Rating", c.part.r, pm(c.sr, 2), dipTip("Rating", c.sr.toFixed(2), c.usual.r.toFixed(2), c.mr.toFixed(2), c.part.r));
+    const dipTip = (what, d, usual, mid, p) => `${what} dips: typically ${d} (${Math.round((100 * d) / Math.max(1e-6, mid))}%) below the usual ${mid} when a game goes worse than that (players with the same usual game: ${usual}), ${vs(p)}. Games above it don't count.`;
+    line("Rating", c.part.r, pc(c.sr, c.mr), dipTip("Rating", c.sr.toFixed(2), c.usual.r.toFixed(2), c.mr.toFixed(2), c.part.r));
     line("Bad games", c.part.b, `${c.bad} / ${c.games}`, `${c.bad} of the last ${c.games} games were under ${Math.max(0, c.mr - CON_BAD).toFixed(2)} rating, well below ${you ? "your" : "their"} usual ${c.mr.toFixed(2)}. A typical player has 4 in 30.`);
-    line("ADR", c.part.a, pm(c.sa, 1), dipTip("ADR", c.sa.toFixed(1), c.usual.a.toFixed(1), c.ma.toFixed(1), c.part.a));
-    line("K/D", c.part.k, pm(c.sk, 2), dipTip("K/D", c.sk.toFixed(2), c.usual.k.toFixed(2), c.mk.toFixed(2), c.part.k));
+    line("ADR", c.part.a, pc(c.sa, c.ma), dipTip("ADR", c.sa.toFixed(1), c.usual.a.toFixed(1), c.ma.toFixed(1), c.part.a));
+    line("K/D", c.part.k, pc(c.sk, c.mk), dipTip("K/D", c.sk.toFixed(2), c.usual.k.toFixed(2), c.mk.toFixed(2), c.part.k));
     const rw = h("div", "rw");
     rw.append(ring, rows);
     const say = h("div", "say");
