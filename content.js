@@ -2427,11 +2427,53 @@
   }
   const trendOf = (c) => (c ? M.formTrend(c.r10, c.r30 ?? c.r, c.n) : null);
   // Form Elo this far above real Elo gets a highlight (profile card, leaderboard), in two tiers:
-  // "Strong form" (+200, a last-30 HLTV of about 1.35, v3.0.3) is the quiet version,
-  // "Overperforming" (+450, about 1.55) the full animated one.
-  const WARM_FORM = 200;
+  // "Strong form" (+250, a last-30 HLTV of 1.40, v5.2.7; +200 before) is the quiet version,
+  // "Overperforming" (+450, about 1.55) the full animated one, and "Unstoppable" (+660, 1.65,
+  // v5.2.7) the third tier: cyan triple chevron and lightning round the queue card.
+  const WARM_FORM = 250;
   const HOT_FORM = 450;
-  const formTier = (gap) => (gap >= HOT_FORM ? "hot" : gap >= WARM_FORM ? "warm" : "");
+  const ULTRA_FORM = 660;
+  const formTier = (gap) => (gap >= ULTRA_FORM ? "ultra" : gap >= HOT_FORM ? "hot" : gap >= WARM_FORM ? "warm" : "");
+  const TIER_NAME = { warm: "Strong form", hot: "Overperforming", ultra: "Unstoppable" };
+  // Chevron paths per tier: one (Strong form), two (Overperforming), three (Unstoppable).
+  const CHEVRONS = {
+    warm: ["0 1 9 7", [["M1 6.5 4.5 3 8 6.5", "a"]]],
+    hot: ["0 0 9 11", [["M1 9.5 4.5 6 8 9.5", "a"], ["M1 5 4.5 1.5 8 5", "b"]]],
+    ultra: ["0 0 9 14", [["M1 12.5 4.5 9 8 12.5", "a"], ["M1 8.5 4.5 5 8 8.5", "b"], ["M1 4.5 4.5 1 8 4.5", "c"]]],
+  };
+  // Unstoppable's lightning: small jagged bolts round a card's edges that strike out of step with
+  // each other (each mostly dark, then a quick double flash). Placed as [css position, rotation,
+  // length px, duration s, delay s]; BOLT_CSS styles them under any parent class/attribute.
+  const BOLTS = [
+    [{ left: "-7px", top: "16%" }, 10, 30, 3.1, 0], [{ right: "-7px", top: "40%" }, -12, 34, 3.7, 1.2],
+    [{ left: "24%", top: "-16px" }, 64, 26, 2.9, 0.6], [{ right: "22%", top: "-16px" }, -60, 28, 3.4, 2.1],
+    [{ left: "-6px", top: "66%" }, -8, 26, 4.1, 2.6], [{ right: "-6px", top: "78%" }, 14, 24, 3.3, 0.3],
+  ];
+  const BOLT_PATHS = ["M6 0 3 9 8 12 2 22 7 25 4 34", "M5 0 8 8 3 13 7 19 2 27 5 34", "M7 0 4 7 8 11 3 18 6 22 3 34"];
+  function boltsInto(box, inside) {
+    const NS = "http://www.w3.org/2000/svg";
+    BOLTS.forEach(([pos, rot, len, d, dl], i) => {
+      // inside: the card clips its overflow (profile), so the bolts sit just within its edges.
+      if (inside) pos = Object.fromEntries(Object.entries(pos).map(([k, v]) => [k, v === "-16px" ? "-9px" : v.startsWith("-") ? "3px" : v]));
+      const svg = document.createElementNS(NS, "svg");
+      svg.setAttribute("viewBox", "0 0 10 34");
+      svg.setAttribute("class", "kb");
+      Object.assign(svg.style, pos, { height: `${len}px`, width: `${Math.round(len * 10 / 34)}px`, rotate: `${rot}deg`,
+        animationDuration: `${d}s`, animationDelay: `${dl}s` });
+      const p = document.createElementNS(NS, "path");
+      p.setAttribute("d", BOLT_PATHS[i % BOLT_PATHS.length]);
+      svg.append(p);
+      box.append(svg);
+    });
+    return box;
+  }
+  const BOLT_CSS = (sel) => `
+    ${sel} { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+    ${sel} .kb { position: absolute; overflow: visible; opacity: 0; animation: keeBolt 3s linear infinite;
+      filter: drop-shadow(0 0 2px #22d3ee) drop-shadow(0 0 6px rgba(14,165,201,.9)); }
+    ${sel} .kb path { fill: none; stroke: #ecfeff; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+    @keyframes keeBolt { 0%, 78% { opacity: 0; } 80% { opacity: 1; } 83% { opacity: .15; } 86% { opacity: .95; } 92%, 100% { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { ${sel} { display: none; } }`;
   // The tier mark next to a form number (leaderboard and match rows): Overperforming gets a gold
   // double chevron pulsing upward with a few very faint sparks; Strong form a single, slower chevron
   // running red to yellow. Returns the number wrapped with its mark, or the number alone.
@@ -2445,20 +2487,24 @@
       opacity: .55; animation: lbChev 1.5s ease-in-out infinite; }
     .hotv svg path.b { animation-delay: .25s; }
     .hotv.warm svg { height: 7px; } .hotv.warm svg path { stroke: url(#keeWarm); opacity: .7; animation-duration: 2.2s; }
+    .hotv svg path.c { animation-delay: .5s; }
+    .hotv.ultra svg { height: 14px; } .hotv.ultra svg path { stroke: #22d3ee; animation-duration: 1.1s;
+      filter: drop-shadow(0 0 2px rgba(34,211,238,.7)); }
+    .hotv.ultra .spk { background: #cffafe; box-shadow: 0 0 3px #22d3ee; animation-duration: 1.9s; }
     @keyframes lbChev { 0%, 100% { opacity: .55; transform: translateY(1px); } 40% { opacity: 1; transform: translateY(-1px); } }
     @media (prefers-reduced-motion: reduce) { .hotv svg path { animation: none; opacity: 1; } .hotv .spk { animation: none; } }`;
   function tierMark(v, gap) {
-    const tier = formTier(gap), hot = tier === "hot";
+    const tier = formTier(gap), hot = tier !== "warm";
     if (!tier) return v;
-    const wrap = h("span", hot ? "hotv" : "hotv warm");
+    const wrap = h("span", tier === "hot" ? "hotv" : "hotv " + tier);
     const NS = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(NS, "svg");
-    svg.setAttribute("viewBox", hot ? "0 0 9 11" : "0 1 9 7");
+    svg.setAttribute("viewBox", CHEVRONS[tier][0]);
     if (!hot) {
       svg.innerHTML = '<defs><linearGradient id="keeWarm" gradientUnits="userSpaceOnUse" x1="0" y1="6.5" x2="0" y2="3">'
         + '<stop offset="0" stop-color="#ef4444"/><stop offset="1" stop-color="#fde047"/></linearGradient></defs>';
     }
-    for (const [d, cls] of hot ? [["M1 9.5 4.5 6 8 9.5", "a"], ["M1 5 4.5 1.5 8 5", "b"]] : [["M1 6.5 4.5 3 8 6.5", "a"]]) {
+    for (const [d, cls] of CHEVRONS[tier][1]) {
       const p = document.createElementNS(NS, "path");
       p.setAttribute("d", d);
       p.setAttribute("class", cls);
@@ -2470,7 +2516,7 @@
       Object.assign(sp.style, { top, left, animationDelay: `${delay}s` });
       wrap.append(sp);
     }
-    wrap.title = `${hot ? "Overperforming" : "Strong form"}: playing ${gap.toLocaleString()} Elo above their real Elo`;
+    wrap.title = `${TIER_NAME[tier]}: playing ${gap.toLocaleString()} Elo above their real Elo`;
     return wrap;
   }
 
@@ -2668,7 +2714,7 @@
   }
 
   // ---------- Our form tier as a text pill after the name (v3.2.0) ----------
-  // Replaces Karasu's own "Strong form" trend icon (hidden in decorateRows): "Strong form" (+200) or
+  // Replaces Karasu's own "Strong form" trend icon (hidden in decorateRows): "Strong form" (+250), "Unstoppable" (+660) or
   // "Overperforming" (+450), styled like the tags on the profile Plays like card.
   const TIERCSS = `
     :host { display: inline-flex; align-items: center; flex: none; font-family: inherit; }
@@ -2689,6 +2735,11 @@
     .warm svg { height: 7px; } .warm svg path { stroke: url(#keeWarmT); animation-duration: 2.2s; }
     .warm:hover { color: #fff; background: linear-gradient(180deg, #dc2626, #b91c1c); box-shadow: inset 0 0 0 1px rgba(254,202,202,.25); }
     .hot svg path { stroke: #fbbf24; }
+    .t svg path.c { animation-delay: .5s; }
+    .ultra svg { height: 14px; } .ultra svg path { stroke: #22d3ee; animation-duration: 1.1s; filter: drop-shadow(0 0 2px rgba(34,211,238,.7)); }
+    .ultra:hover { color: #021a20; background: linear-gradient(90deg, #0ea5c9, #cffafe, #0ea5c9); background-size: 200% 100%;
+      animation: hotShine 1.6s linear infinite; box-shadow: 0 0 8px rgba(34,211,238,.45); }
+    .ultra:hover svg path { filter: none; }
     .hot:hover { color: #1a1205; background: linear-gradient(90deg, #f59e0b, #fde68a, #f59e0b); background-size: 200% 100%;
       animation: hotShine 2.2s linear infinite; }
     @keyframes hotShine { to { background-position: -200% 0; } }
@@ -2709,23 +2760,23 @@
     const root = host.attachShadow({ mode: "open" });
     const st = document.createElement("style");
     st.textContent = TIERCSS;
-    const hot = tier === "hot";
+    const hot = tier !== "warm";
     const t = h("span", "t " + tier);
     const NS = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(NS, "svg");
-    svg.setAttribute("viewBox", hot ? "0 0 9 11" : "0 1 9 7");
+    svg.setAttribute("viewBox", CHEVRONS[tier][0]);
     if (!hot) {
       svg.innerHTML = '<defs><linearGradient id="keeWarmT" gradientUnits="userSpaceOnUse" x1="0" y1="6.5" x2="0" y2="3">'
         + '<stop offset="0" stop-color="#ef4444"/><stop offset="1" stop-color="#fde047"/></linearGradient></defs>';
     }
-    for (const [d, cls] of hot ? [["M1 9.5 4.5 6 8 9.5", "a"], ["M1 5 4.5 1.5 8 5", "b"]] : [["M1 6.5 4.5 3 8 6.5", "a"]]) {
+    for (const [d, cls] of CHEVRONS[tier][1]) {
       const p = document.createElementNS(NS, "path");
       p.setAttribute("d", d);
       p.setAttribute("class", cls);
       svg.append(p);
     }
-    t.append(svg, h("span", "lbl", hot ? "Overperforming" : "Strong form"));
-    t.title = `${hot ? "Overperforming" : "Strong form"}: playing ${gap.toLocaleString()} Elo above their real Elo`
+    t.append(svg, h("span", "lbl", TIER_NAME[tier]));
+    t.title = `${TIER_NAME[tier]}: playing ${gap.toLocaleString()} Elo above their real Elo`
       + (Number.isFinite(rating) ? ` (${rating.toFixed(2)} HLTV average${Number.isFinite(games) ? ` over their last ${games} game${games === 1 ? "" : "s"}` : ""})` : "");
     root.append(st, t);
     nameRow.append(host);
@@ -3967,14 +4018,14 @@
         const x = h("span", "hx");
         x.style.setProperty("--lc", lv.color);
         x.append(hexSvg(lv, 22));
-        const gap = fe - elo, tier = formTier(gap), hot = tier === "hot";
+        const gap = fe - elo, tier = formTier(gap);
         const v = h("span", "", fe.toLocaleString());
         v.style.color = lv.color;
         box.append(x, tierMark(v, gap));
         const tr = trendOf(c);
         if (tr) box.append(trendArrow(tr));
         root.append(style, box);
-        td.title = (tier ? `${hot ? "Overperforming" : "Strong form"}. ` : "") + formPlain(elo, fe, c.r, c.n);
+        td.title = (tier ? `${TIER_NAME[tier]}. ` : "") + formPlain(elo, fe, c.r, c.n);
       }
       td.append(host);
       cells[after].after(td);
@@ -4436,6 +4487,19 @@
     .pl .tag .hotTag { margin-left: 6px; padding: 1px 5px; border-radius: 4px; letter-spacing: .1em;
       color: #1a1205; background: linear-gradient(90deg, #f59e0b, #fde68a, #f59e0b); background-size: 200% 100%;
       animation: hotShine 2.2s linear infinite; }
+    /* Unstoppable (+660, v5.2.7): the Overperforming card in Ultimate cyan, faster, with lightning. */
+    .pl.ultra { animation: in .35s ease-out both, ultraGlow 1.8s ease-in-out infinite; }
+    @keyframes ultraGlow {
+      0%, 100% { box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 6px rgba(34,211,238,.25); }
+      50% { box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 22px rgba(34,211,238,.55); } }
+    .pl.ultra .ring::before { background: conic-gradient(from 0deg, rgba(255,255,255,.06) 0 45%, #0ea5c9 66%, #fde68a 78%, #fff 80%, #22d3ee 86%, rgba(255,255,255,.06) 94%);
+      animation-duration: 2.2s; }
+    .pl .tag .ultraTag { margin-left: 6px; padding: 1px 5px; border-radius: 4px; letter-spacing: .1em;
+      color: #021a20; background: linear-gradient(90deg, #0ea5c9, #cffafe, #0ea5c9); background-size: 200% 100%;
+      animation: hotShine 1.6s linear infinite; box-shadow: 0 0 8px rgba(34,211,238,.5); }
+    .pl.ultra .why b { background: linear-gradient(90deg, #22d3ee, #ecfeff, #22d3ee) !important; background-size: 200% 100% !important;
+      -webkit-background-clip: text !important; background-clip: text !important; }
+    ${BOLT_CSS(".pl .bolts")}
     .pl.hot .why b { background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24); background-size: 200% 100%;
       -webkit-background-clip: text; background-clip: text; color: transparent; animation: hotShine 2.2s linear infinite; }
     @keyframes hotShine { to { background-position: -200% 0; } }
@@ -4465,7 +4529,7 @@
       background: linear-gradient(180deg, #dc2626, #b91c1c); box-shadow: inset 0 0 0 1px rgba(254,202,202,.25); }
     .pl.warm .why b { color: #f87171; }
     @media (prefers-reduced-motion: reduce) { .pl .flames::before { animation: none; } .pl .flames i { display: none; } }
-    @media (prefers-reduced-motion: reduce) { .pl.hot, .pl .ring::before, .pl .tag .hotTag, .pl.hot .why b { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .pl.hot, .pl .ring::before, .pl .tag .hotTag, .pl .tag .ultraTag, .pl.hot .why b { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .pl .hex svg, .pl .big .lvn, .pl .side .tr { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .est, .rail .ghost { animation: none; } }
     .pl .why .hlv { font-weight: 700; }
@@ -4849,12 +4913,12 @@
       ` ${onMyProfile() ? "your" : "their"} ${real.label} · `, h("b", "", `${diff >= 0 ? "+" : "−"}${Math.abs(diff)}`), " · HLTV ", h("span", `hlv ${hltvTone(p.rating)}`, p.rating.toFixed(2)));
     // Overperforming: form 450+ Elo above their real Elo gets the animated "hot" card;
     // Strong form (300+) gets the red "on fire" one: a heat line and tiny embers on the bottom edge.
-    const tier = formTier(diff), hot = tier === "hot";
+    const tier = formTier(diff), hot = tier === "hot" || tier === "ultra";
     const plTag = h("div", "tag", "Plays like");
     if (tier === "warm") {
       pl.classList.add("warm");
       const wt = h("span", "warmTag", "Strong form");
-      wt.title = `Playing ${diff.toLocaleString()} Elo above ${onMyProfile() ? "your" : "their"} real Elo (${WARM_FORM}+; ${HOT_FORM}+ is Overperforming)`;
+      wt.title = `Playing ${diff.toLocaleString()} Elo above ${onMyProfile() ? "your" : "their"} real Elo (${WARM_FORM}+; ${HOT_FORM}+ is Overperforming, ${ULTRA_FORM}+ Unstoppable)`;
       plTag.append(wt);
       // A heat line on the bottom edge with a few tiny embers lifting off it, out of step with each other.
       const fl = h("div", "flames");
@@ -4869,11 +4933,14 @@
       pl.append(fl);
     }
     if (hot) {
+      const ultra = tier === "ultra";
       pl.classList.add("hot");
-      const ht = h("span", "hotTag", "Overperforming");
-      ht.title = `Playing ${diff.toLocaleString()} Elo above ${onMyProfile() ? "your" : "their"} real Elo (${HOT_FORM}+)`;
+      if (ultra) pl.classList.add("ultra");
+      const ht = h("span", ultra ? "ultraTag" : "hotTag", TIER_NAME[tier]);
+      ht.title = `Playing ${diff.toLocaleString()} Elo above ${onMyProfile() ? "your" : "their"} real Elo (${ultra ? ULTRA_FORM : HOT_FORM}+)`;
       plTag.append(ht);
       pl.append(h("div", "ring"));
+      if (ultra) pl.append(boltsInto(h("div", "bolts"), true));
     }
     plMid.append(plTag, plBig, plWhy);
     pl.append(hexOf(flv, false), plMid);
@@ -5429,7 +5496,7 @@
   // Karasu's queue page has a stat bar (Your ELO · Players queued · Elapsed) above up to five party
   // cards. We add "Your form" to that bar, using
   // Karasu's own stat classes so the columns line up exactly, and on every party card the player's
-  // form Elo above the avatar plus a border glow in their form level's colour. Strong form (+200)
+  // form Elo above the avatar plus a border glow in their form level's colour. Strong form (+250), Unstoppable (+660, cyan cap + lightning)
   // and Overperforming (+450) get a cap in the chevron colour along the top edge (red with a touch of
   // amber in the middle, or gold) that fades into the form level colour, blended in OKLCH so it never
   // goes muddy, and slowly drifts a little further down and back (v2.6.6, Miroslav's picks).
@@ -5491,7 +5558,22 @@
   const QUEUE_CSS = `
     @property --kee-d { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
     [${QSLOT}] > .party-card { background: color-mix(in srgb, var(--kee-lc) 80%, transparent) !important; }
-    [${QSLOT}="warm"], [${QSLOT}="hot"] { animation: keeDrift 7s ease-in-out infinite; }
+    [${QSLOT}="warm"], [${QSLOT}="hot"], [${QSLOT}="ultra"] { animation: keeDrift 7s ease-in-out infinite; }
+    [${QSLOT}="ultra"] { animation-duration: 4.5s; }
+    /* Unstoppable (v5.2.7): a gold tip burning into a cyan flame, then the level colour. */
+    [${QSLOT}="ultra"] > .party-card { background: radial-gradient(ellipse 14% 5% at 50% 0%, #fde68a, transparent),
+      linear-gradient(180deg in oklch, #ecfeff 0%, #22d3ee calc(5% + var(--kee-d)), #0ea5c9 calc(10% + var(--kee-d)),
+      color-mix(in oklch, #0ea5c9 50%, var(--kee-lc)) calc(17% + var(--kee-d)), color-mix(in oklch, #0ea5c9 20%, var(--kee-lc)) calc(23% + var(--kee-d)),
+      var(--kee-lc) calc(30% + var(--kee-d))) !important; }
+    [${QSLOT}="ultra"] > .party-card > .party-card-surface { inset: 2px; }
+    [${QBOX}="glow"].ultra > i { background: radial-gradient(ellipse 14% 6% at 50% 0%, #fbbf24, transparent),
+      linear-gradient(180deg in oklch, #22d3ee 0%, #22d3ee calc(9% + var(--kee-d)),
+      color-mix(in oklch, #22d3ee 45%, var(--kee-lc)) calc(18% + var(--kee-d)), var(--kee-lc) calc(32% + var(--kee-d))); }
+    [${QBOX}="glow"].ultra { animation: keeStorm 3.1s linear infinite; }
+    @keyframes keeStorm { 0%, 100% { opacity: .6; } 40% { opacity: .85; } 79% { opacity: .7; } 80% { opacity: 1; } 83% { opacity: .65; } 86% { opacity: 1; } 92% { opacity: .75; } }
+    [${QBOX}="embers"].ultra > i { background: radial-gradient(circle, #ecfeff, #22d3ee 45%, rgba(14,165,201,0) 75%); box-shadow: 0 0 5px rgba(34,211,238,.9); }
+    [${QBOX}="embers"].ultra > i:nth-child(even) { background: radial-gradient(circle, #fffbeb, #fbbf24 45%, rgba(245,158,11,0) 75%); box-shadow: 0 0 4px rgba(251,191,36,.8); }
+    ${BOLT_CSS(`[${QBOX}="bolts"]`)}
     [${QSLOT}="warm"] > .party-card { background: radial-gradient(ellipse 12% 5% at 50% 0%, #f59e0b, transparent),
       linear-gradient(180deg in oklch, #dc2626 0%, #dc2626 calc(7% + var(--kee-d)), color-mix(in oklch, #dc2626 55%, var(--kee-lc)) calc(13% + var(--kee-d)),
       color-mix(in oklch, #dc2626 20%, var(--kee-lc)) calc(19% + var(--kee-d)), var(--kee-lc) calc(26% + var(--kee-d))) !important; }
@@ -6042,6 +6124,14 @@
         }
         emb.className = tier;
       }
+      // Lightning round Unstoppable cards.
+      let bolts = w.querySelector(`:scope > [${QBOX}="bolts"]`);
+      if (tier !== "ultra") bolts?.remove();
+      else if (!bolts) {
+        bolts = document.createElement("div");
+        bolts.setAttribute(QBOX, "bolts");
+        w.append(boltsInto(bolts));
+      }
       // Brighter the further form is above real Elo: 0.25 at or below it, up to 0.6 at +450.
       if (!tier) glow.style.setProperty("--kee-go", (0.25 + 0.35 * Math.min(1, Math.max(0, f.gap) / HOT_FORM)).toFixed(2));
       else glow.style.removeProperty("--kee-go");
@@ -6050,7 +6140,7 @@
       if (!old || old.dataset.key !== key) {
         old?.remove();
         const host = shadowHost("div", "card", key, () => formValue(f, "f"));
-        host.title = formWhy(f) + (tier ? ` · ${tier === "hot" ? "Overperforming" : "Strong form"}` : "");
+        host.title = formWhy(f) + (tier ? ` · ${TIER_NAME[tier]}` : "");
         w.append(host);
       }
     }

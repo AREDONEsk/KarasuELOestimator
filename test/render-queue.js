@@ -8,7 +8,7 @@ const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
 // name -> [steam, last-30 HLTV, last-10 HLTV]
-const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["76561198000000001", 1.75, 1.8], vex: ["76561198000000002", 1.55, 1.5], mls: ["76561198000000003", 0.98, 1.0] };
+const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3], Kowal: ["76561198000000001", 1.75, 1.8], vex: ["76561198000000002", 1.55, 1.5], mls: ["76561198000000003", 1.42, 1.4] };
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1480, height: 720 }, deviceScaleFactor: 2 });
@@ -87,6 +87,11 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
       const row = Object.values(P).find((x) => x[0] === m[3]);
       data[m[1] + m[2]] = { aggregate: { count: 30, avg: { hltv_rating: m[1] === "p" ? row[1] : row[2] } } };
     }
+    // Current form query (v4.6.3+): the last 30 games per player, newest first.
+    for (const m of body.query.matchAll(/(p\d+): v_player_match_map_hltv\(where: \{ steam_id: \{ _eq: "(\d+)"/g)) {
+      const row = Object.values(P).find((x) => x[0] === m[2]);
+      if (row) data[m[1]] = Array.from({ length: 30 }, () => ({ hltv_rating: row[1] }));
+    }
     r.fulfill({ contentType: "application/json", body: JSON.stringify({ data }) });
   });
   page.on("pageerror", (e) => console.error("page error:", e.message));
@@ -108,6 +113,8 @@ const P = { AREDONE: ["76561198082306844", 1.32, 1.3], Kowal: ["7656119800000000
     tilt: document.querySelector("[data-kee-queue=tilt]")?.shadowRoot.textContent.replace(/\s+/g, " ").trim() || null,
     result: document.querySelector("[data-kee-queue=result]")?.shadowRoot.querySelector(".c").textContent || null,
     ult: !!document.querySelector("[data-kee-queue=result]")?.shadowRoot.querySelector(".c.cel.rim") })));
+  // BOLTS=on: freeze Unstoppable's lightning mid-strike so a still shows it.
+  if (process.env.BOLTS === "on") await page.addStyleTag({ content: '[data-kee-queue="bolts"] .kb { animation: none !important; opacity: 1 !important; }' });
   await page.screenshot({ path: path.join(__dirname, TILT ? "queue-tilt.png" : ULT ? "queue-ult.png" : RESULT ? "queue-result.png" : "queue.png") });
   await browser.close();
 })();

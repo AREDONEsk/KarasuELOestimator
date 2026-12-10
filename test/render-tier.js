@@ -78,6 +78,12 @@ const lineup = { data: { matches_by_pk: {
   console.table(res);
   const bad = res.filter((r) => !r.karasuHidden || r.chevrons || !r.mvpBeforeTier || (r.tier && !r.last));
   await page.screenshot({ path: path.join(__dirname, "tier.png") });
+  // HOVER=ultra: also save the Unstoppable pill opened by hover (tier-hover.png).
+  if (process.env.HOVER === "ultra") {
+    const host = page.locator('[data-kee-row="tier"]').filter({ has: page.locator(".ultra") }).first();
+    await host.hover(); await page.waitForTimeout(400);
+    await host.locator("xpath=ancestor::li[1]").screenshot({ path: path.join(__dirname, "tier-hover.png") });
+  }
   await browser.close();
   if (bad.length || !res.some((r) => r.tier === "Overperforming") || !res.some((r) => r.tier === "Strong form") || res[0].mvp !== "MVP1.64" || res[0].total !== "Matches117") { console.error("FAIL"); process.exit(1); }
   console.log("OK");
