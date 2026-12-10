@@ -7031,7 +7031,15 @@
     @keyframes nudgedn { from { opacity: 0; transform: rotate(180deg) translateY(5px); } to { transform: rotate(180deg); } }
     .lbr .rd.pop { animation: pop .4s cubic-bezier(.2,.9,.3,1.4) both; }
     .lbr .sep { color: #3d4150; font-size: 12px; }
-    @media (prefers-reduced-motion: reduce) { .c, .c.out, .v.tick, .v.done, .hx.up, .d, .ring, .sh, .hx.land, .lvb, .fl.go, .swp.go, .c.cel .uw, .c.cel .us, .c.rim, .sp i, .lbr .rn, .lbr .rd, .lbr .rd .ci svg { animation: none; } .sh, .ring { display: none; } .c.cel .us { opacity: 1; } }`;
+    /* Top 10 (v5.3.0): a gold crown pill after the global place while you're in it; gold rim after the countdown. */
+    .lbr .t10 { display: inline-flex; align-items: center; gap: 4px; height: 16px; padding: 0 7px; border-radius: 8px; font: 800 9.5px/1 Oxanium, "Segoe UI", system-ui, sans-serif;
+      letter-spacing: .14em; color: #1a1305; background: linear-gradient(180deg, #fde68a, #f59e0b); box-shadow: 0 0 10px rgba(251,191,36,.6); white-space: nowrap; }
+    .lbr .t10 svg { width: 10px; height: 10px; fill: #1a1305; }
+    .lbr .t10.pop { animation: t10pop .6s cubic-bezier(.2,1.6,.3,1) both; }
+    @keyframes t10pop { from { opacity: 0; transform: scale(.2); } }
+    .lbr .rn.t10g { color: #fde68a; text-shadow: 0 0 10px rgba(251,191,36,.75); }
+    .c.t10rim { box-shadow: 0 0 0 1px rgba(251,191,36,.75), 0 0 26px rgba(251,191,36,.3); }
+    @media (prefers-reduced-motion: reduce) { .c, .c.out, .v.tick, .v.done, .hx.up, .d, .ring, .sh, .hx.land, .lvb, .fl.go, .swp.go, .c.cel .uw, .c.cel .us, .c.rim, .sp i, .lbr .rn, .lbr .rd, .lbr .rd .ci svg, .lbr .t10 { animation: none; } .sh, .ring { display: none; } .c.cel .us { opacity: 1; } }`;
   const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n).toLocaleString()}`;
   const TONE_UP = "#4ade80", TONE_DOWN = "#f87171";
   const onQueuePage = () => !!document.querySelector("dl.queue-stats");
@@ -7344,6 +7352,15 @@
       };
       requestAnimationFrame(step);
     };
+    // Top 10: the crown pill while you're in it; the gold rim + glow when this game took you in.
+    const top10 = (x, pop) => {
+      if (x.gt > 10) return;
+      const t = h("span", pop ? "t10 pop" : "t10");
+      t.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18l-1.6-10-4.6 4.2L12 5l-2.8 7.2L4.6 8Z"/></svg>TOP 10';
+      t.title = `#${x.gt} on the global leaderboard`;
+      g.d.after(t);
+      if (x.gf != null && x.gf > 10) { row.parentNode?.classList?.add("t10rim"); g.n.classList.add("t10g"); }
+    };
     let at = null, anim = true, data = r.lb === "ok" ? r : null;
     const run = () => {
       if (!data || at === null) return;
@@ -7351,8 +7368,15 @@
       data = null;
       if (x.gt == null) { row.remove(); return; }
       if (!countryOn(x)) { sep.remove(); c.k.remove(); c.n.remove(); c.d.remove(); }
-      if (!anim) { show(g, x.gt); pill(g, x.gf, x.gt); g.d.classList.remove("pop"); if (countryOn(x)) { show(c, x.ct); pill(c, x.cf, x.ct); c.d.classList.remove("pop"); } return; }
-      setTimeout(() => count(g, x.gf, x.gt, () => { if (countryOn(x)) count(c, x.cf, x.ct, () => {}); }), Math.max(0, at - performance.now()));
+      if (!anim) { show(g, x.gt); pill(g, x.gf, x.gt); g.d.classList.remove("pop"); top10(x, false); if (countryOn(x)) { show(c, x.ct); pill(c, x.cf, x.ct); c.d.classList.remove("pop"); } return; }
+      const next = () => { top10(x, true); if (countryOn(x)) count(c, x.cf, x.ct, () => {}); };
+      // Into the top 10 with this game: the full-screen countdown plays the global place instead of the strip.
+      const enter = x.gf != null && x.gf > 10 && x.gt <= 10 && !calm();
+      setTimeout(() => {
+        if (!row.isConnected) return;
+        if (enter) top10Moment(row, g.n, x.gf, x.gt, () => { show(g, x.gt); g.n.classList.add("done"); pill(g, x.gf, x.gt); setTimeout(next, 150); });
+        else count(g, x.gf, x.gt, next);
+      }, Math.max(0, at - performance.now()));
     };
     const view = { k: r.k, set(x) { data = x; run(); } };
     if (r.lb === "wait") rankViews.add(view);
@@ -8012,6 +8036,91 @@
         setTimeout(crownBurst, 1100);      // ...so the crown over your card isn't in the dark
       }, 650);
     };
+  }
+
+  // ---------- Top 10 countdown (v5.3.0, Miroslav's pick of three mockups) ----------
+  // Entering the global leaderboard top 10: the page dims and your place counts down in huge digits in
+  // the middle of the screen (fast to #12, then place by place). Crossing into #10 turns it gold with a
+  // shockwave, "GLOBAL TOP 10" stamps in and confetti bursts; then the number flies into the strip's
+  // global place while the dim pulls back to a spotlight on the strip. done() lands the place there.
+  const T10_CSS = `
+    :host { all: initial; position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; }
+    .dim { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(10,12,20,.72), rgba(2,4,8,.92)); opacity: 0; transition: opacity .55s ease; }
+    .dim.on { opacity: 1; }
+    .w { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); text-align: center; white-space: nowrap; }
+    .tag { font: 800 22px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .4em; color: #fbbf24; margin-bottom: 8px; opacity: 0; text-shadow: 0 0 14px rgba(251,191,36,.6); }
+    .n { font: 900 168px/1 Oxanium, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #67e8f9; filter: drop-shadow(0 0 22px rgba(103,232,249,.5)); }
+    .n.g { color: transparent; background: linear-gradient(180deg, #fff7d1, #fde68a 35%, #f59e0b 75%, #b45309); -webkit-background-clip: text; background-clip: text;
+      filter: drop-shadow(0 0 30px rgba(251,191,36,.6)); }
+    .ring { position: absolute; left: 50%; top: 44%; width: 160px; height: 160px; margin: -80px 0 0 -80px; border-radius: 50%; border: 3px solid #fbbf24;
+      box-shadow: 0 0 30px #fbbf24, inset 0 0 30px #fbbf24; opacity: 0; }
+    .cf { position: absolute; left: 50%; top: 44%; width: 8px; height: 14px; border-radius: 2px; }`;
+  function top10Moment(row, target, from, to, done) {
+    const strip = row.getRootNode()?.host;
+    const host = document.createElement("div");
+    host.setAttribute(XBOX, "top10");
+    const root = host.attachShadow({ mode: "open" });
+    const st = document.createElement("style");
+    st.textContent = T10_CSS;
+    const dim = h("div", "dim"), w = h("div", "w"), tag = h("div", "tag", "GLOBAL TOP 10"), num = h("div", "n", `#${from}`);
+    w.append(tag, num);
+    root.append(st, dim, w);
+    document.body.append(host);
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    let finished = false;
+    const finish = () => { if (finished) return; finished = true; host.remove(); done(); };
+    (async () => {
+      requestAnimationFrame(() => dim.classList.add("on"));
+      num.animate([{ transform: "scale(.6)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 350, easing: "cubic-bezier(.2,1.4,.3,1)" });
+      await wait(650);
+      // A long way up: count fast to #12 first, then place by place.
+      if (from > 12) {
+        const t0 = performance.now(), ms = 900;
+        await new Promise((ok) => {
+          const step = () => {
+            const x = Math.min(1, (performance.now() - t0) / ms);
+            num.textContent = `#${Math.round(from + (12 - from) * (1 - Math.pow(1 - x, 3))).toLocaleString()}`;
+            x < 1 ? requestAnimationFrame(step) : ok();
+          };
+          requestAnimationFrame(step);
+        });
+        await wait(200);
+      }
+      for (let n = Math.min(from - 1, 11); n >= to; n--) {
+        num.textContent = `#${n}`;
+        num.animate([{ transform: "translateY(-18px)", opacity: .3 }, { transform: "none", opacity: 1 }], { duration: 160, easing: "ease-out" });
+        if (n === 10) {
+          num.classList.add("g");
+          const ring = h("div", "ring");
+          root.append(ring);
+          ring.animate([{ transform: "scale(.4)", opacity: 1 }, { transform: "scale(4.5)", opacity: 0 }], { duration: 900, easing: "ease-out", fill: "forwards" });
+          num.animate([{ transform: "scale(1.35)" }, { transform: "none" }], { duration: 450, easing: "cubic-bezier(.2,1.6,.3,1)" });
+          tag.animate([{ opacity: 0, transform: "scale(2)", letterSpacing: "1em" }, { opacity: 1, transform: "none", letterSpacing: ".4em" }], { duration: 450, easing: "ease-out", fill: "forwards" });
+          for (let i = 0; i < 70; i++) {
+            const k = h("div", "cf");
+            k.style.background = i % 3 ? "#fbbf24" : i % 2 ? "#67e8f9" : "#fff";
+            root.append(k);
+            const a = Math.random() * Math.PI * 2, d = 180 + Math.random() * 420;
+            k.animate([{ transform: "translate(-50%,-50%) rotate(0)", opacity: 1 },
+              { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d * 0.7 + 220}px) rotate(${Math.random() * 720}deg)`, opacity: 0 }],
+              { duration: 1600 + Math.random() * 900, easing: "cubic-bezier(.1,.7,.3,1)", fill: "forwards" });
+          }
+        }
+        await wait(n === 10 ? 650 : 280);
+      }
+      await wait(1100);
+      if (!target.isConnected) return finish();
+      // Into the strip: the dim becomes a spotlight on it and the number flies to the global place.
+      const undim = strip ? spotlight(strip) : null;
+      dim.classList.remove("on");
+      tag.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" });
+      const a = num.getBoundingClientRect(), b = target.getBoundingClientRect();
+      const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
+      await num.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${dx}px, ${dy}px) scale(${(b.height / a.height).toFixed(3)})`, opacity: 0.1 }],
+        { duration: 800, easing: "cubic-bezier(.6,0,.3,1)", fill: "forwards" }).finished;
+      finish();
+      setTimeout(() => undim?.(), 2200);
+    })().catch(finish);
   }
 
   // Everything but the strip dims for a moment: a box over the strip with a huge shadow around it.
