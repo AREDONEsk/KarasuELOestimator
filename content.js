@@ -2662,6 +2662,7 @@
     decorateVerified(rows);
     decorateArchenemy(rows);
     decorateSanctions(rows);
+    decorateBroke(rows);
   }
 
   // ---------- Our form tier as a text pill after the name (v3.2.0) ----------
@@ -3023,6 +3024,124 @@
       pill.title = `You have not won once out of the last ${AE_N} times you played against this player`;
       root.append(st, pill);
       anchor.after(host);
+    }
+  }
+
+  // ---------- BROKE STREAK stamp on finished match rows (v5.1.4) ----------
+  // Miroslav picked mockup 3a (2026-12-10): a faint tilted outline stamp in the free space of a
+  // player's row when this match broke their good run. Shown only when all of these are true:
+  //   - before this match they were on a run: Karasu's win-streak bonus (2+ wins in a row above
+  //     their team's average), 3+ wins in a row, or Strong form or better (last-30 HLTV before it);
+  //   - they lost this match;
+  //   - their HLTV this match was under 1.00 and at least 0.25 below their last-30 average before it.
+  // With the win-streak bonus going in, a small gold "×1.15 BONUS LOST" (×1.20 at 3+) line sits under it.
+  // Two requests per finished match, both cached for good (a finished match's past never changes).
+  const BS_DROP = 0.25, BS_POOR = 1.0;
+  const bsCache = new Map(); // match ID -> Map(steam -> { hot, wins, avg, n, r }) | null while loading
+  async function loadBroke(id, re) {
+    if (!re) bsCache.set(id, null);
+    try {
+      const a = await lq(`query ($m: uuid!) { v_player_elo(where: { match_id: { _eq: $m } }) { player_steam_id match_result match_created_at } }`,
+        { m: id }, TTL.done, (x) => x.v_player_elo?.length >= 10);
+      const pl = (a?.v_player_elo || []).filter((p) => p.match_result === "loss" && p.player_steam_id != null);
+      const t = a?.v_player_elo?.[0]?.match_created_at;
+      if (!t) throw new Error("no data");
+      const out = new Map();
+      if (pl.length) {
+        const ids = pl.map((p) => String(p.player_steam_id));
+        const vars = ids.map((_, i) => `$p${i}: bigint!`).join(", ");
+        const parts = ids.map((_, i) => `g${i}: v_player_elo(where: { player_steam_id: { _eq: $p${i} }, match_created_at: { _lt: $t }, type: { _eq: "Competitive" } },
+          order_by: { match_created_at: desc }, limit: 10) { match_result performance_multiplier }
+          h${i}: v_player_match_map_hltv(where: { steam_id: { _eq: $p${i} }, match: { started_at: { _lt: $t } } },
+          order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { hltv_rating }`).join("\n");
+        const v = { t };
+        ids.forEach((s, i) => (v["p" + i] = s));
+        const b = await lq(`query ($t: timestamptz!, ${vars}) { ${parts} }`, v, TTL.done);
+        if (!b) throw new Error("no data");
+        ids.forEach((s, i) => {
+          const g = b["g" + i] || [], hs = (b["h" + i] || []).map((x) => Number(x.hltv_rating)).filter(Number.isFinite);
+          let hot = 0, wins = 0;
+          for (const x of g) { if (x.match_result === "win" && Number(x.performance_multiplier) >= 1) hot++; else break; }
+          for (const x of g) { if (x.match_result === "win") wins++; else break; }
+          out.set(s, { hot, wins, avg: hs.length ? hs.reduce((x, y) => x + y, 0) / hs.length : null, n: hs.length });
+        });
+      }
+      bsCache.set(id, out);
+      if (alive()) decorateRows();
+    } catch { if (!re) setTimeout(() => bsCache.delete(id), 60000); }
+  }
+  const BSCSS = `
+    :host { position: absolute; top: 50%; left: 0; z-index: 0; pointer-events: none; font-family: inherit; visibility: hidden; }
+    :host(.on) { visibility: visible; }
+    .s { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 3px 9px; box-sizing: border-box; white-space: nowrap;
+      border: 1.5px solid rgba(248,113,113,.18); border-radius: 4px; transform: translateY(-50%) rotate(-7deg); pointer-events: auto; cursor: help; }
+    .w { color: transparent; -webkit-text-stroke: .7px rgba(248,113,113,.42); font-size: 13px; font-weight: 900; line-height: 1; letter-spacing: .12em; }
+    .b { color: rgba(251,191,36,.48); font-size: 8px; font-weight: 800; line-height: 1; letter-spacing: .16em; }
+  `;
+  // The stamp sits centred in the free space between the name / FORM line and the FACEIT block
+  // (or the row's stats), and hides when that space is too narrow.
+  function placeBroke(li, host) {
+    const id = li.querySelector(".match-overview__identity");
+    const s = host.shadowRoot?.querySelector(".s");
+    if (!id || !s) return;
+    const box = id.getBoundingClientRect();
+    let from = box.left, to = box.right - 6;
+    // Karasu wraps some parts in display:contents spans (no box of their own): look at their children.
+    const kids = (el) => [...(el?.children || [])].flatMap((c) => (getComputedStyle(c).display === "contents" ? [...c.children] : [c]));
+    for (const el of [...kids(li.querySelector(".match-overview__name")), ...kids(li.querySelector(".match-overview__meta"))]) {
+      if (el === host) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width) continue;
+      const fc = el.getAttribute?.(RBOX) === "fc";
+      if (fc) to = Math.min(to, r.left - 8); else from = Math.max(from, r.right + 10);
+    }
+    const w = s.offsetWidth + 12; // a little extra for the tilt
+    const ok = to - from >= w;
+    host.classList.toggle("on", ok);
+    if (ok) host.style.left = `${Math.round(from - box.left + (to - from - w) / 2 + 6)}px`;
+  }
+  function decorateBroke(rows) {
+    rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
+    const id = pageMatchId();
+    const done = !!id && isFinished();
+    let res = done ? bsCache.get(id) : null;
+    if (done && res === undefined) loadBroke(id);
+    const ratings = done ? mvpRatings.get(id) : null;
+    if (done && res && res.size && ratings === undefined) loadMatchRatings(id);
+    for (const li of new Set(rows)) {
+      let host = li.querySelector(`[${RBOX}="bs"]`);
+      const name = li.querySelector(".match-overview__player-name")?.textContent.trim();
+      const steam = name ? lineupInfo(name)?.steam : null;
+      const p = res && steam ? res.get(String(steam)) : null;
+      const r = p && ratings ? ratings.get(String(steam)) : undefined;
+      const gap = p && p.avg != null ? M.formElo(0, p.avg, p.n) : 0;
+      const tier = formTier(gap);
+      const run = p && (p.hot >= 2 || p.wins >= 3 || tier);
+      const poor = p && r !== undefined && p.avg != null && r < BS_POOR && r <= p.avg - BS_DROP;
+      const idBox = li.querySelector(".match-overview__identity");
+      if (!run || !poor || !idBox) { host?.remove(); continue; }
+      const bonus = p.hot >= 2 ? (p.hot >= 3 ? "1.20" : "1.15") : "";
+      const key = `${bonus}|${r.toFixed(2)}|${p.avg.toFixed(2)}`;
+      if (!host || host.dataset.key !== key || host.parentElement !== idBox) {
+        host?.remove();
+        host = document.createElement("span");
+        host.setAttribute(RBOX, "bs");
+        host.dataset.key = key;
+        const root = host.attachShadow({ mode: "open" });
+        const st = document.createElement("style");
+        st.textContent = BSCSS;
+        const s = h("span", "s");
+        s.append(h("span", "w", "BROKE STREAK"));
+        if (bonus) s.append(h("span", "b", `×${bonus.replace(/0$/, "")} BONUS LOST`));
+        const was = p.hot >= 2 ? `a ${Math.max(p.hot, p.wins)}-win streak with the ×${bonus.replace(/0$/, "")} Elo bonus`
+          : p.wins >= 3 ? `a ${p.wins}-win streak` : tier === "hot" ? "an Overperforming run" : "a Strong form run";
+        s.title = `Broke streak: went in on ${was}, then lost with ${r.toFixed(2)} HLTV (their usual is ${p.avg.toFixed(2)} over the last ${p.n} games before this match)`
+          + (bonus ? ". The bonus is gone until they win 2 in a row above their team's average again." : ".");
+        root.append(st, s);
+        idBox.style.position ||= "relative";
+        idBox.append(host);
+      }
+      placeBroke(li, host);
     }
   }
 
@@ -5075,7 +5194,7 @@
   document.addEventListener("click", (e) => { if (!e.composedPath().some((n) => n.hasAttribute?.(CBOX))) closeClashes(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeClashes(); });
   addEventListener("resize", () => { if (clashOpen) { clashKey = ""; decorateClashes(); } });
-  addEventListener("resize", () => { if (!alive()) return; if (feat("featFaceit")) decorateFaceit(); });
+  addEventListener("resize", () => { if (!alive()) return; if (feat("featFaceit")) decorateFaceit(); if (feat("featRows")) decorateBroke(); });
 
   // ---------- Elo change in the Match overview drawer ----------
   // The Matches page opens a quick "Match overview" drawer (div.overview-drawer) with a scoreboard
