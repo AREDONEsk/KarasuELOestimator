@@ -6896,27 +6896,27 @@
     body.innerHTML = cmpHtml(a, b, b?.name || name);
   }
 
-  // v5.5.7 (Miroslav: the Clashes corner is too busy): the button lives in the "Last 30 games" card header,
-  // right of its title, since that card holds the stats it compares.
+  // v5.5.7 (Miroslav: the Clashes corner is too busy): the button lives in the "Last 30 games" card.
+  // v5.5.9 (Miroslav): a wide bar just above Consistency. It is the last cell of Karasu's Current ELO /
+  // Peak grid (spanning both columns), so Consistency, which must follow that grid directly, stays put.
   const KBTN = "data-kee-cmpbtn";
   const CMPB_CSS = `
-    :host { margin-left: auto; display: inline-flex; flex: none; align-self: center; }
-    button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; cursor: pointer;
+    :host { grid-column: 1 / -1; display: block; margin-top: 14px; }
+    button { all: unset; box-sizing: border-box; display: flex; width: 96%; margin: 0 auto; justify-content: center; align-items: center; gap: 7px; height: 34px; padding: 0 12px; cursor: pointer;
       border-radius: 6px; border: 1px solid rgba(34,211,238,.4); background: rgba(34,211,238,.06); color: #67e8f9;
-      font-family: inherit; font-size: 11px; font-weight: 600; letter-spacing: .03em; white-space: nowrap; transition: color .15s, border-color .15s, background .15s; }
+      border-radius: 8px; font-family: inherit; font-size: 12.5px; font-weight: 700; letter-spacing: .03em; white-space: nowrap; transition: color .15s, border-color .15s, background .15s; }
     button:hover { color: #fff; border-color: rgba(34,211,238,.7); background: rgba(34,211,238,.14); }
     button:focus-visible { outline: 2px solid #22d3ee; outline-offset: 1px; }
-    svg { width: 13px; height: 13px; }
+    svg { width: 15px; height: 15px; }
   `;
   function decorateCompareBtn() {
     const them = location.pathname.match(/^\/players\/(\d+)/)?.[1];
     const me = settings.mySteam ? String(settings.mySteam) : null;
-    const head = document.querySelector('section.profile-summary-panel[aria-label="Last 30 games"] .profile-form-head');
+    const head = document.querySelector('section.profile-summary-panel[aria-label="Last 30 games"] > .profile-rating-range');
     const old = document.querySelector(`[${KBTN}]`);
     if (!feat("featProfile") || !them || !me || me === them || !head) { old?.remove(); return; }
     if (old && old.parentElement === head && old.getAttribute(KBTN) === them) return;
     old?.remove();
-    if (getComputedStyle(head).display !== "flex") Object.assign(head.style, { display: "flex", alignItems: "center", gap: "10px" });
     const host = document.createElement("span");
     host.setAttribute(KBTN, them);
     const root = host.attachShadow({ mode: "open" });
