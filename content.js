@@ -5231,7 +5231,8 @@
   const CON_Q = {
     r: [0.593, 0.765, 0.815, 0.871, 0.914, 0.956, 0.999, 1.035, 1.08, 1.126, 1.192, 1.248, 1.467],
     a: [0.607, 0.77, 0.811, 0.87, 0.918, 0.951, 0.99, 1.022, 1.067, 1.117, 1.202, 1.296, 1.534],
-    k: [0.54, 0.704, 0.775, 0.836, 0.885, 0.928, 0.972, 1.016, 1.085, 1.163, 1.267, 1.395, 1.949],
+    // K/D (v5.4.7): spread of the last CON_K_GAMES games around their kills ÷ deaths, on 635 players (2026-12-11).
+    k: [0.376, 0.576, 0.643, 0.74, 0.808, 0.868, 0.933, 1.029, 1.127, 1.238, 1.441, 1.59, 2.748],
     b: [0, 0.067, 0.071, 0.1, 0.133, 0.138, 0.167, 0.167, 0.192, 0.2, 0.233, 0.25, 0.333],
   };
   const CON_W = { r: 0.4, b: 0.25, a: 0.2, k: 0.15 };
@@ -5254,7 +5255,10 @@
   // game's drop counts less, a great game always counts in full).
   const conSd = (a, w) => { const m = conMean(a); return Math.sqrt(conMean(a.map((x, i) => (w && x < m ? w[i] : 1) * (x - m) ** 2))); };
   // Spread usual for players with the same average (fitted on the 731 players).
-  const CON_FIT = { r: [0.204, 0.128], a: [8.69, 0.154], k: [0.019, 0.47] };
+  const CON_FIT = { r: [0.204, 0.128], a: [8.69, 0.154], k: [-0.0159, 0.5268] };
+  // K/D (v5.4.7, Miroslav): the profile-style K/D (total kills ÷ total deaths) of the last 15 games, and how far
+  // single games of those 15 land from it.
+  const CON_K_GAMES = 15;
   // Favourite stomps (v5.4.6, Miroslav; replaces v5.4.5's drops-only ADR): a big ADR game in a match the team was
   // clearly expected to win says little about steadiness, so ADR games ABOVE the average count less there: full up to
   // CON_FAV_FULL win chance, down to CON_FAV_MIN from CON_FAV_ZERO up. Drops keep the underdog weights.
@@ -5268,15 +5272,18 @@
       .filter((x) => x.n >= 10 && [x.r, x.a, x.kpr, x.dpr].every(Number.isFinite)).slice(0, 30);
     if (g.length < CON_MIN) return { games: g.length };
     const r = g.map((x) => x.r), a = g.map((x) => x.a), k = g.map((x) => Math.min(4, x.kpr / Math.max(0.05, x.dpr)));
-    const mr = conMean(r), ma = conMean(a), mk = conMean(k);
+    const mr = conMean(r), ma = conMean(a);
+    const gk = g.slice(0, CON_K_GAMES), kn = gk.length;
+    const mk = gk.reduce((s, x) => s + x.kpr * x.n, 0) / Math.max(1e-9, gk.reduce((s, x) => s + x.dpr * x.n, 0));
     const w = g.map((x) => conDogW(x.e));
     const wf = g.map((x) => conFavW(x.e));
-    const sr = conSd(r, w), sa = conSd2(a, w, wf), sk = conSd(k, w);
+    const sr = conSd(r, w), sa = conSd2(a, w, wf);
+    const sk = Math.sqrt(conMean(k.slice(0, kn).map((x, i) => (x < mk ? w[i] : 1) * (x - mk) ** 2)));
     const favUp = a.filter((x, i) => x > ma && wf[i] < 1).length;
     const badIdx = r.map((x, i) => i).filter((i) => r[i] < mr - CON_BAD);
     const badW = badIdx.reduce((s, i) => s + w[i], 0);
     const bad = badIdx.length, dogBad = badIdx.filter((i) => w[i] < 1).length;
-    const usual = { r: CON_FIT.r[0] + CON_FIT.r[1] * mr, a: CON_FIT.a[0] + CON_FIT.a[1] * ma, k: CON_FIT.k[0] + CON_FIT.k[1] * mk };
+    const usual = { r: CON_FIT.r[0] + CON_FIT.r[1] * mr, a: CON_FIT.a[0] + CON_FIT.a[1] * ma, k: Math.max(0.1, CON_FIT.k[0] + CON_FIT.k[1] * mk) };
     // Each part as 0–100, higher = steadier than more players.
     const part = {
       r: 100 - conPct(CON_Q.r, sr / usual.r),
@@ -5285,7 +5292,7 @@
       b: 100 - conPct(CON_Q.b, badW / g.length),
     };
     const score = Math.round(Object.keys(CON_W).reduce((s, x) => s + CON_W[x] * part[x], 0));
-    return { games: g.length, score, part, mr, ma, mk, sr, sa, sk, favUp, bad, dogBad, badShown: Math.round(badW), usual };
+    return { games: g.length, score, part, mr, ma, mk, kn, sr, sa, sk, favUp, bad, dogBad, badShown: Math.round(badW), usual };
   }
   const consistencies = new Map(); // steam -> result, null while loading, { failed } on error
   async function loadConsistency(steam, re) {
@@ -5389,7 +5396,8 @@
       + " A typical player has 5 in 30.");
     line("ADR", c.part.a, pm(c.sa, 1), dipTip("ADR", c.sa.toFixed(1), c.usual.a.toFixed(1), c.ma.toFixed(1), c.part.a)
       + ` Big games in matches the team was clearly expected to win (over ${Math.round(CON_FAV_FULL * 100)}% win chance) count less${c.favUp ? ` (${c.favUp} of them here)` : ""}.`);
-    line("K/D", c.part.k, pm(c.sk, 2), dipTip("K/D", c.sk.toFixed(2), c.usual.k.toFixed(2), c.mk.toFixed(2), c.part.k));
+    line("K/D", c.part.k, pm(c.sk, 2), `K/D over the last ${c.kn} games is ${c.mk.toFixed(2)} (kills ÷ deaths). A single game usually lands within ±${c.sk.toFixed(2)} of it`
+      + ` (players with the same K/D: ±${c.usual.k.toFixed(2)}), ${vs(c.part.k)}. Drops in matches the team was expected to lose count less.`);
     const rw = h("div", "rw");
     rw.append(ring, rows);
     const say = h("div", "say");
