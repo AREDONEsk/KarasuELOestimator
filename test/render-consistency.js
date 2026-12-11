@@ -15,7 +15,7 @@ const rows = [];
 for (let i = 0; i < (kind === "few" ? 9 : 34); i++) {
   const z = gauss() * SPREAD, r = Math.max(0.2, 1.22 + 0.35 * z);
   rows.push({ hltv_rating: r.toFixed(2), adr: Math.max(20, 80 + 20 * z + gauss() * 4).toFixed(1),
-    kpr: Math.max(0.1, 0.71 + 0.22 * z).toFixed(3), dpr: Math.max(0.2, 0.68 - 0.08 * z + gauss() * 0.04).toFixed(3), rounds_played: i === 3 ? 3 : 22, match_id: `c${i}` });
+    kast_pct: Math.min(100, Math.max(30, 74 + 8 * z + gauss() * 3)).toFixed(1), kpr: Math.max(0.1, 0.71 + 0.22 * z).toFixed(3), dpr: Math.max(0.2, 0.68 - 0.08 * z + gauss() * 0.04).toFixed(3), rounds_played: i === 3 ? 3 : 22, match_id: `c${i}` });
 }
 // DOG=1: the worst games were heavy-underdog matches (10% win chance), so they should count less.
 const elos = rows.map((x) => ({ match_id: x.match_id, expected_score: process.env.DOG && Number(x.hltv_rating) < 0.9 ? 0.1 : process.env.FAV && Number(x.adr) > 95 ? 0.8 : 0.5 }));
@@ -79,7 +79,7 @@ for (let i = 0; i < 30; i++) {
   await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: html }));
   await page.route("https://api.karasu.live/**", (r) => {
     const body = r.request().postData() || "";
-    const data = body.includes("kpr dpr rounds_played") ? { v_player_match_map_hltv: rows, v_player_elo: elos }
+    const data = /kpr dpr (kast_pct )?rounds_played/.test(body) ? { v_player_match_map_hltv: rows, v_player_elo: elos }
       : body.includes("player_sanctions") ? { player_sanctions: SANC }
       : body.includes("v_player_map_wins") ? { w: W, l: L, h: H }
       : body.includes("v_match_clutches") ? { v_match_clutches: IC, v_player_match_map_roles: IT }
