@@ -6244,6 +6244,13 @@
     .map .k { color: #fbbf24; } .map .v { font-size: 13.5px; color: #fff; text-transform: uppercase; letter-spacing: .02em; margin-top: 9px;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .foot { display: flex; justify-content: space-between; font-size: 10.5px; color: #5f5f68; margin-top: 9px; }
+    /* v5.5.3 (Miroslav): a button row like Karasu's own friend card. */
+    .acts { display: flex; justify-content: space-around; margin: 10px -13px -13px; padding: 7px 8px; border-top: 1px solid #1f1f25; }
+    .acts a, .acts button { all: unset; box-sizing: border-box; width: 34px; height: 30px; border-radius: 7px; display: inline-flex; align-items: center;
+      justify-content: center; color: #8f8f99; cursor: pointer; transition: background .12s, color .12s; }
+    .acts a:hover, .acts button:hover { background: #1c1c22; color: #fff; }
+    .acts .ok { color: #4ade80 !important; }
+    .acts svg { width: 17px; height: 17px; display: block; }
     .msg { font-size: 12px; color: #8a8a93; margin: 10px 0; }
     .imp { --bg: #131317; margin-top: 7px; padding: 9px 10px 11px; border-radius: 9px; background: #131317; border: 1px solid #1f1f24; }
     .imp .ih { display: flex; justify-content: space-between; align-items: baseline; }
@@ -6366,8 +6373,36 @@
       imp.append(ih);
     }
     const foot = h("div", "foot");
-    foot.append(h("span", "", d.n ? `Last ${Math.min(30, d.n)} games` : "No games yet"), h("span", "", "Click name for full profile"));
+    foot.append(h("span", "", d.n ? `Last ${Math.min(30, d.n)} games` : "No games yet"));
     c.append(tiles, imp, foot);
+    if (tg.steam) c.append(hcActs(tg.steam));
+  }
+  // Profile, Steam profile, copy Steam ID. Karasu's own chat / invite / remove-friend buttons need its signed-in
+  // session, so they stay on Karasu's card.
+  const HC_ICON = {
+    profile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+    steam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="15.5" cy="9.5" r="2.5"/><path d="m2.6 14.2 5.2 2.2"/><circle cx="9.5" cy="16.8" r="1.9"/><path d="m13.6 11.2-2.6 3.8"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V5a2 2 0 0 1 2-2h11"/></svg>',
+    done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>',
+  };
+  function hcActs(steam) {
+    const row = h("div", "acts");
+    const link = (href, icon, title, blank) => {
+      const a = document.createElement("a");
+      a.href = href; a.title = title; a.innerHTML = HC_ICON[icon];
+      if (blank) { a.target = "_blank"; a.rel = "noopener noreferrer"; } else a.addEventListener("click", () => setTimeout(hcClose, 0));
+      return a;
+    };
+    const cp = document.createElement("button");
+    cp.title = "Copy Steam ID"; cp.innerHTML = HC_ICON.copy;
+    cp.addEventListener("click", async (e) => {
+      e.preventDefault(); e.stopPropagation();
+      try { await navigator.clipboard.writeText(steam); } catch { return; }
+      cp.innerHTML = HC_ICON.done; cp.classList.add("ok"); cp.title = "Copied";
+      setTimeout(() => { cp.innerHTML = HC_ICON.copy; cp.classList.remove("ok"); cp.title = "Copy Steam ID"; }, 1400);
+    });
+    row.append(link(`/players/${steam}`, "profile", "Open Karasu profile"), link(`https://steamcommunity.com/profiles/${steam}`, "steam", "Open Steam profile", true), cp);
+    return row;
   }
   async function hcOpen(tg) {
     const seq = ++hcSeq;
@@ -6388,6 +6423,7 @@
     let steam = tg.steam;
     if (!steam && tg.name) steam = await hcSteamByName(tg.name, tg.elo);
     if (seq !== hcSeq) return;
+    if (steam) tg.steam = steam;
     let d;
     if (!steam) d = { failed: true };
     else { try { d = await hcGet(steam); } catch { d = { failed: true }; } }
