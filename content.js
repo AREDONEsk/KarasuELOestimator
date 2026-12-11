@@ -5219,7 +5219,7 @@
   const CON_BOX = "data-kee-consistency";
   const CON_MIN = 15;
   const CON_QUERY = `query ($s: bigint!) { v_player_match_map_hltv(where: { steam_id: { _eq: $s } },
-    order_by: { match: { started_at: desc_nulls_last } }, limit: 40) { hltv_rating adr kpr dpr rounds_played match_id }
+    order_by: { match: { started_at: desc_nulls_last } }, limit: 40) { hltv_rating adr kpr dpr kast_pct rounds_played match_id }
     v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 40) { match_id expected_score } }`;
   // Underdog games count less (v5.3.5, Miroslav): a bad game in a match the team was expected to lose badly (the ones
   // where a loss costs only ~3 Elo) says little about the player. Weight by Karasu's own win chance for that game:
@@ -5229,13 +5229,14 @@
   // Quantiles (0,5,10,20,…,90,95,100th percentile) of each part across the 731 players (± model, v5.3.2).
   const CON_PS = [0, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100];
   const CON_Q = {
-    r: [0.593, 0.765, 0.815, 0.871, 0.914, 0.956, 0.999, 1.035, 1.08, 1.126, 1.192, 1.248, 1.467],
+    // KAST (v5.4.9, Miroslav: replaces the rating swing, which overlapped ADR and bad games): 635 players, 2026-12-11.
+    t: [0.57, 0.786, 0.815, 0.876, 0.914, 0.948, 0.988, 1.026, 1.077, 1.122, 1.193, 1.273, 1.543],
     a: [0.607, 0.77, 0.811, 0.87, 0.918, 0.951, 0.99, 1.022, 1.067, 1.117, 1.202, 1.296, 1.534],
     // K/D (v5.4.7): spread of the last CON_K_GAMES games around their kills ÷ deaths, on 635 players (2026-12-11).
     k: [0.376, 0.576, 0.643, 0.74, 0.808, 0.868, 0.933, 1.029, 1.127, 1.238, 1.441, 1.59, 2.748],
     b: [0, 0.067, 0.071, 0.1, 0.133, 0.138, 0.167, 0.167, 0.192, 0.2, 0.233, 0.25, 0.333],
   };
-  const CON_W = { r: 0.4, b: 0.25, a: 0.2, k: 0.15 };
+  const CON_W = { t: 0.4, b: 0.25, a: 0.2, k: 0.15 };
   const CON_BAD = 0.35;
   const CON_TIERS = [ // score floor, word, colour (HLTV tier colours; the top band in Ultimate cyan)
     [80, "Locked in", "#22d3ee"], [60, "Reliable", "#34d399"], [40, "Average", "#e4e4e7"], [20, "Erratic", "#fb7a3c"], [0, "Coinflip", "#f05252"]];
@@ -5255,7 +5256,7 @@
   // game's drop counts less, a great game always counts in full).
   const conSd = (a, w) => { const m = conMean(a); return Math.sqrt(conMean(a.map((x, i) => (w && x < m ? w[i] : 1) * (x - m) ** 2))); };
   // Spread usual for players with the same average (fitted on the 731 players).
-  const CON_FIT = { r: [0.204, 0.128], a: [8.69, 0.154], k: [-0.0159, 0.5268] };
+  const CON_FIT = { t: [35.019, -0.3024], a: [8.69, 0.154], k: [-0.0159, 0.5268] };
   // K/D (v5.4.7, Miroslav): the profile-style K/D (total kills ÷ total deaths) of the last 15 games, and how far
   // single games of those 15 land from it.
   const CON_K_GAMES = 15;
@@ -5268,31 +5269,34 @@
   const conSd2 = (a, wDown, wUp) => { const m = conMean(a); return Math.sqrt(conMean(a.map((x, i) => (x < m ? wDown[i] : wUp[i]) * (x - m) ** 2))); };
   function consistencyOf(rows, elos) {
     const exp = new Map((elos || []).map((e) => [e.match_id, Number(e.expected_score)]));
-    const g = rows.map((x) => ({ r: Number(x.hltv_rating), a: Number(x.adr), kpr: Number(x.kpr), dpr: Number(x.dpr), n: Number(x.rounds_played), e: exp.get(x.match_id) }))
+    const g = rows.map((x) => ({ r: Number(x.hltv_rating), t: x.kast_pct == null ? NaN : Number(x.kast_pct), a: Number(x.adr), kpr: Number(x.kpr), dpr: Number(x.dpr), n: Number(x.rounds_played), e: exp.get(x.match_id) }))
       .filter((x) => x.n >= 10 && [x.r, x.a, x.kpr, x.dpr].every(Number.isFinite)).slice(0, 30);
     if (g.length < CON_MIN) return { games: g.length };
     const r = g.map((x) => x.r), a = g.map((x) => x.a), k = g.map((x) => Math.min(4, x.kpr / Math.max(0.05, x.dpr)));
     const mr = conMean(r), ma = conMean(a);
+    // KAST %: games without it (rare) are left out of this part only.
+    const ti = g.map((x, i) => i).filter((i) => Number.isFinite(g[i].t)), t = ti.map((i) => g[i].t);
+    const mt = t.length ? conMean(t) : NaN;
     const gk = g.slice(0, CON_K_GAMES), kn = gk.length;
     const mk = gk.reduce((s, x) => s + x.kpr * x.n, 0) / Math.max(1e-9, gk.reduce((s, x) => s + x.dpr * x.n, 0));
     const w = g.map((x) => conDogW(x.e));
     const wf = g.map((x) => conFavW(x.e));
-    const sr = conSd(r, w), sa = conSd2(a, w, wf);
+    const st = t.length ? conSd(t, ti.map((i) => w[i])) : NaN, sa = conSd2(a, w, wf);
     const sk = Math.sqrt(conMean(k.slice(0, kn).map((x, i) => (x < mk ? w[i] : 1) * (x - mk) ** 2)));
     const favUp = a.filter((x, i) => x > ma && wf[i] < 1).length;
     const badIdx = r.map((x, i) => i).filter((i) => r[i] < mr - CON_BAD);
     const badW = badIdx.reduce((s, i) => s + w[i], 0);
     const bad = badIdx.length, dogBad = badIdx.filter((i) => w[i] < 1).length;
-    const usual = { r: CON_FIT.r[0] + CON_FIT.r[1] * mr, a: CON_FIT.a[0] + CON_FIT.a[1] * ma, k: Math.max(0.1, CON_FIT.k[0] + CON_FIT.k[1] * mk) };
+    const usual = { t: Math.max(3, CON_FIT.t[0] + CON_FIT.t[1] * mt), a: CON_FIT.a[0] + CON_FIT.a[1] * ma, k: Math.max(0.1, CON_FIT.k[0] + CON_FIT.k[1] * mk) };
     // Each part as 0–100, higher = steadier than more players.
     const part = {
-      r: 100 - conPct(CON_Q.r, sr / usual.r),
+      t: t.length >= CON_MIN ? 100 - conPct(CON_Q.t, st / usual.t) : 50,
       a: 100 - conPct(CON_Q.a, sa / usual.a),
       k: 100 - conPct(CON_Q.k, sk / usual.k),
       b: 100 - conPct(CON_Q.b, badW / g.length),
     };
     const score = Math.round(Object.keys(CON_W).reduce((s, x) => s + CON_W[x] * part[x], 0));
-    return { games: g.length, score, part, mr, ma, mk, kn, sr, sa, sk, favUp, bad, dogBad, badShown: Math.round(badW), usual };
+    return { games: g.length, score, part, mr, ma, mk, kn, mt, st, sa, sk, favUp, bad, dogBad, badShown: Math.round(badW), usual };
   }
   const consistencies = new Map(); // steam -> result, null while loading, { failed } on error
   async function loadConsistency(steam, re) {
@@ -5337,7 +5341,7 @@
     if (!consistencies.has(steam)) loadConsistency(steam);
     const c = consistencies.get(steam);
     const you = onMyProfile();
-    const key = `${steam}|${you}|${c ? `${c.games}|${c.score}|${c.bad}|${c.dogBad}|${c.sr}` : "…"}`;
+    const key = `${steam}|${you}|${c ? `${c.games}|${c.score}|${c.bad}|${c.dogBad}|${c.st}` : "…"}`;
     // After the Current ELO / Peak block, above the "View history" footer when there is one.
     const after = card.querySelector(":scope > .profile-rating-range") || card.querySelector(":scope > .profile-form-tiles");
     const host0 = old[0];
@@ -5352,9 +5356,9 @@
     st.textContent = CON_CSS;
     const box = h("div", "cs");
     const info = h("span", "info", "i");
-    info.title = `How steady the last ${c.games} games were, from 0 to 100 (50 is a typical player). It looks at how much the rating, ADR and K/D`
+    info.title = `How steady the last ${c.games} games were, from 0 to 100 (50 is a typical player). It looks at how much KAST, ADR and K/D`
       + " jump around from game to game, compared with players who average about the same,"
-      + ` and at bad games: ones at least ${CON_BAD.toFixed(2)} below the player's average rating. Rating counts most (40%), then bad games (25%), ADR (20%) and K/D (15%).`
+      + ` and at bad games: ones at least ${CON_BAD.toFixed(2)} below the player's average rating. KAST (rounds with a kill, assist, survival or trade) counts most (40%), then bad games (25%), ADR (20%) and K/D (15%).`
       + ` Games in matches the team was expected to lose (under ${Math.round(CON_DOG_FULL * 100)}% win chance, where a loss costs only a few Elo) count less, and so do big ADR games when the team was clearly expected to win.`;
     const ttl = h("div", "ttl");
     ttl.append("Consistency", info);
@@ -5390,7 +5394,8 @@
     const pm = (x, d) => `±${x.toFixed(d)}`;
     const vs = (p) => (p >= 60 ? "steadier than most" : p >= 40 ? "about as steady as most" : "less steady than most");
     const dipTip = (what, d, usual, mid, p) => `${what} usually lands within ±${d} of the ${mid} average (players who average the same: ±${usual}), ${vs(p)}. Drops in matches the team was expected to lose count less.`;
-    line("Rating", c.part.r, pm(c.sr, 2), dipTip("Rating", c.sr.toFixed(2), c.usual.r.toFixed(2), c.mr.toFixed(2), c.part.r));
+    if (Number.isFinite(c.st)) line("KAST", c.part.t, `±${c.st.toFixed(1)}%`, `KAST (rounds with a kill, assist, survival or trade) usually lands within ±${c.st.toFixed(1)}% of the ${c.mt.toFixed(1)}% average`
+      + ` (players who average the same: ±${c.usual.t.toFixed(1)}%), ${vs(c.part.t)}. Drops in matches the team was expected to lose count less.`);
     line("Bad games", c.part.b, `${c.badShown} / ${c.games}`, `${c.bad} of the last ${c.games} games were under ${Math.max(0, c.mr - CON_BAD).toFixed(2)} rating, well below ${you ? "your" : "their"} ${c.mr.toFixed(2)} average.`
       + (c.dogBad ? ` ${c.dogBad} of them came in match${c.dogBad === 1 ? "" : "es"} ${you ? "you were" : "they were"} expected to lose (under ${Math.round(CON_DOG_FULL * 100)}% win chance), so ${c.dogBad === 1 ? "it counts" : "they count"} less.` : "")
       + " A typical player has 5 in 30.");

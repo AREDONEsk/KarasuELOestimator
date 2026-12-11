@@ -62,7 +62,7 @@ for (let i = 0; i < 30; i++) {
   await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: ROOM ? roomHtml : html }));
   await page.route("https://api.karasu.live/**", (r) => {
     const body = r.request().postData() || "";
-    const data = body.includes("kpr dpr rounds_played") ? { v_player_match_map_hltv: rows, v_player_elo: rows.map((x) => ({ match_id: x.match_id, expected_score: 0.5 })) }
+    const data = /kpr dpr (kast_pct )?rounds_played/.test(body) ? { v_player_match_map_hltv: rows, v_player_elo: rows.map((x) => ({ match_id: x.match_id, expected_score: 0.5 })) }
       : body.includes("player_sanctions") ? { player_sanctions: SANC }
       : body.includes("v_player_map_wins") ? { w: W, l: L, h: H }
       : body.includes("v_match_clutches") ? { v_match_clutches: IMPF.c, v_player_match_map_roles: IMPF.t }
