@@ -6740,7 +6740,6 @@
     .p .hx { width: 30px; height: 33px; flex: none; } .p .hx svg { width: 100%; height: 100%; }
     .hx path { fill: color-mix(in srgb, var(--lc) 18%, #0d0d10); stroke: var(--lc); stroke-width: 2.5; } .hx text { fill: var(--lc); font-weight: 800; }
     .nm { font-size: 16px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sub { font-size: 11.5px; color: #8a8a93; }
-    .mid { text-align: center; font-size: 12px; color: #a1a1aa; } .mid b { display: block; font-size: 20px; color: #fff; }
     .bf { padding: 0 20px 6px; }
     .sec { font-size: 10.5px; letter-spacing: .14em; color: #5f5f68; font-weight: 800; padding: 12px 0 4px; text-align: center; }
     .br { display: grid; grid-template-columns: 60px 1fr 120px 1fr 60px; align-items: center; gap: 8px; height: 30px; }
@@ -6830,10 +6829,6 @@
       imp: [g(a, (d) => d.imp?.score), g(b, (d) => d.imp?.score)],
       beh: [g(a, (d) => d.beh?.score), g(b, (d) => d.beh?.score)],
     };
-    // Who leads: every compared number counts once (Elo, Form, 4 stats, 3 scores).
-    let wa = 0, wb = 0;
-    for (const [x, y] of Object.values(S)) { if (x == null || y == null || x === y) continue; x > y ? wa++ : wb++; }
-    const lead = wa === wb ? `Even<b>${wa} – ${wb}</b>` : `${wa > wb ? "You lead" : `${cmpEsc(them)} leads`}<b>${Math.max(wa, wb)} – ${Math.min(wa, wb)}</b>`;
     const who = (d, name, right) => {
       const hx = d?.elo != null ? cmpHex(d.elo) : "";
       const tier = d?.fe != null && d.elo != null ? formTier(d.fe - d.elo) : "";
@@ -6844,7 +6839,7 @@
     const eloMax = Math.max(2000, ...[...S.elo, ...S.fe].filter((x) => x != null)) * 1.08;
     const lvCol = (v) => M.level(v).color;
     const fmtInt = (v) => Math.round(v).toLocaleString();
-    let o = `<div class="top">${who(a, "You", false)}<div class="mid">${lead}</div>${who(b, them, true)}</div><div class="bf">`;
+    let o = `<div class="top">${who(a, "You", false)}<div></div>${who(b, them, true)}</div><div class="bf">`; // no "X leads a–b" (v5.5.7, Miroslav)
     o += `<div class="sec">ELO &amp; FORM</div>`;
     o += cmpBar("ELO", S.elo[0], S.elo[1], eloMax, lvCol, fmtInt);
     o += cmpBar("Form Elo", S.fe[0], S.fe[1], eloMax, lvCol, fmtInt);
