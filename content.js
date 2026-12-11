@@ -5232,8 +5232,8 @@
     // KAST (v5.4.9, Miroslav: replaces the rating swing, which overlapped ADR and bad games): 635 players, 2026-12-11.
     t: [0.57, 0.786, 0.815, 0.876, 0.914, 0.948, 0.988, 1.026, 1.077, 1.122, 1.193, 1.273, 1.543],
     a: [0.607, 0.77, 0.811, 0.87, 0.918, 0.951, 0.99, 1.022, 1.067, 1.117, 1.202, 1.296, 1.534],
-    // K/D (v5.4.7): spread of the last CON_K_GAMES games around their kills ÷ deaths, on 635 players (2026-12-11).
-    k: [0.376, 0.576, 0.643, 0.74, 0.808, 0.868, 0.933, 1.029, 1.127, 1.238, 1.441, 1.59, 2.748],
+    // K/D (v5.5.1): spread of the games around their total kills ÷ deaths (same 30 games as the rest), 635 players.
+    k: [0.482, 0.679, 0.725, 0.786, 0.848, 0.903, 0.958, 1.026, 1.101, 1.206, 1.331, 1.445, 2.418],
     // Bad games under the scaled gap (v5.5.0), 635 players.
     b: [0, 0.063, 0.075, 0.1, 0.111, 0.131, 0.136, 0.163, 0.167, 0.196, 0.222, 0.238, 0.333],
   };
@@ -5261,10 +5261,9 @@
   // game's drop counts less, a great game always counts in full).
   const conSd = (a, w) => { const m = conMean(a); return Math.sqrt(conMean(a.map((x, i) => (w && x < m ? w[i] : 1) * (x - m) ** 2))); };
   // Spread usual for players with the same average (fitted on the 731 players).
-  const CON_FIT = { t: [35.019, -0.3024], a: [8.69, 0.154], k: [-0.0159, 0.5268] };
-  // K/D (v5.4.7, Miroslav): the profile-style K/D (total kills ÷ total deaths) of the last 15 games, and how far
-  // single games of those 15 land from it.
-  const CON_K_GAMES = 15;
+  const CON_FIT = { t: [35.019, -0.3024], a: [8.69, 0.154], k: [0.0255, 0.5087] };
+  // K/D (v5.4.7, Miroslav): the profile-style K/D (total kills ÷ total deaths), and how far single games land from it.
+  // v5.5.1: over the same games as the other parts (it was the last 15).
   // Favourite stomps (v5.4.6, Miroslav; replaces v5.4.5's drops-only ADR): a big ADR game in a match the team was
   // clearly expected to win says little about steadiness, so ADR games ABOVE the average count less there: full up to
   // CON_FAV_FULL win chance, down to CON_FAV_MIN from CON_FAV_ZERO up. Drops keep the underdog weights.
@@ -5282,7 +5281,7 @@
     // KAST %: games without it (rare) are left out of this part only.
     const ti = g.map((x, i) => i).filter((i) => Number.isFinite(g[i].t)), t = ti.map((i) => g[i].t);
     const mt = t.length ? conMean(t) : NaN;
-    const gk = g.slice(0, CON_K_GAMES), kn = gk.length;
+    const gk = g, kn = gk.length;
     const mk = gk.reduce((s, x) => s + x.kpr * x.n, 0) / Math.max(1e-9, gk.reduce((s, x) => s + x.dpr * x.n, 0));
     const w = g.map((x) => conDogW(x.e));
     const wf = g.map((x) => conFavW(x.e));
