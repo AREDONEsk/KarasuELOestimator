@@ -1345,6 +1345,7 @@
     decorateRivals();
     decorateConsistency();
     decorateBehaviour();
+    decorateImpact();
     decorateBestMap();
     decorateClashes();
     compactStats();
@@ -5546,6 +5547,281 @@
     if (after) after.after(host); else card.append(host);
   }
 
+  // ---------- Impact: clutch, entry, trade and carry in one score (v5.4.2) ----------
+  // A section under Behaviour in the "Last 30 games" card (Miroslav, 2026-12-11): a 0–100 score with a slider
+  // (Weakest · Typical · Top) and one small slider per part; a part's numbers show when its row is hovered.
+  // Each part is compared with players of about the same Elo (621 Karasu players' last 30 games, Dec 2026),
+  // then they are mixed (clutch 15%, entry 25%, trade 25%, carry 35%) and turned into a percentile again,
+  // so 50 is a typical player. Clutch gets little weight: over 30 games it is mostly luck (odd/even games
+  // agree only 0.17; the whole score 0.46). Parts:
+  //   Clutch: clutches won per 100 rounds, a 1v2 counting 1, a 1v3 2, a 1v4+ 3 (Karasu has no 1v1 rows).
+  //   Entry:  opening kills per round × share of opening duels won (pulled toward 50% when few).
+  //   Trade:  trade kills per round + half of (share of own deaths that got traded − 16.5%).
+  //   Carry:  how often top frag of the team in wins, minus how often bottom frag in losses.
+  // Two requests per profile: the last 30 maps (with opening / trade numbers), then those maps' clutches and
+  // every player's kills on them.
+  const IMP_BOX = "data-kee-impact";
+  const IMP_MIN = 15;
+  const IMP_QUERY = `query ($s: bigint!) { v_player_match_map_roles(where: { steam_id: { _eq: $s }, match: { status: { _eq: Finished } } },
+    order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { match_map_id lineup_id kills deaths rounds open_kills open_deaths
+    trade_kill_successes traded_death_successes match { winning_lineup_id } }
+    v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 1) { updated_elo } }`;
+  const IMP_QUERY2 = `query ($s: bigint!, $m: [uuid!]) { v_match_clutches(where: { clutcher_steam_id: { _eq: $s }, match_map_id: { _in: $m } }) { match_map_id against_count outcome }
+    v_player_match_map_roles(where: { match_map_id: { _in: $m } }) { match_map_id lineup_id kills } }`;
+  const IMP_EDGES = [0, 300, 500, 700, 1000, 1300]; // Elo bins the tables below are for
+  const IMP_PS = [2, 10, 20, 30, 40, 50, 60, 70, 80, 90, 98];
+  const IMP_Q = {
+    cl: [[0, 0, 0.1681, 0.3048, 0.4699, 0.5686, 0.6658, 0.8352, 1.1136, 1.2945, 2.1806], [0, 0.2505, 0.336, 0.5294, 0.6489, 0.7968, 0.9186, 1.0705, 1.3051, 1.5994, 2.3514],
+      [0.1729, 0.3515, 0.4975, 0.6941, 0.8495, 1.0084, 1.1101, 1.3076, 1.6527, 1.8536, 2.3391], [0, 0.3095, 0.4741, 0.5988, 0.8096, 0.9554, 1.1402, 1.3189, 1.5307, 1.7223, 2.5262],
+      [0.1942, 0.5957, 0.7229, 0.9001, 1.0169, 1.0982, 1.2821, 1.4309, 1.5873, 2.0175, 2.7677], [0.1942, 0.5926, 0.7891, 0.9569, 1.1692, 1.3504, 1.5429, 1.6807, 1.957, 2.3318, 2.8663]],
+    en: [[0.0132, 0.0203, 0.0234, 0.0271, 0.0311, 0.0348, 0.039, 0.0427, 0.0475, 0.055, 0.0639], [0.0206, 0.0268, 0.0361, 0.0405, 0.0449, 0.0488, 0.052, 0.0567, 0.0616, 0.0716, 0.0844],
+      [0.0213, 0.0347, 0.0412, 0.045, 0.0474, 0.0496, 0.0547, 0.0623, 0.0677, 0.0839, 0.0985], [0.028, 0.0364, 0.0425, 0.0463, 0.0511, 0.056, 0.0593, 0.066, 0.0698, 0.0756, 0.1051],
+      [0.0301, 0.0427, 0.0494, 0.0525, 0.0573, 0.0599, 0.0675, 0.0731, 0.0801, 0.0864, 0.1233], [0.0399, 0.0534, 0.062, 0.0665, 0.071, 0.0777, 0.0846, 0.0932, 0.1009, 0.1129, 0.1296]],
+    tr: [[0.0388, 0.0552, 0.0677, 0.081, 0.0886, 0.097, 0.1052, 0.1111, 0.1186, 0.1266, 0.1504], [0.0528, 0.071, 0.0833, 0.0965, 0.1008, 0.1174, 0.1232, 0.1345, 0.1454, 0.1569, 0.1842],
+      [0.074, 0.0813, 0.096, 0.1046, 0.1108, 0.12, 0.1274, 0.1338, 0.1487, 0.1629, 0.1952], [0.0795, 0.0954, 0.103, 0.1097, 0.1172, 0.1245, 0.1311, 0.1477, 0.1633, 0.1728, 0.2006],
+      [0.0786, 0.0987, 0.1072, 0.1179, 0.1279, 0.1369, 0.1441, 0.1531, 0.1681, 0.1823, 0.2217], [0.0906, 0.1142, 0.1284, 0.1361, 0.1521, 0.1645, 0.1713, 0.1796, 0.1869, 0.2033, 0.2333]],
+    ca: [[-0.5907, -0.4411, -0.3756, -0.3194, -0.2718, -0.2355, -0.1858, -0.12, -0.0514, 0.0187, 0.2367], [-0.4727, -0.2922, -0.1999, -0.1298, -0.0836, -0.0243, 0.0286, 0.0922, 0.1176, 0.2209, 0.3113],
+      [-0.3163, -0.1632, -0.1103, -0.0648, -0.0116, 0.0345, 0.1033, 0.1629, 0.2543, 0.3501, 0.5614], [-0.2656, -0.1322, -0.0867, -0.0315, 0.0259, 0.075, 0.1168, 0.164, 0.2187, 0.2795, 0.4929],
+      [-0.246, -0.0311, 0.0229, 0.0698, 0.1176, 0.1608, 0.188, 0.2654, 0.3327, 0.4552, 0.6545], [-0.133, 0.0587, 0.0982, 0.1742, 0.2597, 0.2932, 0.3672, 0.4057, 0.4927, 0.5736, 0.6599]],
+  };
+  const IMP_CQ = [12.51, 25.71, 32.27, 38.13, 43.16, 50.33, 56.49, 61.24, 66.6, 74.89, 85.45]; // the mixed parts, same percentiles
+  const IMP_W = { cl: 0.15, en: 0.25, tr: 0.25, ca: 0.35 };
+  const IMP_PARTS = [["cl", "Clutch"], ["en", "Entry"], ["tr", "Trade"], ["ca", "Carry"]];
+  // [score floor, word, class, colour] (Miroslav's names and colours)
+  const IMP_TIERS = [[80, "Playmaker", "t5", "#22d3ee"], [60, "Impactful", "t4", "#fbbf24"], [40, "Average", "t3", "#86efac"], [20, "Low", "t2", "#f3d4d4"], [0, "Bot", "t1", "#f05252"]];
+  const impTier = (s) => IMP_TIERS.find((t) => s >= t[0]);
+  function impPct(q, x) {
+    if (!Number.isFinite(x)) return 50;
+    if (x <= q[0]) return 1;
+    if (x >= q[q.length - 1]) return 99;
+    const i = q.findIndex((v) => v > x);
+    return IMP_PS[i - 1] + ((x - q[i - 1]) / (q[i] - q[i - 1] || 1)) * (IMP_PS[i] - IMP_PS[i - 1]);
+  }
+  function impactOf(maps, elo, clutches, team) {
+    const g = (maps || []).filter((x) => Number(x.rounds) >= 10);
+    if (g.length < IMP_MIN) return { games: g.length };
+    const ids = new Set(g.map((x) => x.match_map_id));
+    const sum = (k) => g.reduce((a, x) => a + (Number(x[k]) || 0), 0);
+    const R = sum("rounds"), D = sum("deaths"), ok = sum("open_kills"), od = sum("open_deaths");
+    const tk = sum("trade_kill_successes"), td = sum("traded_death_successes");
+    let cw = 0, cv = 0, cn = 0, cBest = 0;
+    for (const c of clutches || []) {
+      if (!ids.has(c.match_map_id)) continue;
+      cn++;
+      if (c.outcome !== "won") continue;
+      const x = Number(c.against_count) || 2;
+      cw++; cv += Math.min(3, x - 1); cBest = Math.max(cBest, x);
+    }
+    const kills = new Map();
+    for (const k of team || []) { const key = `${k.match_map_id}|${k.lineup_id}`; if (!kills.has(key)) kills.set(key, []); kills.get(key).push(Number(k.kills) || 0); }
+    let topW = 0, wins = 0, botL = 0, losses = 0;
+    for (const m of g) {
+      const t = kills.get(`${m.match_map_id}|${m.lineup_id}`) || [];
+      if (t.length < 3) continue;
+      const me = Number(m.kills) || 0;
+      if (m.match?.winning_lineup_id === m.lineup_id) { wins++; if (me >= Math.max(...t)) topW++; }
+      else { losses++; if (me <= Math.min(...t)) botL++; }
+    }
+    const raw = {
+      cl: (cv / R) * 100,
+      en: (ok / R) * ((ok + 10) / (ok + od + 20)),
+      tr: tk / R + 0.5 * (td / Math.max(1, D) - 0.165),
+      ca: (topW + 0.4) / (wins + 2) - (botL + 0.4) / (losses + 2),
+    };
+    const e = Number.isFinite(elo) ? elo : 500;
+    let b = 0; while (b + 1 < IMP_EDGES.length && e >= IMP_EDGES[b + 1]) b++;
+    const part = {};
+    for (const [k] of IMP_PARTS) part[k] = Math.round(impPct(IMP_Q[k][b], raw[k]));
+    const mix = IMP_PARTS.reduce((a, [k]) => a + IMP_W[k] * part[k], 0);
+    const score = Math.max(1, Math.min(99, Math.round(impPct(IMP_CQ, mix))));
+    return { games: g.length, score, part, cw, cn, cBest, ok, od, tk, td, D, topW, wins, botL, losses };
+  }
+  const impacts = new Map(); // steam -> result, null while loading, { failed }
+  async function impactLoad(steam, re) {
+    const a = await lq(IMP_QUERY, { s: steam }, TTL.player, null, null, re ? undefined : () => loadImpact(steam, true));
+    const maps = a?.v_player_match_map_roles;
+    if (!maps) throw new Error("no data");
+    const elo = Number(a.v_player_elo?.[0]?.updated_elo);
+    const m = maps.filter((x) => Number(x.rounds) >= 10).map((x) => x.match_map_id).sort();
+    if (m.length < IMP_MIN) return impactOf(maps, elo, [], []);
+    const b = await lq(IMP_QUERY2, { s: steam, m }, TTL.match);
+    if (!b?.v_player_match_map_roles) throw new Error("no data");
+    return impactOf(maps, elo, b.v_match_clutches, b.v_player_match_map_roles);
+  }
+  async function loadImpact(steam, re) {
+    if (!re) impacts.set(steam, null);
+    try { impacts.set(steam, await impactLoad(steam, re)); } catch { if (!re) impacts.set(steam, { failed: true }); }
+    if (alive()) decorateImpact();
+  }
+  // Plain words for a part's numbers (shown when its row is hovered).
+  function impLine(k, x) {
+    const pl = (n, w) => `${n} ${w}${n === 1 ? "" : /(ch|ss)$/.test(w) ? "es" : "s"}`;
+    if (k === "cl") return x.cw ? `${pl(x.cw, "clutch")} won (1v2 or harder) of ${x.cn}${x.cBest >= 3 ? ` · best a 1v${x.cBest}` : ""}` : `No clutches won (1v2 or harder) of ${x.cn}`;
+    if (k === "en") return `${pl(x.ok, "opening kill")}, ${pl(x.od, "opening death")} · ${x.ok + x.od ? Math.round((x.ok / (x.ok + x.od)) * 100) : 0}% won`;
+    if (k === "tr") return `${pl(x.tk, "trade kill")} · ${Math.round((x.td / Math.max(1, x.D)) * 100)}% of deaths traded`;
+    return `Top frag in ${x.topW} of ${pl(x.wins, "win")} · bottom in ${x.botL} of ${pl(x.losses, "loss")}`;
+  }
+  const IMP_ICONS = {
+    cl: '<path d="M8 1.5a3 3 0 0 1 3 3v1.5H5V4.5a3 3 0 0 1 3-3zM4 7h8v7.5H4z"/>',
+    en: '<path d="M9.5 1 3 9h4l-1 6 6.5-8h-4z"/>',
+    tr: '<path d="M2 4.5h8.5L8.6 2.6 9.7 1.5 13.5 5.3 9.7 9.1 8.6 8 10.5 6.1H2zM14 11.5H5.5l1.9 1.9-1.1 1.1-3.8-3.8 3.8-3.8L7.4 8 5.5 9.9H14z"/>',
+    ca: '<path d="M8 1l2.1 4.3 4.7.7-3.4 3.3.8 4.7L8 11.8 3.8 14l.8-4.7L1.2 6l4.7-.7z"/>',
+  };
+  // The slider's track runs through the tier colours: Bot red, Low pinkish white, Average green, Impactful gold, Playmaker cyan.
+  const IMP_TRACK = "linear-gradient(90deg, #f05252, #f3d4d4 25%, #86efac 50%, #fbbf24 72%, #fbbf24 80%, #22d3ee 92%)";
+  // Shared by the profile section and the hover card: the score's tier look (gold / cyan shimmer, Playmaker bolts).
+  const IMP_TIER_CSS = `
+    .t1 { color: #f05252; } .t2 { color: #f3d4d4; } .t3 { color: #86efac; }
+    .t4 { background: linear-gradient(90deg, #fbbf24, #fff7d6 50%, #fbbf24); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text;
+      color: transparent; animation: impGold 2.2s linear infinite; }
+    @keyframes impGold { to { background-position: -200% 0; } }
+    .t5 { background-image: linear-gradient(100deg, #0ea5c9, #67e8f9 35%, #fff 50%, #67e8f9 65%, #0ea5c9); background-size: 220% 100%;
+      -webkit-background-clip: text; background-clip: text; color: transparent; animation: impShine 2.4s linear infinite;
+      filter: drop-shadow(0 0 5px rgba(103,232,249,.45)); }
+    @keyframes impShine { to { background-position: -220% 0; } }
+    .zap { position: relative; display: inline-block; }
+    .zap .bolts { position: absolute; inset: 0; pointer-events: none; opacity: .4; }
+    .zap .kb { position: absolute; overflow: visible; opacity: 0; animation: impBolt 3s linear infinite;
+      filter: drop-shadow(0 0 2px #22d3ee) drop-shadow(0 0 5px rgba(14,165,201,.9)); }
+    .zap .kb path { fill: none; stroke: #ecfeff; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+    @keyframes impBolt { 0%, 78% { opacity: 0; } 80% { opacity: 1; } 83% { opacity: .15; } 86% { opacity: .95; } 92%, 100% { opacity: 0; } }
+    .slide { position: relative; height: 4px; border-radius: 2px; background: ${IMP_TRACK}; }
+    .slide .me { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 3px solid var(--bg, #070708); box-sizing: border-box; }
+    @media (prefers-reduced-motion: reduce) { .t4, .t5, .zap .kb { animation: none; } .zap .kb { opacity: .5; } }`;
+  // The score and tier word, with Playmaker's bolts around them.
+  function impScore(s, big) {
+    const [, word, cls] = impTier(s);
+    const wrap = h("span", cls === "t5" ? "zap" : "");
+    wrap.append(h("b", cls, String(s)), h("span", `w ${cls}`, word));
+    if (cls === "t5") {
+      const NS = "http://www.w3.org/2000/svg", bolts = h("span", "bolts");
+      [[{ left: "-13px", top: "-2px" }, 12, big ? 18 : 15, 3.1, 0], [{ left: "38%", top: "-15px" }, 70, big ? 15 : 13, 3.6, 1.1], [{ right: "-11px", top: "-9px" }, -24, big ? 16 : 13, 3.3, 2.2]]
+        .forEach(([pos, rot, len, d, dl], i) => {
+          const svg = document.createElementNS(NS, "svg");
+          svg.setAttribute("viewBox", "0 0 10 34");
+          svg.setAttribute("class", "kb");
+          Object.assign(svg.style, pos, { height: `${len}px`, width: `${Math.round(len * 10 / 34)}px`, rotate: `${rot}deg`, animationDuration: `${d}s`, animationDelay: `${dl}s` });
+          const p = document.createElementNS(NS, "path");
+          p.setAttribute("d", ["M6 0 3 9 8 12 2 22 7 25 4 34", "M5 0 8 8 3 13 7 19 2 27 5 34", "M7 0 4 7 8 11 3 18 6 22 3 34"][i]);
+          svg.append(p);
+          bolts.append(svg);
+        });
+      wrap.append(bolts);
+    }
+    return wrap;
+  }
+  function impSlider(s) {
+    const sl = h("div", "slide");
+    const me = h("i", "me");
+    const col = impTier(s)[3];
+    me.style.left = `${Math.max(1.5, Math.min(98.5, s))}%`;
+    me.style.background = col;
+    if (s >= 60) me.style.boxShadow = `0 0 9px ${col}bb`;
+    sl.append(me);
+    return sl;
+  }
+  const IMP_CSS = `
+    :host { display: block; font-family: inherit; }
+    .im { --bg: #070708; margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
+    @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
+    @media (prefers-reduced-motion: reduce) { .im { animation: none; } }
+    .line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .ttl { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #fff; }
+    .info { width: 13px; height: 13px; border-radius: 50%; border: 1px solid #55555e; color: #77777f; font-size: 9px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; cursor: help; }
+    .sc { white-space: nowrap; } .sc b { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .sc .w { font-size: 12px; font-weight: 700; margin-left: 6px; }
+    .main { margin-top: 12px; }
+    .lv { display: flex; justify-content: space-between; font-size: 10.5px; color: #6f6f78; margin-top: 8px; }
+    .parts { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; }
+    .pr { position: relative; display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 12px; align-items: center; font-size: 11.5px;
+      padding: 4px 6px; margin: 0 -6px; border-radius: 6px; cursor: default; }
+    .pr .nm { display: flex; align-items: center; gap: 6px; color: #c9c9cf; }
+    .pr .nm svg { width: 12px; height: 12px; fill: #8f8c84; flex: none; }
+    .pr .tk { position: relative; height: 3px; border-radius: 2px; background: ${IMP_TRACK}; opacity: .45; }
+    .pr .mid { position: absolute; left: 50%; top: -3px; width: 1px; height: 9px; background: #6b6b74; }
+    .pr .dot { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; border: 2px solid var(--bg); box-sizing: content-box; }
+    .pr .tip { position: absolute; right: 6px; bottom: calc(100% + 2px); z-index: 2; padding: 5px 9px; border-radius: 7px; white-space: nowrap;
+      background: #18181c; border: 1px solid #2f2f36; box-shadow: 0 6px 18px rgba(0,0,0,.55); color: #c9c9cf; font-size: 11px;
+      opacity: 0; transform: translateY(3px); transition: opacity .12s, transform .12s; pointer-events: none; }
+    .pr:hover { background: rgba(255,255,255,.035); }
+    .pr:hover .tk { opacity: .75; }
+    .pr:hover .tip { opacity: 1; transform: none; }
+    .few { font-size: 11.5px; margin-top: 6px; }
+    ${IMP_TIER_CSS}
+  `;
+  let impKey = "";
+  function decorateImpact() {
+    const old = document.querySelectorAll(`[${IMP_BOX}]`);
+    const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
+    const card = document.querySelector('section.profile-summary-panel[aria-label="Last 30 games"]')
+      || document.querySelector(".profile-form-tiles")?.closest("section");
+    if (!steam || !card || !feat("featProfile")) { old.forEach((x) => x.remove()); impKey = ""; return; }
+    if (!impacts.has(steam)) loadImpact(steam);
+    const x = impacts.get(steam);
+    // Under Behaviour (or Consistency, or the Current ELO / Peak block).
+    const after = card.querySelector(`:scope > [${BEH_BOX}]`) || card.querySelector(`:scope > [${CON_BOX}]`)
+      || card.querySelector(":scope > .profile-rating-range") || card.querySelector(":scope > .profile-form-tiles");
+    const key = `${steam}|${x ? `${x.games}|${x.score}|${IMP_PARTS.map(([k]) => x.part?.[k]).join(",")}` : "…"}`;
+    const host0 = old[0];
+    if (key === impKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
+    old.forEach((n) => n.remove());
+    impKey = key;
+    if (!x || x.failed || !x.games) return;
+    const you = onMyProfile();
+    const host = document.createElement("div");
+    host.setAttribute(IMP_BOX, "");
+    const root = host.attachShadow({ mode: "open" });
+    const st = document.createElement("style");
+    st.textContent = IMP_CSS;
+    const box = h("div", "im");
+    const info = h("span", "info", "i");
+    info.title = `How much ${you ? "you swing" : "this player swings"} rounds, from 0 to 100, compared with players of about the same Elo over the last ${x.games} games (50 is typical).`
+      + " Clutch: clutches won, harder ones counting more. Entry: opening kills, and how often the opening duel is won. Trade: trade kills, and how often a death gets traded."
+      + " Carry: top frag of the team in wins, and not bottom frag in losses. Carry counts most (35%), then entry and trade (25% each); clutch only 15%, as over 30 games it is mostly luck."
+      + " Hover a row for the numbers.";
+    const ttl = h("span", "ttl");
+    ttl.append("Impact", info);
+    if (x.score === undefined) {
+      box.append(ttl, h("div", "few", `Needs ${IMP_MIN} games to score (${x.games} so far).`));
+      root.append(st, box);
+      if (after) after.after(host); else card.append(host);
+      return;
+    }
+    const line = h("div", "line");
+    const sc = h("span", "sc");
+    sc.append(impScore(x.score, true));
+    sc.title = `${x.score} out of 100: more impact than about ${x.score}% of players at ${you ? "your" : "their"} Elo.`;
+    line.append(ttl, sc);
+    const main = h("div", "main");
+    main.append(impSlider(x.score));
+    const lv = h("div", "lv");
+    lv.append(h("span", "", "Weakest"), h("span", "", "Typical"), h("span", "", "Top"));
+    main.append(lv);
+    const parts = h("div", "parts");
+    for (const [k, name] of IMP_PARTS) {
+      const p = x.part[k];
+      const pr = h("div", "pr");
+      const nm = h("span", "nm");
+      nm.insertAdjacentHTML("beforeend", `<svg viewBox="0 0 16 16" aria-hidden="true">${IMP_ICONS[k]}</svg>`);
+      nm.append(name);
+      const tk = h("div", "tk");
+      tk.append(h("i", "mid"));
+      const dot = h("i", "dot");
+      dot.style.left = `${Math.max(1, Math.min(99, p))}%`;
+      dot.style.background = impTier(p)[3];
+      const wrap = h("div", "");
+      wrap.style.position = "relative";
+      wrap.append(tk, dot);
+      pr.append(nm, wrap, h("span", "tip", impLine(k, x)));
+      pr.setAttribute("aria-label", `${name}: ${impLine(k, x)}. Better than about ${p}% of players at this Elo.`);
+      parts.append(pr);
+    }
+    box.append(line, main, parts);
+    root.append(st, box);
+    if (after) after.after(host); else card.append(host);
+  }
+
   // ---------- Best map: under Recent matches (v5.3.3) ----------
   // Miroslav picked mockup 1 (big banner for the best map, a line for the worst) with a toggle that opens
   // mockup 2 (every map: win-rate bar, W–L, HLTV). Last BM_MAPS maps. Best = win rate plus half the map
@@ -5739,13 +6015,14 @@
   async function hcLoad(steam) {
     const d = new Date(Date.now() - BEH_DAYS * 86400000); d.setUTCHours(0, 0, 0, 0);
     const safe = (p) => p.catch(() => null);
-    const [e, f, c, b, m, w] = await Promise.all([
+    const [e, f, c, b, m, w, im] = await Promise.all([
       safe(lq(HC_ELO_QUERY, { s: steam }, TTL.player)),
       safe(lq(PLAYER_QUERY, { s: steam }, TTL.player)),
       safe(lq(CON_QUERY, { s: steam }, TTL.player)),
       safe(lq(BEH_QUERY, { s: steam, d: d.toISOString() }, TTL.sanctions)),
       safe(lq(BM_QUERY, { s: steam }, TTL.player)),
       safe(lq(HC_WHO_QUERY, { s: steam }, TTL.names)),
+      safe(impactLoad(steam, true)),
     ]);
     const elo = Number(e?.v_player_elo?.[0]?.updated_elo);
     const recent = (f?.v_player_match_map_hltv || []).map((r) => Number(r.hltv_rating)).filter(Number.isFinite);
@@ -5758,6 +6035,7 @@
       out.beh = behaviourOf(b.player_sanctions.filter((x) => new Date(x.created_at).getTime() >= from));
     }
     if (m?.w) out.bm = bestMapOf(m);
+    if (im) out.imp = im;
     if (!e && !f && !c && !b && !m) throw new Error("no data");
     return out;
   }
@@ -5884,6 +6162,12 @@
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .foot { display: flex; justify-content: space-between; font-size: 10.5px; color: #5f5f68; margin-top: 9px; }
     .msg { font-size: 12px; color: #8a8a93; margin: 10px 0; }
+    .imp { --bg: #131317; margin-top: 7px; padding: 9px 10px 11px; border-radius: 9px; background: #131317; border: 1px solid #1f1f24; }
+    .imp .ih { display: flex; justify-content: space-between; align-items: baseline; }
+    .imp .ih b { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; } .imp .ih .w { font-size: 11px; font-weight: 700; margin-left: 6px; }
+    .imp .slide { margin-top: 9px; } .imp .slide .me { width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-width: 2.5px; }
+    .imp .none { font-size: 11px; color: #6b6b74; }
+    ${IMP_TIER_CSS}
     .sk i { display: block; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #17171b, #222228, #17171b); background-size: 200% 100%;
       animation: hcSk 1.1s linear infinite; margin-top: 8px; }
     @keyframes hcSk { to { background-position: -200% 0; } }
@@ -5984,9 +6268,22 @@
         + (d.bm.worst ? `. Worst: ${d.bm.worst.label}, won ${d.bm.worst.w} of ${d.bm.worst.n}.` : ".");
     } else mt.append(h("div", "none", `Needs ${BM_MIN} games on a map`));
     tiles.append(ct, bt, mt);
+    // Impact (v5.4.2): score, tier and the slider only (Miroslav: no part sliders on the card).
+    const imp = h("div", "imp");
+    const ih = h("div", "ih");
+    ih.append(h("span", "k", "Impact"));
+    if (d.imp?.score !== undefined) {
+      ih.append(impScore(d.imp.score, false));
+      imp.append(ih, impSlider(d.imp.score));
+      imp.title = `${d.imp.score} out of 100: more impact than about ${d.imp.score}% of players at the same Elo. `
+        + IMP_PARTS.map(([k, n]) => `${n} ${d.imp.part[k]}`).join(" · ");
+    } else {
+      ih.append(h("span", "none", d.imp ? `Needs ${IMP_MIN} games${d.imp.games ? ` (${d.imp.games} so far)` : ""}` : "Couldn't load"));
+      imp.append(ih);
+    }
     const foot = h("div", "foot");
     foot.append(h("span", "", d.n ? `Last ${Math.min(30, d.n)} games` : "No games yet"), h("span", "", "Click name for full profile"));
-    c.append(tiles, foot);
+    c.append(tiles, imp, foot);
   }
   async function hcOpen(tg) {
     const seq = ++hcSeq;
