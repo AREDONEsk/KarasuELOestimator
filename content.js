@@ -1609,7 +1609,9 @@
   const LC = "lc:";
   const LC_MAX = 400000; // characters: bigger answers aren't stored
   const MIN = 60000;
-  const TTL = { player: 3 * MIN, match: 10 * MIN, sanctions: 30 * MIN, badges: 6 * 60 * MIN, done: 6 * 60 * MIN, names: 60 * MIN };
+  // profile (v5.4.3, Miroslav): a player's recent-games stats (form, history, Consistency, Impact, Best map...) keep
+  // 30 minutes; a new game of yours expires them at once (lcSweep "short"). player stays 3 min for live data and the leaderboard.
+  const TTL = { player: 3 * MIN, profile: 30 * MIN, match: 10 * MIN, sanctions: 30 * MIN, badges: 6 * 60 * MIN, done: 6 * 60 * MIN, names: 60 * MIN };
   const lcWait = new Map(); // key -> the same request already running in this tab
   const lcHash = (str) => { // cyrb53
     let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
@@ -1646,7 +1648,7 @@
         // once and are replaced by the fresh answer a moment later.
         if (mode !== "short") return;
         const exp = {};
-        for (const k of keys) if (!old.includes(k) && v[k].x > now && v[k].x - v[k].t <= TTL.match) exp[k] = { ...v[k], x: 0 };
+        for (const k of keys) if (!old.includes(k) && v[k].x > now && v[k].x - v[k].t <= TTL.profile) exp[k] = { ...v[k], x: 0 };
         for (const k of Object.keys(exp)) lcMem.delete(k);
         if (Object.keys(exp).length && alive()) chrome.storage.local.set(exp);
       });
@@ -2309,7 +2311,7 @@
     if (!steam || (!re && playerRanges.has(steam))) return false;
     if (!re) playerRanges.set(steam, null);
     try {
-      const data = (await lq(PLAYER_QUERY, { s: steam }, TTL.player, null, null,
+      const data = (await lq(PLAYER_QUERY, { s: steam }, TTL.profile, null, null,
         () => loadPlayerRange(steam, true).then((g) => g && freshRedraw()))) || {};
       const results = (data.v_player_elo || []).map((r) => r.match_result);
       const wins = results.filter((r) => r === "win").length, losses = results.filter((r) => r === "loss").length;
@@ -2341,7 +2343,7 @@
     if (!steam || (!re && formHistories.has(steam))) return false;
     if (!re) formHistories.set(steam, null);
     try {
-      const data = await lq(HISTORY_QUERY, { s: steam }, TTL.player, null, null,
+      const data = await lq(HISTORY_QUERY, { s: steam }, TTL.profile, null, null,
         () => loadFormHistory(steam, true).then((g) => g && freshRedraw()));
       if (!data) throw new Error("no data");
       const hl = (data.v_player_match_map_hltv || []).map((r) => ({ m: r.match_id, r: Number(r.hltv_rating) }))
@@ -2795,7 +2797,7 @@
   async function loadTotals(ids, re) {
     if (!re) ids.forEach((s) => totalCache.set(s, null));
     try {
-      const d = await lq("query ($s: [bigint!]) { players(where: { steam_id: { _in: $s } }) { steam_id total_matches } }", { s: ids }, TTL.player,
+      const d = await lq("query ($s: [bigint!]) { players(where: { steam_id: { _in: $s } }) { steam_id total_matches } }", { s: ids }, TTL.profile,
         null, null, () => loadTotals(ids, true));
       for (const r of d?.players || []) if (Number.isFinite(r.total_matches)) totalCache.set(String(r.steam_id), r.total_matches);
       if (alive()) decorateRows();
@@ -3248,7 +3250,7 @@
     try {
       const d = await lq(`query ($s: bigint!) { v_player_elo(where: { player_steam_id: { _eq: $s }, type: { _eq: "Competitive" } },
         order_by: { match_created_at: desc }, limit: ${PB_ELO}) { match_id match_result performance_multiplier } }`,
-        { s: steam }, TTL.player, null, null, () => loadProfileBroke(steam, true).then(() => alive() && decorateProfileBroke()));
+        { s: steam }, TTL.profile, null, null, () => loadProfileBroke(steam, true).then(() => alive() && decorateProfileBroke()));
       if (!d) throw new Error("no data");
       pbCache.set(steam, (d.v_player_elo || []).map((x) => ({ id: x.match_id, win: x.match_result === "win", pm: Number(x.performance_multiplier) })));
       if (alive()) decorateProfileBroke();
@@ -5280,7 +5282,7 @@
   async function loadConsistency(steam, re) {
     if (!re) consistencies.set(steam, null);
     try {
-      const data = await lq(CON_QUERY, { s: steam }, TTL.player, null, null, () => loadConsistency(steam, true));
+      const data = await lq(CON_QUERY, { s: steam }, TTL.profile, null, null, () => loadConsistency(steam, true));
       if (!data?.v_player_match_map_hltv) throw new Error("no data");
       consistencies.set(steam, consistencyOf(data.v_player_match_map_hltv, data.v_player_elo));
     } catch { if (!re) consistencies.set(steam, { failed: true }); }
@@ -5638,13 +5640,13 @@
   }
   const impacts = new Map(); // steam -> result, null while loading, { failed }
   async function impactLoad(steam, re) {
-    const a = await lq(IMP_QUERY, { s: steam }, TTL.player, null, null, re ? undefined : () => loadImpact(steam, true));
+    const a = await lq(IMP_QUERY, { s: steam }, TTL.profile, null, null, re ? undefined : () => loadImpact(steam, true));
     const maps = a?.v_player_match_map_roles;
     if (!maps) throw new Error("no data");
     const elo = Number(a.v_player_elo?.[0]?.updated_elo);
     const m = maps.filter((x) => Number(x.rounds) >= 10).map((x) => x.match_map_id).sort();
     if (m.length < IMP_MIN) return impactOf(maps, elo, [], []);
-    const b = await lq(IMP_QUERY2, { s: steam, m }, TTL.match);
+    const b = await lq(IMP_QUERY2, { s: steam, m }, TTL.profile);
     if (!b?.v_player_match_map_roles) throw new Error("no data");
     return impactOf(maps, elo, b.v_match_clutches, b.v_player_match_map_roles);
   }
@@ -5864,7 +5866,7 @@
   async function loadBestMap(steam, re) {
     if (!re) bestMaps.set(steam, null);
     try {
-      const data = await lq(BM_QUERY, { s: steam }, TTL.player, null, null, () => loadBestMap(steam, true));
+      const data = await lq(BM_QUERY, { s: steam }, TTL.profile, null, null, () => loadBestMap(steam, true));
       if (!data?.w) throw new Error("no data");
       bestMaps.set(steam, bestMapOf(data));
     } catch { if (!re) bestMaps.set(steam, { failed: true }); }
@@ -6016,11 +6018,11 @@
     const d = new Date(Date.now() - BEH_DAYS * 86400000); d.setUTCHours(0, 0, 0, 0);
     const safe = (p) => p.catch(() => null);
     const [e, f, c, b, m, w, im] = await Promise.all([
-      safe(lq(HC_ELO_QUERY, { s: steam }, TTL.player)),
-      safe(lq(PLAYER_QUERY, { s: steam }, TTL.player)),
-      safe(lq(CON_QUERY, { s: steam }, TTL.player)),
+      safe(lq(HC_ELO_QUERY, { s: steam }, TTL.profile)),
+      safe(lq(PLAYER_QUERY, { s: steam }, TTL.profile)),
+      safe(lq(CON_QUERY, { s: steam }, TTL.profile)),
       safe(lq(BEH_QUERY, { s: steam, d: d.toISOString() }, TTL.sanctions)),
-      safe(lq(BM_QUERY, { s: steam }, TTL.player)),
+      safe(lq(BM_QUERY, { s: steam }, TTL.profile)),
       safe(lq(HC_WHO_QUERY, { s: steam }, TTL.names)),
       safe(impactLoad(steam, true)),
     ]);
@@ -6058,7 +6060,7 @@
         const ids = [...new Set((d?.players || []).map((r) => String(r.steam_id)))];
         if (ids.length <= 1) return ids[0] || null;
         if (elo == null) return null;
-        const got = await Promise.all(ids.slice(0, 8).map((s) => lq(HC_ELO_QUERY, { s }, TTL.player).catch(() => null)));
+        const got = await Promise.all(ids.slice(0, 8).map((s) => lq(HC_ELO_QUERY, { s }, TTL.profile).catch(() => null)));
         const hit = ids.filter((s, i) => Math.round(Number(got[i]?.v_player_elo?.[0]?.updated_elo)) === elo);
         return hit.length === 1 ? hit[0] : null;
       })().catch(() => { hcNames.delete(key); return null; }));
