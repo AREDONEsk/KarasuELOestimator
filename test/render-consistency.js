@@ -12,8 +12,8 @@ let seed = 11;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const gauss = () => { let s = 0; for (let i = 0; i < 6; i++) s += rnd(); return (s - 3) / 0.707; };
 const rows = [];
-for (let i = 0; i < (kind === "few" ? 9 : 34); i++) {
-  const z = gauss() * SPREAD, r = Math.max(0.2, 1.22 + 0.35 * z);
+for (let i = 0; i < (kind === "few" ? 9 : 64); i++) {
+  const z = gauss() * SPREAD * (i > 34 ? 1.6 - (i - 34) * 0.02 : 1), r = Math.max(0.2, 1.22 + 0.35 * z);
   rows.push({ hltv_rating: r.toFixed(2), adr: Math.max(20, 80 + 20 * z + gauss() * 4).toFixed(1),
     kast_pct: Math.min(100, Math.max(30, 74 + 8 * z + gauss() * 3)).toFixed(1), kpr: Math.max(0.1, 0.71 + 0.22 * z).toFixed(3), dpr: Math.max(0.2, 0.68 - 0.08 * z + gauss() * 0.04).toFixed(3), rounds_played: i === 3 ? 3 : 22, match_id: `c${i}` });
 }
@@ -102,6 +102,9 @@ for (let i = 0; i < 30; i++) {
   console.log(await page.evaluate(() => { const e = document.querySelector("[data-kee-impact]"); return e ? `impact after ${e.previousElementSibling.getAttribute("data-kee-behaviour") !== null ? "behaviour" : e.previousElementSibling.className}: ${e.shadowRoot.lastElementChild.innerText.replace(/\s+/g, " ")}` : "impact: none"; }));
   if (process.env.FLASH) await page.evaluate(() => { const st = document.createElement("style"); st.textContent = ".flash::before{animation:none!important;opacity:1!important}"; document.querySelector("[data-kee-impact]").shadowRoot.append(st); });
   if (process.env.HOVER_IMP) { await page.locator("[data-kee-impact] .pr").first().hover(); await page.waitForTimeout(300); }
+  // GRAPH=1 (v5.5.2): open the Consistency trend graph.
+  if (process.env.GRAPH) { await page.evaluate(() => document.querySelector("[data-kee-consistency]").shadowRoot.querySelector(".gb").click()); await page.waitForTimeout(500);
+    console.log("graph:", await page.evaluate(() => { const r = document.querySelector("[data-kee-consistency]").shadowRoot; return `${r.querySelectorAll(".gr circle").length} points · ${r.querySelector(".gr .cap")?.textContent}`; })); }
   await page.locator("section").first().screenshot({ path: path.join(__dirname, "consistency.png") });
   await page.locator("section").nth(1).screenshot({ path: path.join(__dirname, "bestmap.png") });
   await browser.close();
