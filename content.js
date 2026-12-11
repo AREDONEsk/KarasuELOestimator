@@ -5647,7 +5647,7 @@
   // A section under Behaviour in the "Last 30 games" card (Miroslav, 2026-12-11): a 0–100 score with a slider
   // (Weakest · Typical · Top) and one small slider per part; a part's numbers show when its row is hovered.
   // Each part is compared with players of about the same Elo (621 Karasu players' last 30 games, Dec 2026),
-  // then they are mixed (clutch 15%, entry 25%, trade 25%, carry 35%) and turned into a percentile again,
+  // then they are mixed (clutch 17%, entry 25%, trade 25%, carry 33%; v5.5.4) and turned into a percentile again,
   // so 50 is a typical player. Clutch gets little weight: over 30 games it is mostly luck (odd/even games
   // agree only 0.17; the whole score 0.46). Parts:
   //   Clutch: clutches won per 100 rounds, a 1v2 counting 1, a 1v3 2, a 1v4+ 3 (Karasu has no 1v1 rows).
@@ -5660,8 +5660,8 @@
   const IMP_MIN = 15;
   const IMP_QUERY = `query ($s: bigint!) { v_player_match_map_roles(where: { steam_id: { _eq: $s }, match: { status: { _eq: Finished } } },
     order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { match_map_id lineup_id kills deaths rounds open_kills open_deaths
-    trade_kill_successes traded_death_successes match { winning_lineup_id } }
-    v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 1) { updated_elo } }`;
+    trade_kill_successes traded_death_successes match { id winning_lineup_id } }
+    v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 40) { updated_elo match_id expected_score } }`;
   const IMP_QUERY2 = `query ($s: bigint!, $m: [uuid!]) { v_match_clutches(where: { clutcher_steam_id: { _eq: $s }, match_map_id: { _in: $m } }) { match_map_id against_count outcome }
     v_player_match_map_roles(where: { match_map_id: { _in: $m } }) { match_map_id lineup_id kills } }`;
   const IMP_EDGES = [0, 300, 500, 700, 1000, 1300]; // Elo bins the tables below are for
@@ -5676,12 +5676,13 @@
     tr: [[0.0388, 0.0552, 0.0677, 0.081, 0.0886, 0.097, 0.1052, 0.1111, 0.1186, 0.1266, 0.1504], [0.0528, 0.071, 0.0833, 0.0965, 0.1008, 0.1174, 0.1232, 0.1345, 0.1454, 0.1569, 0.1842],
       [0.074, 0.0813, 0.096, 0.1046, 0.1108, 0.12, 0.1274, 0.1338, 0.1487, 0.1629, 0.1952], [0.0795, 0.0954, 0.103, 0.1097, 0.1172, 0.1245, 0.1311, 0.1477, 0.1633, 0.1728, 0.2006],
       [0.0786, 0.0987, 0.1072, 0.1179, 0.1279, 0.1369, 0.1441, 0.1531, 0.1681, 0.1823, 0.2217], [0.0906, 0.1142, 0.1284, 0.1361, 0.1521, 0.1645, 0.1713, 0.1796, 0.1869, 0.2033, 0.2333]],
-    ca: [[-0.5907, -0.4411, -0.3756, -0.3194, -0.2718, -0.2355, -0.1858, -0.12, -0.0514, 0.0187, 0.2367], [-0.4727, -0.2922, -0.1999, -0.1298, -0.0836, -0.0243, 0.0286, 0.0922, 0.1176, 0.2209, 0.3113],
-      [-0.3163, -0.1632, -0.1103, -0.0648, -0.0116, 0.0345, 0.1033, 0.1629, 0.2543, 0.3501, 0.5614], [-0.2656, -0.1322, -0.0867, -0.0315, 0.0259, 0.075, 0.1168, 0.164, 0.2187, 0.2795, 0.4929],
-      [-0.246, -0.0311, 0.0229, 0.0698, 0.1176, 0.1608, 0.188, 0.2654, 0.3327, 0.4552, 0.6545], [-0.133, 0.0587, 0.0982, 0.1742, 0.2597, 0.2932, 0.3672, 0.4057, 0.4927, 0.5736, 0.6599]],
+    // Carry with win-chance weights (v5.5.4), 722 players 2026-12-11.
+    ca: [[-0.6504, -0.4689, -0.3831, -0.3421, -0.2972, -0.2522, -0.192, -0.1381, -0.0604, 0.0249, 0.1682], [-0.4775, -0.2783, -0.1924, -0.1209, -0.08, -0.0253, 0.0141, 0.0839, 0.124, 0.2062, 0.3268],
+      [-0.2931, -0.1959, -0.0987, -0.0651, -0.0051, 0.0294, 0.0898, 0.1754, 0.2434, 0.3463, 0.5385], [-0.2828, -0.1396, -0.0904, -0.0307, 0.0199, 0.0756, 0.1075, 0.1809, 0.2289, 0.3006, 0.456],
+      [-0.2523, -0.0528, 0.0312, 0.067, 0.1281, 0.1491, 0.1922, 0.237, 0.318, 0.4004, 0.6629], [-0.1247, 0.1263, 0.1768, 0.2322, 0.2553, 0.2797, 0.3308, 0.3609, 0.4352, 0.5722, 0.6373]],
   };
-  const IMP_CQ = [12.51, 25.71, 32.27, 38.13, 43.16, 50.33, 56.49, 61.24, 66.6, 74.89, 85.45]; // the mixed parts, same percentiles
-  const IMP_W = { cl: 0.15, en: 0.25, tr: 0.25, ca: 0.35 };
+  const IMP_CQ = [12.59, 25.47, 32.28, 37.82, 43.23, 49.31, 54.94, 60.23, 65.51, 73.71, 85.7]; // the mixed parts, same percentiles (v5.5.4)
+  const IMP_W = { cl: 0.17, en: 0.25, tr: 0.25, ca: 0.33 }; // v5.5.4, Miroslav's weights
   const IMP_PARTS = [["cl", "Clutch"], ["en", "Entry"], ["tr", "Trade"], ["ca", "Carry"]];
   // [score floor, word, class, colour] (Miroslav's names and colours)
   const IMP_TIERS = [[80, "Playmaker", "t5", "#22d3ee"], [60, "Impactful", "t4", "#fbbf24"], [40, "Average", "t3", "#86efac"], [20, "Low", "t2", "#f3d4d4"], [0, "Bot", "t1", "#f05252"]];
@@ -5693,7 +5694,10 @@
     const i = q.findIndex((v) => v > x);
     return IMP_PS[i - 1] + ((x - q[i - 1]) / (q[i] - q[i - 1] || 1)) * (IMP_PS[i] - IMP_PS[i - 1]);
   }
-  function impactOf(maps, elo, clutches, team) {
+  // Carry in unbalanced games (v5.5.4, Miroslav): a bottom frag in a loss the team was expected to lose counts less
+  // (conDogW), and so does a top frag in a win it was clearly expected to win (conFavW); both by Karasu's win chance.
+  function impactOf(maps, elo, clutches, team, elos) {
+    const exp = new Map((elos || []).map((x) => [x.match_id, Number(x.expected_score)]));
     const g = (maps || []).filter((x) => Number(x.rounds) >= 10);
     if (g.length < IMP_MIN) return { games: g.length };
     const ids = new Set(g.map((x) => x.match_map_id));
@@ -5710,19 +5714,24 @@
     }
     const kills = new Map();
     for (const k of team || []) { const key = `${k.match_map_id}|${k.lineup_id}`; if (!kills.has(key)) kills.set(key, []); kills.get(key).push(Number(k.kills) || 0); }
-    let topW = 0, wins = 0, botL = 0, losses = 0;
+    let topW = 0, wins = 0, botL = 0, losses = 0, wW = 0, wTop = 0, lW = 0, lBot = 0, favTop = 0, dogBot = 0;
     for (const m of g) {
       const t = kills.get(`${m.match_map_id}|${m.lineup_id}`) || [];
       if (t.length < 3) continue;
-      const me = Number(m.kills) || 0;
-      if (m.match?.winning_lineup_id === m.lineup_id) { wins++; if (me >= Math.max(...t)) topW++; }
-      else { losses++; if (me <= Math.min(...t)) botL++; }
+      const me = Number(m.kills) || 0, e = exp.get(m.match?.id);
+      if (m.match?.winning_lineup_id === m.lineup_id) {
+        const w = conFavW(e), top = me >= Math.max(...t);
+        wins++; wW += w; if (top) { topW++; wTop += w; if (w < 1) favTop++; }
+      } else {
+        const w = conDogW(e), bot = me <= Math.min(...t);
+        losses++; lW += w; if (bot) { botL++; lBot += w; if (w < 1) dogBot++; }
+      }
     }
     const raw = {
       cl: (cv / R) * 100,
       en: (ok / R) * ((ok + 10) / (ok + od + 20)),
       tr: tk / R + 0.5 * (td / Math.max(1, D) - 0.165),
-      ca: (topW + 0.4) / (wins + 2) - (botL + 0.4) / (losses + 2),
+      ca: (wTop + 0.4) / (wW + 2) - (lBot + 0.4) / (lW + 2),
     };
     const e = Number.isFinite(elo) ? elo : 500;
     let b = 0; while (b + 1 < IMP_EDGES.length && e >= IMP_EDGES[b + 1]) b++;
@@ -5730,7 +5739,7 @@
     for (const [k] of IMP_PARTS) part[k] = Math.round(impPct(IMP_Q[k][b], raw[k]));
     const mix = IMP_PARTS.reduce((a, [k]) => a + IMP_W[k] * part[k], 0);
     const score = Math.max(1, Math.min(99, Math.round(impPct(IMP_CQ, mix))));
-    return { games: g.length, score, part, cw, cn, cBest, ok, od, tk, td, D, topW, wins, botL, losses };
+    return { games: g.length, score, part, cw, cn, cBest, ok, od, tk, td, D, topW, wins, botL, losses, favTop, dogBot };
   }
   const impacts = new Map(); // steam -> result, null while loading, { failed }
   async function impactLoad(steam, re) {
@@ -5739,10 +5748,10 @@
     if (!maps) throw new Error("no data");
     const elo = Number(a.v_player_elo?.[0]?.updated_elo);
     const m = maps.filter((x) => Number(x.rounds) >= 10).map((x) => x.match_map_id).sort();
-    if (m.length < IMP_MIN) return impactOf(maps, elo, [], []);
+    if (m.length < IMP_MIN) return impactOf(maps, elo, [], [], a.v_player_elo);
     const b = await lq(IMP_QUERY2, { s: steam, m }, TTL.profile);
     if (!b?.v_player_match_map_roles) throw new Error("no data");
-    return impactOf(maps, elo, b.v_match_clutches, b.v_player_match_map_roles);
+    return impactOf(maps, elo, b.v_match_clutches, b.v_player_match_map_roles, a.v_player_elo);
   }
   async function loadImpact(steam, re) {
     if (!re) impacts.set(steam, null);
@@ -5755,7 +5764,8 @@
     if (k === "cl") return x.cw ? `${pl(x.cw, "clutch")} won (1v2 or harder) of ${x.cn}${x.cBest >= 3 ? ` · best a 1v${x.cBest}` : ""}` : `No clutches won (1v2 or harder) of ${x.cn}`;
     if (k === "en") return `${pl(x.ok, "opening kill")}, ${pl(x.od, "opening death")} · ${x.ok + x.od ? Math.round((x.ok / (x.ok + x.od)) * 100) : 0}% won`;
     if (k === "tr") return `${pl(x.tk, "trade kill")} · ${Math.round((x.td / Math.max(1, x.D)) * 100)}% of deaths traded`;
-    return `Top frag in ${x.topW} of ${pl(x.wins, "win")} · bottom in ${x.botL} of ${pl(x.losses, "loss")}`;
+    const odd = [x.favTop ? `${x.favTop} top as clear favourite` : "", x.dogBot ? `${x.dogBot} bottom as heavy underdog` : ""].filter(Boolean);
+    return `Top frag in ${x.topW} of ${pl(x.wins, "win")} · bottom in ${x.botL} of ${pl(x.losses, "loss")}${odd.length ? ` (${odd.join(", ")}: count less)` : ""}`;
   }
   const IMP_ICONS = {
     cl: '<path d="M8 1.5a3 3 0 0 1 3 3v1.5H5V4.5a3 3 0 0 1 3-3zM4 7h8v7.5H4z"/>',
@@ -5860,7 +5870,7 @@
     const info = h("span", "info", "i");
     info.title = `How much ${you ? "you swing" : "this player swings"} rounds, from 0 to 100, compared with players of about the same Elo over the last ${x.games} games (50 is typical).`
       + " Clutch: clutches won, harder ones counting more. Entry: opening kills, and how often the opening duel is won. Trade: trade kills, and how often a death gets traded."
-      + " Carry: top frag of the team in wins, and not bottom frag in losses. Carry counts most (35%), then entry and trade (25% each); clutch only 15%, as over 30 games it is mostly luck."
+      + " Carry: top frag of the team in wins, and not bottom frag in losses; in games the team was clearly expected to win or lose (by Karasu's win chance), a top frag in the easy win or a bottom frag in the hopeless loss counts less. Carry counts most (33%), then entry and trade (25% each), clutch 17%."
       + " Hover a row for the numbers.";
     const ttl = h("span", "ttl");
     ttl.append("Impact", info);
