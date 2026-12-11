@@ -6513,13 +6513,16 @@
   const CLASH_CSS = `
     :host { position: relative; display: block; align-self: flex-start; flex: none; width: 0; height: 0; z-index: 30;
       font-family: inherit; color: #e4e4e7; }
-    .btn { all: unset; box-sizing: border-box; position: absolute; top: 2px; right: 4px; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px;
+    .row { position: absolute; top: 2px; right: 4px; display: flex; gap: 6px; }
+    .btn { all: unset; box-sizing: border-box; position: relative; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px;
       border-radius: 6px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); color: #a1a1aa; cursor: pointer;
       font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .04em; white-space: nowrap; transition: color .15s, border-color .15s, background .15s; }
     .btn:hover, .btn.open { color: #f4f4f5; border-color: rgba(34,211,238,.55); background: rgba(34,211,238,.08); }
     .btn:focus-visible { outline: 2px solid #22d3ee; outline-offset: 1px; }
     .btn svg { width: 13px; height: 13px; flex: none; overflow: visible; color: #67e8f9; }
     .btn.none svg { color: inherit; }
+    .btn.cmp { color: #67e8f9; border-color: rgba(34,211,238,.4); background: rgba(34,211,238,.06); }
+    .btn.cmp:hover { color: #fff; border-color: rgba(34,211,238,.7); background: rgba(34,211,238,.14); }
     /* Clash: every few seconds the swords draw apart about their hilts, strike together with a
        small cyan flash, and settle. Still when there are no clashes or motion is reduced. */
     .btn svg g { transform-box: view-box; }
@@ -6596,7 +6599,19 @@
     btn.title = `Matches you and ${name} played together or against each other`;
     btn.setAttribute("aria-expanded", String(clashOpen));
     btn.addEventListener("click", (e) => { e.stopPropagation(); clashOpen = !clashOpen; clashKey = ""; decorateClashes(); });
-    root.append(style, btn);
+    // v5.5.6: "Compare with me" sits left of Clashes in the same corner (one zero-width host).
+    const row = h("div", "row");
+    if (feat("featProfile")) {
+      const cb = h("button", "btn cmp");
+      cb.type = "button";
+      cb.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg>`;
+      cb.append("Compare with me");
+      cb.title = `Your stats side by side with ${name}'s`;
+      cb.addEventListener("click", (e) => { e.stopPropagation(); clashOpen = false; cmpOpen(me, them, name); });
+      row.append(cb);
+    }
+    row.append(btn);
+    root.append(style, row);
 
     if (clashOpen) {
       const pop = h("div", "pop");
@@ -6682,6 +6697,225 @@
   document.addEventListener("click", (e) => { if (!e.composedPath().some((n) => n.hasAttribute?.(CBOX))) closeClashes(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeClashes(); });
   addEventListener("resize", () => { if (clashOpen) { clashKey = ""; decorateClashes(); } });
+
+  // ---------- Compare with me (v5.5.6) ----------
+  // A "Compare with me" button next to Clashes on someone else's profile opens a side-by-side panel:
+  // you on the left, them on the right. Data is the hover card's loader (hcGet), so it shares the
+  // lookup cache and costs nothing extra when the hover card or profile already fetched it.
+  // Design picked by Miroslav (2026-12-11): mirrored solid bars, Elo / Form Elo in level colours,
+  // HLTV / ADR / K/D / KAST in 5 tiers (red, white, green, gold shimmer, cyan shimmer), the lower
+  // side a darker shade; Consistency as a tier symbol badge (lock, thumbs up, equals, zigzag, coin),
+  // Impact as a tier symbol badge (crown, bolt, target, arrow, robot), Impact parts as 5-dot strips, Behaviour as the profile's shield.
+  const KBOX = "data-kee-cmp";
+  let cmpThem = null;
+  const CMP_CUT = { r: [1.0, 1.25, 1.6, 1.8], adr: [65, 80, 95, 105], kd: [0.9, 1.15, 1.5, 1.8], kast: [62, 72, 80, 85] };
+  const CMP_TYP = { r: 1.19, adr: 78, kd: 1.05, kast: 72 }; // typical player (last-30 medians, rough)
+  const CMP_MAX = { r: 1.9, adr: 120, kd: 2, kast: 95 };
+  const cmpTier = (x, cut) => (x < cut[0] ? "#f87171" : x < cut[1] ? "#ffffff" : x < cut[2] ? "#4ade80" : x < cut[3] ? "gold" : "ult");
+  const CMP_ICO = {
+    "Locked in": `<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>`,
+    "Reliable": `<path d="M7 10v10H4V10zM7 10l4-6c1.5 0 2.5 1 2 3l-.6 3H19a1.6 1.6 0 0 1 1.5 2l-1.6 6.3a2 2 0 0 1-2 1.7H7"/>`,
+    "Average": `<path d="M6 9.5h12M6 14.5h12"/>`,
+    "Erratic": `<path d="M4 14l3.5-6 3.5 10 3.5-10 3.5 6 2-2"/>`,
+    "Coinflip": `<circle cx="12" cy="12" r="7.5"/><path d="M10 10a2 2 0 1 1 2.8 1.8c-.6.3-.8.7-.8 1.4"/><circle cx="12" cy="16" r=".5" fill="currentColor"/>`,
+  };
+  const CMP_IICO = {
+    "Playmaker": `<path d="M4 17l1.5-9 4.5 4 2-6 2 6 4.5-4 1.5 9z"/><path d="M5 20h14"/>`,
+    "Impactful": `<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>`,
+    "Average": `<circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>`,
+    "Low": `<path d="M12 5v13M6.5 12.5L12 18l5.5-5.5"/>`,
+    "Bot": `<rect x="5" y="8" width="14" height="11" rx="2.5"/><path d="M12 8V5M9.5 13h.01M14.5 13h.01M9.5 16.5h5"/><circle cx="12" cy="4.5" r="1"/>`,
+  };
+  const cmpEsc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const CMP_CSS = `
+    :host { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: flex-start; justify-content: center;
+      padding: 48px 16px; overflow-y: auto; background: rgba(0,0,0,.62); font-family: inherit; color: #e4e4e7; }
+    .panel { position: relative; width: 760px; max-width: 100%; background: #0d0d10; border: 1px solid #2a2a31; border-radius: 14px;
+      box-shadow: 0 20px 50px rgba(0,0,0,.7); font-size: 13px; line-height: 1.3; }
+    .ph { display: flex; align-items: center; padding: 14px 18px; border-bottom: 1px solid #1c1c21; font-size: 12px; color: #8a8a93; font-weight: 700; letter-spacing: .1em; }
+    .x { all: unset; margin-left: auto; cursor: pointer; color: #71717a; font-size: 18px; line-height: 1; padding: 2px 6px; border-radius: 6px; }
+    .x:hover { color: #fff; background: rgba(255,255,255,.06); }
+    .top { display: grid; grid-template-columns: 1fr 140px 1fr; padding: 16px 20px 8px; align-items: center; }
+    .p { display: flex; gap: 9px; align-items: center; min-width: 0; } .p.r { justify-content: flex-end; text-align: right; }
+    .p .hx { width: 30px; height: 33px; flex: none; } .p .hx svg { width: 100%; height: 100%; }
+    .hx path { fill: color-mix(in srgb, var(--lc) 18%, #0d0d10); stroke: var(--lc); stroke-width: 2.5; } .hx text { fill: var(--lc); font-weight: 800; }
+    .nm { font-size: 16px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sub { font-size: 11.5px; color: #8a8a93; }
+    .mid { text-align: center; font-size: 12px; color: #a1a1aa; } .mid b { display: block; font-size: 20px; color: #fff; }
+    .bf { padding: 0 20px 6px; }
+    .sec { font-size: 10.5px; letter-spacing: .14em; color: #5f5f68; font-weight: 800; padding: 12px 0 4px; text-align: center; }
+    .br { display: grid; grid-template-columns: 60px 1fr 120px 1fr 60px; align-items: center; gap: 8px; height: 30px; }
+    .br .vl { text-align: right; font-weight: 800; font-size: 13.5px; } .br .vr { font-weight: 800; font-size: 13.5px; }
+    .br .k { text-align: center; font-size: 11.5px; color: #a1a1aa; font-weight: 600; }
+    .trk { height: 10px; background: #16161a; border-radius: 5px; position: relative; }
+    .trk i { position: absolute; top: 0; bottom: 0; border-radius: 5px; } .trk.L i { right: 0; } .trk.R i { left: 0; }
+    .trk .avg { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #52525b; }
+    .gold { background: linear-gradient(90deg,#fbbf24,#fff7d6,#fbbf24); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+    .ult { background: linear-gradient(90deg,#22d3ee,#e0fbff,#22d3ee); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+    .gr { display: grid; grid-template-columns: 1fr 150px 1fr; align-items: center; padding: 4px 0; }
+    .gr .l { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding-right: 14px; } .gr .r { display: flex; align-items: center; gap: 10px; padding-left: 14px; }
+    .gr .k { text-align: center; font-size: 12.5px; color: #d4d4d8; font-weight: 700; } .gr .k small { display: block; font-size: 10.5px; color: #6b6b74; margin-top: 2px; font-weight: 600; }
+    .gr .w { font-size: 12px; font-weight: 800; }
+    .badge { display: flex; align-items: center; gap: 8px; } .badge b { font-size: 18px; }
+    .lo { opacity: .5; }
+    .dr { display: grid; grid-template-columns: 1fr 90px 1fr; align-items: center; padding: 5px 0; font-size: 12px; }
+    .dr .l { display: flex; justify-content: flex-end; gap: 8px; align-items: center; } .dr .r { display: flex; gap: 8px; align-items: center; }
+    .dr .k { text-align: center; color: #8a8a93; font-weight: 600; } .dr b { font-size: 13px; width: 24px; text-align: center; }
+    .dts { display: flex; gap: 4px; } .dts i { width: 9px; height: 9px; border-radius: 50%; background: #24242a; }
+    .bm { display: grid; grid-template-columns: 1fr 40px 1fr; align-items: baseline; padding: 2px 0 6px; }
+    .bm .l { text-align: right; font-weight: 800; font-size: 15px; color: #fff; } .bm .r { font-weight: 800; font-size: 15px; color: #fff; }
+    .bm small { font-size: 11.5px; font-weight: 700; color: #34d399; margin-left: 5px; } .bm .k { text-align: center; color: #71717a; }
+    .na { color: #52525b; font-weight: 700; }
+    .foot { font-size: 11px; color: #5f5f68; padding: 8px 20px 14px; display: flex; justify-content: space-between; gap: 10px; }
+    .foot i { display: inline-block; width: 10px; height: 2px; background: #52525b; vertical-align: middle; margin-right: 5px; }
+    .msg { padding: 40px 20px; text-align: center; color: #a1a1aa; }
+    @media (max-width: 640px) { .br { grid-template-columns: 48px 1fr 70px 1fr 48px; } .gr, .dr { grid-template-columns: 1fr 90px 1fr; } }
+  `;
+  const cmpFill = (c) => (c === "gold" ? "linear-gradient(90deg,#fbbf24,#fff7d6,#fbbf24)" : c === "ult" ? "linear-gradient(90deg,#22d3ee,#e0fbff,#22d3ee)" : c);
+  const cmpSolid = (c) => (c === "gold" ? "#fbbf24" : c === "ult" ? "#22d3ee" : c);
+  const cmpTxt = (c, t) => (c === "gold" || c === "ult" ? `<span class="${c}">${t}</span>` : `<span style="color:${c}">${t}</span>`);
+  function cmpHex(elo) {
+    const lv = M.level(elo), x = h("span", "hx");
+    x.style.setProperty("--lc", lv.color);
+    x.append(hexSvg(lv, 21));
+    return x.outerHTML;
+  }
+  // One mirrored bar row. a / b: numbers (null = no data); col(v) → colour or "gold"/"ult"; fmt(v) → text.
+  function cmpBar(label, a, b, max, col, fmt, typ) {
+    const side = (v, o, L) => {
+      if (v == null) return `<div class="trk ${L ? "L" : "R"}"></div>`;
+      const c = col(v), lead = o == null || v >= o, w = Math.max(2, Math.min(100, (v / max) * 100));
+      const bg = lead ? cmpFill(c) : (c === "gold" || c === "ult" ? cmpFill(c) : `color-mix(in srgb, ${c} 32%, #16161a)`);
+      const op = !lead && (c === "gold" || c === "ult") ? ";opacity:.38" : "";
+      const tick = typ != null ? `<span class="avg" style="${L ? "right" : "left"}:${(typ / max) * 100}%"></span>` : "";
+      return `<div class="trk ${L ? "L" : "R"}"><i style="width:${w}%;background:${bg}${op}"></i>${tick}</div>`;
+    };
+    const val = (v) => (v == null ? `<span class="na">—</span>` : cmpTxt(col(v), fmt(v)));
+    return `<div class="br"><div class="vl">${val(a)}</div>${side(a, b, true)}<div class="k">${label}</div>${side(b, a, false)}<div class="vr">${val(b)}</div></div>`;
+  }
+  const cmpLead = (a, b, them) => (a == null || b == null ? "" : a === b ? "even" : b > a ? `${cmpEsc(them)} +${b - a}` : `you +${a - b}`);
+  function cmpRow(label, a, b, badge, word, them) {
+    const one = (v, o, L) => {
+      if (v == null) return `<span class="na">—</span>`;
+      const lo = o != null && v < o, [w, c] = word(v);
+      const wd = `<span class="w${lo ? " lo" : ""}">${cmpTxt(c, w)}</span>`, bd = `<span class="${lo ? "lo" : ""}" title="${w}">${badge(v, c)}</span>`;
+      return L ? wd + bd : bd + wd;
+    };
+    return `<div class="gr"><div class="l">${one(a, b, true)}</div><div class="k">${label}<small>${cmpLead(a, b, them)}</small></div><div class="r">${one(b, a, false)}</div></div>`;
+  }
+  const cmpSym = (v, c) => {
+    const cc = cmpSolid(c), w = conTier(v)[1];
+    return `<span class="badge"><svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="${cc}22" stroke="${cc}" stroke-width="2.2"/><g transform="translate(10 10)" fill="none" stroke="${cc}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="color:${cc}">${CMP_ICO[w]}</g></svg><b style="color:${cc}">${v}</b></span>`;
+  };
+  const cmpImpSym = (v, c) => {
+    const cc = cmpSolid(c), w = impTier(v)[1];
+    return `<span class="badge"><svg width="44" height="44" viewBox="0 0 44 44"><rect x="3" y="3" width="38" height="38" rx="11" fill="${cc}22" stroke="${cc}" stroke-width="2.2"/><g transform="translate(10 10)" fill="none" stroke="${cc}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="color:${cc}">${CMP_IICO[w]}</g></svg><b style="color:${cc}">${v}</b></span>`;
+  };
+  const cmpShield = (v, c) => {
+    const cc = cmpSolid(c), ok = v >= 75;
+    return `<span class="badge"><svg width="40" height="46" viewBox="0 0 38 44"><path d="M19 2 L35 8 V21 C35 32 27 39 19 42 C11 39 3 32 3 21 V8 Z" fill="${cc}22" stroke="${cc}" stroke-width="2.2"/>`
+      + (ok ? `<path d="M12 22 l5 5 l9 -11" fill="none" stroke="${cc}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
+        : `<path d="M19 13 V24" stroke="${cc}" stroke-width="3" stroke-linecap="round"/><circle cx="19" cy="30" r="1.9" fill="${cc}"/>`) + `</svg><b style="color:${cc}">${v}</b></span>`;
+  };
+  function cmpHtml(a, b, them) {
+    const g = (d, f) => { const v = d ? f(d) : null; return v == null || !Number.isFinite(v) ? null : v; };
+    const r2 = (x) => Math.round(x * 100) / 100;
+    const S = {
+      elo: [g(a, (d) => d.elo), g(b, (d) => d.elo)],
+      fe: [g(a, (d) => d.fe), g(b, (d) => d.fe)],
+      r: [g(a, (d) => d.r), g(b, (d) => d.r)],
+      adr: [g(a, (d) => d.con?.ma != null ? Math.round(d.con.ma) : null), g(b, (d) => d.con?.ma != null ? Math.round(d.con.ma) : null)],
+      kd: [g(a, (d) => d.con?.mk != null ? r2(d.con.mk) : null), g(b, (d) => d.con?.mk != null ? r2(d.con.mk) : null)],
+      kast: [g(a, (d) => d.con?.mt != null ? Math.round(d.con.mt * 10) / 10 : null), g(b, (d) => d.con?.mt != null ? Math.round(d.con.mt * 10) / 10 : null)],
+      con: [g(a, (d) => d.con?.score), g(b, (d) => d.con?.score)],
+      imp: [g(a, (d) => d.imp?.score), g(b, (d) => d.imp?.score)],
+      beh: [g(a, (d) => d.beh?.score), g(b, (d) => d.beh?.score)],
+    };
+    // Who leads: every compared number counts once (Elo, Form, 4 stats, 3 scores).
+    let wa = 0, wb = 0;
+    for (const [x, y] of Object.values(S)) { if (x == null || y == null || x === y) continue; x > y ? wa++ : wb++; }
+    const lead = wa === wb ? `Even<b>${wa} – ${wb}</b>` : `${wa > wb ? "You lead" : `${cmpEsc(them)} leads`}<b>${Math.max(wa, wb)} – ${Math.min(wa, wb)}</b>`;
+    const who = (d, name, right) => {
+      const hx = d?.elo != null ? cmpHex(d.elo) : "";
+      const tier = d?.fe != null && d.elo != null ? formTier(d.fe - d.elo) : "";
+      const sub = right ? (tier ? TIER_NAME[tier] : d?.elo != null ? `${d.elo.toLocaleString()} Elo` : "") : cmpEsc(d?.name || "");
+      const txt = `<div style="min-width:0"><div class="nm">${right ? cmpEsc(name) : "You"}</div><div class="sub">${sub}</div></div>`;
+      return `<div class="p${right ? " r" : ""}">${right ? txt + hx : hx + txt}</div>`;
+    };
+    const eloMax = Math.max(2000, ...[...S.elo, ...S.fe].filter((x) => x != null)) * 1.08;
+    const lvCol = (v) => M.level(v).color;
+    const fmtInt = (v) => Math.round(v).toLocaleString();
+    let o = `<div class="top">${who(a, "You", false)}<div class="mid">${lead}</div>${who(b, them, true)}</div><div class="bf">`;
+    o += `<div class="sec">ELO &amp; FORM</div>`;
+    o += cmpBar("ELO", S.elo[0], S.elo[1], eloMax, lvCol, fmtInt);
+    o += cmpBar("Form Elo", S.fe[0], S.fe[1], eloMax, lvCol, fmtInt);
+    o += `<div class="sec">LAST 30 GAMES</div>`;
+    const st = (k) => (v) => cmpTier(v, CMP_CUT[k]);
+    o += cmpBar("HLTV", S.r[0], S.r[1], CMP_MAX.r, st("r"), (v) => v.toFixed(2), CMP_TYP.r);
+    o += cmpBar("ADR", S.adr[0], S.adr[1], CMP_MAX.adr, st("adr"), (v) => String(v), CMP_TYP.adr);
+    o += cmpBar("K/D", S.kd[0], S.kd[1], CMP_MAX.kd, st("kd"), (v) => v.toFixed(2), CMP_TYP.kd);
+    o += cmpBar("KAST", S.kast[0], S.kast[1], CMP_MAX.kast, st("kast"), (v) => `${v.toFixed(1)}%`, CMP_TYP.kast);
+    o += `<div class="sec">SCORES</div>`;
+    o += cmpRow("Consistency", S.con[0], S.con[1], cmpSym, (v) => [conTier(v)[1], conTier(v)[2]], them);
+    const impCol = (v) => { const t = impTier(v); return t[2] === "t5" ? "ult" : t[2] === "t4" ? "gold" : t[3]; };
+    o += cmpRow("Impact", S.imp[0], S.imp[1], cmpImpSym, (v) => [impTier(v)[1], impCol(v)], them);
+    const pa = a?.imp?.part, pb = b?.imp?.part;
+    if (pa || pb) {
+      o += `<div class="sec">IMPACT BREAKDOWN</div>`;
+      const dots = (v, o2, rev) => {
+        if (v == null) return `<span class="dts"></span>`;
+        const n = Math.max(1, Math.ceil(v / 20)), c = cmpSolid(impCol(v)), lo = o2 != null && v < o2;
+        let d = ""; for (let k = 0; k < 5; k++) d += `<i style="${k < n ? `background:${lo ? `color-mix(in srgb, ${c} 32%, #16161a)` : c}` : ""}"></i>`;
+        return `<span class="dts" style="${rev ? "flex-direction:row-reverse" : ""}">${d}</span>`;
+      };
+      const num = (v) => (v == null ? `<b class="na">—</b>` : `<b style="color:${cmpSolid(impCol(v))}">${v}</b>`);
+      for (const [k, name] of IMP_PARTS) {
+        const x = pa?.[k] ?? null, y = pb?.[k] ?? null;
+        o += `<div class="dr"><div class="l">${dots(x, y, true)}${num(x)}</div><div class="k">${name}</div><div class="r">${num(y)}${dots(y, x, false)}</div></div>`;
+      }
+    }
+    o += `<div class="sec">BEHAVIOUR</div>`;
+    o += cmpRow("Behaviour", S.beh[0], S.beh[1], cmpShield, (v) => { const t = BEH_TIERS.find((x) => v >= x[0]); return [t[1], t[2]]; }, them);
+    const bmA = a?.bm?.best, bmB = b?.bm?.best;
+    if (bmA || bmB) {
+      const m = (x) => (x ? `${cmpEsc(x.label)}<small>${Math.round(x.wr * 100)}% won</small>` : `<span class="na">—</span>`);
+      o += `<div class="sec">BEST MAP</div><div class="bm"><div class="l">${m(bmA)}</div><div class="k">★</div><div class="r">${m(bmB)}</div></div>`;
+    }
+    o += `</div><div class="foot"><span><i></i>typical player</span><span>Last 30 games</span></div>`;
+    return o;
+  }
+  function cmpClose() {
+    cmpThem = null;
+    document.querySelectorAll(`[${KBOX}]`).forEach((x) => x.remove());
+  }
+  async function cmpOpen(me, them, name) {
+    cmpClose();
+    cmpThem = them;
+    const host = document.createElement("div");
+    host.setAttribute(KBOX, "");
+    const root = host.attachShadow({ mode: "open" });
+    const style = document.createElement("style");
+    style.textContent = CMP_CSS;
+    const panel = h("div", "panel");
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", `Compare with ${name}`);
+    const head = h("div", "ph", "COMPARE WITH ME");
+    const x = h("button", "x", "✕");
+    x.type = "button"; x.title = "Close (Esc)";
+    x.addEventListener("click", cmpClose);
+    head.append(x);
+    const body = h("div");
+    body.append(h("div", "msg", "Loading both players…"));
+    panel.append(head, body);
+    root.append(style, panel);
+    host.addEventListener("click", (e) => { if (!e.composedPath().includes(panel)) cmpClose(); });
+    document.body.append(host);
+    const [a, b] = await Promise.all([hcGet(me).catch(() => null), hcGet(them).catch(() => null)]);
+    if (cmpThem !== them || !host.isConnected) return;
+    if (!a && !b) { body.textContent = ""; body.append(h("div", "msg", "Couldn't load the stats from Karasu. Try again in a moment.")); return; }
+    body.innerHTML = cmpHtml(a, b, b?.name || name);
+  }
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && cmpThem) cmpClose(); });
+  addEventListener("popstate", () => { if (cmpThem) cmpClose(); });
   addEventListener("resize", () => { if (!alive()) return; if (feat("featFaceit")) decorateFaceit(); if (feat("featRows")) { decorateBroke(); decorateProfileBroke(); } });
 
   // ---------- Elo change in the Match overview drawer ----------
