@@ -1,6 +1,7 @@
 // Renders a profile's "Last 30 games" and "Recent matches" cards with the API mocked, so the Consistency (v5.3.2),
 // Behaviour and Best map (v5.3.3) sections show.
-// Usage: DOG=1 BEH=clean|shaky|none|cheat BM_OPEN=1 node test/render-consistency.js [steady|average|streaky|few]
+// Impact (v5.4.2): IMP=play|avg|bot picks the fixture; HOVER_IMP=1 hovers the Clutch row.
+// Usage: DOG=1 BEH=clean|shaky|none|cheat BM_OPEN=1 IMP=avg node test/render-consistency.js [steady|average|streaky|few]
 // Saves test/consistency.png (middle card) and test/bestmap.png (right card).
 const { chromium } = require("playwright");
 const path = require("path");
@@ -53,9 +54,22 @@ for (const [name, w, l, r, label] of MAPS) for (let i = 0; i < w + l; i++, k++) 
   (i < w ? W : L).push({ match_id: id, started_at: at, map: { name, label: label || null } });
   H.push({ match_id: id, hltv_rating: (r + ((i % 3) - 1) * 0.05).toFixed(2), adr: (70 + r * 15).toFixed(1) });
 }
+// Impact fixture: 30 maps of 22 rounds, 20 won; strength picks openings, trades, clutches and frag rank.
+const IMPK = process.env.IMP || "avg", IS = { play: 1, avg: 0.5, bot: 0 }[IMPK];
+const IR = [], IC = [], IT = [];
+for (let i = 0; i < 30; i++) {
+  const mm = `im${i}`, me = "L1", won = i % 3 !== 2;
+  const ok = Math.round(2 + IS * 4 + (i % 3)), od = Math.round(4 - IS * 2 + (i % 2));
+  const kills = Math.round(12 + IS * 10 + (i % 4));
+  IR.push({ match_map_id: mm, lineup_id: me, kills, deaths: 15, rounds: 22, open_kills: ok, open_deaths: od,
+    trade_kill_successes: Math.round(1 + IS * 3 + (i % 2)), traded_death_successes: Math.round(2 + IS * 2), match: { winning_lineup_id: won ? me : "L2" } });
+  const mates = [14, 16, 18, 13].map((k, j) => k + ((i + j) % 5));
+  for (const k of [kills, ...mates]) IT.push({ match_map_id: mm, lineup_id: me, kills: k });
+  if (i % 2 === 0) IC.push({ match_map_id: mm, against_count: 2 + (i % 3), outcome: IS && i % (IS === 1 ? 4 : 10) === 0 ? "won" : "lost" });
+}
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 520, height: 600 }, deviceScaleFactor: 2 });
+  const page = await browser.newPage({ viewport: { width: 520, height: 900 }, deviceScaleFactor: 2 });
   require("./gq-split").install(page);
   await page.addInitScript(() => {
     const area = (data) => ({ get: (d, cb) => cb(typeof d === "string" ? {} : { ...d, ...Object.fromEntries(Object.keys(d || {}).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {}, remove: () => {} });
@@ -66,7 +80,9 @@ for (const [name, w, l, r, label] of MAPS) for (let i = 0; i < w + l; i++, k++) 
     const body = r.request().postData() || "";
     const data = body.includes("kpr dpr rounds_played") ? { v_player_match_map_hltv: rows, v_player_elo: elos }
       : body.includes("player_sanctions") ? { player_sanctions: SANC }
-      : body.includes("v_player_map_wins") ? { w: W, l: L, h: H } : {};
+      : body.includes("v_player_map_wins") ? { w: W, l: L, h: H }
+      : body.includes("v_match_clutches") ? { v_match_clutches: IC, v_player_match_map_roles: IT }
+      : body.includes("open_kills") ? { v_player_match_map_roles: IR, v_player_elo: [{ updated_elo: 1311 }] } : {};
     r.fulfill({ contentType: "application/json", body: JSON.stringify({ data }) });
   });
   page.on("pageerror", (x) => console.error("page error:", x.message));
@@ -81,6 +97,9 @@ for (const [name, w, l, r, label] of MAPS) for (let i = 0; i < w + l; i++, k++) 
   if (process.env.BM_OPEN) { await page.evaluate(() => document.querySelector("[data-kee-bestmap]").shadowRoot.querySelector(".tog").click()); await page.waitForTimeout(500); }
   await page.waitForTimeout(400);
   console.log(await page.evaluate(() => ["behaviour", "bestmap"].map((x) => { const e = document.querySelector(`[data-kee-${x}]`); return e ? `${x} after ${e.previousElementSibling.getAttribute("data-kee-consistency") !== null ? "consistency" : e.previousElementSibling.className}: ${e.shadowRoot.lastElementChild.innerText.replace(/\s+/g, " ")}` : `${x}: none`; })));
+  await page.waitForFunction(() => document.querySelector("[data-kee-impact]")?.shadowRoot.querySelector(".im"), null, { timeout: 8000 }).catch(() => console.error("impact missing"));
+  console.log(await page.evaluate(() => { const e = document.querySelector("[data-kee-impact]"); return e ? `impact after ${e.previousElementSibling.getAttribute("data-kee-behaviour") !== null ? "behaviour" : e.previousElementSibling.className}: ${e.shadowRoot.lastElementChild.innerText.replace(/\s+/g, " ")}` : "impact: none"; }));
+  if (process.env.HOVER_IMP) { await page.locator("[data-kee-impact] .pr").first().hover(); await page.waitForTimeout(300); }
   await page.locator("section").first().screenshot({ path: path.join(__dirname, "consistency.png") });
   await page.locator("section").nth(1).screenshot({ path: path.join(__dirname, "bestmap.png") });
   await browser.close();
