@@ -320,7 +320,7 @@ const xh = a.filter((x) => x.crosshair_angle_count > 0).map((x) => x.crosshair_a
 const tt = a.filter((x) => x.time_to_damage_count > 0).map((x) => 1000 * x.time_to_damage_sum_s / x.time_to_damage_count);
 nPlayers++;
 return {
-elo, fb, fr, games: rat.length, flat,
+sid: s, elo, fb, fr, games: rat.length, flat,
 con: con.score, conT: con.part?.t, conA: con.part?.a, conK: con.part?.k, conB: con.part?.b,
 imp: imp.score, impCl: imp.part?.cl, impEn: imp.part?.en, impTr: imp.part?.tr, impCa: imp.part?.ca,
 aimN: a.length, cs: cs.length >= 5 ? med(cs) : undefined, xh: xh.length >= 5 ? med(xh) : undefined, tt: tt.length >= 5 ? med(tt) : undefined,
@@ -371,6 +371,11 @@ impEntry: (m) => avg(m.A, "impEn") - avg(m.B, "impEn"),
 impTrade: (m) => avg(m.A, "impTr") - avg(m.B, "impTr"),
 impCarry: (m) => avg(m.A, "impCa") - avg(m.B, "impCa"),
 consistency: (m) => avg(m.A, "con") - avg(m.B, "con"),
+conKast: (m) => avg(m.A, "conT") - avg(m.B, "conT"),
+conAdr: (m) => avg(m.A, "conA") - avg(m.B, "conA"),
+conKd: (m) => avg(m.A, "conK") - avg(m.B, "conK"),
+conBad: (m) => avg(m.A, "conB") - avg(m.B, "conB"),
+consFill50: (m) => { const f = (ps) => ps.reduce((a, p) => a + (Number.isFinite(p.con) ? p.con : 50), 0) / ps.length; return f(m.A) - f(m.B); },
 consXform: (m) => { const f = (ps) => avg(ps.map((p) => ({ v: Number.isFinite(p.con) ? p.fb * (p.con - 50) / 50 : NaN })), "v"); return f(m.A) - f(m.B); },
 counterStrafe: (m) => avg(m.A, "cs") - avg(m.B, "cs"),
 crosshair: (m) => avg(m.A, "xh") - avg(m.B, "xh"),
@@ -405,6 +410,19 @@ eloPerSd: Math.round(eloPerSd), eloPerUnit: +(eloPerSd / sd).toFixed(2),
 oosLLchange: +(oos / 2 * 1e4).toFixed(2),
 };
 }
+const fixedLL = (k, pick) => { const v = ms.map((m, i) => ({ m, i })).filter(({ m }) => pick(m.t));
+const z = (ps) => ps.reduce((a, p) => a + (Number.isFinite(p.con) ? k * (p.con - 50) : 0), 0) / ps.length;
+return v.reduce((s, { m, i }) => { const L = L0[i] + LN * (z(m.A) - z(m.B)); const p = 1 / (1 + Math.exp(-L)); return Number.isFinite(L) ? s - (m.y ? Math.log(p) : Math.log(1 - p)) : s; }, 0) / v.length; };
+res.fixedCons = {};
+for (const k of [0, 0.5, 1, 1.5, 2, 3]) res.fixedCons[k] = [fixedLL(k, (t) => t < half), fixedLL(k, (t) => t >= half)].map((x) => +x.toFixed(5));
+const fav = (k) => { let r = 0, n = 0; ms.forEach((m, i) => { const z = (ps) => ps.reduce((a, p) => a + (Number.isFinite(p.con) ? k * (p.con - 50) : 0), 0) / ps.length; const L = L0[i] + LN * (z(m.A) - z(m.B)); if (!Number.isFinite(L) || L === 0) return; n++; if ((L > 0) === (m.y === 1)) r++; }); return +(100 * r / n).toFixed(2); };
+res.favRightCons = { 0: fav(0), 1: fav(1), 2: fav(2) };
+const last = new Map(); for (const m of ms) for (const p of [...m.A, ...m.B]) if (p.games >= 10) last.set(p.sid, p);
+const P = [...last.values()];
+const share = (k) => { const g = P.map((p) => M.formElo(0, p.fr, 30) + (Number.isFinite(p.con) ? k * (p.con - 50) : 0)); const f = (x) => +(100 * g.filter((v) => v >= x).length / g.length).toFixed(1); return { strong: f(250), over: f(450), unstop: f(660) }; };
+res.tiers = { players: P.length, k0: share(0), k1: share(1), k1_5: share(1.5), k2: share(2) };
+const cs = P.map((p) => p.con).filter(Number.isFinite).sort((a, b) => a - b);
+res.conDist = [10, 25, 50, 75, 90].map((q) => cs[Math.floor(q / 100 * (cs.length - 1))]);
 const ps = ms.flatMap((m) => [...m.A, ...m.B]);
 const corr = (a, b) => { const v = ps.filter((p) => Number.isFinite(p[a]) && Number.isFinite(p[b])); const n = v.length; if (n < 50) return null; const ma = v.reduce((s, p) => s + p[a], 0) / n, mb = v.reduce((s, p) => s + p[b], 0) / n; let c = 0, va = 0, vb = 0; for (const p of v) { c += (p[a] - ma) * (p[b] - mb); va += (p[a] - ma) ** 2; vb += (p[b] - mb) ** 2; } return +(c / Math.sqrt(va * vb)).toFixed(2); };
 res.corrWithForm = { impact: corr("imp", "fr"), consistency: corr("con", "fr"), counterStrafe: corr("cs", "fr"), crosshair: corr("xh", "fr"), ttd: corr("tt", "fr"), impCarry: corr("impCa", "fr") };
