@@ -6568,7 +6568,12 @@
   // (v_player_elo, one small request per match) and put a +/- badge in each player cell. Rows are
   // matched by the player's profile link (/players/<Steam ID>), so names don't matter.
   const DBOX = "data-kee-delta";
-  const DELTA_QUERY = `query ($m: uuid!) { v_player_elo(where: { match_id: { _eq: $m } }) { player_steam_id elo_change } }`;
+  const DELTA_QUERY = `query ($m: uuid!) { v_player_elo(where: { match_id: { _eq: $m } }) { player_steam_id elo_change match_result performance_multiplier match_created_at type } }`;
+  // v5.4.8 (Miroslav): a winner whose +Elo got Karasu's win-streak bonus gets the gold badge, as on the profile rows.
+  // Only winners above their team's average (performance_multiplier >= 1) can have it; for them, the 3 Competitive
+  // games before this one tell whether the streak was on (profileBonusWin's rule).
+  const DELTA_PREV_QUERY = `query ($s: bigint!, $t: timestamptz!) { v_player_elo(where: { player_steam_id: { _eq: $s }, type: { _eq: "Competitive" },
+    match_created_at: { _lt: $t } }, order_by: { match_created_at: desc }, limit: 3) { match_result performance_multiplier } }`;
   const DELTA_CSS = `
     :host { display: inline-flex; flex: none; margin-left: 8px; vertical-align: middle; }
     .d { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 34px; padding: 1px 6px; border-radius: 4px; border: 1px solid;
@@ -6577,6 +6582,10 @@
     .n { color: #f87171; border-color: rgba(248,113,113,.55); background: rgba(248,113,113,.10); }
     .z { color: #a1a1aa; border-color: rgba(161,161,170,.45); background: rgba(161,161,170,.08); }
     .d i { font-style: normal; font-size: 8px; }
+    /* Win-streak bonus: the profile's gold Elo (GOLD_ELO_CSS). */
+    .g { color: #fbbf24; border-color: rgba(251,191,36,.55); background: linear-gradient(180deg, rgba(251,191,36,.20), rgba(251,191,36,.07)); cursor: help; }
+    .g b { font-weight: 700; color: #fbbf24; -webkit-text-fill-color: transparent; background-image: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24);
+      -webkit-background-clip: text; background-clip: text; }
   `;
   const eloDeltas = new Map(); // match ID -> { map: Map(steam -> change) | null while loading, t }
   async function loadDeltas(id) {
@@ -6587,8 +6596,18 @@
       for (const r of d?.v_player_elo || []) {
         if (r.player_steam_id != null && Number.isFinite(r.elo_change)) map.set(String(r.player_steam_id), r.elo_change);
       }
-      eloDeltas.set(id, { map, t: Date.now() });
+      const bonus = new Map();
+      eloDeltas.set(id, { map, bonus, t: Date.now() });
       if (map.size && alive()) decorateOverviewDrawer();
+      const hot = (d?.v_player_elo || []).filter((r) => r.match_result === "win" && Number(r.performance_multiplier) >= 1 && r.type === "Competitive" && r.match_created_at);
+      await Promise.all(hot.map(async (r) => {
+        try {
+          const p = await lq(DELTA_PREV_QUERY, { s: r.player_steam_id, t: r.match_created_at }, TTL.done);
+          const n = streakBefore(p?.v_player_elo || []).hot;
+          if (n >= 2) bonus.set(String(r.player_steam_id), n >= 3 ? "1.2" : "1.15");
+        } catch { /* no gold then */ }
+      }));
+      if (bonus.size && alive()) decorateOverviewDrawer();
     } catch { eloDeltas.set(id, { map: new Map(), t: Date.now() }); }
   }
   function decorateOverviewDrawer() {
@@ -6610,7 +6629,8 @@
         const d = steam != null ? got.map.get(steam) : undefined;
         let host = tr.querySelector(`[${DBOX}]`);
         if (d === undefined) { host?.remove(); continue; }
-        const key = `${id}|${d}`;
+        const gold = d > 0 ? got.bonus?.get(steam) || "" : "";
+        const key = `${id}|${d}|${gold}`;
         if (host && host.dataset.key === key && host.previousElementSibling === link) continue;
         host?.remove();
         host = document.createElement("span");
@@ -6619,10 +6639,11 @@
         const root = host.attachShadow({ mode: "open" });
         const style = document.createElement("style");
         style.textContent = DELTA_CSS;
-        const b = h("span", `d ${d > 0 ? "u" : d < 0 ? "n" : "z"}`);
+        const b = h("span", `d ${gold ? "g" : d > 0 ? "u" : d < 0 ? "n" : "z"}`);
         if (d) b.append(h("i", "", d > 0 ? "▲" : "▼"));
-        b.append(d > 0 ? `+${d}` : d < 0 ? `−${-d}` : "±0");
-        b.title = `Elo ${d > 0 ? "gained" : d < 0 ? "lost" : "change"} in this match (Karasu Elo Estimator)`;
+        if (gold) b.append(h("b", "", `+${d}`));
+        else b.append(d > 0 ? `+${d}` : d < 0 ? `−${-d}` : "±0");
+        b.title = gold ? `Win-streak bonus: this win counted ×${gold} Elo` : `Elo ${d > 0 ? "gained" : d < 0 ? "lost" : "change"} in this match (Karasu Elo Estimator)`;
         root.append(style, b);
         link.after(host);
       }
