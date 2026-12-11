@@ -57,8 +57,8 @@ const lineup = { data: { matches_by_pk: {
     nm.insertAdjacentHTML("beforeend", '<span style="display:contents"><button class="match-overview__badge is-strong" style="width:22px;height:20px;background:#0b2a3a" aria-label="Strong form">↗</button></span>');
     if (i === 0) f.closest("li").classList.add("is-mvp");
     if (i === 0) nm.insertAdjacentHTML("beforeend", '<span style="display:contents"><button class="match-overview__badge is-mvp">MVP</button></span>');
-    // Rating bumps so both tiers show up.
-    const dd = f.closest("li").querySelector(".match-overview__rating dd"); if (dd && i === 1) dd.textContent = "1.62"; if (dd && i === 6) dd.textContent = "1.40";
+    // Rating bumps so both tiers show up (v5.6.7: tiers are by level now; 1.47 at ~830 Elo is Overperforming).
+    const dd = f.closest("li").querySelector(".match-overview__rating dd"); if (dd && i === 1) dd.textContent = "1.47"; if (dd && i === 6) dd.textContent = "1.40";
     if (i % 3 === 0) f.closest("li").querySelector(".match-overview__name").insertAdjacentHTML("beforeend", '<span class="pill">MVP</span>');
   }));
   await page.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
