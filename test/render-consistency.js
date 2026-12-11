@@ -99,6 +99,7 @@ for (let i = 0; i < 30; i++) {
   console.log(await page.evaluate(() => ["behaviour", "bestmap"].map((x) => { const e = document.querySelector(`[data-kee-${x}]`); return e ? `${x} after ${e.previousElementSibling.getAttribute("data-kee-consistency") !== null ? "consistency" : e.previousElementSibling.className}: ${e.shadowRoot.lastElementChild.innerText.replace(/\s+/g, " ")}` : `${x}: none`; })));
   await page.waitForFunction(() => document.querySelector("[data-kee-impact]")?.shadowRoot.querySelector(".im"), null, { timeout: 8000 }).catch(() => console.error("impact missing"));
   console.log(await page.evaluate(() => { const e = document.querySelector("[data-kee-impact]"); return e ? `impact after ${e.previousElementSibling.getAttribute("data-kee-behaviour") !== null ? "behaviour" : e.previousElementSibling.className}: ${e.shadowRoot.lastElementChild.innerText.replace(/\s+/g, " ")}` : "impact: none"; }));
+  if (process.env.FLASH) await page.evaluate(() => { const st = document.createElement("style"); st.textContent = ".flash::before{animation:none!important;opacity:1!important}"; document.querySelector("[data-kee-impact]").shadowRoot.append(st); });
   if (process.env.HOVER_IMP) { await page.locator("[data-kee-impact] .pr").first().hover(); await page.waitForTimeout(300); }
   await page.locator("section").first().screenshot({ path: path.join(__dirname, "consistency.png") });
   await page.locator("section").nth(1).screenshot({ path: path.join(__dirname, "bestmap.png") });

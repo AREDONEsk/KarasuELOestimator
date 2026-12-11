@@ -5671,7 +5671,7 @@
   };
   // The slider's track runs through the tier colours: Bot red, Low pinkish white, Average green, Impactful gold, Playmaker cyan.
   const IMP_TRACK = "linear-gradient(90deg, #f05252, #f3d4d4 25%, #86efac 50%, #fbbf24 72%, #fbbf24 80%, #22d3ee 92%)";
-  // Shared by the profile section and the hover card: the score's tier look (gold / cyan shimmer, Playmaker bolts).
+  // Shared by the profile section and the hover card: the score's tier look (gold / cyan shimmer, Playmaker's flash).
   const IMP_TIER_CSS = `
     .t1 { color: #f05252; } .t2 { color: #f3d4d4; } .t3 { color: #86efac; }
     .t4 { background: linear-gradient(90deg, #fbbf24, #fff7d6 50%, #fbbf24); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text;
@@ -5681,35 +5681,20 @@
       -webkit-background-clip: text; background-clip: text; color: transparent; animation: impShine 2.4s linear infinite;
       filter: drop-shadow(0 0 5px rgba(103,232,249,.45)); }
     @keyframes impShine { to { background-position: -220% 0; } }
-    .zap { position: relative; display: inline-block; }
-    .zap .bolts { position: absolute; inset: 0; pointer-events: none; opacity: .4; }
-    .zap .kb { position: absolute; overflow: visible; opacity: 0; animation: impBolt 3s linear infinite;
-      filter: drop-shadow(0 0 2px #22d3ee) drop-shadow(0 0 5px rgba(14,165,201,.9)); }
-    .zap .kb path { fill: none; stroke: #ecfeff; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-    @keyframes impBolt { 0%, 78% { opacity: 0; } 80% { opacity: 1; } 83% { opacity: .15; } 86% { opacity: .95; } 92%, 100% { opacity: 0; } }
+    /* Playmaker (v5.4.4, Miroslav): instead of bolts, an occasional lightning flash lights up the box's background. */
+    .flash { position: relative; isolation: isolate; }
+    .flash::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0;
+      background: radial-gradient(120% 140% at 85% 0%, rgba(103,232,249,.22), rgba(14,165,201,.08) 45%, transparent 75%);
+      animation: impFlash 5.5s linear infinite 1.2s; }
+    @keyframes impFlash { 0%, 86% { opacity: 0; } 87.5% { opacity: 1; } 89% { opacity: .2; } 90.5% { opacity: .85; } 94%, 100% { opacity: 0; } }
     .slide { position: relative; height: 4px; border-radius: 2px; background: ${IMP_TRACK}; }
     .slide .me { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 3px solid var(--bg, #070708); box-sizing: border-box; }
-    @media (prefers-reduced-motion: reduce) { .t4, .t5, .zap .kb { animation: none; } .zap .kb { opacity: .5; } }`;
-  // The score and tier word, with Playmaker's bolts around them.
-  function impScore(s, big) {
+    @media (prefers-reduced-motion: reduce) { .t4, .t5, .flash::before { animation: none; } }`;
+  // The score and tier word.
+  function impScore(s) {
     const [, word, cls] = impTier(s);
-    const wrap = h("span", cls === "t5" ? "zap" : "");
+    const wrap = h("span", "");
     wrap.append(h("b", cls, String(s)), h("span", `w ${cls}`, word));
-    if (cls === "t5") {
-      const NS = "http://www.w3.org/2000/svg", bolts = h("span", "bolts");
-      [[{ left: "-13px", top: "-2px" }, 12, big ? 18 : 15, 3.1, 0], [{ left: "38%", top: "-15px" }, 70, big ? 15 : 13, 3.6, 1.1], [{ right: "-11px", top: "-9px" }, -24, big ? 16 : 13, 3.3, 2.2]]
-        .forEach(([pos, rot, len, d, dl], i) => {
-          const svg = document.createElementNS(NS, "svg");
-          svg.setAttribute("viewBox", "0 0 10 34");
-          svg.setAttribute("class", "kb");
-          Object.assign(svg.style, pos, { height: `${len}px`, width: `${Math.round(len * 10 / 34)}px`, rotate: `${rot}deg`, animationDuration: `${d}s`, animationDelay: `${dl}s` });
-          const p = document.createElementNS(NS, "path");
-          p.setAttribute("d", ["M6 0 3 9 8 12 2 22 7 25 4 34", "M5 0 8 8 3 13 7 19 2 27 5 34", "M7 0 4 7 8 11 3 18 6 22 3 34"][i]);
-          svg.append(p);
-          bolts.append(svg);
-        });
-      wrap.append(bolts);
-    }
     return wrap;
   }
   function impSlider(s) {
@@ -5751,6 +5736,7 @@
     .pr:hover .tip { opacity: 1; transform: none; }
     .few { font-size: 11.5px; margin-top: 6px; }
     ${IMP_TIER_CSS}
+    .im.flash::before { inset: 1px -10px -8px; border-radius: 10px; }
   `;
   let impKey = "";
   function decorateImpact() {
@@ -5792,7 +5778,8 @@
     }
     const line = h("div", "line");
     const sc = h("span", "sc");
-    sc.append(impScore(x.score, true));
+    sc.append(impScore(x.score));
+    if (x.score >= 80) box.classList.add("flash");
     sc.title = `${x.score} out of 100: more impact than about ${x.score}% of players at ${you ? "your" : "their"} Elo.`;
     line.append(ttl, sc);
     const main = h("div", "main");
@@ -6275,7 +6262,8 @@
     const ih = h("div", "ih");
     ih.append(h("span", "k", "Impact"));
     if (d.imp?.score !== undefined) {
-      ih.append(impScore(d.imp.score, false));
+      ih.append(impScore(d.imp.score));
+      if (d.imp.score >= 80) imp.classList.add("flash");
       imp.append(ih, impSlider(d.imp.score));
       imp.title = `${d.imp.score} out of 100: more impact than about ${d.imp.score}% of players at the same Elo. `
         + IMP_PARTS.map(([k, n]) => `${n} ${d.imp.part[k]}`).join(" · ");
