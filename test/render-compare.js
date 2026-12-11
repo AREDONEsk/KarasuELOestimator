@@ -34,6 +34,7 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><style>body{margi
 .profile-identity-card{background:#0a0a0b;border:1px solid #1d1d21;border-radius:12px;padding:14px;width:380px}
 .profile-identity-top{display:flex;align-items:center;gap:10px}.profile-identity-name{color:#fff;font-weight:800;font-size:18px;flex:1}
 .profile-identity-menu{width:30px;height:30px;border:1px solid #2a2a31;border-radius:8px;background:none;color:#888}</style></head><body>
+<section class="profile-summary-panel" aria-label="Last 30 games" style="width:380px;margin-top:12px;background:#0a0a0b;border:1px solid #1d1d21;border-radius:12px;padding:14px"><div class="profile-form-head"><h2 class="profile-panel-title" style="margin:0;font-size:15px;color:#fff">Last 30 games</h2></div><div style="height:40px"></div></section>
 <div><div class="profile-identity-card"><div class="profile-identity-top"><span class="profile-identity-name" title="ervin">ervin</span><button class="profile-identity-menu">⋮</button></div></div></div>
 <div style="height:900px"></div></body></html>`;
 (async () => {
@@ -66,9 +67,9 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><style>body{margi
   await page.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
   await page.waitForTimeout(1500);
-  const btn = page.locator('[data-kee-clash="btn"] >> css=.btn.cmp');
+  const btn = page.locator('[data-kee-cmpbtn] >> css=button');
   console.log("button:", await btn.count());
-  await page.screenshot({ path: path.join(__dirname, "compare-button.png"), clip: { x: 0, y: 0, width: 440, height: 90 } });
+  await page.screenshot({ path: path.join(__dirname, "compare-button.png"), clip: { x: 0, y: 0, width: 440, height: 200 } });
   console.log("box", JSON.stringify(await btn.boundingBox()));
   await btn.evaluate((b) => b.click());
   await page.waitForFunction(() => document.querySelector("[data-kee-cmp]")?.shadowRoot.querySelector(".top"), null, { timeout: 8000 });
