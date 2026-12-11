@@ -227,19 +227,24 @@
   }
 
   // ---------- HLTV rating colours (one look everywhere, v3.5.1) ----------
-  // Red below 1.00, orange-red 1.00–1.09, white 1.10–1.24, green 1.25–1.59, shiny gold from 1.60
+  // Red below 1.00, orange-red 1.00–1.09, white 1.10–1.24, green 1.25–1.59, shiny gold 1.60–1.84,
+  // Ultimate cyan shimmer from 1.85 (v5.6.0, Miroslav: "everywhere")
   // (a still gold-to-pale gradient; it was a moving sweep for one version, v3.5.7, but Miroslav preferred it still, v3.5.8).
   // Our own boxes put class "kee-hl kee-hl-<tier>" on the number (HL_CSS is in each shadow root);
   // Karasu's own rating numbers get data-kee-hl="<tier>" and the page-level copy of HL_CSS, whose
   // !important rules beat the site's own colouring.
-  const HL_TIERS = ["bad", "low", "mid", "good", "gold"];
-  const hltvTier = (r) => (r < 1 ? "bad" : r < 1.1 ? "low" : r < 1.25 ? "mid" : r < 1.6 ? "good" : "gold");
+  const HL_TIERS = ["bad", "low", "mid", "good", "gold", "ult"];
+  const hltvTier = (r) => (r < 1 ? "bad" : r < 1.1 ? "low" : r < 1.25 ? "mid" : r < 1.6 ? "good" : r < 1.85 ? "gold" : "ult");
   const hltvTone = (r) => `kee-hl kee-hl-${hltvTier(r)}`;
   const HL_COL = { bad: "#f87171", low: "#fb7a3c", mid: "#ffffff", good: "#4ade80" };
   const HL_CSS = `
     ${Object.entries(HL_COL).map(([t, c]) => `.kee-hl-${t}, [data-kee-hl="${t}"] { color: ${c} !important; -webkit-text-fill-color: ${c} !important; }`).join("\n    ")}
     .kee-hl-gold, [data-kee-hl="gold"] { color: #fbbf24 !important; -webkit-text-fill-color: transparent !important;
       background-image: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) !important; background-size: 200% 100% !important;
+      background-repeat: repeat !important; background-position: 0 0 !important;
+      -webkit-background-clip: text !important; background-clip: text !important; }
+    .kee-hl-ult, [data-kee-hl="ult"] { color: #22d3ee !important; -webkit-text-fill-color: transparent !important;
+      background-image: linear-gradient(90deg, #22d3ee, #e0fbff, #22d3ee) !important; background-size: 200% 100% !important;
       background-repeat: repeat !important; background-position: 0 0 !important;
       -webkit-background-clip: text !important; background-clip: text !important; }
     [data-kee-hl] .profile-form-tile-sub { -webkit-text-fill-color: currentColor !important; }`;
@@ -6694,7 +6699,7 @@
   // Impact as a tier symbol badge (crown, bolt, target, arrow, robot), Impact parts as 5-dot strips, Behaviour as the profile's shield.
   const KBOX = "data-kee-cmp";
   let cmpThem = null;
-  const CMP_CUT = { r: [1.0, 1.25, 1.6, 1.8], adr: [65, 80, 95, 105], kd: [0.9, 1.15, 1.5, 1.8], kast: [62, 72, 80, 85] };
+  const CMP_CUT = { r: [1.0, 1.25, 1.6, 1.85], adr: [65, 80, 95, 105], kd: [0.9, 1.15, 1.5, 1.8], kast: [62, 72, 80, 85] };
   const CMP_TYP = { r: 1.19, adr: 78, kd: 1.05, kast: 72 }; // typical player (last-30 medians, rough)
   const CMP_MAX = { r: 1.9, adr: 120, kd: 2, kast: 95 };
   const cmpTier = (x, cut) => (x < cut[0] ? "#f87171" : x < cut[1] ? "#ffffff" : x < cut[2] ? "#4ade80" : x < cut[3] ? "gold" : "ult");
@@ -9009,7 +9014,9 @@
     .hl-bad { color: #f87171; } .hl-low { color: #fb7a3c; } .hl-mid { color: #fff; } .hl-good { color: #4ade80; }
     .hl-gold { width: fit-content; color: #fbbf24; -webkit-text-fill-color: transparent;
       background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; }
-    .rt.hl-gold { justify-self: end; }
+    .hl-ult { width: fit-content; color: #22d3ee; -webkit-text-fill-color: transparent;
+      background: linear-gradient(90deg, #22d3ee, #e0fbff, #22d3ee) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; }
+    .rt.hl-gold, .rt.hl-ult { justify-self: end; }
     .live { width: 6px; height: 6px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 6px #38bdf8; flex: none; animation: pulse 1.8s ease-in-out infinite; }
     @keyframes pulse { 50% { opacity: .35; } }
     /* The strip; its top rim glows with your net Elo: green up, red down, white even (like the old pill). */
@@ -9142,7 +9149,7 @@
     s.append(swSvg("path", { d: "M8 1.8 15 14H1Z" }), swSvg("path", { d: "M8 6.2v3.6M8 11.9v.1" }));
     return s;
   };
-  const swHl = (r) => r === null ? "" : `hl-${r < 1 ? "bad" : r < 1.1 ? "low" : r < 1.25 ? "mid" : r < 1.6 ? "good" : "gold"}`;
+  const swHl = (r) => r === null ? "" : `hl-${r < 1 ? "bad" : r < 1.1 ? "low" : r < 1.25 ? "mid" : r < 1.6 ? "good" : r < 1.85 ? "gold" : "ult"}`;
   const swCol = (a, b) => b > a ? "#4ade80" : b < a ? "#f87171" : "#8a8b96";
   const swYs = (s) => [s.start, ...s.games.map((x) => x.post ?? x.pre + x.d)];
 
