@@ -2475,8 +2475,8 @@
   // HLTV line -> the form gap it gives (formBonus of a full 30 games), so tiers still compare the same gap as before.
   const lineGap = (r) => M.formElo(0, r, M.FORM_GAMES);
   // Heating up (v5.6.6, Miroslav): last 10 games at least HEAT_STEP above the last 30, and the last 10 alone at Strong
-  // form for their level, lifts the tier one step (no tier -> Strong form, Strong form -> Overperforming; never to
-  // Unstoppable). Needs HEAT_GAMES games. About 9% of players get a badge from it they wouldn't have otherwise.
+  // form for their level, lifts the tier one step (no tier -> Strong form, Strong form -> Overperforming, and since
+  // v5.6.8 at Miroslav's request Overperforming -> Unstoppable). Needs HEAT_GAMES games. About 9% of players get a badge from it they wouldn't have otherwise.
   const HEAT_STEP = 0.10, HEAT_GAMES = 15;
   const heatOf = (r10, r30, n, elo) => Number.isFinite(r10) && Number.isFinite(r30) && n >= HEAT_GAMES && Number.isFinite(elo)
     && r10 - r30 >= HEAT_STEP - 1e-9 && r10 >= tierLines(elo).warm ? { r10, r30 } : null;
@@ -2491,7 +2491,7 @@
   }
   const formTier = (gap, elo, heat) => {
     const b = TIER_ORDER.indexOf(baseTier(gap, elo));
-    return TIER_ORDER[heat && b < 2 ? b + 1 : b];
+    return TIER_ORDER[heat && b < 3 ? b + 1 : b];
   };
   // Plain words for why a tier shows (tooltips).
   function tierWhy(gap, elo, heat, who = "their") {
