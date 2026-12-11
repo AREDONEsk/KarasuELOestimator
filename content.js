@@ -2452,12 +2452,19 @@
   // Unstoppable the top ~1%. Measured on 2,587 players active since Nov 20 (15+ rated games, faded last-30 HLTV,
   // 2026-12-11) by 200-Elo bands; each row is [band's median Elo, Strong, Overperforming, Unstoppable] in last-30 HLTV,
   // read in between by straight lines. Kept monotone, with floors (1.15 / 1.30 / 1.40) so a below-average game
-  // never counts as strong at the bottom of the ladder. A fixed table: re-measure it now and then (the shares drift
+  // never counts as strong at the bottom of the ladder. v5.6.7 (Miroslav): capped at the old fixed lines (TIER_CAP,
+  // 1.40 / 1.55 / 1.65) because the bands above ~1300 Elo hold only ~100 players and their cut-offs (up to 1.80) were
+  // noise; so the table only LOWERS the lines for lower levels, and Level 4+ keep the old ones. A fixed table: re-measure it now and then (the shares drift
   // slowly as the player base changes). WARM_FORM / HOT_FORM / ULTRA_FORM stay as the fallback with no Elo.
   const TIER_BY_ELO = [
     [100, 1.15, 1.30, 1.40], [300, 1.19, 1.30, 1.40], [500, 1.31, 1.43, 1.51], [900, 1.33, 1.43, 1.51],
     [1100, 1.41, 1.53, 1.59], [1300, 1.50, 1.68, 1.80], [1500, 1.57, 1.73, 1.80], [1750, 1.64, 1.73, 1.80]];
+  const TIER_CAP = { warm: 1.40, hot: 1.55, ultra: 1.65 };
   function tierLines(elo) {
+    const L = tierLinesRaw(elo);
+    return { warm: Math.min(L.warm, TIER_CAP.warm), hot: Math.min(L.hot, TIER_CAP.hot), ultra: Math.min(L.ultra, TIER_CAP.ultra) };
+  }
+  function tierLinesRaw(elo) {
     const T = TIER_BY_ELO, e = Number(elo);
     if (!(e > T[0][0])) return { warm: T[0][1], hot: T[0][2], ultra: T[0][3] };
     const i = T.findIndex((x) => x[0] >= e);
