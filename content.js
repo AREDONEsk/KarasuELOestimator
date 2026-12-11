@@ -1348,6 +1348,7 @@
     decorateImpact();
     decorateBestMap();
     decorateClashes();
+    decorateCompareBtn();
     compactStats();
     decorateRows();
     tintSiteRatings();
@@ -6513,16 +6514,13 @@
   const CLASH_CSS = `
     :host { position: relative; display: block; align-self: flex-start; flex: none; width: 0; height: 0; z-index: 30;
       font-family: inherit; color: #e4e4e7; }
-    .row { position: absolute; top: 2px; right: 4px; display: flex; gap: 6px; }
-    .btn { all: unset; box-sizing: border-box; position: relative; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px;
+    .btn { all: unset; box-sizing: border-box; position: absolute; top: 2px; right: 4px; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px;
       border-radius: 6px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); color: #a1a1aa; cursor: pointer;
       font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .04em; white-space: nowrap; transition: color .15s, border-color .15s, background .15s; }
     .btn:hover, .btn.open { color: #f4f4f5; border-color: rgba(34,211,238,.55); background: rgba(34,211,238,.08); }
     .btn:focus-visible { outline: 2px solid #22d3ee; outline-offset: 1px; }
     .btn svg { width: 13px; height: 13px; flex: none; overflow: visible; color: #67e8f9; }
     .btn.none svg { color: inherit; }
-    .btn.cmp { color: #67e8f9; border-color: rgba(34,211,238,.4); background: rgba(34,211,238,.06); }
-    .btn.cmp:hover { color: #fff; border-color: rgba(34,211,238,.7); background: rgba(34,211,238,.14); }
     /* Clash: every few seconds the swords draw apart about their hilts, strike together with a
        small cyan flash, and settle. Still when there are no clashes or motion is reduced. */
     .btn svg g { transform-box: view-box; }
@@ -6599,19 +6597,7 @@
     btn.title = `Matches you and ${name} played together or against each other`;
     btn.setAttribute("aria-expanded", String(clashOpen));
     btn.addEventListener("click", (e) => { e.stopPropagation(); clashOpen = !clashOpen; clashKey = ""; decorateClashes(); });
-    // v5.5.6: "Compare with me" sits left of Clashes in the same corner (one zero-width host).
-    const row = h("div", "row");
-    if (feat("featProfile")) {
-      const cb = h("button", "btn cmp");
-      cb.type = "button";
-      cb.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg>`;
-      cb.append("Compare with me");
-      cb.title = `Your stats side by side with ${name}'s`;
-      cb.addEventListener("click", (e) => { e.stopPropagation(); clashOpen = false; cmpOpen(me, them, name); });
-      row.append(cb);
-    }
-    row.append(btn);
-    root.append(style, row);
+    root.append(style, btn);
 
     if (clashOpen) {
       const pop = h("div", "pop");
@@ -6699,7 +6685,7 @@
   addEventListener("resize", () => { if (clashOpen) { clashKey = ""; decorateClashes(); } });
 
   // ---------- Compare with me (v5.5.6) ----------
-  // A "Compare with me" button next to Clashes on someone else's profile opens a side-by-side panel:
+  // A "Compare with me" button in the "Last 30 games" card header on someone else's profile opens a side-by-side panel:
   // you on the left, them on the right. Data is the hover card's loader (hcGet), so it shares the
   // lookup cache and costs nothing extra when the hover card or profile already fetched it.
   // Design picked by Miroslav (2026-12-11): mirrored solid bars, Elo / Form Elo in level colours,
@@ -6908,6 +6894,43 @@
     if (cmpThem !== them || !host.isConnected) return;
     if (!a && !b) { body.textContent = ""; body.append(h("div", "msg", "Couldn't load the stats from Karasu. Try again in a moment.")); return; }
     body.innerHTML = cmpHtml(a, b, b?.name || name);
+  }
+
+  // v5.5.7 (Miroslav: the Clashes corner is too busy): the button lives in the "Last 30 games" card header,
+  // right of its title, since that card holds the stats it compares.
+  const KBTN = "data-kee-cmpbtn";
+  const CMPB_CSS = `
+    :host { margin-left: auto; display: inline-flex; flex: none; align-self: center; }
+    button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; cursor: pointer;
+      border-radius: 6px; border: 1px solid rgba(34,211,238,.4); background: rgba(34,211,238,.06); color: #67e8f9;
+      font-family: inherit; font-size: 11px; font-weight: 600; letter-spacing: .03em; white-space: nowrap; transition: color .15s, border-color .15s, background .15s; }
+    button:hover { color: #fff; border-color: rgba(34,211,238,.7); background: rgba(34,211,238,.14); }
+    button:focus-visible { outline: 2px solid #22d3ee; outline-offset: 1px; }
+    svg { width: 13px; height: 13px; }
+  `;
+  function decorateCompareBtn() {
+    const them = location.pathname.match(/^\/players\/(\d+)/)?.[1];
+    const me = settings.mySteam ? String(settings.mySteam) : null;
+    const head = document.querySelector('section.profile-summary-panel[aria-label="Last 30 games"] .profile-form-head');
+    const old = document.querySelector(`[${KBTN}]`);
+    if (!feat("featProfile") || !them || !me || me === them || !head) { old?.remove(); return; }
+    if (old && old.parentElement === head && old.getAttribute(KBTN) === them) return;
+    old?.remove();
+    if (getComputedStyle(head).display !== "flex") Object.assign(head.style, { display: "flex", alignItems: "center", gap: "10px" });
+    const host = document.createElement("span");
+    host.setAttribute(KBTN, them);
+    const root = host.attachShadow({ mode: "open" });
+    const st = document.createElement("style");
+    st.textContent = CMPB_CSS;
+    const name = document.querySelector(".profile-identity-name")?.getAttribute("title") || "this player";
+    const b = document.createElement("button");
+    b.type = "button";
+    b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg>`;
+    b.append("Compare with me");
+    b.title = `Your stats side by side with ${name}'s`;
+    b.addEventListener("click", (e) => { e.stopPropagation(); cmpOpen(me, them, name); });
+    root.append(st, b);
+    head.append(host);
   }
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && cmpThem) cmpClose(); });
   addEventListener("popstate", () => { if (cmpThem) cmpClose(); });
