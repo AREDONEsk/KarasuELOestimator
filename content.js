@@ -5219,8 +5219,9 @@
   const CON_BOX = "data-kee-consistency";
   const CON_MIN = 15;
   const CON_QUERY = `query ($s: bigint!) { v_player_match_map_hltv(where: { steam_id: { _eq: $s } },
-    order_by: { match: { started_at: desc_nulls_last } }, limit: 40) { hltv_rating adr kpr dpr kast_pct rounds_played match_id }
-    v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 40) { match_id expected_score } }`;
+    order_by: { match: { started_at: desc_nulls_last } }, limit: 70) { hltv_rating adr kpr dpr kast_pct rounds_played match_id }
+    v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 70) { match_id expected_score } }`;
+  // v5.5.2 (Miroslav): 70 games so the Graph can show the score after each of the last 30 (each over its own 30).
   // Underdog games count less (v5.3.5, Miroslav): a bad game in a match the team was expected to lose badly (the ones
   // where a loss costs only ~3 Elo) says little about the player. Weight by Karasu's own win chance for that game:
   // full from CON_DOG_FULL up, down to CON_DOG_MIN at CON_DOG_ZERO and below (10% → about a quarter).
@@ -5303,12 +5304,26 @@
     return { games: g.length, score, part, mr, ma, mk, kn, mt, st, sa, sk, favUp, bad, dogBad, badShown: Math.round(badW), usual };
   }
   const consistencies = new Map(); // steam -> result, null while loading, { failed } on error
+  // The score as it stood after each of the last CON_TREND games (oldest first), each over the 30 games up to it.
+  const CON_TREND = 30;
+  function conTrend(rows, elos) {
+    const v = rows.filter((x) => Number(x.rounds_played) >= 10 && [x.hltv_rating, x.adr, x.kpr, x.dpr].every((y) => Number.isFinite(Number(y))));
+    const out = [];
+    for (let i = 0; i < CON_TREND && v.length - i >= CON_MIN; i++) {
+      const c = consistencyOf(v.slice(i), elos);
+      if (c.score !== undefined) out.push({ ago: i, score: c.score, games: c.games });
+    }
+    return out.reverse();
+  }
+  let conGraph = false; // Graph toggle, kept while the page is open
   async function loadConsistency(steam, re) {
     if (!re) consistencies.set(steam, null);
     try {
       const data = await lq(CON_QUERY, { s: steam }, TTL.profile, null, null, () => loadConsistency(steam, true));
       if (!data?.v_player_match_map_hltv) throw new Error("no data");
-      consistencies.set(steam, consistencyOf(data.v_player_match_map_hltv, data.v_player_elo));
+      const res = consistencyOf(data.v_player_match_map_hltv, data.v_player_elo);
+      res.trend = conTrend(data.v_player_match_map_hltv, data.v_player_elo);
+      consistencies.set(steam, res);
     } catch { if (!re) consistencies.set(steam, { failed: true }); }
     if (alive()) decorateConsistency();
   }
@@ -5327,6 +5342,14 @@
     .ring .w { font-size: 10px; max-width: 72px; overflow: hidden; text-overflow: ellipsis; font-weight: 700; margin-top: 4px; white-space: nowrap; }
     .rows { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
     .ttl { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 2px; }
+    .gb { margin-left: auto; font: inherit; font-size: 10.5px; font-weight: 700; color: #a1a1aa; background: #1b1b20; border: 1px solid #2c2c33;
+      border-radius: 5px; padding: 2px 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+    .gb:hover, .gb.on { color: #fff; border-color: #3f3f48; } .gb svg { display: block; }
+    .gr { margin-top: 12px; animation: in .3s ease-out both; }
+    .gr svg { display: block; width: 100%; height: auto; overflow: visible; }
+    .gr .cap { display: flex; justify-content: space-between; font-size: 10.5px; margin-top: 3px; }
+    .gr .cap b { color: #fff; }
+    .gr circle { cursor: help; }
     .info { width: 13px; height: 13px; border-radius: 50%; border: 1px solid #55555e; color: #77777f; font-size: 9px; font-weight: 700;
       display: inline-flex; align-items: center; justify-content: center; cursor: help; }
     .row { display: grid; grid-template-columns: 70px minmax(0, 1fr) 52px; gap: 8px; align-items: center; font-size: 11.5px; }
@@ -5345,7 +5368,7 @@
     if (!consistencies.has(steam)) loadConsistency(steam);
     const c = consistencies.get(steam);
     const you = onMyProfile();
-    const key = `${steam}|${you}|${c ? `${c.games}|${c.score}|${c.bad}|${c.dogBad}|${c.st}` : "…"}`;
+    const key = `${steam}|${you}|${conGraph}|${c ? `${c.games}|${c.score}|${c.bad}|${c.dogBad}|${c.st}|${(c.trend || []).length}` : "…"}`;
     // After the Current ELO / Peak block, above the "View history" footer when there is one.
     const after = card.querySelector(":scope > .profile-rating-range") || card.querySelector(":scope > .profile-form-tiles");
     const host0 = old[0];
@@ -5366,6 +5389,15 @@
       + ` Games in matches the team was expected to lose (under ${Math.round(CON_DOG_FULL * 100)}% win chance, where a loss costs only a few Elo) count less, and so do big ADR games when the team was clearly expected to win.`;
     const ttl = h("div", "ttl");
     ttl.append("Consistency", info);
+    const trend = c.trend || [];
+    if (c.score !== undefined && trend.length >= 2) {
+      const gb = h("button", `gb${conGraph ? " on" : ""}`);
+      gb.innerHTML = `<svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 8 4 5l2.5 2L11 2"/></svg>`;
+      gb.append(conGraph ? "Hide" : "Graph");
+      gb.title = `How the score moved over the last ${trend.length} games`;
+      gb.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); conGraph = !conGraph; conKey = ""; decorateConsistency(); });
+      ttl.append(gb);
+    }
     if (c.score === undefined) {
       box.append(ttl, h("div", "few", `Needs ${CON_MIN} games to score (${c.games} so far).`));
       root.append(st, box);
@@ -5415,8 +5447,43 @@
     else if (c.score >= 40) say.append(`About as steady around ${you ? "your" : "their"} `, avg, " average as most players who average about the same.");
     else say.append(`${you ? "You swing" : "Swings"} further from ${you ? "your" : "their"} `, avg, " average than most players who average about the same.");
     box.append(rw, say);
+    if (conGraph && trend.length >= 2) box.append(conGraphEl(trend));
     root.append(st, box);
     if (after) after.after(host); else card.append(host);
+  }
+  // v5.5.2 (Miroslav): the score after each of the last 30 games. The line takes each tier's colour where it runs
+  // through that tier's band (a gradient with hard stops at 20/40/60/80); dots in their own tier colour.
+  function conGraphEl(trend) {
+    const W = 400, H = 112, L = 22, Rr = 6, T = 6, B = 6, n = trend.length;
+    const x = (i) => L + ((W - L - Rr) * i) / Math.max(1, n - 1), y = (v) => T + ((H - T - B) * (100 - v)) / 100;
+    const tiers = [...CON_TIERS].reverse(); // low → high: [floor, word, colour]
+    const id = `cg${Math.random().toString(36).slice(2, 8)}`;
+    let stops = "", bands = "", grid = "";
+    for (let i = tiers.length - 1; i >= 0; i--) { // top (high) to bottom
+      const lo = tiers[i][0], hi = i === tiers.length - 1 ? 100 : tiers[i + 1][0], col = tiers[i][2];
+      const o1 = ((100 - hi) / 100) * 100, o2 = ((100 - lo) / 100) * 100;
+      stops += `<stop offset="${o1}%" stop-color="${col}"/><stop offset="${o2}%" stop-color="${col}"/>`;
+      bands += `<rect x="${L}" y="${y(hi)}" width="${W - L - Rr}" height="${y(lo) - y(hi)}" fill="${col}" opacity=".05"/>`;
+      if (lo > 0) grid += `<line x1="${L}" x2="${W - Rr}" y1="${y(lo)}" y2="${y(lo)}" stroke="#ffffff" stroke-opacity=".07" stroke-dasharray="2 3"/>`
+        + `<text x="${L - 5}" y="${y(lo) + 3}" text-anchor="end" font-size="9" fill="#5f5f68">${lo}</text>`;
+    }
+    const pts = trend.map((p, i) => `${x(i).toFixed(1)},${y(p.score).toFixed(1)}`).join(" ");
+    const dots = trend.map((p, i) => {
+      const [, word, col] = conTier(p.score);
+      const last = i === n - 1;
+      const when = p.ago === 0 ? "Now" : `${p.ago} game${p.ago === 1 ? "" : "s"} ago`;
+      return `<circle cx="${x(i).toFixed(1)}" cy="${y(p.score).toFixed(1)}" r="${last ? 3.6 : 2.2}" fill="${col}" stroke="#0e0e11" stroke-width="${last ? 1.5 : 1}"><title>${when}: ${p.score} ${word}</title></circle>`;
+    }).join("");
+    const g = h("div", "gr");
+    g.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${y(100)}" x2="0" y2="${y(0)}">${stops}</linearGradient></defs>`
+      + `${bands}${grid}<polyline points="${pts}" fill="none" stroke="url(#${id})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${dots}</svg>`;
+    const first = trend[0].score, now = trend[n - 1].score, d = now - first;
+    const cap = h("div", "cap");
+    const right = h("span");
+    right.append("Now ", h("b", "", String(now)), ` (${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.abs(d)})`);
+    cap.append(h("span", "", `${trend[0].ago} games ago: ${first}`), right);
+    g.append(cap);
+    return g;
   }
   // ---------- Behaviour index: sanctions in the last 30 days (v5.3.3) ----------
   // A section under Consistency in the "Last 30 games" card (Miroslav picked mockup 2: shield, score bar,
