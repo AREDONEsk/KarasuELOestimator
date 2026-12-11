@@ -5676,12 +5676,12 @@
     tr: [[0.0388, 0.0552, 0.0677, 0.081, 0.0886, 0.097, 0.1052, 0.1111, 0.1186, 0.1266, 0.1504], [0.0528, 0.071, 0.0833, 0.0965, 0.1008, 0.1174, 0.1232, 0.1345, 0.1454, 0.1569, 0.1842],
       [0.074, 0.0813, 0.096, 0.1046, 0.1108, 0.12, 0.1274, 0.1338, 0.1487, 0.1629, 0.1952], [0.0795, 0.0954, 0.103, 0.1097, 0.1172, 0.1245, 0.1311, 0.1477, 0.1633, 0.1728, 0.2006],
       [0.0786, 0.0987, 0.1072, 0.1179, 0.1279, 0.1369, 0.1441, 0.1531, 0.1681, 0.1823, 0.2217], [0.0906, 0.1142, 0.1284, 0.1361, 0.1521, 0.1645, 0.1713, 0.1796, 0.1869, 0.2033, 0.2333]],
-    // Carry with win-chance weights (v5.5.4), 722 players 2026-12-11.
-    ca: [[-0.6504, -0.4689, -0.3831, -0.3421, -0.2972, -0.2522, -0.192, -0.1381, -0.0604, 0.0249, 0.1682], [-0.4775, -0.2783, -0.1924, -0.1209, -0.08, -0.0253, 0.0141, 0.0839, 0.124, 0.2062, 0.3268],
-      [-0.2931, -0.1959, -0.0987, -0.0651, -0.0051, 0.0294, 0.0898, 0.1754, 0.2434, 0.3463, 0.5385], [-0.2828, -0.1396, -0.0904, -0.0307, 0.0199, 0.0756, 0.1075, 0.1809, 0.2289, 0.3006, 0.456],
-      [-0.2523, -0.0528, 0.0312, 0.067, 0.1281, 0.1491, 0.1922, 0.237, 0.318, 0.4004, 0.6629], [-0.1247, 0.1263, 0.1768, 0.2322, 0.2553, 0.2797, 0.3308, 0.3609, 0.4352, 0.5722, 0.6373]],
+    // Carry, bottom frags as a heavy underdog count less (v5.5.5), 722 players 2026-12-11.
+    ca: [[-0.6504, -0.4706, -0.3861, -0.3454, -0.2967, -0.2531, -0.1939, -0.1417, -0.0606, 0.0108, 0.1957], [-0.4779, -0.2831, -0.1858, -0.1158, -0.084, -0.0352, 0.0171, 0.0843, 0.117, 0.209, 0.3291],
+      [-0.3004, -0.2094, -0.1082, -0.0554, -0.0097, 0.0306, 0.1125, 0.1528, 0.2291, 0.3299, 0.5381], [-0.2749, -0.1431, -0.0896, -0.0326, 0.0265, 0.0676, 0.116, 0.1698, 0.2187, 0.288, 0.4869],
+      [-0.2425, -0.0497, 0.0034, 0.0621, 0.1022, 0.1419, 0.1776, 0.2426, 0.288, 0.3719, 0.6162], [-0.152, 0.0823, 0.1463, 0.1776, 0.2051, 0.2827, 0.2919, 0.3615, 0.4254, 0.5726, 0.6706]],
   };
-  const IMP_CQ = [12.59, 25.47, 32.28, 37.82, 43.23, 49.31, 54.94, 60.23, 65.51, 73.71, 85.7]; // the mixed parts, same percentiles (v5.5.4)
+  const IMP_CQ = [12.59, 25.59, 32.11, 37.38, 43.04, 49.21, 55.01, 59.88, 65.57, 73.53, 85.54]; // the mixed parts, same percentiles (v5.5.5)
   const IMP_W = { cl: 0.17, en: 0.25, tr: 0.25, ca: 0.33 }; // v5.5.4, Miroslav's weights
   const IMP_PARTS = [["cl", "Clutch"], ["en", "Entry"], ["tr", "Trade"], ["ca", "Carry"]];
   // [score floor, word, class, colour] (Miroslav's names and colours)
@@ -5695,7 +5695,8 @@
     return IMP_PS[i - 1] + ((x - q[i - 1]) / (q[i] - q[i - 1] || 1)) * (IMP_PS[i] - IMP_PS[i - 1]);
   }
   // Carry in unbalanced games (v5.5.4, Miroslav): a bottom frag in a loss the team was expected to lose counts less
-  // (conDogW), and so does a top frag in a win it was clearly expected to win (conFavW); both by Karasu's win chance.
+  // (conDogW, by Karasu's win chance). v5.5.5: top frags always count in full (discounting them as a favourite
+  // tanked players who often win as favourites).
   function impactOf(maps, elo, clutches, team, elos) {
     const exp = new Map((elos || []).map((x) => [x.match_id, Number(x.expected_score)]));
     const g = (maps || []).filter((x) => Number(x.rounds) >= 10);
@@ -5714,14 +5715,14 @@
     }
     const kills = new Map();
     for (const k of team || []) { const key = `${k.match_map_id}|${k.lineup_id}`; if (!kills.has(key)) kills.set(key, []); kills.get(key).push(Number(k.kills) || 0); }
-    let topW = 0, wins = 0, botL = 0, losses = 0, wW = 0, wTop = 0, lW = 0, lBot = 0, favTop = 0, dogBot = 0;
+    let topW = 0, wins = 0, botL = 0, losses = 0, wW = 0, wTop = 0, lW = 0, lBot = 0, dogBot = 0;
     for (const m of g) {
       const t = kills.get(`${m.match_map_id}|${m.lineup_id}`) || [];
       if (t.length < 3) continue;
       const me = Number(m.kills) || 0, e = exp.get(m.match?.id);
       if (m.match?.winning_lineup_id === m.lineup_id) {
-        const w = conFavW(e), top = me >= Math.max(...t);
-        wins++; wW += w; if (top) { topW++; wTop += w; if (w < 1) favTop++; }
+        const top = me >= Math.max(...t);
+        wins++; wW += 1; if (top) { topW++; wTop += 1; }
       } else {
         const w = conDogW(e), bot = me <= Math.min(...t);
         losses++; lW += w; if (bot) { botL++; lBot += w; if (w < 1) dogBot++; }
@@ -5739,7 +5740,7 @@
     for (const [k] of IMP_PARTS) part[k] = Math.round(impPct(IMP_Q[k][b], raw[k]));
     const mix = IMP_PARTS.reduce((a, [k]) => a + IMP_W[k] * part[k], 0);
     const score = Math.max(1, Math.min(99, Math.round(impPct(IMP_CQ, mix))));
-    return { games: g.length, score, part, cw, cn, cBest, ok, od, tk, td, D, topW, wins, botL, losses, favTop, dogBot };
+    return { games: g.length, score, part, cw, cn, cBest, ok, od, tk, td, D, topW, wins, botL, losses, dogBot };
   }
   const impacts = new Map(); // steam -> result, null while loading, { failed }
   async function impactLoad(steam, re) {
@@ -5764,8 +5765,7 @@
     if (k === "cl") return x.cw ? `${pl(x.cw, "clutch")} won (1v2 or harder) of ${x.cn}${x.cBest >= 3 ? ` · best a 1v${x.cBest}` : ""}` : `No clutches won (1v2 or harder) of ${x.cn}`;
     if (k === "en") return `${pl(x.ok, "opening kill")}, ${pl(x.od, "opening death")} · ${x.ok + x.od ? Math.round((x.ok / (x.ok + x.od)) * 100) : 0}% won`;
     if (k === "tr") return `${pl(x.tk, "trade kill")} · ${Math.round((x.td / Math.max(1, x.D)) * 100)}% of deaths traded`;
-    const odd = [x.favTop ? `${x.favTop} top as clear favourite` : "", x.dogBot ? `${x.dogBot} bottom as heavy underdog` : ""].filter(Boolean);
-    return `Top frag in ${x.topW} of ${pl(x.wins, "win")} · bottom in ${x.botL} of ${pl(x.losses, "loss")}${odd.length ? ` (${odd.join(", ")}: count less)` : ""}`;
+    return `Top frag in ${x.topW} of ${pl(x.wins, "win")} · bottom in ${x.botL} of ${pl(x.losses, "loss")}${x.dogBot ? ` (${x.dogBot} as a heavy underdog: count${x.dogBot === 1 ? "s" : ""} less)` : ""}`;
   }
   const IMP_ICONS = {
     cl: '<path d="M8 1.5a3 3 0 0 1 3 3v1.5H5V4.5a3 3 0 0 1 3-3zM4 7h8v7.5H4z"/>',
@@ -5870,7 +5870,7 @@
     const info = h("span", "info", "i");
     info.title = `How much ${you ? "you swing" : "this player swings"} rounds, from 0 to 100, compared with players of about the same Elo over the last ${x.games} games (50 is typical).`
       + " Clutch: clutches won, harder ones counting more. Entry: opening kills, and how often the opening duel is won. Trade: trade kills, and how often a death gets traded."
-      + " Carry: top frag of the team in wins, and not bottom frag in losses; in games the team was clearly expected to win or lose (by Karasu's win chance), a top frag in the easy win or a bottom frag in the hopeless loss counts less. Carry counts most (33%), then entry and trade (25% each), clutch 17%."
+      + " Carry: top frag of the team in wins, and not bottom frag in losses; in games the team was clearly expected to win or lose (by Karasu's win chance), a bottom frag in a loss the team was expected to lose counts less. Carry counts most (33%), then entry and trade (25% each), clutch 17%."
       + " Hover a row for the numbers.";
     const ttl = h("span", "ttl");
     ttl.append("Impact", info);
