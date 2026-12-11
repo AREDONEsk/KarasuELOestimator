@@ -3545,7 +3545,7 @@
       st.textContent = SCCSS;
       const p = h("span", "sc");
       p.innerHTML = SC_SVG;
-      const lbl = h("span", "lbl", "Misbehaviour");
+      const lbl = h("span", "lbl", "Misbehavior");
       if (list.length > 1) lbl.append(" ", h("b", "", "×" + list.length));
       p.append(lbl);
       const dd = scCard(list);
@@ -5609,7 +5609,7 @@
       + " A missed accept costs 2, not joining 4, leaving a match 8, team damage or a warning 10, and toxicity, griefing, ghosting or hate speech 25."
       + " Older sanctions count less, down to half at 30 days. A cheating or smurf sanction caps the score at 10.";
     const ttl = h("span", "ttl");
-    ttl.append("Behaviour", info);
+    ttl.append("Behavior", info);
     const sc = h("span", "sc");
     const w = h("span", "", word);
     w.style.color = col;
@@ -6342,7 +6342,7 @@
     } else ct.append(h("div", "none", `Needs ${CON_MIN} games${d.con ? ` (${d.con.games} so far)` : ""}`));
     // Behaviour
     const bt = h("div", "ti");
-    bt.append(h("div", "k", "Behaviour"));
+    bt.append(h("div", "k", "Behavior"));
     if (d.beh) {
       const [, word, col] = BEH_TIERS.find((t) => d.beh.score >= t[0]);
       const v = h("div", "v", String(d.beh.score)); v.style.color = col;
@@ -6873,8 +6873,8 @@
         o += `<div class="dr"><div class="l">${dots(x, y, true)}${num(x)}</div><div class="k">${name}</div><div class="r">${num(y)}${dots(y, x, false)}</div></div>`;
       }
     }
-    o += `<div class="sec">BEHAVIOUR</div>`;
-    o += cmpRow("Behaviour", S.beh[0], S.beh[1], cmpShield, (v) => { const t = BEH_TIERS.find((x) => v >= x[0]); return [t[1], t[2]]; }, them);
+    o += `<div class="sec">BEHAVIOR</div>`;
+    o += cmpRow("Behavior", S.beh[0], S.beh[1], cmpShield, (v) => { const t = BEH_TIERS.find((x) => v >= x[0]); return [t[1], t[2]]; }, them);
     const bmA = a?.bm?.best, bmB = b?.bm?.best;
     if (bmA || bmB) {
       const m = (x) => (x ? `${cmpEsc(x.label)}<small>${Math.round(x.wr * 100)}% won</small>` : `<span class="na">—</span>`);
