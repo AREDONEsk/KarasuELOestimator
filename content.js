@@ -243,9 +243,9 @@
       background-image: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) !important; background-size: 200% 100% !important;
       background-repeat: repeat !important; background-position: 0 0 !important;
       -webkit-background-clip: text !important; background-clip: text !important; }
-    /* v5.6.1 (Miroslav): a very faint glow around the cyan, gold in v5.6.1, cyan since v5.6.2 (drop-shadow, since text-shadow would paint over the clipped gradient). */
+    /* v5.6.1 (Miroslav): a very faint glow around the cyan, gold in v5.6.1, cyan since v5.6.2, stronger in v5.6.3 (drop-shadow, since text-shadow would paint over the clipped gradient). */
     .kee-hl-ult, [data-kee-hl="ult"] { color: #22d3ee !important; -webkit-text-fill-color: transparent !important;
-      filter: drop-shadow(0 0 3px rgba(34, 211, 238, .45)) !important;
+      filter: drop-shadow(0 0 2px rgba(34, 211, 238, .6)) drop-shadow(0 0 6px rgba(34, 211, 238, .4)) !important;
       background-image: linear-gradient(90deg, #22d3ee, #e0fbff, #22d3ee) !important; background-size: 200% 100% !important;
       background-repeat: repeat !important; background-position: 0 0 !important;
       -webkit-background-clip: text !important; background-clip: text !important; }
@@ -6742,7 +6742,7 @@
     .trk i { position: absolute; top: 0; bottom: 0; border-radius: 5px; } .trk.L i { right: 0; } .trk.R i { left: 0; }
     .trk .avg { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #52525b; }
     .gold { background: linear-gradient(90deg,#fbbf24,#fff7d6,#fbbf24); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
-    .ult { background: linear-gradient(90deg,#22d3ee,#e0fbff,#22d3ee); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 3px rgba(34, 211, 238, .45)); }
+    .ult { background: linear-gradient(90deg,#22d3ee,#e0fbff,#22d3ee); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 2px rgba(34, 211, 238, .6)) drop-shadow(0 0 6px rgba(34, 211, 238, .4)); }
     .gr { display: grid; grid-template-columns: 1fr 150px 1fr; align-items: center; padding: 4px 0; }
     .gr .l { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding-right: 14px; } .gr .r { display: flex; align-items: center; gap: 10px; padding-left: 14px; }
     .gr .k { text-align: center; font-size: 12.5px; color: #d4d4d8; font-weight: 700; } .gr .k small { display: block; font-size: 10.5px; color: #6b6b74; margin-top: 2px; font-weight: 600; }
@@ -9016,7 +9016,7 @@
     .hl-bad { color: #f87171; } .hl-low { color: #fb7a3c; } .hl-mid { color: #fff; } .hl-good { color: #4ade80; }
     .hl-gold { width: fit-content; color: #fbbf24; -webkit-text-fill-color: transparent;
       background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; }
-    .hl-ult { width: fit-content; color: #22d3ee; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 3px rgba(34, 211, 238, .45));
+    .hl-ult { width: fit-content; color: #22d3ee; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 2px rgba(34, 211, 238, .6)) drop-shadow(0 0 6px rgba(34, 211, 238, .4));
       background: linear-gradient(90deg, #22d3ee, #e0fbff, #22d3ee) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; }
     .rt.hl-gold, .rt.hl-ult { justify-self: end; }
     .live { width: 6px; height: 6px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 6px #38bdf8; flex: none; animation: pulse 1.8s ease-in-out infinite; }
