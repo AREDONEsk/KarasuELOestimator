@@ -1,7 +1,8 @@
 // Renders a profile's "Last 30 games" and "Recent matches" cards with the API mocked, so the Consistency (v5.3.2),
 // Behaviour and Best map (v5.3.3) sections show.
 // Impact (v5.4.2): IMP=play|avg|bot picks the fixture; HOVER_IMP=1 hovers the Clutch row.
-// Usage: DOG=1 BEH=clean|shaky|none|cheat BM_OPEN=1 IMP=avg node test/render-consistency.js [steady|average|streaky|few]
+// FAV=1: the big-ADR games were stomps as a clear favourite (80%), so they should count less.
+// Usage: FAV=1 DOG=1 BEH=clean|shaky|none|cheat BM_OPEN=1 IMP=avg node test/render-consistency.js [steady|average|streaky|few]
 // Saves test/consistency.png (middle card) and test/bestmap.png (right card).
 const { chromium } = require("playwright");
 const path = require("path");
@@ -17,7 +18,7 @@ for (let i = 0; i < (kind === "few" ? 9 : 34); i++) {
     kpr: Math.max(0.1, 0.71 + 0.22 * z).toFixed(3), dpr: Math.max(0.2, 0.68 - 0.08 * z + gauss() * 0.04).toFixed(3), rounds_played: i === 3 ? 3 : 22, match_id: `c${i}` });
 }
 // DOG=1: the worst games were heavy-underdog matches (10% win chance), so they should count less.
-const elos = rows.map((x) => ({ match_id: x.match_id, expected_score: process.env.DOG && Number(x.hltv_rating) < 0.9 ? 0.1 : 0.5 }));
+const elos = rows.map((x) => ({ match_id: x.match_id, expected_score: process.env.DOG && Number(x.hltv_rating) < 0.9 ? 0.1 : process.env.FAV && Number(x.adr) > 95 ? 0.8 : 0.5 }));
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;padding:16px;background:#000;font:12px Inter,sans-serif;color:#8f8c84}
 section{width:440px;background:#070708;border:1px solid #1d1d21;border-radius:12px;padding:14px;display:flex;flex-direction:column}
 .profile-panel-title{color:#fff;font-size:13px;margin:0 0 10px} dl{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:0}
