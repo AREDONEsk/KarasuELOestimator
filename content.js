@@ -5234,10 +5234,15 @@
     a: [0.607, 0.77, 0.811, 0.87, 0.918, 0.951, 0.99, 1.022, 1.067, 1.117, 1.202, 1.296, 1.534],
     // K/D (v5.4.7): spread of the last CON_K_GAMES games around their kills ÷ deaths, on 635 players (2026-12-11).
     k: [0.376, 0.576, 0.643, 0.74, 0.808, 0.868, 0.933, 1.029, 1.127, 1.238, 1.441, 1.59, 2.748],
-    b: [0, 0.067, 0.071, 0.1, 0.133, 0.138, 0.167, 0.167, 0.192, 0.2, 0.233, 0.25, 0.333],
+    // Bad games under the scaled gap (v5.5.0), 635 players.
+    b: [0, 0.063, 0.075, 0.1, 0.111, 0.131, 0.136, 0.163, 0.167, 0.196, 0.222, 0.238, 0.333],
   };
   const CON_W = { t: 0.4, b: 0.25, a: 0.2, k: 0.15 };
-  const CON_BAD = 0.35;
+  // v5.5.0 (Miroslav: high-rated players could hardly score): a bad game is CON_BAD[0] + CON_BAD[1]·average below the
+  // player's average rating, so the gap grows with the average the way rating swings do (0.35 at 1.15, 0.43 at 1.65).
+  // With a fixed 0.35 the Bad games part fell from 73 (avg < 1.00) to 42 (1.40–1.60); now 49–53 up to 1.60.
+  const CON_BAD = [0.15, 0.17];
+  const conBadGap = (mr) => CON_BAD[0] + CON_BAD[1] * mr;
   const CON_TIERS = [ // score floor, word, colour (HLTV tier colours; the top band in Ultimate cyan)
     [80, "Locked in", "#22d3ee"], [60, "Reliable", "#34d399"], [40, "Average", "#e4e4e7"], [20, "Erratic", "#fb7a3c"], [0, "Coinflip", "#f05252"]];
   const conTier = (s) => CON_TIERS.find((t) => s >= t[0]);
@@ -5284,7 +5289,7 @@
     const st = t.length ? conSd(t, ti.map((i) => w[i])) : NaN, sa = conSd2(a, w, wf);
     const sk = Math.sqrt(conMean(k.slice(0, kn).map((x, i) => (x < mk ? w[i] : 1) * (x - mk) ** 2)));
     const favUp = a.filter((x, i) => x > ma && wf[i] < 1).length;
-    const badIdx = r.map((x, i) => i).filter((i) => r[i] < mr - CON_BAD);
+    const badIdx = r.map((x, i) => i).filter((i) => r[i] < mr - conBadGap(mr));
     const badW = badIdx.reduce((s, i) => s + w[i], 0);
     const bad = badIdx.length, dogBad = badIdx.filter((i) => w[i] < 1).length;
     const usual = { t: Math.max(3, CON_FIT.t[0] + CON_FIT.t[1] * mt), a: CON_FIT.a[0] + CON_FIT.a[1] * ma, k: Math.max(0.1, CON_FIT.k[0] + CON_FIT.k[1] * mk) };
@@ -5358,7 +5363,7 @@
     const info = h("span", "info", "i");
     info.title = `How steady the last ${c.games} games were, from 0 to 100 (50 is a typical player). It looks at how much KAST, ADR and K/D`
       + " jump around from game to game, compared with players who average about the same,"
-      + ` and at bad games: ones at least ${CON_BAD.toFixed(2)} below the player's average rating. KAST (rounds with a kill, assist, survival or trade) counts most (40%), then bad games (25%), ADR (20%) and K/D (15%).`
+      + ` and at bad games: ones well below the player's average rating (0.35 below at 1.15, 0.43 at 1.65). KAST (rounds with a kill, assist, survival or trade) counts most (40%), then bad games (25%), ADR (20%) and K/D (15%).`
       + ` Games in matches the team was expected to lose (under ${Math.round(CON_DOG_FULL * 100)}% win chance, where a loss costs only a few Elo) count less, and so do big ADR games when the team was clearly expected to win.`;
     const ttl = h("div", "ttl");
     ttl.append("Consistency", info);
@@ -5396,7 +5401,7 @@
     const dipTip = (what, d, usual, mid, p) => `${what} usually lands within ±${d} of the ${mid} average (players who average the same: ±${usual}), ${vs(p)}. Drops in matches the team was expected to lose count less.`;
     if (Number.isFinite(c.st)) line("KAST", c.part.t, `±${c.st.toFixed(1)}%`, `KAST (rounds with a kill, assist, survival or trade) usually lands within ±${c.st.toFixed(1)}% of the ${c.mt.toFixed(1)}% average`
       + ` (players who average the same: ±${c.usual.t.toFixed(1)}%), ${vs(c.part.t)}. Drops in matches the team was expected to lose count less.`);
-    line("Bad games", c.part.b, `${c.badShown} / ${c.games}`, `${c.bad} of the last ${c.games} games were under ${Math.max(0, c.mr - CON_BAD).toFixed(2)} rating, well below ${you ? "your" : "their"} ${c.mr.toFixed(2)} average.`
+    line("Bad games", c.part.b, `${c.badShown} / ${c.games}`, `${c.bad} of the last ${c.games} games were under ${Math.max(0, c.mr - conBadGap(c.mr)).toFixed(2)} rating, well below ${you ? "your" : "their"} ${c.mr.toFixed(2)} average.`
       + (c.dogBad ? ` ${c.dogBad} of them came in match${c.dogBad === 1 ? "" : "es"} ${you ? "you were" : "they were"} expected to lose (under ${Math.round(CON_DOG_FULL * 100)}% win chance), so ${c.dogBad === 1 ? "it counts" : "they count"} less.` : "")
       + " A typical player has 5 in 30.");
     line("ADR", c.part.a, pm(c.sa, 1), dipTip("ADR", c.sa.toFixed(1), c.usual.a.toFixed(1), c.ma.toFixed(1), c.part.a)
