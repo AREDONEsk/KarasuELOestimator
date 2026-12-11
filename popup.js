@@ -186,14 +186,14 @@ $("acceptDelay").addEventListener("change", (e) => {
 });
 // Settings tab: feature switches; the page scripts read the same keys.
 // Defaults (v4.5.1): every switch starts on, FACEIT Elo and the tilt warning included; a saved choice is kept. Every other feature is always on.
-const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featTilt: true, featSynergy: true, featHidePromos: true, featNemeses: true, featSanctions: true, featHover: true, queueRoles: true };
+const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featTilt: true, featSynergy: true, featHidePromos: true, featNemeses: true, featSanctions: true, queueRoles: true };
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
 // Presets (v4.8.6): one click sets every feature switch (auto-accept is left alone). The button
 // whose set matches the switches lights up; after changing a switch by hand none does (custom).
 const PRESETS = {
   minimal: { on: ["featHideWL", "featMatches", "featMaps", "featHidePromos", "featProfile", "featSynergy"],
     tip: "The match room (hide last-5, compact stats, map estimates), profile outlook, teammate synergy and no sidebar promos. No FACEIT Elo, session tracker, tilt warning, sanctions, nemeses or Level Bar." },
-  standard: { on: ["featHideWL", "featMatches", "featMaps", "featHidePromos", "featSession", "featTilt", "featLadder", "featProfile", "featSynergy", "queueRoles", "featHover"],
+  standard: { on: ["featHideWL", "featMatches", "featMaps", "featHidePromos", "featSession", "featTilt", "featLadder", "featProfile", "featSynergy", "queueRoles"],
     tip: "Everything except FACEIT Elo, nemeses and sanctions." },
   fancy: { on: Object.keys(FEATS), tip: "Every feature switch on (the default)." },
 };
@@ -254,7 +254,7 @@ chrome.storage.local.remove("ladderPreview");
 chrome.storage.sync.remove("previewTier");
 // Before v2.7.5 these features had switches too (and v1.x had a master "on" switch); clear any
 // "off" value left behind. content.js ignores these keys anyway, so this is only tidying up.
-chrome.storage.sync.remove(["on", "featPanel", "featRows", "featParties", "featLeaderboard", "featClashes", "featOverviewElo", "featQueue"]);
+chrome.storage.sync.remove(["on", "featPanel", "featRows", "featParties", "featLeaderboard", "featClashes", "featOverviewElo", "featQueue", "featHover"]);
 
 // Overview / Settings tabs; the popup always opens on Settings (v4.3.9).
 function openTab(name) {
