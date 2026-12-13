@@ -7857,7 +7857,7 @@
   // back exactly as Karasu wrote it, nothing is saved, and the sidebar Elo is never touched.
   const XM_AFTER = 300; // seconds in queue
   const XM_BOX = "data-kee-xm";
-  const XM_ESCAPE = 10000; // ms he hovers with the present before getting away
+  const XM_ESCAPE = 5000; // ms he hovers with the present before getting away
   let xm = null; // the running visit
   let xmSeen = false; // already visited during this queue
   function queueSecs(bar) {
@@ -8069,8 +8069,8 @@
     const hoverAt = (t) => {
       const r = v.fig.getBoundingClientRect();
       const bob = Math.sin(t / 700) * 6;
-      if (r.top >= 112) return { x: r.left + r.width / 2 - 94 + Math.sin(t / 1400) * 46, y: r.top - 104 + bob };
-      return { x: r.right + 30 + (1 - Math.cos(t / 1600)) * 70, y: Math.max(4, r.top - 34) + bob };
+      if (r.top >= 112) return { x: r.left + r.width / 2 - 94, y: r.top - 104 + bob };
+      return { x: r.right + 30, y: Math.max(4, r.top - 34) + bob };
     };
     // A scope cursor over the whole page while he has the present.
     // A click anywhere else while aiming is a miss: a MISS mark where it landed and a taunt. The click
@@ -8080,7 +8080,6 @@
       const m = bit("miss", ev.clientX, ev.clientY);
       m.append(h("b"), h("span", "", "MISS"));
       m.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 1100, fill: "forwards" }).finished.then(() => m.remove(), () => {});
-      talk(["Missed!", "Too slow!", "Ho ho, nope!", "Over here!"][Math.floor(Math.random() * 4)], 1200);
     };
     const aim = (on) => {
       document.querySelector(`style[${XM_BOX}]`)?.remove();
@@ -8109,7 +8108,7 @@
     };
 
     const t0 = performance.now();
-    let phase = "in", tGrab = 0, drift = 0, tHover = 0, warned = false, tAway = 0, from = null;
+    let phase = "in", tGrab = 0, tHover = 0, tAway = 0, from = null;
     const startX = -240, startY = Math.max(6, anchor().y - 260);
     let giftFollow = false;
     gift.style.opacity = "0";
@@ -8126,6 +8125,8 @@
         if (k >= 1) { phase = "grab"; tGrab = now; talk("HO HO HO!"); gift.style.opacity = "1"; giftFollow = true; aim(true); }
       } else if (phase === "grab" || phase === "hover") {
         const p = hoverAt(t);
+        // Holding the present he slowly makes off to the right (40 px a second) until he gets away.
+        if (phase === "hover") p.x += (now - tHover) * 0.04;
         place(sl, p.x, p.y);
         if (Math.random() < 0.25) sparkle(p.x + 50, p.y + 72); // a little magic off the runners
         if (phase === "grab") {
@@ -8140,14 +8141,13 @@
               .finished.then(() => d.remove(), () => {});
           }
           gift.firstElementChild.style.scale = String(0.55 + 0.45 * k);
-          if (k >= 1) { phase = "hover"; tHover = now; gift.classList.add("full"); later(() => talk("Thanks for the Elo!", 2000), 700); drift = now; }
+          if (k >= 1) { phase = "hover"; tHover = now; gift.classList.add("full"); }
         } else if (now - tHover > XM_ESCAPE) {
           // Too slow: he gets away with it, and the figure stays at 1 until this queue ends.
           phase = "away"; tAway = now; from = p;
           aim(false); hit.remove();
           say.textContent = "See you next queue!"; say.classList.add("on"); sl.classList.add("mock");
-        } else if (!warned && now - tHover > XM_ESCAPE - 4000) { warned = true; drift = now; talk("Better hurry!", 2000); }
-        else if (now - drift > 7000) { drift = now; talk(Math.random() < 0.5 ? "HO HO HO!" : "Merry Christmas!"); }
+        }
       } else if (phase === "away") {
         const k = Math.min(1, (now - tAway) / 2200), e = k * k;
         const x = from.x + (innerWidth + 260 - from.x) * e, y = from.y - 150 * e + Math.sin(k * Math.PI) * 10;
