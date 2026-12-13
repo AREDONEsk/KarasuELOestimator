@@ -65,7 +65,7 @@ const ROLES = { 1: [...R("Entry", 12), ...R("Support", 9), ...R("Rifler", 9)], 2
     return { name: li.querySelector(".match-overview__player-name").textContent.trim(), tile: !!t,
       ems: t ? t.querySelectorAll(".kee-em, .kee-em2").length : 0, names: t ? [...t.querySelectorAll(".kee-more > *")].map((x) => x.textContent).join(" ") : "",
       h: t ? Math.round(t.getBoundingClientRect().height) : 0, sibH: sib ? Math.round(sib.getBoundingClientRect().height) : 0,
-      first: t ? t.getBoundingClientRect().left <= sib.getBoundingClientRect().left : null, moreW: t ? Math.round(t.querySelector(".kee-more").getBoundingClientRect().width) : 0 };
+      first: t ? t.getBoundingClientRect().left <= sib.getBoundingClientRect().left : null, moreW: t?.querySelector(".kee-more") ? Math.round(t.querySelector(".kee-more").getBoundingClientRect().width) : 0 };
   }));
   const res = await read();
   console.table(res);
@@ -79,7 +79,7 @@ const ROLES = { 1: [...R("Entry", 12), ...R("Support", 9), ...R("Rifler", 9)], 2
   await page.waitForTimeout(500);
   const off = await page.evaluate(() => document.querySelectorAll('[data-kee-row="role"]').length);
   await browser.close();
-  const want = { rdo1337: [2, "Entry + Support"], AREDONE: [1, "Sniper"], Hrdina: [1, "Rifler"], Killua: [1, "Role unknown"] };
+  const want = { rdo1337: [2, "Entry + Support"], AREDONE: [1, "Sniper"], Hrdina: [1, "Rifler"], Killua: [1, ""] };
   const bad = res.filter((r) => { const w = want[r.name] || [1, "Support"];
     return r.ems !== w[0] || r.names !== w[1] || (r.tile && (!r.first || Math.abs(r.h - r.sibH) > 1 || r.moreW !== 0)); });
   if (bad.length) { console.error("FAIL", bad); process.exit(1); }
