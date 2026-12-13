@@ -7850,6 +7850,351 @@
     if (hx.dataset.ch !== ch) { hx.dataset.ch = ch; fitHexGap(hx.shadowRoot.querySelector(".hx"), num, ch); }
   }
 
+  // ---------- December queue visitor ----------
+  // From 5 minutes in queue in December, a sleigh flies in and carries the Your ELO figure off in a
+  // present: the shown number counts down to 1, with the level badge and colour following it down.
+  // Clicking the sleigh brings it down and the number counts back up. Display only: the text is put
+  // back exactly as Karasu wrote it, nothing is saved, and the sidebar Elo is never touched.
+  const XM_AFTER = 300; // seconds in queue
+  const XM_BOX = "data-kee-xm";
+  let xm = null; // the running visit
+  let xmSeen = false; // already visited during this queue
+  function queueSecs(bar) {
+    const col = [...bar.querySelectorAll(":scope > .queue-stat")]
+      .find((c) => /elapsed|in queue|wait/i.test(c.querySelector(".queue-stat-label")?.textContent || ""));
+    const t = (col?.querySelector(".queue-stat-value")?.textContent || "").trim();
+    let m = t.match(/(?:(\d+):)?(\d{1,3}):(\d{2})/);
+    if (m) return (+(m[1] || 0)) * 3600 + +m[2] * 60 + +m[3];
+    m = t.match(/(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?/i);
+    return m && (m[1] || m[2]) ? +(m[1] || 0) * 60 + +(m[2] || 0) : null;
+  }
+  function xmFigure(bar) {
+    const col = [...bar.querySelectorAll(":scope > .queue-stat:not([" + QBOX + "])")]
+      .find((c) => /your\s*elo/i.test(c.querySelector(".queue-stat-label")?.textContent || ""));
+    const fig = col?.querySelector(".queue-stat-value > .queue-elo-figure");
+    const node = fig && [...fig.childNodes].find((n) => n.nodeType === 3 && /\d/.test(n.textContent));
+    return node ? { fig, node } : null;
+  }
+  const XM_NUM = /\d[\d,.\s  ]*\d|\d/;
+  function xmTick() {
+    if (!alive()) return;
+    const bar = document.querySelector("dl.queue-stats");
+    const secs = bar ? queueSecs(bar) : null;
+    const ok = bar && new Date().getMonth() === 11 && feat("featQueue") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (secs === null || secs < 60) xmSeen = false; // a new queue
+    if (xm) {
+      // Karasu wrote a new value (a game ended) or the figure went away: just leave.
+      if (!xm.node.isConnected || xm.node.nodeValue !== xm.wrote) return xmEnd(false);
+      if (!ok || secs === null || secs < XM_AFTER) return xmEnd(true);
+      return;
+    }
+    if (!ok || xmSeen || secs === null || secs < XM_AFTER || document.hidden) return;
+    const f = xmFigure(bar);
+    const raw = f?.node.nodeValue || "";
+    const m = raw.match(XM_NUM);
+    const real = m ? toInt(m[0]) : NaN;
+    if (!Number.isFinite(real) || real < 2) return;
+    xmSeen = true;
+    xmStart(bar, f, raw, m[0], real);
+  }
+  setInterval(xmTick, 1000);
+
+  // Scope cursor: red ring with ticks and a centre dot, white outline so it shows on any background.
+  const XM_SCOPE = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+    <g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".85"><circle cx="16" cy="16" r="10"/><path d="M16 1v7M16 24v7M1 16h7M24 16h7"/></g>
+    <g fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round"><circle cx="16" cy="16" r="10"/><path d="M16 1v7M16 24v7M1 16h7M24 16h7"/></g>
+    <circle cx="16" cy="16" r="2" fill="#dc2626" stroke="#fff" stroke-width="1"/></svg>`)}") 16 16, crosshair`;
+  const XM_SVG = `<svg viewBox="0 0 200 90" width="200" height="90" aria-hidden="true">
+    <defs><radialGradient id="nz"><stop offset="0" stop-color="#fff5f5"/><stop offset=".35" stop-color="#ef4444"/><stop offset="1" stop-color="#ef4444" stop-opacity="0"/></radialGradient></defs>
+    <g class="deer">
+      <path d="M46 45 L80 54" stroke="#d4af37" stroke-width="1.6" fill="none"/>
+      <g class="legs" stroke="#6b4423" stroke-width="3" stroke-linecap="round">
+        <line class="lf" x1="22" y1="48" x2="16" y2="62"/><line class="lb" x1="26" y1="49" x2="28" y2="63"/>
+        <line class="rf" x1="40" y1="49" x2="36" y2="63"/><line class="rb" x1="45" y1="48" x2="52" y2="61"/>
+      </g>
+      <ellipse cx="33" cy="44" rx="16" ry="8.5" fill="#8b5a2b"/>
+      <path d="M48 42 Q54 38 52 46 Z" fill="#e8d8c0"/>
+      <path d="M20 42 L13 30 L21 28 L27 40 Z" fill="#8b5a2b"/>
+      <ellipse cx="11" cy="28" rx="8" ry="5.5" fill="#8b5a2b"/>
+      <ellipse cx="17" cy="23" rx="2.2" ry="3.5" fill="#6b4423" transform="rotate(30 17 23)"/>
+      <g stroke="#c8a26b" stroke-width="1.8" stroke-linecap="round" fill="none">
+        <path d="M12 24 L9 12 M10 17 L5 14 M9.5 13 L12 8"/><path d="M15 23 L17 11 M16.2 16 L21 13 M16.8 12 L15 7"/>
+      </g>
+      <circle cx="10" cy="26.5" r="1.1" fill="#111"/>
+      <circle class="glow" cx="3.5" cy="29" r="7" fill="url(#nz)"/>
+      <circle cx="3.5" cy="29" r="2.8" fill="#ef4444"/>
+    </g>
+    <path d="M78 75 L154 75 Q166 75 163 64" stroke="#d4af37" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    <path d="M78 75 Q66 75 69 67 Q72 61 79 65" stroke="#d4af37" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    <path d="M92 66 L92 75 M138 66 L138 75" stroke="#d4af37" stroke-width="2"/>
+    <g class="santa">
+      <ellipse cx="128" cy="40" rx="14" ry="13" fill="#dc2626"/>
+      <rect x="114" y="42" width="28" height="4" fill="#1f2937"/><rect x="125" y="41.5" width="6" height="5" rx="1" fill="#facc15"/>
+      <circle cx="127" cy="22" r="8" fill="#f5c9a5"/>
+      <path d="M119 23 Q119 36 127 37 Q135 36 135 23 Q131 28 127 27 Q123 28 119 23 Z" fill="#f8fafc"/>
+      <path d="M123 26 Q127 24 131 26" stroke="#e2e8f0" stroke-width="2" fill="none"/>
+      <circle cx="124.5" cy="21" r="1" fill="#111"/><circle cx="129.5" cy="21" r="1" fill="#111"/>
+      <circle cx="127" cy="23.5" r="1.6" fill="#f0a58a"/>
+      <path d="M118 17 Q124 3 138 6 Q144 8 143 14 L136 15 Z" fill="#dc2626"/>
+      <rect x="117" y="14" width="21" height="5" rx="2.5" fill="#f8fafc"/>
+      <circle cx="143" cy="14" r="3.2" fill="#f8fafc"/>
+      <path class="arm" d="M118 36 Q110 32 108 24" stroke="#dc2626" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+      <circle cx="108" cy="22" r="3.4" fill="#14532d"/>
+    </g>
+    <path d="M80 46 Q78 66 96 66 L150 66 Q162 66 161 52 L161 36 Q151 37 147 47 L93 47 Q87 40 80 46 Z" fill="#b91c1c"/>
+    <path d="M84 52 Q90 60 100 60 L148 60" stroke="#facc15" stroke-width="1.4" fill="none" opacity=".8"/>
+    <path d="M80 46 Q87 40 93 47 L147 47 Q151 37 161 36" stroke="#fde68a" stroke-width="1.6" fill="none"/>
+  </svg>`;
+  const XM_GIFT = `<svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true">
+    <g class="lid"><rect x="2" y="8" width="26" height="6" rx="1" fill="#16a34a"/><rect x="13" y="8" width="4" height="6" fill="#facc15"/>
+      <path d="M15 8 Q8 0 7 5 Q7 9 15 8 Q22 9 23 5 Q22 0 15 8 Z" fill="none" stroke="#facc15" stroke-width="2"/></g>
+    <rect x="4" y="14" width="22" height="15" rx="1" fill="#15803d"/><rect x="13" y="14" width="4" height="15" fill="#facc15"/>
+    <rect x="4" y="14" width="22" height="2" fill="#000" opacity=".18"/>
+  </svg>`;
+  const XM_CSS = `
+    :host { all: initial; }
+    .root { position: fixed; inset: 0; pointer-events: none; z-index: 2147483000; overflow: hidden; font-family: Quantico, Oxanium, system-ui, sans-serif; }
+    .sl { position: absolute; left: 0; top: 0; width: 200px; height: 90px; will-change: transform; }
+    .sl svg { display: block; overflow: visible; pointer-events: none; }
+    .hit { position: absolute; left: 0; top: 4px; width: 168px; height: 74px; pointer-events: auto; }
+    .deer { animation: xmBob .5s ease-in-out infinite alternate; transform-origin: 33px 44px; }
+    .legs line { transform-box: fill-box; transform-origin: top center; animation: xmLeg .32s ease-in-out infinite alternate; }
+    .legs .lb, .legs .rf { animation-direction: alternate-reverse; }
+    .glow { animation: xmNose 1.1s ease-in-out infinite; }
+    .santa { animation: xmBob .9s ease-in-out infinite alternate; }
+    .sl.mock .santa { animation: xmLaugh .16s ease-in-out 6 alternate; }
+    .sl.fall .deer, .sl.fall .legs line, .sl.fall .santa { animation-play-state: paused; }
+    @keyframes xmBob { to { transform: translateY(-2px); } }
+    @keyframes xmLeg { from { transform: rotate(-26deg); } to { transform: rotate(26deg); } }
+    @keyframes xmNose { 50% { opacity: .35; } }
+    @keyframes xmLaugh { to { transform: translateY(-2.5px) rotate(-2deg); } }
+    .gift { position: absolute; left: 0; top: 0; width: 30px; height: 30px; }
+    .gift svg { display: block; overflow: visible; transform-origin: 50% 100%; }
+    .gift .lid { transform-box: view-box; transform-origin: 15px 14px; }
+    .gift.open .lid { animation: xmLid .7s cubic-bezier(.2,.7,.4,1) forwards; }
+    @keyframes xmLid { to { transform: translate(10px, -22px) rotate(38deg); opacity: 0; } }
+    .gift.full svg { animation: xmShake .45s ease-in-out infinite; }
+    @keyframes xmShake { 0%, 100% { rotate: 0deg; } 25% { rotate: -5deg; } 75% { rotate: 5deg; } }
+    .tag { position: absolute; left: 50%; top: 31px; transform: translateX(-50%); padding: 1px 5px; border-radius: 3px;
+      background: #f8fafc; color: #0f172a; font: 700 10px/1.2 Quantico, system-ui, sans-serif; white-space: nowrap;
+      box-shadow: 0 1px 3px rgba(0,0,0,.4); opacity: 0; transition: opacity .3s; }
+    .tag::before { content: ""; position: absolute; left: 50%; top: -5px; width: 1px; height: 5px; background: #facc15; }
+    .gift.full .tag { opacity: 1; }
+    .say { position: absolute; left: 112px; top: -24px; padding: 3px 8px; border-radius: 10px 10px 10px 2px; background: #f8fafc; color: #b91c1c;
+      font: 700 12px/1.2 Quantico, system-ui, sans-serif; letter-spacing: .04em; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.35);
+      opacity: 0; transform: translateY(4px) scale(.9); transform-origin: 0 100%; transition: opacity .25s, transform .25s; }
+    .say.on { opacity: 1; transform: none; }
+    .dot { position: absolute; left: 0; top: 0; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 2px; }
+    .spark { position: absolute; left: 0; top: 0; width: 3px; height: 3px; margin: -1.5px; border-radius: 50%; background: #fef9c3; box-shadow: 0 0 6px #fde047; }
+    .puff { position: absolute; left: 0; top: 0; width: 16px; height: 16px; margin: -8px; border-radius: 50%; background: radial-gradient(#9ca3af, rgba(75,85,99,0)); }
+    .boom { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+    .boom i { position: absolute; left: -2px; top: -16px; width: 4px; height: 14px; border-radius: 2px; background: linear-gradient(#fff7ae, #f97316); transform-origin: 2px 16px; }
+    .boom b { position: absolute; left: -30px; top: -30px; width: 60px; height: 60px; border-radius: 50%; background: radial-gradient(#fffbe6 0 20%, #fbbf24 40%, rgba(249,115,22,0) 70%); }
+    .boom span { position: absolute; left: -26px; top: -44px; width: 52px; text-align: center; color: #fde047; font: 900 15px/1 Quantico, system-ui, sans-serif;
+      -webkit-text-stroke: 1px #7c2d12; letter-spacing: .06em; }
+    .snow { position: absolute; left: 0; top: 0; width: 6px; height: 4px; }`;
+
+  function xmStart(bar, f, raw, numTxt, real) {
+    const grp = (numTxt.match(/\d([,.\s  ])\d{3}/) || [])[1];
+    const fmt = (v) => (grp ? String(v).replace(/\B(?=(\d{3})+$)/g, grp) : String(v));
+    const host = document.createElement("div");
+    host.setAttribute(XM_BOX, "");
+    const root = host.attachShadow({ mode: "open" });
+    const st = document.createElement("style");
+    st.textContent = XM_CSS;
+    const box = h("div", "root");
+    const sl = h("div", "sl");
+    sl.innerHTML = XM_SVG;
+    const hit = h("div", "hit");
+    hit.title = "Get it back!";
+    const say = h("div", "say");
+    const gift = h("div", "gift");
+    gift.innerHTML = XM_GIFT;
+    const tag = h("div", "tag", fmt(real));
+    tag.style.color = M.level(real).color;
+    tag.style.textShadow = "0 0 1px rgba(0,0,0,.6)";
+    gift.append(tag);
+    sl.append(hit, say);
+    box.append(sl, gift);
+    root.append(st, box);
+    document.body.append(host);
+
+    const v = xm = { host, node: f.node, fig: f.fig, raw, wrote: raw, real, shown: real, bar, raf: 0, timers: [] };
+    const show = (n) => {
+      if (n === v.shown || !v.node.isConnected) return;
+      v.shown = n;
+      v.wrote = n === real ? raw : raw.replace(XM_NUM, fmt(n));
+      v.node.nodeValue = v.wrote;
+      decorateMyElo(v.bar);
+    };
+    v.show = show;
+    const later = (fn, ms) => v.timers.push(setTimeout(() => { if (xm === v) fn(); }, ms));
+    const anchor = () => {
+      const r = v.fig.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top, b: r.bottom };
+    };
+    const place = (el, x, y, extra = "") => { el.style.transform = `translate(${x}px, ${y}px)${extra}`; };
+    // Where the sleigh hovers: the hand (200-wide art, hand at x 106 y 22) over the figure.
+    // With no room above the stat bar it hovers to the right of the figure instead, never over it.
+    const hoverAt = (t) => {
+      const r = v.fig.getBoundingClientRect();
+      const bob = Math.sin(t / 700) * 6;
+      if (r.top >= 112) return { x: r.left + r.width / 2 - 106 + Math.sin(t / 1400) * 46, y: r.top - 104 + bob };
+      return { x: r.right + 56 + Math.sin(t / 1400) * 30, y: Math.max(4, r.top - 34) + bob };
+    };
+    // A scope cursor over the whole page while he has the present.
+    const aim = (on) => {
+      document.querySelector(`style[${XM_BOX}]`)?.remove();
+      if (!on) return;
+      const css = document.createElement("style");
+      css.setAttribute(XM_BOX, "");
+      css.textContent = `html, html * { cursor: ${XM_SCOPE} !important; }`;
+      document.head.append(css);
+    };
+    v.aim = aim;
+    const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const talk = (txt, ms = 1600) => {
+      say.textContent = txt; say.classList.add("on");
+      sl.classList.add("mock");
+      later(() => { say.classList.remove("on"); sl.classList.remove("mock"); }, ms);
+    };
+    const fly = (el, from, to, ms, opts = {}) => el.animate([
+      { transform: `translate(${from.x}px, ${from.y}px) scale(${opts.s0 ?? 1})`, opacity: opts.o0 ?? 1 },
+      { transform: `translate(${to.x}px, ${to.y}px) scale(${opts.s1 ?? 1})`, opacity: opts.o1 ?? 1 }], { duration: ms, easing: opts.ease || "ease-out", fill: "forwards" });
+    const bit = (cls, x, y, color) => { const d = h("div", cls); if (color) d.style.background = color; place(d, x, y); box.append(d); return d; };
+    const sparkle = (x, y) => {
+      const s = bit("spark", x, y);
+      fly(s, { x, y }, { x: x + 10 + Math.random() * 24, y: y + (Math.random() - 0.3) * 26 }, 700, { o1: 0, s1: 0.3 }).finished.then(() => s.remove(), () => {});
+    };
+
+    const t0 = performance.now();
+    let phase = "in", tGrab = 0, drift = 0;
+    const startX = innerWidth + 40, startY = Math.max(6, anchor().y - 260);
+    let giftFollow = false;
+    gift.style.opacity = "0";
+    const loop = (now) => {
+      if (xm !== v) return;
+      const t = now - t0;
+      if (phase === "in") {
+        // Swoop in from the top right over 2.4 s.
+        const k = Math.min(1, t / 2400), e = 1 - Math.pow(1 - k, 3);
+        const to = hoverAt(t);
+        const x = startX + (to.x - startX) * e, y = startY + (to.y - startY) * e - Math.sin(k * Math.PI) * 40;
+        place(sl, x, y);
+        if (Math.random() < 0.6) sparkle(x + 150, y + 70);
+        if (k >= 1) { phase = "grab"; tGrab = now; talk("HO HO HO!"); gift.style.opacity = "1"; giftFollow = true; aim(true); }
+      } else if (phase === "grab" || phase === "hover") {
+        const p = hoverAt(t);
+        place(sl, p.x, p.y);
+        if (phase === "grab") {
+          // The figure drains into the present: 1.0 s of nothing, then 3.6 s of counting down.
+          const k = Math.max(0, Math.min(1, (now - tGrab - 600) / 3600));
+          show(Math.max(1, Math.round(real - (real - 1) * ease(k))));
+          if (k > 0 && k < 1 && Math.random() < 0.5) {
+            const a = anchor();
+            const lv = M.level(v.shown);
+            const d = bit("dot", a.x + (Math.random() - 0.5) * 40, a.y + 18, lv.color);
+            fly(d, { x: a.x + (Math.random() - 0.5) * 40, y: a.y + 18 }, { x: p.x + 106, y: p.y + 26 }, 520, { s1: 0.4, ease: "ease-in" })
+              .finished.then(() => d.remove(), () => {});
+          }
+          gift.firstElementChild.style.scale = String(0.55 + 0.45 * k);
+          if (k >= 1) { phase = "hover"; gift.classList.add("full"); later(() => talk("Thanks for the Elo!", 2000), 700); drift = now; }
+        } else if (now - drift > 7000) { drift = now; talk(Math.random() < 0.5 ? "HO HO HO!" : "Merry Christmas!"); }
+      }
+      if (giftFollow) {
+        const r = sl.style.transform.match(/-?[\d.]+/g) || [0, 0];
+        place(gift, +r[0] + 106 - 15, +r[1] + 20);
+      }
+      v.raf = requestAnimationFrame(loop);
+    };
+    v.raf = requestAnimationFrame(loop);
+
+    hit.addEventListener("click", (ev) => {
+      if (phase === "in" || phase === "down" || xm !== v) return;
+      ev.preventDefault(); ev.stopPropagation();
+      phase = "down";
+      giftFollow = false;
+      aim(false);
+      cancelAnimationFrame(v.raf);
+      hit.remove();
+      gift.classList.remove("full");
+      // Bang at the click.
+      const boom = bit("boom", ev.clientX, ev.clientY);
+      boom.append(h("b"), h("span", "", "POW!"));
+      for (let i = 0; i < 9; i++) { const s = h("i"); s.style.rotate = `${i * 40}deg`; boom.append(s); }
+      boom.animate([{ transform: `translate(${ev.clientX}px, ${ev.clientY}px) scale(.3)`, opacity: 1 },
+        { transform: `translate(${ev.clientX}px, ${ev.clientY}px) scale(1.25)`, opacity: 1, offset: 0.4 },
+        { transform: `translate(${ev.clientX}px, ${ev.clientY}px) scale(1.4)`, opacity: 0 }], { duration: 650, fill: "forwards" })
+        .finished.then(() => boom.remove(), () => {});
+      // The sleigh spins down off the screen, trailing smoke.
+      const [sx, sy] = (sl.style.transform.match(/-?[\d.]+/g) || [0, 0]).map(Number);
+      say.textContent = "Ho ho NOOO!"; say.classList.add("on");
+      sl.classList.add("fall");
+      const fall = sl.animate([
+        { transform: `translate(${sx}px, ${sy}px) rotate(0deg)` },
+        { transform: `translate(${sx - 60}px, ${sy + 40}px) rotate(-25deg)`, offset: 0.25 },
+        { transform: `translate(${sx - 180}px, ${innerHeight + 120}px) rotate(-200deg)` }], { duration: 1500, easing: "cubic-bezier(.45,0,.9,.6)", fill: "forwards" });
+      const smoke = setInterval(() => {
+        const r = sl.getBoundingClientRect();
+        const x = r.left + r.width / 2, y = r.top + r.height / 2;
+        const p = bit("puff", x, y);
+        fly(p, { x, y }, { x: x + (Math.random() - 0.5) * 20, y: y - 20 }, 900, { s1: 2.6, o1: 0 }).finished.then(() => p.remove(), () => {});
+      }, 70);
+      v.timers.push(smoke);
+      fall.finished.then(() => clearInterval(smoke), () => clearInterval(smoke));
+      // The present drops back onto the figure, pops open and the Elo counts back up.
+      const g0 = { x: sx + 106 - 15, y: sy + 20 };
+      const a = anchor();
+      const g1 = { x: a.x - 15, y: a.y - 26 };
+      gift.firstElementChild.style.scale = "1";
+      gift.animate([
+        { transform: `translate(${g0.x}px, ${g0.y}px)` },
+        { transform: `translate(${(g0.x + g1.x) / 2}px, ${g0.y - 30}px)`, offset: 0.3, easing: "ease-in" },
+        { transform: `translate(${g1.x}px, ${g1.y}px)`, offset: 0.8 },
+        { transform: `translate(${g1.x}px, ${g1.y - 8}px)`, offset: 0.9 },
+        { transform: `translate(${g1.x}px, ${g1.y}px)` }], { duration: 950, fill: "forwards" });
+      later(() => {
+        gift.classList.add("open");
+        const c = anchor();
+        const cols = ["#ef4444", "#facc15", "#22c55e", "#f8fafc", "#3b82f6", "#ec4899"];
+        for (let i = 0; i < 26; i++) {
+          const d = bit("snow", c.x, c.y - 12, cols[i % cols.length]);
+          const ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.4, sp = 50 + Math.random() * 70;
+          d.animate([{ transform: `translate(${c.x}px, ${c.y - 12}px) rotate(0deg)`, opacity: 1 },
+            { transform: `translate(${c.x + Math.cos(ang) * sp}px, ${c.y - 12 + Math.sin(ang) * sp}px) rotate(${Math.random() * 540}deg)`, opacity: 1, offset: 0.5 },
+            { transform: `translate(${c.x + Math.cos(ang) * sp * 1.3}px, ${c.y + 30}px) rotate(${Math.random() * 720}deg)`, opacity: 0 }],
+          { duration: 1400 + Math.random() * 500, easing: "ease-out", fill: "forwards" }).finished.then(() => d.remove(), () => {});
+        }
+        gift.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, delay: 500, fill: "forwards" });
+        const t1 = performance.now();
+        const up = (now) => {
+          if (xm !== v) return;
+          const k = Math.min(1, (now - t1) / 1800);
+          show(Math.max(1, Math.round(1 + (real - 1) * (1 - Math.pow(1 - k, 3)))));
+          if (k < 1) { v.raf = requestAnimationFrame(up); return; }
+          show(real);
+          v.fig.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: 380, easing: "ease-out" });
+          later(() => xmEnd(true), 1200);
+        };
+        v.raf = requestAnimationFrame(up);
+      }, 950);
+    });
+  }
+  // restore: put Karasu's own text back (false when Karasu already replaced it).
+  function xmEnd(restore) {
+    const v = xm;
+    if (!v) return;
+    xm = null;
+    cancelAnimationFrame(v.raf);
+    v.timers.forEach((t) => { clearTimeout(t); clearInterval(t); });
+    v.host.remove();
+    v.aim?.(false);
+    if (restore && v.node.isConnected && v.node.nodeValue === v.wrote && v.wrote !== v.raw) {
+      v.node.nodeValue = v.raw;
+      decorateMyElo(v.bar);
+    }
+  }
+
   // ---------- Friend lists: level badge (v3.7.7, trimmed in v3.8.1, Level 10 / Ultimate glow v3.8.5) ----------
   // The queue page's "Invite friends" dialog (li.invite-friend, Elo in .invite-friend-meta) and the
   // Social side panel (.friend-card, Elo in .friend-meta): the level hexagon for each friend's Elo goes
