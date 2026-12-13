@@ -2186,7 +2186,7 @@
   //     [<span class="veto-map__tag">1 Banned</span>]  (top left, only once banned/picked)
   //     [check or side icon]                              (top right)
   //     <span class="veto-map__label"><span class="veto-map__name">Dust2</span>…</span>  (bottom left)
-  // Each map still in play gets an overlay top left: win chance, then "42% vs 52%" map win rate.
+  // Each map still in play gets an overlay top left: win chance, then "42% vs 52%" map win rate (YOU / THEM caps above).
   // The suggested ban (banPick) gets a red frame and a BAN pill; the best win chance left a green frame. Read from the DOM, so a ban shows at once.
   const VBOX = "data-kee-veto";
   const VETO_CSS = `
@@ -2200,8 +2200,11 @@
     .row { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
     .pct { font-size: 13px; font-weight: 800; letter-spacing: 0; }
     .pct.good { color: #4ade80; } .pct.bad { color: #f87171; }
-    .wr { display: flex; align-items: baseline; gap: 2px; font-size: 9.5px; white-space: nowrap; }
+    .wr { display: inline-grid; grid-template-columns: auto auto auto; column-gap: 4px; align-items: baseline; margin-top: 1px;
+      font-size: 10px; line-height: 1.05; white-space: nowrap; }
+    .wr > * { justify-self: center; }
     .wr i { font-style: normal; font-size: 8px; font-weight: 700; color: rgba(255,255,255,.55); text-transform: uppercase; }
+    .wr i.lab { font-size: 7px; letter-spacing: .04em; }
     .wr .good { color: #4ade80; } .wr .bad { color: #f87171; }
     .ban { align-self: center; padding: 1px 4px 0; border-radius: 3px; pointer-events: auto; cursor: help;
       background: #dc2626; color: #fff; font-size: 9px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
@@ -2256,9 +2259,11 @@
         row.append(pill);
       }
       top.append(row);
+      // v5.7.1 (Miroslav): tiny YOU / THEM caps above the two win rates, "vs" centred between them.
       const rec = h("div", "wr");
+      rec.append(h("i", "lab", "You"), h("i", "lab"), h("i", "lab", "Them"));
       it.e.recs.forEach((r, i) => {
-        if (i) rec.append(h("i", "", "vs"));
+        if (i) rec.append(h("i", "vs", "vs"));
         const c = h("span", "", r.pct === null ? "–" : `${Math.round(r.pct)}%`);
         if (r.n >= MAP_MIN && r.pct !== null) { const t = winTone(r.pct); if (t) c.classList.add(t); }
         rec.append(c);
