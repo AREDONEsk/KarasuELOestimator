@@ -7905,45 +7905,69 @@
     <g fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round"><circle cx="16" cy="16" r="10"/><path d="M16 1v7M16 24v7M1 16h7M24 16h7"/></g>
     <circle cx="16" cy="16" r="2" fill="#dc2626" stroke="#fff" stroke-width="1"/></svg>`)}") 16 16, crosshair`;
   const XM_SVG = `<svg viewBox="0 0 200 90" width="200" height="90" aria-hidden="true">
-    <defs><radialGradient id="nz"><stop offset="0" stop-color="#fff5f5"/><stop offset=".35" stop-color="#ef4444"/><stop offset="1" stop-color="#ef4444" stop-opacity="0"/></radialGradient></defs>
+    <defs>
+      <radialGradient id="nz"><stop offset="0" stop-color="#fff5f5"/><stop offset=".35" stop-color="#ef4444"/><stop offset="1" stop-color="#ef4444" stop-opacity="0"/></radialGradient>
+      <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a86b34"/><stop offset="1" stop-color="#6e4220"/></linearGradient>
+      <linearGradient id="coat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f43f3f"/><stop offset="1" stop-color="#991b1b"/></linearGradient>
+      <linearGradient id="sled" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dc2626"/><stop offset=".6" stop-color="#991b1b"/><stop offset="1" stop-color="#5f0f0f"/></linearGradient>
+      <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b8860b"/><stop offset=".45" stop-color="#fde68a"/><stop offset="1" stop-color="#ca8a04"/></linearGradient>
+      <linearGradient id="sack" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c2a27a"/><stop offset="1" stop-color="#7c5a36"/></linearGradient>
+      <radialGradient id="skin" cx=".45" cy=".4"><stop offset="0" stop-color="#ffe0c7"/><stop offset="1" stop-color="#eab896"/></radialGradient>
+    </defs>
     <g class="deer">
-      <path d="M46 45 L80 54" stroke="#d4af37" stroke-width="1.6" fill="none"/>
-      <g class="legs" stroke="#6b4423" stroke-width="3" stroke-linecap="round">
+      <path d="M46 44 Q63 47 81 53" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+      <g class="legs" stroke="#5a3418" stroke-width="3" stroke-linecap="round">
         <line class="lf" x1="22" y1="48" x2="16" y2="62"/><line class="lb" x1="26" y1="49" x2="28" y2="63"/>
         <line class="rf" x1="40" y1="49" x2="36" y2="63"/><line class="rb" x1="45" y1="48" x2="52" y2="61"/>
       </g>
-      <ellipse cx="33" cy="44" rx="16" ry="8.5" fill="#8b5a2b"/>
-      <path d="M48 42 Q54 38 52 46 Z" fill="#e8d8c0"/>
-      <path d="M20 42 L13 30 L21 28 L27 40 Z" fill="#8b5a2b"/>
-      <ellipse cx="11" cy="28" rx="8" ry="5.5" fill="#8b5a2b"/>
-      <ellipse cx="17" cy="23" rx="2.2" ry="3.5" fill="#6b4423" transform="rotate(30 17 23)"/>
-      <g stroke="#c8a26b" stroke-width="1.8" stroke-linecap="round" fill="none">
+      <ellipse cx="33" cy="44" rx="16" ry="8.5" fill="url(#fur)"/>
+      <path d="M22 47 Q33 51 46 46" stroke="#e8d8c0" stroke-width="1.5" fill="none" opacity=".55"/>
+      <path d="M48 42 Q55 37 53 46 Z" fill="#f1e6d4"/>
+      <path d="M20 42 L13 30 L21 28 L27 40 Z" fill="url(#fur)"/>
+      <path d="M18 40 Q22 36 26 39 L24 42 Q21 40 19 43 Z" fill="#b91c1c"/>
+      <circle cx="21" cy="43" r="2.2" fill="url(#gold)" stroke="#92400e" stroke-width=".5"/><circle cx="21" cy="43.6" r=".6" fill="#78350f"/>
+      <ellipse cx="11" cy="28" rx="8" ry="5.5" fill="url(#fur)"/>
+      <ellipse cx="7" cy="30.5" rx="4" ry="2.6" fill="#c89666"/>
+      <ellipse cx="17" cy="23" rx="2.2" ry="3.5" fill="#5a3418" transform="rotate(30 17 23)"/>
+      <g stroke="#d6b27a" stroke-width="1.8" stroke-linecap="round" fill="none">
         <path d="M12 24 L9 12 M10 17 L5 14 M9.5 13 L12 8"/><path d="M15 23 L17 11 M16.2 16 L21 13 M16.8 12 L15 7"/>
       </g>
-      <circle cx="10" cy="26.5" r="1.1" fill="#111"/>
-      <circle class="glow" cx="3.5" cy="29" r="7" fill="url(#nz)"/>
-      <circle cx="3.5" cy="29" r="2.8" fill="#ef4444"/>
+      <circle cx="10" cy="26.5" r="1.2" fill="#111"/><circle cx="10.4" cy="26.1" r=".4" fill="#fff"/>
+      <circle class="glow" cx="3.5" cy="29" r="8" fill="url(#nz)"/>
+      <circle cx="3.5" cy="29" r="2.9" fill="#ef4444"/><circle cx="2.6" cy="28.1" r=".9" fill="#fecaca"/>
     </g>
-    <path d="M78 75 L154 75 Q166 75 163 64" stroke="#d4af37" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-    <path d="M78 75 Q66 75 69 67 Q72 61 79 65" stroke="#d4af37" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-    <path d="M92 66 L92 75 M138 66 L138 75" stroke="#d4af37" stroke-width="2"/>
+    <path d="M30 41 Q60 30 114 36" stroke="#7c2d12" stroke-width="1" fill="none" opacity=".9"/>
+    <path d="M78 75 L154 75 Q167 75 163 63" stroke="url(#gold)" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    <path d="M78 75 Q64 75 68 66 Q72 59 80 64 Q76 68 72 67" stroke="url(#gold)" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    <path d="M92 66 L92 75 M138 66 L138 75" stroke="url(#gold)" stroke-width="2"/>
     <g class="santa">
-      <ellipse cx="128" cy="40" rx="14" ry="13" fill="#dc2626"/>
-      <rect x="114" y="42" width="28" height="4" fill="#1f2937"/><rect x="125" y="41.5" width="6" height="5" rx="1" fill="#facc15"/>
-      <circle cx="127" cy="22" r="8" fill="#f5c9a5"/>
-      <path d="M119 23 Q119 36 127 37 Q135 36 135 23 Q131 28 127 27 Q123 28 119 23 Z" fill="#f8fafc"/>
-      <path d="M123 26 Q127 24 131 26" stroke="#e2e8f0" stroke-width="2" fill="none"/>
-      <circle cx="124.5" cy="21" r="1" fill="#111"/><circle cx="129.5" cy="21" r="1" fill="#111"/>
-      <circle cx="127" cy="23.5" r="1.6" fill="#f0a58a"/>
-      <path d="M118 17 Q124 3 138 6 Q144 8 143 14 L136 15 Z" fill="#dc2626"/>
+      <path d="M140 40 Q136 18 150 16 Q166 16 162 40 Z" fill="url(#sack)"/>
+      <path d="M146 18 Q150 12 155 17" stroke="#7c5a36" stroke-width="1.6" fill="none"/>
+      <rect x="148" y="21" width="9" height="8" rx="1" fill="#2563eb" transform="rotate(-12 152 25)"/><rect x="151.5" y="20.5" width="2" height="9" fill="#facc15" transform="rotate(-12 152 25)"/>
+      <rect x="141" y="24" width="8" height="7" rx="1" fill="#a855f7" transform="rotate(10 145 27)"/><rect x="144" y="23.5" width="2" height="8" fill="#f8fafc" transform="rotate(10 145 27)"/>
+      <ellipse cx="128" cy="40" rx="14" ry="13" fill="url(#coat)"/>
+      <path d="M128 28 L128 52" stroke="#f8fafc" stroke-width="3.2"/>
+      <rect x="114" y="42" width="28" height="4" fill="#111827"/><rect x="125" y="41" width="6" height="6" rx="1" fill="none" stroke="url(#gold)" stroke-width="1.6"/>
+      <circle cx="127" cy="22" r="8" fill="url(#skin)"/>
+      <circle cx="122.5" cy="24" r="1.8" fill="#f9a8a8" opacity=".75"/><circle cx="131.5" cy="24" r="1.8" fill="#f9a8a8" opacity=".75"/>
+      <path d="M118.5 23 Q118 37 127 38.5 Q136 37 135.5 23 Q131.5 28.5 127 27.5 Q122.5 28.5 118.5 23 Z" fill="#f8fafc"/>
+      <path d="M121 31 Q127 36 133 31" stroke="#e2e8f0" stroke-width="1" fill="none"/>
+      <path d="M122.5 26 Q125 24.4 127 25.8 Q129 24.4 131.5 26" stroke="#f1f5f9" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <circle cx="124.3" cy="21" r="1.9" fill="none" stroke="#a16207" stroke-width=".7"/><circle cx="129.7" cy="21" r="1.9" fill="none" stroke="#a16207" stroke-width=".7"/><path d="M126.2 21 L127.8 21" stroke="#a16207" stroke-width=".7"/>
+      <circle cx="124.3" cy="21" r=".8" fill="#111"/><circle cx="129.7" cy="21" r=".8" fill="#111"/>
+      <circle cx="127" cy="23.4" r="1.6" fill="#f0a58a"/>
+      <path d="M118 17 Q124 2 138 5 Q145 7 143.5 14 L136 15 Z" fill="url(#coat)"/>
       <rect x="117" y="14" width="21" height="5" rx="2.5" fill="#f8fafc"/>
-      <circle cx="143" cy="14" r="3.2" fill="#f8fafc"/>
-      <path class="arm" d="M118 36 Q110 32 108 24" stroke="#dc2626" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+      <circle cx="143.5" cy="14" r="3.3" fill="#f8fafc"/>
+      <path class="arm" d="M118 36 Q110 32 108 24" stroke="url(#coat)" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+      <path d="M110.5 27.5 L106 26" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>
       <circle cx="108" cy="22" r="3.4" fill="#14532d"/>
     </g>
-    <path d="M80 46 Q78 66 96 66 L150 66 Q162 66 161 52 L161 36 Q151 37 147 47 L93 47 Q87 40 80 46 Z" fill="#b91c1c"/>
-    <path d="M84 52 Q90 60 100 60 L148 60" stroke="#facc15" stroke-width="1.4" fill="none" opacity=".8"/>
-    <path d="M80 46 Q87 40 93 47 L147 47 Q151 37 161 36" stroke="#fde68a" stroke-width="1.6" fill="none"/>
+    <path d="M80 46 Q78 66 96 66 L150 66 Q162 66 161 52 L161 36 Q151 37 147 47 L93 47 Q87 40 80 46 Z" fill="url(#sled)"/>
+    <path d="M86 51 Q94 61 104 59 Q113 57 118 61 Q124 64 132 59 Q140 55 148 60" stroke="url(#gold)" stroke-width="1.3" fill="none"/>
+    <circle cx="104" cy="56" r="1.6" fill="url(#gold)"/><circle cx="132" cy="56" r="1.6" fill="url(#gold)"/>
+    <path d="M80 46 Q87 40 93 47 L147 47 Q151 37 161 36" stroke="url(#gold)" stroke-width="2" fill="none"/>
+    <path d="M96 64 L150 64" stroke="#000" stroke-width="2" opacity=".18"/>
   </svg>`;
   const XM_GIFT = `<svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true">
     <g class="lid"><rect x="2" y="8" width="26" height="6" rx="1" fill="#16a34a"/><rect x="13" y="8" width="4" height="6" fill="#facc15"/>
@@ -7955,8 +7979,8 @@
     :host { all: initial; }
     .root { position: fixed; inset: 0; pointer-events: none; z-index: 2147483000; overflow: hidden; font-family: Quantico, Oxanium, system-ui, sans-serif; }
     .sl { position: absolute; left: 0; top: 0; width: 200px; height: 90px; will-change: transform; }
-    .sl svg { display: block; overflow: visible; pointer-events: none; }
-    .hit { position: absolute; left: 0; top: 4px; width: 168px; height: 74px; pointer-events: auto; }
+    .sl svg { display: block; overflow: visible; pointer-events: none; transform: scaleX(-1); } /* art faces left; flipped so he flies in from the left, heading right */
+    .hit { position: absolute; left: 32px; top: 4px; width: 168px; height: 74px; pointer-events: auto; }
     .deer { animation: xmBob .5s ease-in-out infinite alternate; transform-origin: 33px 44px; }
     .legs line { transform-box: fill-box; transform-origin: top center; animation: xmLeg .32s ease-in-out infinite alternate; }
     .legs .lb, .legs .rf { animation-direction: alternate-reverse; }
@@ -7980,7 +8004,7 @@
       box-shadow: 0 1px 3px rgba(0,0,0,.4); opacity: 0; transition: opacity .3s; }
     .tag::before { content: ""; position: absolute; left: 50%; top: -5px; width: 1px; height: 5px; background: #facc15; }
     .gift.full .tag { opacity: 1; }
-    .say { position: absolute; left: 112px; top: -24px; padding: 3px 8px; border-radius: 10px 10px 10px 2px; background: #f8fafc; color: #b91c1c;
+    .say { position: absolute; left: 70px; top: -24px; padding: 3px 8px; border-radius: 10px 10px 10px 2px; background: #f8fafc; color: #b91c1c;
       font: 700 12px/1.2 Quantico, system-ui, sans-serif; letter-spacing: .04em; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.35);
       opacity: 0; transform: translateY(4px) scale(.9); transform-origin: 0 100%; transition: opacity .25s, transform .25s; }
     .say.on { opacity: 1; transform: none; }
@@ -8034,13 +8058,13 @@
       return { x: r.left + r.width / 2, y: r.top, b: r.bottom };
     };
     const place = (el, x, y, extra = "") => { el.style.transform = `translate(${x}px, ${y}px)${extra}`; };
-    // Where the sleigh hovers: the hand (200-wide art, hand at x 106 y 22) over the figure.
+    // Where the sleigh hovers: the hand (200-wide art, flipped, hand at x 94 y 22) over the figure.
     // With no room above the stat bar it hovers to the right of the figure instead, never over it.
     const hoverAt = (t) => {
       const r = v.fig.getBoundingClientRect();
       const bob = Math.sin(t / 700) * 6;
-      if (r.top >= 112) return { x: r.left + r.width / 2 - 106 + Math.sin(t / 1400) * 46, y: r.top - 104 + bob };
-      return { x: r.right + 56 + Math.sin(t / 1400) * 30, y: Math.max(4, r.top - 34) + bob };
+      if (r.top >= 112) return { x: r.left + r.width / 2 - 94 + Math.sin(t / 1400) * 46, y: r.top - 104 + bob };
+      return { x: r.right + 30 + (1 - Math.cos(t / 1600)) * 70, y: Math.max(4, r.top - 34) + bob };
     };
     // A scope cursor over the whole page while he has the present.
     const aim = (on) => {
@@ -8064,12 +8088,12 @@
     const bit = (cls, x, y, color) => { const d = h("div", cls); if (color) d.style.background = color; place(d, x, y); box.append(d); return d; };
     const sparkle = (x, y) => {
       const s = bit("spark", x, y);
-      fly(s, { x, y }, { x: x + 10 + Math.random() * 24, y: y + (Math.random() - 0.3) * 26 }, 700, { o1: 0, s1: 0.3 }).finished.then(() => s.remove(), () => {});
+      fly(s, { x, y }, { x: x - 10 - Math.random() * 24, y: y + (Math.random() - 0.3) * 26 }, 700, { o1: 0, s1: 0.3 }).finished.then(() => s.remove(), () => {});
     };
 
     const t0 = performance.now();
     let phase = "in", tGrab = 0, drift = 0;
-    const startX = innerWidth + 40, startY = Math.max(6, anchor().y - 260);
+    const startX = -240, startY = Math.max(6, anchor().y - 260);
     let giftFollow = false;
     gift.style.opacity = "0";
     const loop = (now) => {
@@ -8081,11 +8105,12 @@
         const to = hoverAt(t);
         const x = startX + (to.x - startX) * e, y = startY + (to.y - startY) * e - Math.sin(k * Math.PI) * 40;
         place(sl, x, y);
-        if (Math.random() < 0.6) sparkle(x + 150, y + 70);
+        if (Math.random() < 0.6) sparkle(x + 50, y + 70);
         if (k >= 1) { phase = "grab"; tGrab = now; talk("HO HO HO!"); gift.style.opacity = "1"; giftFollow = true; aim(true); }
       } else if (phase === "grab" || phase === "hover") {
         const p = hoverAt(t);
         place(sl, p.x, p.y);
+        if (Math.random() < 0.25) sparkle(p.x + 50, p.y + 72); // a little magic off the runners
         if (phase === "grab") {
           // The figure drains into the present: 1.0 s of nothing, then 3.6 s of counting down.
           const k = Math.max(0, Math.min(1, (now - tGrab - 600) / 3600));
@@ -8094,7 +8119,7 @@
             const a = anchor();
             const lv = M.level(v.shown);
             const d = bit("dot", a.x + (Math.random() - 0.5) * 40, a.y + 18, lv.color);
-            fly(d, { x: a.x + (Math.random() - 0.5) * 40, y: a.y + 18 }, { x: p.x + 106, y: p.y + 26 }, 520, { s1: 0.4, ease: "ease-in" })
+            fly(d, { x: a.x + (Math.random() - 0.5) * 40, y: a.y + 18 }, { x: p.x + 94, y: p.y + 26 }, 520, { s1: 0.4, ease: "ease-in" })
               .finished.then(() => d.remove(), () => {});
           }
           gift.firstElementChild.style.scale = String(0.55 + 0.45 * k);
@@ -8103,7 +8128,7 @@
       }
       if (giftFollow) {
         const r = sl.style.transform.match(/-?[\d.]+/g) || [0, 0];
-        place(gift, +r[0] + 106 - 15, +r[1] + 20);
+        place(gift, +r[0] + 94 - 15, +r[1] + 20);
       }
       v.raf = requestAnimationFrame(loop);
     };
@@ -8132,8 +8157,8 @@
       sl.classList.add("fall");
       const fall = sl.animate([
         { transform: `translate(${sx}px, ${sy}px) rotate(0deg)` },
-        { transform: `translate(${sx - 60}px, ${sy + 40}px) rotate(-25deg)`, offset: 0.25 },
-        { transform: `translate(${sx - 180}px, ${innerHeight + 120}px) rotate(-200deg)` }], { duration: 1500, easing: "cubic-bezier(.45,0,.9,.6)", fill: "forwards" });
+        { transform: `translate(${sx + 60}px, ${sy + 40}px) rotate(25deg)`, offset: 0.25 },
+        { transform: `translate(${sx + 180}px, ${innerHeight + 120}px) rotate(200deg)` }], { duration: 1500, easing: "cubic-bezier(.45,0,.9,.6)", fill: "forwards" });
       const smoke = setInterval(() => {
         const r = sl.getBoundingClientRect();
         const x = r.left + r.width / 2, y = r.top + r.height / 2;
@@ -8143,7 +8168,7 @@
       v.timers.push(smoke);
       fall.finished.then(() => clearInterval(smoke), () => clearInterval(smoke));
       // The present drops back onto the figure, pops open and the Elo counts back up.
-      const g0 = { x: sx + 106 - 15, y: sy + 20 };
+      const g0 = { x: sx + 94 - 15, y: sy + 20 };
       const a = anchor();
       const g1 = { x: a.x - 15, y: a.y - 26 };
       gift.firstElementChild.style.scale = "1";
