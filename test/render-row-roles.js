@@ -2,7 +2,7 @@
 //   steam 1 (rdo1337): Entry + Support -> tile, entry emblem + small support emblem, "ENTRY" / "+ SUPPORT" on hover
 //   steam 2 (AREDONE): Sniper only     -> tile, one emblem
 //   steam 3 (Hrdina):  Rifler          -> tile, rifler emblem
-//   steam 4 (Killua):  too few rounds  -> no tile
+//   steam 4 (Killua):  too few rounds  -> grey "?" tile (v5.6.9)
 //   others: Support
 // Then "Display Roles" (sync queueRoles) off -> every tile goes.
 // Usage: node test/render-row-roles.js   (writes test/row-roles.png and row-roles-hover.png)
@@ -79,7 +79,7 @@ const ROLES = { 1: [...R("Entry", 12), ...R("Support", 9), ...R("Rifler", 9)], 2
   await page.waitForTimeout(500);
   const off = await page.evaluate(() => document.querySelectorAll('[data-kee-row="role"]').length);
   await browser.close();
-  const want = { rdo1337: [2, "Entry + Support"], AREDONE: [1, "Sniper"], Hrdina: [1, "Rifler"], Killua: [0, ""] };
+  const want = { rdo1337: [2, "Entry + Support"], AREDONE: [1, "Sniper"], Hrdina: [1, "Rifler"], Killua: [1, "Role unknown"] };
   const bad = res.filter((r) => { const w = want[r.name] || [1, "Support"];
     return r.ems !== w[0] || r.names !== w[1] || (r.tile && (!r.first || Math.abs(r.h - r.sibH) > 1 || r.moreW !== 0)); });
   if (bad.length) { console.error("FAIL", bad); process.exit(1); }
