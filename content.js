@@ -7857,6 +7857,7 @@
   // back exactly as Karasu wrote it, nothing is saved, and the sidebar Elo is never touched.
   const XM_AFTER = 300; // seconds in queue
   const XM_BOX = "data-kee-xm";
+  const XM_ESCAPE = 10000; // ms he hovers with the present before getting away
   let xm = null; // the running visit
   let xmSeen = false; // already visited during this queue
   function queueSecs(bar) {
@@ -8016,6 +8017,11 @@
     .boom b { position: absolute; left: -30px; top: -30px; width: 60px; height: 60px; border-radius: 50%; background: radial-gradient(#fffbe6 0 20%, #fbbf24 40%, rgba(249,115,22,0) 70%); }
     .boom span { position: absolute; left: -26px; top: -44px; width: 52px; text-align: center; color: #fde047; font: 900 15px/1 Quantico, system-ui, sans-serif;
       -webkit-text-stroke: 1px #7c2d12; letter-spacing: .06em; }
+    .miss { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+    .miss b { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(#111 0 35%, #57534e 45%, rgba(87,83,78,0) 72%); }
+    .miss span { position: absolute; left: -24px; top: -26px; width: 48px; text-align: center; color: #e5e7eb; font: 900 12px/1 Quantico, system-ui, sans-serif;
+      letter-spacing: .1em; -webkit-text-stroke: .6px #111; animation: xmMiss 1.1s ease-out forwards; }
+    @keyframes xmMiss { to { transform: translateY(-14px); } }
     .snow { position: absolute; left: 0; top: 0; width: 6px; height: 4px; }`;
 
   function xmStart(bar, f, raw, numTxt, real) {
@@ -8067,9 +8073,20 @@
       return { x: r.right + 30 + (1 - Math.cos(t / 1600)) * 70, y: Math.max(4, r.top - 34) + bob };
     };
     // A scope cursor over the whole page while he has the present.
+    // A click anywhere else while aiming is a miss: a MISS mark where it landed and a taunt. The click
+    // itself still goes through to the page, so buttons under it keep working.
+    const miss = (ev) => {
+      if (xm !== v || ev.composedPath().includes(hit) || ev.button !== 0) return;
+      const m = bit("miss", ev.clientX, ev.clientY);
+      m.append(h("b"), h("span", "", "MISS"));
+      m.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 1100, fill: "forwards" }).finished.then(() => m.remove(), () => {});
+      talk(["Missed!", "Too slow!", "Ho ho, nope!", "Over here!"][Math.floor(Math.random() * 4)], 1200);
+    };
     const aim = (on) => {
       document.querySelector(`style[${XM_BOX}]`)?.remove();
+      document.removeEventListener("click", miss, true);
       if (!on) return;
+      document.addEventListener("click", miss, true);
       const css = document.createElement("style");
       css.setAttribute(XM_BOX, "");
       css.textContent = `html, html * { cursor: ${XM_SCOPE} !important; }`;
@@ -8092,7 +8109,7 @@
     };
 
     const t0 = performance.now();
-    let phase = "in", tGrab = 0, drift = 0;
+    let phase = "in", tGrab = 0, drift = 0, tHover = 0, warned = false, tAway = 0, from = null;
     const startX = -240, startY = Math.max(6, anchor().y - 260);
     let giftFollow = false;
     gift.style.opacity = "0";
@@ -8123,8 +8140,20 @@
               .finished.then(() => d.remove(), () => {});
           }
           gift.firstElementChild.style.scale = String(0.55 + 0.45 * k);
-          if (k >= 1) { phase = "hover"; gift.classList.add("full"); later(() => talk("Thanks for the Elo!", 2000), 700); drift = now; }
-        } else if (now - drift > 7000) { drift = now; talk(Math.random() < 0.5 ? "HO HO HO!" : "Merry Christmas!"); }
+          if (k >= 1) { phase = "hover"; tHover = now; gift.classList.add("full"); later(() => talk("Thanks for the Elo!", 2000), 700); drift = now; }
+        } else if (now - tHover > XM_ESCAPE) {
+          // Too slow: he gets away with it, and the figure stays at 1 until this queue ends.
+          phase = "away"; tAway = now; from = p;
+          aim(false); hit.remove();
+          say.textContent = "See you next queue!"; say.classList.add("on"); sl.classList.add("mock");
+        } else if (!warned && now - tHover > XM_ESCAPE - 4000) { warned = true; drift = now; talk("Better hurry!", 2000); }
+        else if (now - drift > 7000) { drift = now; talk(Math.random() < 0.5 ? "HO HO HO!" : "Merry Christmas!"); }
+      } else if (phase === "away") {
+        const k = Math.min(1, (now - tAway) / 2200), e = k * k;
+        const x = from.x + (innerWidth + 260 - from.x) * e, y = from.y - 150 * e + Math.sin(k * Math.PI) * 10;
+        place(sl, x, y);
+        if (Math.random() < 0.6) sparkle(x + 50, y + 72);
+        if (k >= 1) { v.host.remove(); v.away = true; return; }
       }
       if (giftFollow) {
         const r = sl.style.transform.match(/-?[\d.]+/g) || [0, 0];
@@ -8135,7 +8164,7 @@
     v.raf = requestAnimationFrame(loop);
 
     hit.addEventListener("click", (ev) => {
-      if (phase === "in" || phase === "down" || xm !== v) return;
+      if (phase === "in" || phase === "down" || phase === "away" || xm !== v) return;
       ev.preventDefault(); ev.stopPropagation();
       phase = "down";
       giftFollow = false;
