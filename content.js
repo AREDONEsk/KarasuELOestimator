@@ -7413,7 +7413,8 @@
   // also the popup's "Display Roles" switch (v5.2.5), which covers the match room rows too.
   const ROLE_LIMIT = 30, ROLE_MIN_ROUNDS = 30, ROLE_SHARE = 0.2;
   const ROLE_LOOK = { sniper: ["Sniper", "rgb(167, 139, 250)"], entry: ["Entry", "rgb(248, 113, 113)"],
-    support: ["Support", "#38bdf8"], rifler: ["Rifler", "rgb(148, 163, 184)"] };
+    support: ["Support", "#38bdf8"], rifler: ["Rifler", "rgb(74, 222, 128)"], // green since v5.6.9 (Miroslav)
+    unknown: ["Role unknown", "rgb(113, 113, 122)"] }; // v5.6.9: grey "?" emblem when there are too few games to tell
   const roleKey = (r) => { const s = String(r ?? "").toLowerCase(); return s === "sniper" || s === "awper" ? "sniper" : s === "entry" || s === "support" ? s : "rifler"; };
   function pickRoles(rows) {
     const by = new Map();
@@ -7493,6 +7494,7 @@
     entry: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M9.5 1 3 9h4l-1 6 6.5-8h-4z"/></svg>',
     support: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 1.5 2.5 3.5v4c0 3.3 2.3 5.8 5.5 7 3.2-1.2 5.5-3.7 5.5-7v-4z"/><path d="M8 5v5M5.5 7.5h5"/></svg>',
     rifler: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 6.5c0-2 .7-3.5 1.5-4.5.8 1 1.5 2.5 1.5 4.5V14H3zM6.5 6.5c0-2 .7-3.5 1.5-4.5.8 1 1.5 2.5 1.5 4.5V14h-3zM10 6.5c0-2 .7-3.5 1.5-4.5.8 1 1.5 2.5 1.5 4.5V14h-3z"/></svg>',
+    unknown: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5.6 5.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6"/><circle cx="8" cy="13" r="1.05" fill="currentColor" stroke="none"/></svg>',
   };
   // ---------- Role tile in match room rows (v5.2.5) ----------
   // Miroslav's pick from mockups (style 2, cut down): a tile in front of the row's stat tiles,
@@ -7542,7 +7544,9 @@
     html:has(#kee-compact) [${RBOX}="role"]:hover .kee-more { max-width: 120px; margin-left: 9px; }
   `;
   function rowRoleTile(cell, got, name) {
-    const [a, b] = got.roles;
+    // v5.6.9 (Miroslav): players with too few Karasu games get a grey "?" emblem instead of no tile,
+    // so their row stays lined up with the others.
+    const [a, b] = got.none ? [{ role: "unknown" }] : got.roles;
     const t = cell.cloneNode(false);
     t.removeAttribute("title");
     t.removeAttribute("data-karasu-title");
@@ -7561,7 +7565,8 @@
     more.append(h("span", "kee-rn", ROLE_LOOK[a.role][0]));
     if (b) more.append(h("span", "kee-r2", `+ ${ROLE_LOOK[b.role][0]}`));
     t.append(col, more);
-    t.setAttribute("aria-label", a.rifler ? "Role: Rifler" : `Role: ${ROLE_LOOK[a.role][0]}${b ? `, secondary ${ROLE_LOOK[b.role][0]}` : ""}`);
+    if (got.none) t.title = roleTip(name, got);
+    t.setAttribute("aria-label", got.none ? "Role unknown" : a.rifler ? "Role: Rifler" : `Role: ${ROLE_LOOK[a.role][0]}${b ? `, secondary ${ROLE_LOOK[b.role][0]}` : ""}`);
     return t;
   }
   function decorateRowRoles(rows) {
@@ -7579,9 +7584,9 @@
       if (s && !roleCache.has(s)) ask.push(s);
       const got = s ? roleCache.get(s) : null;
       const cell = hist && [...hist.children].find((c) => c.tagName === "DIV" && !c.hasAttribute(RBOX) && !c.classList.contains("match-overview__rating") && c.querySelector("dt"));
-      if (!got || got.none || !cell) { old?.remove(); continue; }
+      if (!got || !cell) { old?.remove(); continue; }
       any = true;
-      const key = got.roles.map((r) => r.role).join("|");
+      const key = got.none ? "none" : got.roles.map((r) => r.role).join("|");
       if (old && old.parentElement === hist && old.dataset.key === key) continue;
       old?.remove();
       const t = rowRoleTile(cell, got, name);
@@ -7610,11 +7615,20 @@
       const bar = surf.querySelector(`:scope > [${QBOX}="rbar"]`);
       // Karasu may redraw the card's insides: everything is checked, not only the bar.
       const av = p.card.querySelector('[class*="top-1/2"] > .relative') || p.card.querySelector('[class*="top-1/2"] > *');
-      const embOk = got.none || !av || av.querySelector(`:scope > [${QBOX}="remb"]`);
+      const embOk = !av || av.querySelector(`:scope > [${QBOX}="remb"]`);
       if (bar?.dataset.key === key && embOk && (got.none || surf.querySelector(`:scope > [${QBOX}="rtint"]`))) continue;
       clearRoles(p.w);
       p.w.setAttribute("data-kee-qrole", "");
       const tip = roleTip(p.name, got);
+      if (got.none && av) { // v5.6.9: grey "?" emblem, like the match room rows
+        const e = document.createElement("span");
+        e.setAttribute(QBOX, "remb");
+        e.className = "r1";
+        e.style.setProperty("--rc", ROLE_LOOK.unknown[1]);
+        e.innerHTML = ROLE_ICON.unknown;
+        e.title = tip;
+        av.append(e);
+      }
       if (!got.none) {
         const c = ROLE_LOOK[got.roles[0].role][1];
         const tint = document.createElement("div");
