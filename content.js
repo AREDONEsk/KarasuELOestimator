@@ -7449,7 +7449,7 @@
     if (alive()) { decorateQueue(); decorateRows(); }
   }
   function roleTip(name, got) {
-    if (got.none) return `${name}: not enough Karasu games yet to tell a role (${got.maps} map${got.maps === 1 ? "" : "s"}) · Karasu Elo Estimator`;
+    if (got.none) return "Role unknown · not enough games yet"; // short on purpose (v5.7.0, Miroslav)
     const [a, b] = got.roles;
     if (a.rifler) return `${name}: Rifler, no Sniper, Entry or Support role in their last ${got.maps} maps · as on the Combat tab of their profile · Karasu Elo Estimator`;
     return `${name}: Primary ${ROLE_LOOK[a.role][0]} (${a.maps} maps)` + (b ? ` · Secondary ${ROLE_LOOK[b.role][0]} (${b.maps} maps)` : "")
@@ -7564,7 +7564,8 @@
     const more = h("span", "kee-more");
     more.append(h("span", "kee-rn", ROLE_LOOK[a.role][0]));
     if (b) more.append(h("span", "kee-r2", `+ ${ROLE_LOOK[b.role][0]}`));
-    t.append(col, more);
+    t.append(col);
+    if (!got.none) t.append(more); // no sliding name for the "?" (v5.7.0): the tooltip says it
     if (got.none) t.title = roleTip(name, got);
     t.setAttribute("aria-label", got.none ? "Role unknown" : a.rifler ? "Role: Rifler" : `Role: ${ROLE_LOOK[a.role][0]}${b ? `, secondary ${ROLE_LOOK[b.role][0]}` : ""}`);
     return t;
