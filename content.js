@@ -6361,7 +6361,11 @@
   async function hcLoad(steam) {
     const d = new Date(Date.now() - BEH_DAYS * 86400000); d.setUTCHours(0, 0, 0, 0);
     const safe = (p) => p.catch(() => null);
-    const [e, f, c, b, m, w, im] = await Promise.all([
+    // v5.9.7: the player's role, same query and rule as the queue cards / match room Role tile (pickRoles),
+    // merged into the card's one request; skipped when the Display Roles switch is off.
+    const roleQ = settings.queueRoles === false ? null : `query ($s: bigint!) { v_player_match_map_roles(where: { steam_id: { _eq: $s },`
+      + ` match: { status: { _eq: Finished }, source: { _eq: "5stack" } } }, order_by: { match: { started_at: desc_nulls_last } }, limit: ${ROLE_LIMIT}) { role rounds } }`;
+    const [e, f, c, b, m, w, im, ro] = await Promise.all([
       safe(lq(HC_ELO_QUERY, { s: steam }, TTL.profile)),
       safe(lq(PLAYER_QUERY, { s: steam }, TTL.profile)),
       safe(lq(CON_QUERY, { s: steam }, TTL.profile)),
@@ -6369,6 +6373,7 @@
       safe(lq(BM_QUERY, { s: steam }, TTL.profile)),
       safe(lq(HC_WHO_QUERY, { s: steam }, TTL.names)),
       safe(impactLoad(steam, true)),
+      roleQ ? safe(lq(roleQ, { s: steam }, TTL.match)) : null,
     ]);
     const elo = Number(e?.v_player_elo?.[0]?.updated_elo);
     const recent = (f?.v_player_match_map_hltv || []).map((r) => Number(r.hltv_rating)).filter(Number.isFinite);
@@ -6386,6 +6391,7 @@
     }
     if (m?.w) out.bm = bestMapOf(m);
     if (im) out.imp = im;
+    if (ro?.v_player_match_map_roles) { out.role = pickRoles(ro.v_player_match_map_roles); roleCache.set(steam, out.role); }
     if (!e && !f && !c && !b && !m) throw new Error("no data");
     return out;
   }
@@ -6480,8 +6486,16 @@
     @media (prefers-reduced-motion: reduce) { .c, .sk i { animation: none !important; } }
     .hd { display: flex; align-items: center; gap: 10px; }
     .hx { --lc: #8a8b96; width: 30px; height: 33px; flex: none; }
-    .hx svg { display: block; width: 100%; height: 100%; }
-    .hx path { fill: color-mix(in srgb, var(--lc) 18%, #0d0d10); stroke: var(--lc); stroke-width: 2.5; }
+    /* v5.9.7: role emblems on the header hex, round like the queue card's avatar emblems. */
+    .hd > .hx { position: relative; }
+    .rem { position: absolute; display: grid; place-items: center; border-radius: 50%; color: var(--rc); background: #0b0c10;
+      box-shadow: 0 0 0 1.5px var(--rc), 0 0 0 3px #0d0d10; }
+    .rem.r1 { width: 15px; height: 15px; right: -6px; bottom: -3px; } .rem.r1 svg { width: 9px; height: 9px; }
+    .rem.r2 { width: 12px; height: 12px; left: -5px; bottom: -2px; opacity: .85; } .rem.r2 svg { width: 7px; height: 7px; }
+    .rl { font-size: 10.5px; font-weight: 700; margin-top: 2px; white-space: nowrap; letter-spacing: .02em; }
+    .rl span + span { color: #8a8a93; font-weight: 600; margin-left: 5px; }
+    .hx > svg { display: block; width: 100%; height: 100%; }
+    .hx > svg path { fill: color-mix(in srgb, var(--lc) 18%, #0d0d10); stroke: var(--lc); stroke-width: 2.5; }
     .who { min-width: 0; flex: 1; }
     .nm { font-size: 15px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sub { font-size: 11.5px; color: #8a8a93; margin-top: 1px; white-space: nowrap; }
@@ -6556,8 +6570,10 @@
     who.append(nm);
     if (d && d.elo !== null) {
       const lv = M.level(d.elo);
-      hd.append(hcHexEl(lv));
+      const hx = hcHexEl(lv);
+      hd.append(hx);
       who.append(h("div", "sub", `${d.elo.toLocaleString()} Elo · ${lv.label}`));
+      if (d.role) hcRole(hx, who, d.role, d.name || name || "Player");
     } else if (d) who.append(h("div", "sub", "No rated games yet"));
     hd.append(who);
     const tier = d?.fe != null ? formTier(d.fe - d.elo, d.elo, d.heat) : "";
@@ -6643,6 +6659,23 @@
     foot.append(h("span", "", d.n ? `Last ${Math.min(30, d.n)} games` : "No games yet"));
     c.append(tiles, imp, foot);
     if (tg.steam) c.append(hcActs(tg.steam));
+  }
+  // v5.9.7: Primary role emblem bottom-right on the hex, Secondary smaller bottom-left (as on queue cards),
+  // and the names on a short line under the Elo. Too few games: just the grey "?" emblem.
+  function hcRole(hx, who, got, name) {
+    const list = got.none ? [{ role: "unknown" }] : got.roles;
+    list.forEach((r, i) => {
+      const e = h("span", `rem ${i ? "r2" : "r1"}`);
+      e.style.setProperty("--rc", ROLE_LOOK[r.role][1]);
+      e.innerHTML = ROLE_ICON[r.role];
+      hx.append(e);
+    });
+    hx.title = roleTip(name, got);
+    if (got.none) return;
+    const rl = h("div", "rl");
+    list.forEach((r, i) => { const t = h("span", "", `${i ? "+ " : ""}${ROLE_LOOK[r.role][0]}`); if (!i) t.style.color = ROLE_LOOK[r.role][1]; rl.append(t); });
+    rl.title = roleTip(name, got);
+    who.append(rl);
   }
   // Profile, Steam profile, copy Steam ID. Karasu's own chat / invite / remove-friend buttons need its signed-in
   // session, so they stay on Karasu's card.

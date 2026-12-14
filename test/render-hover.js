@@ -1,6 +1,6 @@
 // Hover cards on player names (v5.3.6): a mock page with match-room style player links and a friend row,
 // the API mocked. Hovers a name, waits for the card and saves test/hover.png (and hover-friend.png).
-// Usage: KIND=strong|ultra|new|clean node test/render-hover.js
+// Usage: KIND=strong|ultra|new|clean [ROLE=entry|rifler|none] node test/render-hover.js
 //        ROOM=1 node test/render-hover.js   (v5.4.1: Karasu's match room, where names are buttons; saves test/hover-room.png)
 const { chromium } = require("playwright");
 const path = require("path");
@@ -62,7 +62,11 @@ for (let i = 0; i < 30; i++) {
   await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: ROOM ? roomHtml : html }));
   await page.route("https://api.karasu.live/**", (r) => {
     const body = r.request().postData() || "";
-    const data = /kpr dpr (kast_pct )?rounds_played/.test(body) ? { v_player_match_map_hltv: rows, v_player_elo: rows.map((x) => ({ match_id: x.match_id, expected_score: 0.5 })) }
+    // v5.9.7 role fixture: ROLE=entry (Entry + Support, default) | rifler | none (too few rounds)
+    const RK = process.env.ROLE || "entry";
+    const RR = RK === "none" ? [{ role: "Rifler", rounds: 20 }] : Array.from({ length: 30 }, (_, i) => ({ role: RK === "rifler" ? "Rifler" : ["Entry", "Entry", "Support", "Rifler"][i % 4], rounds: 22 }));
+    const data = body.includes("{ role rounds }") ? { v_player_match_map_roles: RR }
+      : /kpr dpr (kast_pct )?rounds_played/.test(body) ? { v_player_match_map_hltv: rows, v_player_elo: rows.map((x) => ({ match_id: x.match_id, expected_score: 0.5 })) }
       : body.includes("player_sanctions") ? { player_sanctions: SANC }
       : body.includes("v_player_map_wins") ? { w: W, l: L, h: H }
       : body.includes("v_match_clutches") ? { v_match_clutches: IMPF.c, v_player_match_map_roles: IMPF.t }
