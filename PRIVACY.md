@@ -1,6 +1,6 @@
 # Karasu ELO Estimator – Privacy Policy
 
-Last updated: 10 December 2026
+Last updated: 14 December 2026
 
 Karasu ELO Estimator is an unofficial browser extension for karasu.live. It is not affiliated with, endorsed by, or made by Karasu.
 
@@ -55,6 +55,8 @@ The extension's only network requests are read-only queries to karasu.live's pub
 - **Player roles.** On the play (queue) page and in match rooms, unless roles are switched off ("Roles" on the play page, "Display Roles" in Settings), each player's role (Sniper, Entry, Support or Rifler) and rounds played in their last 30 finished Karasu maps, using their public Steam IDs, to show their main and second role the same way their Karasu profile's Combat tab does. One request for your party, one for a match's 10 players. Only kept in the short-lived lookup cache.
 - **Teammate synergy.** On the play (queue) page, unless you turn off "Teammate synergy" in Settings, the results of up to 200 recent finished matches where you and each party member were on the same team, using both public Steam IDs. One request for the whole party, used to show your win–loss record with each of them. Only kept in the short-lived lookup cache.
 
+Hover cards also have a link to the player's public Steam profile (steamcommunity.com). It is only a link: nothing is loaded from Steam unless you click it, and then it opens in a new tab like any other link.
+
 The map tiles also show karasu.live's own map pictures, loaded from karasu.live the same way its pages load them. No data is sent with them.
 
 ## What the extension stores
@@ -70,12 +72,14 @@ The extension saves a small amount of data using Chrome's built-in extension sto
 - a short-lived lookup cache of the answers to the requests above about other players and matches (not your own session or last-game result), so other karasu.live tabs and reloads can reuse them: kept 30 minutes for players' recent-game stats (3 minutes for live data and the leaderboard), 10 minutes for line-ups and map records, 30 minutes for sanctions and up to 6 hours for things that no longer change (badges, a finished match's Elo changes). When an entry has expired, the page shows it at once while it asks karasu.live again, and swaps in the new answer when it arrives; entries about recent games are marked expired as soon as you finish a game. Entries older than a day are deleted.
 - a short-lived cache of other players' public form on the leaderboard (their Steam ID and average HLTV rating over their last 30 and 10 games), their cheating-type sanctions and, with "FACEIT Elo" on, their FACEIT Elo, level and nickname, deleted after a day
 
+The extension also keeps a few small notes in the karasu.live tab's own session storage, so a page reload doesn't undo them: for example that you closed the session card or the tilt warning for now, or how far the play page's animations got during the current queue. They hold no data about other players, are never sent anywhere, and are deleted by the browser when you close the tab.
+
 This data stays in your Chrome profile. If you are signed in to Chrome with sync turned on, Chrome may sync your settings (except the leaderboard sort and last popup tab), your Elo, Steam ID and HLTV range between your own devices, as it does for any extension setting. The saved scoreboards, games, current match, last-game result, form cache and lookup cache are not synced. The developer cannot see any of it.
 
 ## What the extension does not do
 
 - It does not send any data to the developer or to any third party.
-- It makes no network requests other than the karasu.live and api.karasu.live requests described above.
+- It makes no network requests other than the karasu.live and api.karasu.live requests described above. The saved stream overlay file, once you open it yourself in OBS or a browser, only reads your own public player card from api.karasu.live, as described above.
 - It does not read your karasu.live login, passwords, or account details.
 - It does not track your browsing; it only runs on karasu.live.
 - It does not use analytics, advertising, or cookies.
