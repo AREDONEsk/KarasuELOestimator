@@ -1,5 +1,5 @@
 // Renders overlay.html (the OBS stream overlay) over a game-like backdrop with Karasu's public player
-// API mocked, and checks the level ring, Elo, today, rank, last 3 matches and the stats row
+// API mocked, and checks the level ring, Elo, today, rank, last 4 matches and the stats row
 // (incl. the HLTV estimate). Saves test/overlay.png and test/overlay-ult.png. Usage: node test/render-overlay.js
 const { chromium } = require("playwright");
 const path = require("path");
@@ -37,6 +37,8 @@ const ult = { ...base, elo: { current: 4620, level: null, level_name: "Ultimate"
     await page.waitForSelector("#ov:not([hidden])");
     const v = await page.evaluate(() => ({ lvl: lvl.querySelector("text")?.textContent, lc: getComputedStyle(elo).color, rkc: getComputedStyle(rk).color, elo: elo.textContent, day: day.textContent, rk: rk.textContent,
       last: [...document.querySelectorAll("#last .t")].map((t) => t.className + ":" + t.textContent),
+      w: { ov: Math.round(ov.getBoundingClientRect().width), games: Math.round(last.getBoundingClientRect().width),
+        r1: Math.round(document.querySelector(".r1").getBoundingClientRect().width), rkRight: Math.round(rk.getBoundingClientRect().right - ov.getBoundingClientRect().left) },
       gold: [...document.querySelectorAll("#last .t b")].map((b) => b.className === "gold"),
       st: st.textContent, cls: [...st.querySelectorAll("b")].map((b) => b.className).join(",") }));
     console.log(JSON.stringify(v));
@@ -45,13 +47,14 @@ const ult = { ...base, elo: { current: 4620, level: null, level_name: "Ultimate"
     if (data === base) {
       check(v.lc === "rgb(168, 85, 247)" && v.rkc === "rgb(251, 191, 36)", "Elo in level colour, gold rank");
       check(v.lvl === "5" && v.elo === "1 827" && v.day === "+68 TODAY" && v.rk === "#13", "top row");
-      check(v.last.length === 3 && v.last[0] === "t win:Dust2+3" && v.last[1] === "t loss:Inferno−18" && v.last[2] === "t tie:OG Train±0", "last 3");
+      check(v.last.length === 4 && v.last[0] === "t win:Dust2+3" && v.last[1] === "t loss:Inferno−18" && v.last[2] === "t tie:OG Train±0" && v.last[3] === "t win:Anubis+15", "last 4");
+      check(v.w.ov === v.w.games && v.w.r1 === v.w.games && v.w.rkRight >= v.w.games - 1, "overlay as wide as the games, #rank at the right edge");
       check(/K\/D 1\.37/.test(v.st) && /ADR 89/.test(v.st) && /HLTV 1\.39/.test(v.st) && /WIN 85%/.test(v.st) && v.cls === "good,good,good,", "stats + HLTV estimate");
       check(calls === 1, "one request on load");
     } else if (data === hot) {
-      check(JSON.stringify(v.gold) === "[true,true,false]", "gold win-streak Elo: 1st + 2nd (3 wins, K>=D), not 3rd (5th game a loss)");
+      check(JSON.stringify(v.gold) === "[true,true,false,false]", "gold win-streak Elo: 1st + 2nd (3 wins, K>=D), not 3rd (5th game a loss)");
     } else {
-      check(JSON.stringify(v.gold) === "[false,false,false]", "no gold without a streak");
+      check(JSON.stringify(v.gold) === "[false,false,false,false]", "no gold without a streak");
       check(v.cls === "ult,gold,gold,", "K/D, ADR, HLTV colour tiers at the top");
       check(v.lvl === "★" && v.day === "−12 TODAY" && v.rk === "#2", "Ultimate");
     }
