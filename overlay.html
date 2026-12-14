@@ -1,0 +1,160 @@
+<!doctype html>
+<!--
+  Karasu ELO Estimator: stream overlay (v5.9.8).
+  For OBS: add a Browser source, tick "Local file" and pick this file. Size 420 x 150.
+  The extension's popup (Overview tab > Stream overlay > Save file) saves a copy with your Steam ID filled in.
+  You can also open it as overlay.html?steam=7656119XXXXXXXXXX.
+
+  Data: Karasu's public player API (any website or OBS may call it, 10 requests a minute per IP,
+  numbers refresh at most once a minute), read every 60 s. It has no HLTV ratings, so HLTV here is
+  estimated from the last 20 games' kills per round, deaths per round and ADR:
+    0.7454 + 0.6959 x KPR - 0.7952 x DPR + 0.0062 x ADR
+  fitted on 434 active players' last 20 games (Dec 14, 2026): within 0.05 of the real average for 94%.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Karasu overlay</title>
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  body { font-family: "Segoe UI", Inter, Arial, sans-serif; color: #fff; padding: 6px 8px;
+    text-shadow: 0 1px 2px #000, 0 0 8px rgba(0,0,0,.8), 0 0 16px rgba(0,0,0,.5); }
+  .ov { --lc: #94a3b8; display: inline-block; }
+  .ov[hidden] { display: none; }
+  .r1 { display: flex; align-items: center; gap: 10px; }
+  /* The extension's level hexagon: tinted fill, level-colour rim and digit (★ for Ultimate). */
+  .hx { width: 38px; height: 42px; flex: none; filter: drop-shadow(0 0 6px rgba(0,0,0,.7)); }
+  .hx svg { display: block; width: 100%; height: 100%; }
+  .hx path { fill: color-mix(in srgb, var(--lc) 18%, #0d0d10); stroke: var(--lc); stroke-width: 2.5; }
+  .hx text { fill: var(--lc); font-weight: 800; font-family: inherit; }
+  .elo { color: var(--lc); font-size: 34px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  .cap { font-size: 10px; font-weight: 800; letter-spacing: .14em; color: #d1d5db; white-space: nowrap; }
+  .rk { font-size: 15px; font-weight: 900; color: #fbbf24; margin-left: 4px; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0,0,0,.8), 0 0 10px rgba(251,191,36,.35); }
+  .up { color: #4ade80; } .dn { color: #f87171; } .eq { color: #d1d5db; }
+  .r2 { display: flex; gap: 6px; margin-top: 6px; }
+  .t { width: 62px; font-size: 11px; font-weight: 800; color: #e5e7eb; border-left: 3px solid #71717a; padding-left: 5px;
+    line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t b { display: block; font-size: 16px; color: #d4d4d8; }
+  .t.win { border-color: #22c55e; } .t.win b { color: #4ade80; }
+  .t.loss { border-color: #ef4444; } .t.loss b { color: #f87171; }
+  .st { margin-top: 5px; font-size: 13px; display: flex; gap: 12px; font-weight: 700; color: #e5e7eb; white-space: nowrap; }
+  .st span { color: #cbd5e1; font-weight: 800; font-size: 11px; letter-spacing: .06em; }
+  .st b { font-weight: 900; }
+  /* HLTV colours, the extension's shared tiers */
+  .h0 { color: #ef4444; } .h1 { color: #fb7a3c; } .h2 { color: #fff; } .h3 { color: #4ade80; }
+  .h4 { color: #fbbf24; } .h5 { color: #22d3ee; }
+  .msg { font-size: 12px; font-weight: 700; color: #e5e7eb; }
+</style>
+</head>
+<body>
+<div class="ov" id="ov" hidden>
+  <div class="r1"><span class="hx" id="lvl"></span><span class="elo" id="elo"></span>
+    <div><div class="cap">ELO</div><div class="cap" id="day"></div></div><span class="rk" id="rk"></span></div>
+  <div class="r2" id="last"></div>
+  <div class="st" id="st"></div>
+</div>
+<div class="msg" id="msg"></div>
+<script>
+const STEAM_ID = "__STEAM_ID__"; // filled in by the extension when it saves this file
+const API = "https://api.karasu.live/public/v1/players/";
+const EVERY = 60e3;
+
+const steam = (() => {
+  const q = new URLSearchParams(location.search).get("steam");
+  const id = /^\d{17}$/.test(q || "") ? q : STEAM_ID;
+  return /^\d{17}$/.test(id) ? id : null;
+})();
+const $ = (id) => document.getElementById(id);
+const sign = (n) => (n > 0 ? "+" : n < 0 ? "−" : "±") + Math.abs(n);
+const tone = (n) => (n > 0 ? "up" : n < 0 ? "dn" : "eq");
+const fmt = (n) => Math.round(n).toLocaleString("en-US").replace(/,/g, " ");
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+// "de_dust2" -> "Dust2", "OG Train" stays.
+const mapName = (m) => String(m || "?").replace(/^(de|cs)_/i, "").replace(/^./, (c) => c.toUpperCase());
+
+// HLTV estimate from the API's last-20 numbers (see the note at the top).
+function hltv(l) {
+  const kr = Number(l?.kr), kd = Number(l?.kd), adr = Number(l?.adr);
+  if (!(kr > 0) || !(kd > 0) || !Number.isFinite(adr)) return null;
+  return 0.7454 + 0.6959 * kr - 0.7952 * (kr / kd) + 0.0062 * adr;
+}
+const hTier = (r) => (r < 1 ? 0 : r < 1.1 ? 1 : r < 1.25 ? 2 : r < 1.6 ? 3 : r < 1.85 ? 4 : 5);
+
+// Level hexagon with the digit centred on its ink, not on the font box (as the extension does).
+const HEX = "M21 2 39 12.5v21L21 44 3 33.5v-21Z";
+const ink = document.createElement("canvas").getContext("2d");
+function hexSvg(label, fs) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 42 46");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", HEX);
+  const t = document.createElementNS(ns, "text");
+  t.setAttribute("font-size", fs);
+  t.textContent = label;
+  const place = () => {
+    ink.font = `800 ${fs}px ${getComputedStyle(document.body).fontFamily}`;
+    const m = ink.measureText(label);
+    t.setAttribute("x", (21 + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2).toFixed(2));
+    t.setAttribute("y", (23 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2).toFixed(2));
+  };
+  place();
+  if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(place);
+  svg.append(path, t);
+  return svg;
+}
+
+function stat(label, value, cls) {
+  const d = el("div");
+  d.append(el("span", null, label), " ", el("b", cls, value));
+  return d;
+}
+
+function draw(d) {
+  const e = d.elo || {};
+  const ov = $("ov");
+  ov.style.setProperty("--lc", e.level_color || "#94a3b8");
+  const ult = e.level == null && (e.current || 0) >= 4500;
+  $("lvl").replaceChildren(hexSvg(ult ? "★" : String(e.level ?? "–"), 22));
+  $("lvl").title = e.level_name || "";
+  $("elo").textContent = Number.isFinite(e.current) ? fmt(e.current) : "–";
+  const day = Number(e.change_24h) || 0;
+  $("day").className = "cap " + tone(day);
+  $("day").textContent = `${sign(day)} TODAY`;
+  $("rk").textContent = d.leaderboard?.position ? `#${d.leaderboard.position}` : "";
+
+  $("last").replaceChildren(...(d.recent_matches || []).slice(0, 3).map((m) => {
+    const t = el("div", "t " + (m.result === "win" ? "win" : m.result === "loss" ? "loss" : "tie"), mapName(m.map));
+    t.title = `${m.kills ?? "?"}–${m.deaths ?? "?"}`;
+    t.append(el("b", null, Number.isFinite(m.elo_change) ? sign(m.elo_change) : "–"));
+    return t;
+  }));
+
+  const l = d.last_20 || {};
+  const h = hltv(l);
+  const st = [];
+  if (l.kd != null) st.push(stat("K/D", Number(l.kd).toFixed(2)));
+  if (l.adr != null) st.push(stat("ADR", String(Math.round(l.adr))));
+  if (h != null) st.push(stat("HLTV", h.toFixed(2), "h" + hTier(h)));
+  if (l.win_rate != null) st.push(stat("WIN", `${Math.round(l.win_rate)}%`));
+  $("st").replaceChildren(...st);
+  ov.hidden = false;
+  $("msg").textContent = "";
+}
+
+let wait = EVERY;
+async function load() {
+  try {
+    const res = await fetch(API + steam, { cache: "no-store" });
+    if (res.status === 429) wait = Math.min(wait * 2, 5 * 60e3); // slow down
+    else if (res.ok) { wait = EVERY; draw(await res.json()); }
+    else if (res.status === 404 && $("ov").hidden) $("msg").textContent = "Karasu has no player with this Steam ID.";
+  } catch { /* offline: keep what is shown */ }
+  setTimeout(load, wait);
+}
+
+if (steam) load();
+else $("msg").textContent = "No Steam ID: save this file again from the extension, or add ?steam=<your 17-digit Steam ID>.";
+</script>
+</body>
+</html>

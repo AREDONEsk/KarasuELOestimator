@@ -281,3 +281,21 @@ chrome.storage.local.remove("popupTab");
 
 rating.addEventListener("input", () => show(clean(rating.value), null));
 rating.addEventListener("change", () => chrome.storage.sync.set({ rating: clean(rating.value) }));
+
+// Stream overlay (v5.9.8): saves overlay.html with your Steam ID filled in, for an OBS Browser source
+// (Local file). OBS can't run the extension, so the file reads Karasu's public player API by itself.
+chrome.storage.sync.get({ mySteam: null }, ({ mySteam }) => {
+  const ok = /^\d{17}$/.test(String(mySteam || ""));
+  $("obsSave").disabled = !ok;
+  if (!ok) $("obsHint").textContent = "Open karasu.live signed in first";
+  $("obsSave").addEventListener("click", async () => {
+    const html = (await (await fetch(chrome.runtime.getURL("overlay.html"))).text()).replace("__STEAM_ID__", String(mySteam));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    a.download = "karasu-overlay.html";
+    document.body.append(a);
+    a.click();
+    a.remove();
+    $("obsSave").textContent = "Saved ✓";
+  });
+});
