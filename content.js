@@ -9951,9 +9951,9 @@
   // block (a gap element in the sidebar footer keeps its room, the card itself floats over it so it
   // never gets caught in the sidebar's stacking): a green / red / grey band with the net Elo and a
   // mini graph, then W–L, HLTV, the last results and a bar to your next level. Hovering the cyan
-  // DETAILS button (or focusing it) opens the wide panel to the right of the sidebar with every stat,
-  // the Elo graphs, the tilt warning, best / worst game and the games list; clicking it pins the
-  // panel open (chrome.storage.local "sessionBarPin", shared by all tabs). With the sidebar hidden or
+  // DETAILS button (or focusing / clicking it) opens the wide panel to the right of the sidebar with every stat,
+  // the Elo graphs, the tilt warning, best / worst game and the games list; it stays open
+  // only while you're over it (v5.9.3: no pinning). With the sidebar hidden or
   // collapsed the card floats at the bottom left instead. × closes the card in this tab until your
   // next game (sessionStorage), and leaves the Session tracker switch alone.
   // Switches: featSession (the whole card), featTilt (the warning).
@@ -9972,13 +9972,13 @@
   let swWatched = null;
   const swRO = new ResizeObserver(() => { if (swHost) requestAnimationFrame(placeSession); });
   let swCache = null, swPin = false, swOpen = false, swHost = null, swKey = "", swT = 0;
-  chrome.storage.local.get({ sessionCache: null, [SW_PIN]: false, [SW_LIVE]: null }, (v) => { swCache = v.sessionCache; swPin = !!v[SW_PIN]; swLiveM = v[SW_LIVE]; if (alive()) decorateSession(); });
+  // v5.9.3 (Miroslav): DETAILS no longer pins the panel open; an old saved pin is cleared, so swPin stays false.
+  chrome.storage.local.get({ sessionCache: null, [SW_PIN]: false, [SW_LIVE]: null }, (v) => { swCache = v.sessionCache; swLiveM = v[SW_LIVE]; if (v[SW_PIN]) chrome.storage.local.remove(SW_PIN); if (alive()) decorateSession(); });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "local" || !alive()) return;
     if (c.sessionCache) swCache = c.sessionCache.newValue || null;
-    if (c[SW_PIN]) swPin = !!c[SW_PIN].newValue;
     if (c[SW_LIVE]) swLiveM = c[SW_LIVE].newValue || null;
-    if (c.sessionCache || c[SW_PIN] || c[SW_LIVE]) decorateSession();
+    if (c.sessionCache || c[SW_LIVE]) decorateSession();
   });
   setInterval(() => { if (alive() && swHost) decorateSession(); }, 60e3); // "live" ends 3 h after your last game
   addEventListener("resize", () => { if (swHost) placeSession(); });
@@ -10351,7 +10351,6 @@
   // Open = hovered, focused or pinned. Hover opens after a short pause (so a pointer passing on its
   // way to the taskbar doesn't flash it) and closes a moment after the pointer leaves.
   const swSync = () => swHost?.classList.toggle("open", swOpen || swPin);
-  const swSetPin = (v) => { swPin = v; save("local", { [SW_PIN]: v }); swSync(); swHost?.shadowRoot?.querySelector(".op")?.setAttribute("aria-expanded", String(swOpen || swPin)); decorateSession(true); };
 
   function decorateSession(force) {
     const S = globalThis.KarasuSession;
@@ -10485,12 +10484,13 @@
     }
     const det = h("button", "det" + (swPin ? " on" : ""));
     det.setAttribute("aria-expanded", String(swOpen || swPin));
-    det.setAttribute("aria-label", `${title}: ${signed(s.net)} Elo, ${s.w} wins ${s.l} losses${t ? ", tilt warning" : ""}. ${swPin ? "Unpin" : "Pin"} the session details`);
-    det.title = "Hover for the session details (click to pin them open)";
+    det.setAttribute("aria-label", `${title}: ${signed(s.net)} Elo, ${s.w} wins ${s.l} losses${t ? ", tilt warning" : ""}. Show the session details`);
+    det.title = "Hover for the session details";
     const ch = swSvg("svg", { viewBox: "0 0 10 10", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" });
     ch.append(swSvg("path", { d: "M2 6.5 5 3.5 8 6.5" }));
     det.append(document.createTextNode("Details"), ch);
-    det.addEventListener("click", () => swSetPin(!swPin));
+    // A click (or tap) opens it too, but nothing stays pinned: it closes once the pointer leaves.
+    det.addEventListener("click", () => { clearTimeout(swT); swOpen = true; placeSession(); swSync(); det.setAttribute("aria-expanded", "true"); });
     bd.append(det);
     cd.append(bd);
 
