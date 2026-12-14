@@ -2800,6 +2800,7 @@
   // truncates) instead of running over their neighbours.
   const LEFT_CSS = `
     [data-kee-left] { font-size: 0 !important; padding: 1px 4px !important; line-height: 1 !important; cursor: help; flex: none !important; }
+    html[data-kee-rows-on] .match-overview__name > [data-kee-left="row"] { display: none !important; } /* v5.8.8: shown under the row instead */
     [data-kee-left]::after { content: "ABANDONED"; font-size: 8.5px; font-weight: 800; letter-spacing: .1em; line-height: 1; }
     .match-overview__name { max-width: calc(100% - var(--kee-fcw, 0px)); }
     .match-overview__name > .match-overview__player-name { min-width: 3ch; flex-shrink: 1; }
@@ -2818,12 +2819,16 @@
     }
     for (const sp of document.querySelectorAll(".match-overview__name > span.text-destructive:not([data-kee-left]), .match-scoreboard-row span.text-destructive:not([data-kee-left])")) {
       if (sp.textContent.trim().toLowerCase() !== "left match") continue;
-      sp.setAttribute("data-kee-left", "");
+      sp.setAttribute("data-kee-left", sp.closest(".match-overview__name") ? "row" : "");
       sp.title = "Abandoned: this player left the match";
     }
-    // v5.8.6: Verified / PC checked go icon-only on that row, so the name line stays short.
+    // v5.8.8: with "Match rows" on, the match room's pill is hidden and ABANDONED sits on the
+    // BROKE STREAK line under the row (decorateBroke), so the badges keep their words.
+    const rowsOn = feat("featRows");
+    if (rowsOn !== document.documentElement.hasAttribute("data-kee-rows-on")) document.documentElement.toggleAttribute("data-kee-rows-on", rowsOn);
+    // v5.8.6: Verified / PC checked go icon-only on a row whose pill is still on the name line.
     for (const vb of document.querySelectorAll(`.match-overview__name > [${RBOX}="vb"]`)) {
-      const short = !!vb.parentElement.querySelector(":scope > [data-kee-left]");
+      const short = !rowsOn && !!vb.parentElement.querySelector(":scope > [data-kee-left]");
       if (short !== vb.hasAttribute("data-short")) vb.toggleAttribute("data-short", short);
     }
   }
@@ -3268,21 +3273,40 @@
     .t { position: absolute; bottom: 3px; display: flex; gap: 5px; white-space: nowrap; font-size: 7px; font-weight: 800; line-height: 1;
       letter-spacing: .14em; pointer-events: auto; cursor: help; }
     .w { color: rgba(248,113,113,.6); }
-    .b { color: rgba(251,191,36,.6); }`;
-  function brokeRowHost(b) {
+    .b { color: rgba(251,191,36,.6); }
+    .ab { color: rgba(248,113,113,.95); }
+    .sep { color: rgba(248,113,113,.4); }
+    .ab-only .wash { background: linear-gradient(90deg, rgba(239,68,68,.09), rgba(239,68,68,.04) 40%, transparent);
+      box-shadow: inset 0 -1.5px 0 rgba(239,68,68,.45); }`;
+  // b: the broke-streak result or null; ab (v5.8.8, Miroslav): the player abandoned the match. Karasu's
+  // "Left match" pill moves off the name line into this line as ABANDONED, in front of BROKE STREAK.
+  function brokeRowHost(b, ab) {
     const host = document.createElement("span");
     host.setAttribute(RBOX, "bs");
-    host.dataset.key = `${b.key}|row`;
+    host.dataset.key = `${b ? b.key : "-"}|${ab ? "ab" : ""}|row`;
     const root = host.attachShadow({ mode: "open" });
     const st = document.createElement("style");
     st.textContent = BS_ROW_CSS;
     const t = h("span", "t");
-    t.append(h("span", "w", "BROKE STREAK"));
-    if (b.bonus) t.append(h("span", "b", `·  ×${b.bonus} BONUS LOST`));
-    t.title = b.title;
-    root.append(st, h("span", "wash"), t);
+    if (ab) {
+      const a = h("span", "ab", "ABANDONED");
+      a.title = "Abandoned: this player left the match";
+      t.append(a);
+      if (b) t.append(h("span", "sep", "·"));
+    }
+    if (b) {
+      const w = h("span", "w", "BROKE STREAK");
+      w.title = b.title;
+      t.append(w);
+      if (b.bonus) { const x = h("span", "b", `·  ×${b.bonus} BONUS LOST`); x.title = b.title; t.append(x); }
+    }
+    const wrap = h("span", ab && !b ? "ab-only" : "");
+    wrap.append(h("span", "wash"), t);
+    root.append(st, wrap);
     return host;
   }
+  // Karasu's "Left match" pill on a match room row (also once it is restyled or hidden by us).
+  const leftPillOf = (li) => [...li.querySelectorAll(".match-overview__name > span.text-destructive")].find((x) => x.textContent.trim().toLowerCase() === "left match") || null;
   // The text line starts under the Elo / FORM line (the identity column).
   function placeBroke(li, host) {
     const t = host.shadowRoot?.querySelector(".t");
@@ -3343,10 +3367,11 @@
       const steam = name ? lineupInfo(name)?.steam : null;
       const p = res && steam ? res.get(String(steam)) : null;
       const b = brokeCheck(p);
-      if (!b) { if (host || li.dataset.keeBsPad != null) unBroke(li); continue; }
-      if (!host || host.dataset.key !== `${b.key}|row` || host.parentElement !== li) {
+      const ab = !!leftPillOf(li);
+      if (!b && !ab) { if (host || li.dataset.keeBsPad != null) unBroke(li); continue; }
+      if (!host || host.dataset.key !== `${b ? b.key : "-"}|${ab ? "ab" : ""}|row` || host.parentElement !== li) {
         host?.remove();
-        host = brokeRowHost(b);
+        host = brokeRowHost(b, ab);
         if (getComputedStyle(li).position === "static") li.style.position = "relative";
         li.style.isolation = "isolate";
         li.append(host);
