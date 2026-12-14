@@ -243,10 +243,10 @@
       background-image: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) !important; background-size: 200% 100% !important;
       background-repeat: repeat !important; background-position: 0 0 !important;
       -webkit-background-clip: text !important; background-clip: text !important; }
-    /* v5.6.1 (Miroslav): a very faint glow around the cyan, gold in v5.6.1, cyan since v5.6.2, stronger in v5.6.3, v5.6.4 a thin dark edge first keeps the digits crisp (drop-shadow, since text-shadow would paint over the clipped gradient). v6.0.0 (Miroslav, "A+B"): the halo made it muddy; now a full-width deep cyan → white → cyan sweep with only a 1.5px edge glow. */
+    /* v5.6.1 (Miroslav): a very faint glow around the cyan, gold in v5.6.1, cyan since v5.6.2, stronger in v5.6.3, v5.6.4 a thin dark edge first keeps the digits crisp (drop-shadow, since text-shadow would paint over the clipped gradient). v6.0.0 (Miroslav, "A+B"): the halo made it muddy; now a full-width deep cyan → white → cyan sweep with only a 1.5px edge glow; v6.0.1 the highlight is light cyan #a5f3fc, not white. */
     .kee-hl-ult, [data-kee-hl="ult"] { color: #22d3ee !important; -webkit-text-fill-color: transparent !important;
       filter: drop-shadow(0 0 1.5px rgba(34, 211, 238, .55)) !important;
-      background-image: linear-gradient(90deg, #06b6d4 0%, #22e4ff 30%, #f0feff 50%, #22e4ff 70%, #06b6d4 100%) !important; background-size: 100% 100% !important;
+      background-image: linear-gradient(90deg, #06b6d4 0%, #22d3ee 30%, #a5f3fc 50%, #22d3ee 70%, #06b6d4 100%) !important; background-size: 100% 100% !important;
       background-repeat: repeat !important; background-position: 0 0 !important;
       -webkit-background-clip: text !important; background-clip: text !important; }
     [data-kee-hl] .profile-form-tile-sub { -webkit-text-fill-color: currentColor !important; }`;
@@ -7025,7 +7025,7 @@
     .trk i { position: absolute; top: 0; bottom: 0; border-radius: 5px; } .trk.L i { right: 0; } .trk.R i { left: 0; }
     .trk .avg { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #52525b; }
     .gold { background: linear-gradient(90deg,#fbbf24,#fff7d6,#fbbf24); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
-    .ult { background: linear-gradient(90deg, #06b6d4 0%, #22e4ff 30%, #f0feff 50%, #22e4ff 70%, #06b6d4 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 1.5px rgba(34, 211, 238, .55)); }
+    .ult { background: linear-gradient(90deg, #06b6d4 0%, #22d3ee 30%, #a5f3fc 50%, #22d3ee 70%, #06b6d4 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 1.5px rgba(34, 211, 238, .55)); }
     .gr { display: grid; grid-template-columns: 1fr 150px 1fr; align-items: center; padding: 4px 0; }
     .gr .l { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding-right: 14px; } .gr .r { display: flex; align-items: center; gap: 10px; padding-left: 14px; }
     .gr .k { text-align: center; font-size: 12.5px; color: #d4d4d8; font-weight: 700; } .gr .k small { display: block; font-size: 10.5px; color: #6b6b74; margin-top: 2px; font-weight: 600; }
@@ -10026,7 +10026,7 @@
     .hl-gold { width: fit-content; color: #fbbf24; -webkit-text-fill-color: transparent;
       background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; }
     .hl-ult { width: fit-content; color: #22d3ee; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 1.5px rgba(34, 211, 238, .55));
-      background: linear-gradient(90deg, #06b6d4 0%, #22e4ff 30%, #f0feff 50%, #22e4ff 70%, #06b6d4 100%) 0 0 / 100% 100%; -webkit-background-clip: text; background-clip: text; }
+      background: linear-gradient(90deg, #06b6d4 0%, #22d3ee 30%, #a5f3fc 50%, #22d3ee 70%, #06b6d4 100%) 0 0 / 100% 100%; -webkit-background-clip: text; background-clip: text; }
     .rt.hl-gold, .rt.hl-ult { justify-self: end; }
     .live { width: 6px; height: 6px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 6px #38bdf8; flex: none; animation: pulse 1.8s ease-in-out infinite; }
     @keyframes pulse { 50% { opacity: .35; } }
