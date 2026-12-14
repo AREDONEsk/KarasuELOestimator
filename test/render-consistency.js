@@ -3,6 +3,7 @@
 // Impact (v5.4.2): IMP=play|avg|bot picks the fixture; HOVER_IMP=1 hovers the Clutch row.
 // FAV=1: the big-ADR games were stomps as a clear favourite (80%), so they should count less.
 // Usage: FAV=1 DOG=1 BEH=clean|shaky|none|cheat BM_OPEN=1 IMP=avg node test/render-consistency.js [steady|average|streaky|few]
+// TM_MODES=1: some Wingman games so the mode chips show under Total matches played (v5.8.9).
 // Saves test/consistency.png (middle card) and test/bestmap.png (right card).
 const { chromium } = require("playwright");
 const path = require("path");
@@ -81,6 +82,8 @@ for (let i = 0; i < 30; i++) {
     const body = r.request().postData() || "";
     const data = /kpr dpr (kast_pct )?rounds_played/.test(body) ? { v_player_match_map_hltv: rows, v_player_elo: elos }
       : body.includes("player_sanctions") ? { player_sanctions: SANC }
+      : body.includes("total_matches") ? { players: [{ total_matches: 1284, wins: 671, losses: 613, wins_competitive: 640, losses_competitive: 590,
+        wins_wingman: process.env.TM_MODES ? 31 : 0, losses_wingman: process.env.TM_MODES ? 23 : 0, wins_duel: 0, losses_duel: 0, created_at: "2025-03-02T10:00:00Z" }] }
       : body.includes("v_player_map_wins") ? { w: W, l: L, h: H }
       : body.includes("v_match_clutches") ? { v_match_clutches: IC, v_player_match_map_roles: IT }
       : body.includes("open_kills") ? { v_player_match_map_roles: IR, v_player_elo: [{ updated_elo: 1311 }] } : {};

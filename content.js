@@ -1353,6 +1353,7 @@
     decorateConsistency();
     decorateBehaviour();
     decorateImpact();
+    decorateTotalMatches();
     decorateBestMap();
     decorateClashes();
     decorateCompareBtn();
@@ -6167,7 +6168,7 @@
     if (!steam || !card || !feat("featProfile")) { old.forEach((x) => x.remove()); bmKey = ""; return; }
     if (!bestMaps.has(steam)) loadBestMap(steam);
     const r = bestMaps.get(steam);
-    const after = card.querySelector(":scope > ul.profile-form-matches");
+    const after = card.querySelector(`:scope > [${TM_BOX}]`) || card.querySelector(":scope > ul.profile-form-matches");
     const key = `${steam}|${bmOpen}|${r ? `${r.games}|${r.best?.name}|${r.best?.w}-${r.best?.l}|${r.worst?.name}` : "…"}`;
     const host0 = old[0];
     if (key === bmKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
@@ -6238,6 +6239,108 @@
         }
         box.append(list, h("div", "foot", `Faded maps have under ${BM_MIN} games.`));
       }
+    }
+    root.append(st, box);
+    if (after) after.after(host); else card.append(host);
+  }
+
+  // ---------- Total matches played: between Recent matches and Best map (v5.8.9) ----------
+  // All-time count from players.total_matches (same field the match room's Matches count uses), with the
+  // all-time W–L split and the account's first day on Karasu. One small request per profile, cached.
+  const TM_BOX = "data-kee-totalmatches";
+  const TM_QUERY = `query ($s: bigint!) { players(where: { steam_id: { _eq: $s } }, limit: 1) { total_matches wins losses
+    wins_competitive losses_competitive wins_wingman losses_wingman wins_duel losses_duel created_at } }`;
+  const totalMatches = new Map(); // steam -> player row, null while loading, { failed }
+  async function loadTotalMatches(steam, re) {
+    if (!re) totalMatches.set(steam, null);
+    try {
+      const d = await lq(TM_QUERY, { s: steam }, TTL.profile, null, null, () => loadTotalMatches(steam, true));
+      const p = d?.players?.[0];
+      if (!p || !Number.isFinite(p.total_matches)) throw new Error("no data");
+      totalMatches.set(steam, p);
+    } catch { if (!re) totalMatches.set(steam, { failed: true }); }
+    if (alive()) { decorateTotalMatches(); decorateBestMap(); }
+  }
+  const TM_CSS = `
+    :host { display: block; font-family: inherit; }
+    .tm { margin-top: 12px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
+    @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
+    @media (prefers-reduced-motion: reduce) { .tm { animation: none; } }
+    .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .ttl { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #fff; }
+    .info { width: 13px; height: 13px; border-radius: 50%; border: 1px solid #55555e; color: #77777f; font-size: 9px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; cursor: help; }
+    .head small { font-size: 11px; color: #6f6f78; }
+    .body { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 10px;
+      background: rgba(255,255,255,.025); border: 1px solid rgba(255,255,255,.07); }
+    .big { display: flex; align-items: baseline; gap: 7px; }
+    .big b { font-size: 30px; font-weight: 900; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
+    .big span { font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #71717a; }
+    .wl { text-align: right; font-size: 11.5px; line-height: 1.5; }
+    .wl b { font-variant-numeric: tabular-nums; font-size: 13px; }
+    .wl .w { color: #34d399; } .wl .l { color: #f05252; }
+    .wl small { display: block; font-size: 11px; color: #8f8c84; }
+    .bar { display: flex; height: 4px; border-radius: 2px; overflow: hidden; margin-top: 8px; background: #1c1c21; }
+    .bar i { display: block; height: 100%; } .bar .w { background: #34d399; } .bar .l { background: #f05252; }
+    .modes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; font-size: 11px; }
+    .modes span { padding: 2px 7px; border-radius: 5px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06); }
+    .modes b { color: #fff; margin-left: 4px; font-variant-numeric: tabular-nums; }`;
+  let tmKey = "";
+  function decorateTotalMatches() {
+    const old = document.querySelectorAll(`[${TM_BOX}]`);
+    const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
+    const card = document.querySelector('section.profile-summary-panel[aria-label="Recent matches"]')
+      || document.querySelector("ul.profile-form-matches")?.closest("section");
+    if (!steam || !card || !feat("featProfile")) { old.forEach((x) => x.remove()); tmKey = ""; return; }
+    if (!totalMatches.has(steam)) loadTotalMatches(steam);
+    const p = totalMatches.get(steam);
+    const after = card.querySelector(":scope > ul.profile-form-matches");
+    const key = `${steam}|${p ? `${p.total_matches}|${p.wins}|${p.losses}` : "…"}`;
+    const host0 = old[0];
+    if (key === tmKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
+    old.forEach((x) => x.remove());
+    tmKey = key;
+    if (!p || p.failed) return;
+    const n = p.total_matches, w = Number(p.wins) || 0, l = Number(p.losses) || 0, dec = w + l;
+    const host = document.createElement("div");
+    host.setAttribute(TM_BOX, "");
+    const root = host.attachShadow({ mode: "open" });
+    const st = document.createElement("style");
+    st.textContent = TM_CSS;
+    const box = h("div", "tm");
+    const head = h("div", "head");
+    const ttl = h("span", "ttl");
+    const info = h("span", "info", "i");
+    info.title = "Every match this player has played on Karasu, all modes, since the account was made.";
+    ttl.append("Total matches played", info);
+    head.append(ttl);
+    const since = p.created_at ? new Date(p.created_at) : null;
+    if (since && !isNaN(since)) head.append(h("small", "", `since ${since.toLocaleDateString("en-US", { month: "short", year: "numeric" })}`));
+    const body = h("div", "body");
+    const big = h("div", "big");
+    big.append(h("b", "", n.toLocaleString()), h("span", "", n === 1 ? "match" : "matches"));
+    body.append(big);
+    if (dec) {
+      const wl = h("div", "wl");
+      wl.append(h("b", "w", w.toLocaleString()), " W · ", h("b", "l", l.toLocaleString()), " L",
+        h("small", "", `${Math.round((w / dec) * 100)}% win rate`));
+      body.append(wl);
+    }
+    body.title = `${n.toLocaleString()} matches on Karasu${dec ? `: ${w} won, ${l} lost` : ""}.`;
+    box.append(head, body);
+    if (dec) {
+      const bar = h("div", "bar");
+      const bw = h("i", "w"); bw.style.width = `${(w / dec) * 100}%`;
+      const bl = h("i", "l"); bl.style.width = `${(l / dec) * 100}%`;
+      bar.append(bw, bl);
+      box.append(bar);
+    }
+    const modes = [["Competitive", "competitive"], ["Wingman", "wingman"], ["Duel", "duel"]]
+      .map(([lab, k]) => [lab, (Number(p[`wins_${k}`]) || 0) + (Number(p[`losses_${k}`]) || 0)]).filter(([, c]) => c > 0);
+    if (modes.length > 1) {
+      const m = h("div", "modes");
+      for (const [lab, c] of modes) { const s = h("span", "", lab); s.append(h("b", "", c.toLocaleString())); m.append(s); }
+      box.append(m);
     }
     root.append(st, box);
     if (after) after.after(host); else card.append(host);
