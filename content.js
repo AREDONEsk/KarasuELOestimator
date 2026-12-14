@@ -7697,8 +7697,9 @@
       const card = w.querySelector(":scope > .party-card");
       const info = card?.querySelector(".bottom-0.text-center");
       const name = info?.firstElementChild?.textContent.trim() || "";
-      const elo = info ? elosIn(info)[0] : undefined;
       const own = w.classList.contains("party-card-own") || (!!me && name === me);
+      // Your card can show a made-up Elo for a while (December, xmMirror): work from the real one.
+      const elo = own && xmFaking() ? xm.real : info ? elosIn(info)[0] : undefined;
       const nk = `${name}|${elo ?? ""}`;
       // Your own card: Karasu's signed-in user first, then the card itself (a Steam ID in it, or its
       // name + Elo looked up), and only then the saved ID, which may be stale.
@@ -7870,15 +7871,17 @@
   // at 1) or "gift" (+2,000) until the queue ends. A refresh in the middle of a visit counts as
   // him getting away (or, the third time, as the gift given).
   const XM_KEY = "keeXm";
-  let xmQ = null, xmOut = null;
-  const xmSave = () => { try { sessionStorage.setItem(XM_KEY, JSON.stringify({ q: xmQ, stage: xmStage, wait: xmWait, out: xmOut })); } catch {} };
+  // amt: the third visit's gift, rolled once when it starts (a 1 in 4 critical hit doubles it, v5.8.2).
+  let xmQ = null, xmOut = null, xmAmt = 0;
+  const XM_CRIT = 0.25;
+  const xmSave = () => { try { sessionStorage.setItem(XM_KEY, JSON.stringify({ q: xmQ, stage: xmStage, wait: xmWait, out: xmOut, amt: xmAmt })); } catch {} };
   function xmQueue(secs) {
     const q = Date.now() - secs * 1000;
     if (xmQ !== null && Math.abs(q - xmQ) < 15000) return;
     let r = null;
     try { r = JSON.parse(sessionStorage.getItem(XM_KEY) || "null"); } catch {}
-    if (r && Math.abs(q - r.q) < 15000) { xmQ = r.q; xmStage = r.stage; xmWait = r.wait; xmOut = r.out; }
-    else { xmQ = q; xmStage = 0; xmWait = 0; xmOut = null; xmSave(); }
+    if (r && Math.abs(q - r.q) < 15000) { xmQ = r.q; xmStage = r.stage; xmWait = r.wait; xmOut = r.out; xmAmt = r.amt || 0; }
+    else { xmQ = q; xmStage = 0; xmWait = 0; xmOut = null; xmAmt = 0; xmSave(); }
   }
   function queueSecs(bar) {
     const col = [...bar.querySelectorAll(":scope > .queue-stat")]
@@ -7918,7 +7921,7 @@
     const m = raw.match(XM_NUM);
     const real = m ? toInt(m[0]) : NaN;
     if (!Number.isFinite(real) || real < 2) return;
-    if (hold) return xmHold(bar, f, raw, m[0], xmOut === "gift" ? real + XM_GIFT_ELO : 1);
+    if (hold) return xmHold(bar, f, raw, m[0], xmOut === "gift" ? real + (xmAmt || XM_GIFT_ELO) : 1, real);
     xmStart(bar, f, raw, m[0], real, xmStage, secs);
   }
   setInterval(xmTick, 1000);
@@ -8119,18 +8122,64 @@
     .miss span { position: absolute; left: -24px; top: -26px; width: 48px; text-align: center; color: #e5e7eb; font: 900 12px/1 Quantico, system-ui, sans-serif;
       letter-spacing: .1em; -webkit-text-stroke: .6px #111; animation: xmMiss 1.1s ease-out forwards; }
     @keyframes xmMiss { to { transform: translateY(-14px); } }
-    .snow { position: absolute; left: 0; top: 0; width: 6px; height: 4px; }`;
+    .snow { position: absolute; left: 0; top: 0; width: 6px; height: 4px; }
+    .crit { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+    .crit b { position: absolute; left: -80px; top: -14px; width: 160px; text-align: center; white-space: nowrap; font: 900 24px/1 Quantico, system-ui, sans-serif;
+      letter-spacing: .06em; color: #fde047; -webkit-text-stroke: 1.2px #7c2d12; text-shadow: 0 0 10px rgba(250,204,21,.8), 0 2px 0 #b45309; }
+    .crit i { position: absolute; left: 52px; top: -30px; font: 900 16px/1 Quantico, system-ui, sans-serif; font-style: normal; color: #fff;
+      -webkit-text-stroke: 1px #b45309; transform: rotate(12deg); }
+    .flash { position: absolute; left: 0; top: 0; width: 120px; height: 120px; margin: -60px; border-radius: 50%; background: radial-gradient(#fffbe6, rgba(253,224,71,.6) 35%, rgba(253,224,71,0) 70%); }`;
 
   const xmFmt = (numTxt) => {
     const grp = (numTxt.match(/\d([,.\s\u00a0\u202f])\d{3}/) || [])[1] || ",";
     return (v) => String(v).replace(/\B(?=(\d{3})+$)/g, grp);
   };
+  // While the figure shows a made-up number (v5.8.2): your own party card's "785 ELO" shows the same
+  // number, and the Level Bar under the cards slides with it. Everything that works something out
+  // from your Elo (form, glow, lookups) keeps using the real one: see xmFaking() in decorateQueue.
+  const xmFaking = () => !!xm && xm.wrote !== xm.raw;
+  function xmCardNode() {
+    const me = myName();
+    const w = document.querySelector(".party-slots > div.party-card-own")
+      || [...document.querySelectorAll(".party-slots > div")].find((x) => me && x.querySelector(".bottom-0.text-center")?.firstElementChild?.textContent.trim() === me);
+    const info = w?.querySelector(".party-card .bottom-0.text-center");
+    if (!info) return null;
+    for (const el of info.querySelectorAll("*")) {
+      if (el.closest(`[${BOX}]`) || el.closest(`[${QBOX}]`) || !ELO_INLINE.test(ownElo(el))) continue;
+      const n = [...el.childNodes].find((t) => t.nodeType === 3 && /\d/.test(t.nodeValue));
+      if (n) return n;
+    }
+    return null;
+  }
+  // Show n on the card and the Level Bar too.
+  function xmMirror(v, n) {
+    if (v.card === undefined) {
+      const node = xmCardNode();
+      v.card = node ? { node, raw: node.nodeValue, fmt: xmFmt((node.nodeValue.match(XM_NUM) || [""])[0]) } : null;
+    }
+    const c = v.card;
+    if (c && c.node.isConnected && (c.wrote === undefined || c.node.nodeValue === c.wrote)) {
+      c.wrote = n === v.real ? c.raw : c.raw.replace(XM_NUM, c.fmt(n));
+      c.node.nodeValue = c.wrote;
+    }
+    const root = document.querySelector(`[${QBOX}="ladder"]`)?.shadowRoot;
+    let box = root?.querySelector(".lad");
+    if (!box?._move) return;
+    if (M.level(n).min !== box._lv.min) {
+      const b = ladderBox(n, null);
+      if (box.querySelector(".track")?.classList.contains("r1")) b.querySelector(".track")?.classList.add("r1");
+      box.replaceWith(b);
+      box = b;
+    }
+    box._move(n);
+  }
   // After a refresh: the figure goes straight back to what he left it at, no sleigh.
-  function xmHold(bar, f, raw, numTxt, n) {
+  function xmHold(bar, f, raw, numTxt, n, real) {
     const wrote = raw.replace(XM_NUM, xmFmt(numTxt)(n));
-    xm = { host: document.createElement("div"), node: f.node, fig: f.fig, raw, wrote, bar, raf: 0, timers: [], away: true };
+    xm = { host: document.createElement("div"), node: f.node, fig: f.fig, raw, wrote, real, shown: n, bar, raf: 0, timers: [], away: true };
     f.node.nodeValue = wrote;
     decorateMyElo(bar);
+    xmMirror(xm, n);
   }
   // kind: 0 first visit, 1 battered, 2 just the reindeer and the wrecked sleigh, bringing 2,000 Elo.
   function xmStart(bar, f, raw, numTxt, real, kind, secs) {
@@ -8159,6 +8208,8 @@
     const v = xm = { host, node: f.node, fig: f.fig, raw, wrote: raw, real, shown: real, bar, raf: 0, timers: [], secs };
     xmStage = 9; // until this visit says otherwise (shot down: the next one)
     xmOut = bribe ? "gift" : "escaped";
+    const crit = bribe && Math.random() < XM_CRIT;
+    if (bribe) xmAmt = crit ? XM_GIFT_ELO * 2 : XM_GIFT_ELO;
     xmSave();
     const show = (n) => {
       if (n === v.shown || !v.node.isConnected) return;
@@ -8166,6 +8217,7 @@
       v.wrote = n === real ? raw : raw.replace(XM_NUM, fmt(n));
       v.node.nodeValue = v.wrote;
       decorateMyElo(v.bar);
+      xmMirror(v, n);
     };
     v.show = show;
     const later = (fn, ms) => v.timers.push(setTimeout(() => { if (xm === v) fn(); }, ms));
@@ -8331,7 +8383,7 @@
       } else if (!given) give(sx, sy);
       else later(() => { v.host.remove(); v.away = true; }, 1600);
     });
-    function drop(sx, sy, n0, n1, done) {
+    function drop(sx, sy, n0, n1, done, onOpen) {
       const g0 = { x: sx + hx - 15, y: sy + hy };
       const a = anchor();
       const g1 = { x: a.x - 15, y: a.y - 26 };
@@ -8345,6 +8397,7 @@
         { transform: `translate(${g1.x}px, ${g1.y}px)` }], { duration: 950, fill: "forwards" });
       later(() => {
         gift.classList.add("open");
+        onOpen?.();
         const c = anchor();
         const cols = ["#ef4444", "#facc15", "#22c55e", "#f8fafc", "#3b82f6", "#ec4899"];
         for (let i = 0; i < 26; i++) {
@@ -8376,10 +8429,24 @@
       given = true;
       giftFollow = false;
       if (sx === undefined) [sx, sy] = (sl.style.transform.match(/-?[\d.]+/g) || [0, 0]).map(Number);
-      drop(sx, sy, real, real + XM_GIFT_ELO, () => {
+      drop(sx, sy, real, real + xmAmt, () => {
         v.fig.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: 380, easing: "ease-out" });
         if (phase === "down") later(() => { v.host.remove(); v.away = true; }, 600);
         else { phase = "away"; tAway = performance.now(); from = { x: sx, y: sy }; say.classList.remove("on"); aim(false); hit.remove(); }
+      }, () => {
+        if (!crit) return;
+        // Critical hit: a big gold CRITICAL! x2 over the figure, and a white flash.
+        const c = anchor();
+        const k = bit("crit", c.x, c.y - 30);
+        k.append(h("b", "", "CRITICAL!"), h("i", "", "×2"));
+        k.animate([{ transform: `translate(${c.x}px, ${c.y - 30}px) scale(.2) rotate(-8deg)`, opacity: 0 },
+          { transform: `translate(${c.x}px, ${c.y - 44}px) scale(1.25) rotate(-4deg)`, opacity: 1, offset: 0.18 },
+          { transform: `translate(${c.x}px, ${c.y - 48}px) scale(1) rotate(-4deg)`, opacity: 1, offset: 0.75 },
+          { transform: `translate(${c.x}px, ${c.y - 70}px) scale(1) rotate(-4deg)`, opacity: 0 }], { duration: 2200, easing: "ease-out", fill: "forwards" })
+          .finished.then(() => k.remove(), () => {});
+        const fl = bit("flash", c.x, c.y + 10);
+        fl.animate([{ opacity: 0.9, transform: `translate(${c.x}px, ${c.y + 10}px) scale(.3)` }, { opacity: 0, transform: `translate(${c.x}px, ${c.y + 10}px) scale(2.4)` }], { duration: 700, easing: "ease-out", fill: "forwards" })
+          .finished.then(() => fl.remove(), () => {});
       });
     }
   }
@@ -8396,6 +8463,9 @@
       v.node.nodeValue = v.raw;
       decorateMyElo(v.bar);
     }
+    const c = v.card;
+    if (c && c.node.isConnected && c.wrote !== undefined && c.node.nodeValue === c.wrote) c.node.nodeValue = c.raw;
+    if (onQueuePage()) decorateQueue(); // the Level Bar back to your real Elo, with its tags
   }
 
   // ---------- Friend lists: level badge (v3.7.7, trimmed in v3.8.1, Level 10 / Ultimate glow v3.8.5) ----------
@@ -8610,10 +8680,13 @@
     const party = document.querySelector(".queue-party");
     const old = document.querySelector(`[${QBOX}="ladder"]`);
     const steam = own?.steam || null;
-    const elo = own?.card ? elosIn(own.card.querySelector(".bottom-0.text-center") || own.card)[0] : undefined;
+    // While the December visitor has your Elo (xmMirror) the bar shows his number, without rivals,
+    // and he moves it himself; it is drawn again from your real Elo when he is done.
+    const fake = xmFaking();
+    const elo = fake ? xm.shown : own?.card ? elosIn(own.card.querySelector(".bottom-0.text-center") || own.card)[0] : undefined;
     if (!party || !steam || !Number.isFinite(elo) || !feat("featLadder")) { old?.remove(); return; }
-    const ranked = ladderRanked(steam, elo, () => decorateLadder(own));
-    const key = `${steam}|${elo}|${ranked ? `${ranked.rank}|${ranked.below?.elo}|${(ranked.ahead || []).map((o) => o.elo).join(",")}` : "-"}`;
+    const ranked = fake ? null : ladderRanked(steam, elo, () => decorateLadder(own));
+    const key = fake ? "xm" : `${steam}|${elo}|${ranked ? `${ranked.rank}|${ranked.below?.elo}|${(ranked.ahead || []).map((o) => o.elo).join(",")}` : "-"}`;
     const sl = [...party.querySelectorAll(".party-slots > div")].map((x) => x.getBoundingClientRect()).filter((r) => r.width);
     // As wide as the stat bar above (Your ELO … Your form), or the row of cards if that is wider (v3.6.5).
     const cardsW = sl.length ? Math.max(...sl.map((r) => r.right)) - Math.min(...sl.map((r) => r.left)) : 0;
