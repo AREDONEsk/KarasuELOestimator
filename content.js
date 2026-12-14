@@ -9954,7 +9954,7 @@
   // DETAILS button (or focusing / clicking it) opens the wide panel to the right of the sidebar with every stat,
   // the Elo graphs, the tilt warning, best / worst game and the games list; it stays open
   // only while you're over it (v5.9.3: no pinning). With the sidebar hidden or
-  // collapsed the card floats at the bottom left instead. × closes the card in this tab until your
+  // collapsed the card floats at the bottom left instead, just right of the icon rail (v5.9.6). × closes the card in this tab until your
   // next game (sessionStorage), and leaves the Session tracker switch alone.
   // Switches: featSession (the whole card), featTilt (the warning).
   const SWBOX = "data-kee-session";
@@ -10544,7 +10544,13 @@
       host.style.bottom = `${Math.round(innerHeight - gb.bottom)}px`;
     } else {
       swGapRemove();
-      host.style.left = host.style.bottom = "16px";
+      // v5.9.6 (Miroslav): with the sidebar collapsed to its icon rail, sit just right of the rail
+      // instead of over its icons.
+      const any = document.querySelector('[data-side="left"] [data-sidebar="sidebar"]') || document.querySelector('[data-side="left"] [data-sidebar="footer"]');
+      const rb = any?.getBoundingClientRect();
+      const rail = rb && rb.width > 0 && rb.width < 150 && rb.left < 40 && rb.height > innerHeight * 0.5 && getComputedStyle(any).visibility !== "hidden" ? rb : null;
+      host.style.left = `${rail ? Math.round(rail.right) + 12 : 16}px`;
+      host.style.bottom = "16px";
       host.style.width = "220px";
     }
     const hb = host.getBoundingClientRect();
