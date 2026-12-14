@@ -7713,7 +7713,10 @@
       } else if (name && !steam) people.push({ name, elo: elo ?? null, key: nk });
       if (steam && !lbFresh(steam)) steams.push(steam);
       const f = name ? queueForm(elo, steam) : null;
-      players.push({ w, card, name, own, steam, invited: !!card?.classList.contains("is-invited"), f });
+      // While your card shows a made-up Elo (xmMirror), its form number moves by the same amount.
+      // Display only: the tier, the synergy and everything else keep the real form.
+      const fx = own && f && xmFaking() ? xmForm(f) : f;
+      players.push({ w, card, name, own, steam, invited: !!card?.classList.contains("is-invited"), f, fx });
       // The card: glow behind it, border in the form level's colour, form label above the avatar.
       if (!f) {
         w.querySelectorAll(`:scope > [${QBOX}]:not([${QBOX}="syn"])`).forEach((x) => x.remove());
@@ -7722,7 +7725,7 @@
       }
       const tier = formTier(f.gap, f.elo, heatOfC(f.c, f.elo));
       w.setAttribute(QSLOT, tier || "lv");
-      w.style.setProperty("--kee-lc", f.lv.color);
+      w.style.setProperty("--kee-lc", fx.lv.color);
       let glow = w.querySelector(`:scope > [${QBOX}="glow"]`);
       if (!glow) {
         glow = document.createElement("div");
@@ -7761,11 +7764,11 @@
       // Brighter the further form is above real Elo: 0.25 at or below it, up to 0.6 at +450.
       if (!tier) glow.style.setProperty("--kee-go", (0.25 + 0.35 * Math.min(1, Math.max(0, f.gap) / HOT_FORM)).toFixed(2));
       else glow.style.removeProperty("--kee-go");
-      const key = `${f.fe}|${f.gap}|${f.c.r}`;
+      const key = `${fx.fe}|${f.gap}|${f.c.r}`;
       const old = w.querySelector(`:scope > [${QBOX}="card"]`);
       if (!old || old.dataset.key !== key) {
         old?.remove();
-        const host = shadowHost("div", "card", key, () => formValue(f, "f"));
+        const host = shadowHost("div", "card", key, () => formValue(fx, "f"));
         host.title = formWhy(f) + (tier ? ` · ${TIER_NAME[tier]}` : "");
         w.append(host);
       }
@@ -7777,7 +7780,7 @@
 
     // The stat bar: "Your form". (A "Party form" column was tried in v2.6.4–2.7.0 and removed in
     // v2.7.1: Miroslav found it too much text for too little information.)
-    const mine = players.find((p) => p.own && p.f)?.f || null;
+    const mine = players.find((p) => p.own && p.f)?.fx || null;
     const stats = [];
     if (mine) {
       const d = mine.gap;
@@ -8152,6 +8155,10 @@
     return null;
   }
   // Show n on the card and the Level Bar too.
+  function xmForm(f) {
+    const fe = Math.max(1, f.fe + xm.shown - xm.real);
+    return { ...f, fe, lv: M.level(fe) };
+  }
   function xmMirror(v, n) {
     if (v.card === undefined) {
       const node = xmCardNode();
@@ -8375,7 +8382,7 @@
       if (!bribe) {
         // The present drops back onto the figure, pops open and the Elo counts back up. Next time
         // (if there is one) he comes back in bandages.
-        drop(sx, sy, 1, real, () => {
+        burst(sx, sy, 1, real, () => {
           xmStage = kind + 1; xmWait = (v.secs || 0) + 45; xmOut = null; xmSave();
           v.fig.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: 380, easing: "ease-out" });
           later(() => xmEnd(true), 1200);
@@ -8383,6 +8390,59 @@
       } else if (!given) give(sx, sy);
       else later(() => { v.host.remove(); v.away = true; }, 1600);
     });
+    // Shot down: the present bursts in mid-air and the Elo streams back into the figure as it counts up.
+    function burst(sx, sy, n0, n1, done) {
+      const c = { x: sx + hx, y: sy + hy + 14 };
+      gift.classList.remove("full");
+      const gs = gift.firstElementChild;
+      gs.animate([{ scale: gs.style.scale || "1", opacity: 1 }, { scale: "1.45", opacity: 1, offset: 0.55 }, { scale: "1.8", opacity: 0 }],
+        { duration: 180, easing: "ease-out", fill: "forwards" });
+      const fl = bit("flash", c.x, c.y);
+      fl.animate([{ opacity: 1, transform: `translate(${c.x}px, ${c.y}px) scale(.4)` }, { opacity: 0, transform: `translate(${c.x}px, ${c.y}px) scale(3)` }],
+        { duration: 550, easing: "ease-out", fill: "forwards" }).finished.then(() => fl.remove(), () => {});
+      // Wrapping paper, ribbon and confetti fly out and fall away.
+      const cols = ["#dc2626", "#dc2626", "#facc15", "#16a34a", "#f8fafc", "#ef4444", "#22c55e", "#3b82f6", "#ec4899"];
+      for (let i = 0; i < 40; i++) {
+        const d = bit("snow", c.x, c.y, cols[i % cols.length]);
+        if (i < 12) { d.style.width = `${7 + Math.random() * 6}px`; d.style.height = `${5 + Math.random() * 5}px`; } // bigger paper bits
+        const ang = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 110;
+        const x1 = c.x + Math.cos(ang) * sp, y1 = c.y + Math.sin(ang) * sp * 0.8 - 20;
+        d.animate([{ transform: `translate(${c.x}px, ${c.y}px) rotate(0deg)`, opacity: 1 },
+          { transform: `translate(${x1}px, ${y1}px) rotate(${Math.random() * 540}deg)`, opacity: 1, offset: 0.35 },
+          { transform: `translate(${x1 + Math.cos(ang) * 30}px, ${y1 + 110 + Math.random() * 60}px) rotate(${Math.random() * 900}deg)`, opacity: 0 }],
+        { duration: 1500 + Math.random() * 700, easing: "cubic-bezier(.2,.8,.5,1)", fill: "forwards" }).finished.then(() => d.remove(), () => {});
+      }
+      // The Elo: dots in the figure's level colour pop out of the blast, then home in on the figure.
+      const dur = 1800, t0 = 260;
+      for (let i = 0; i < 30; i++) {
+        later(() => {
+          if (xm !== v) return;
+          const a = anchor();
+          const lv = M.level(v.shown);
+          const ang = Math.random() * Math.PI * 2, sp = 18 + Math.random() * 40;
+          const p1 = { x: c.x + Math.cos(ang) * sp, y: c.y + Math.sin(ang) * sp };
+          const p2 = { x: a.x + (Math.random() - 0.5) * 36, y: a.y + 14 };
+          const d = bit("dot", c.x, c.y, lv.color);
+          d.style.boxShadow = `0 0 6px ${lv.color}`;
+          d.animate([{ transform: `translate(${c.x}px, ${c.y}px) scale(.4)`, opacity: 1 },
+            { transform: `translate(${p1.x}px, ${p1.y}px) scale(1)`, opacity: 1, offset: 0.3, easing: "ease-in" },
+            { transform: `translate(${p2.x}px, ${p2.y}px) scale(.5)`, opacity: 0.9 }], { duration: 640, fill: "forwards" })
+            .finished.then(() => d.remove(), () => {});
+        }, i * (dur - 300) / 30);
+      }
+      later(() => {
+        const t1 = performance.now();
+        const up = (now) => {
+          if (xm !== v) return;
+          const k = Math.min(1, (now - t1) / dur);
+          show(Math.max(1, Math.round(n0 + (n1 - n0) * (1 - Math.pow(1 - k, 3)))));
+          if (k < 1) { v.upRaf = requestAnimationFrame(up); return; }
+          show(n1);
+          done();
+        };
+        v.upRaf = requestAnimationFrame(up);
+      }, t0 + 380);
+    }
     function drop(sx, sy, n0, n1, done, onOpen) {
       const g0 = { x: sx + hx - 15, y: sy + hy };
       const a = anchor();
