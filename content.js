@@ -7237,7 +7237,26 @@
     [${QBOX}="remb"].r1 svg { width: 13px; height: 13px; }
     [${QBOX}="remb"].r2 { width: 18px; height: 18px; left: -4px; bottom: -2px; opacity: .85; }
     [${QBOX}="remb"].r2 svg { width: 10px; height: 10px; }
-    @media (prefers-reduced-motion: reduce) { [${QSLOT}], [${QBOX}="glow"] { animation: none !important; } [${QBOX}="embers"] { display: none; } }
+    /* Ultimate cards (by Elo, v5.8.4): a highlight travels round the cyan rim, the glow behind drifts
+       cyan / indigo / teal and breathes, and a faint aurora sits along the top. The form tiers' own
+       looks (warm, hot, ultra) win when they apply. */
+    @property --kee-ua { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+    [data-kee-ult]:not([${QSLOT}="warm"]):not([${QSLOT}="hot"]):not([${QSLOT}="ultra"]) > .party-card {
+      background: conic-gradient(from var(--kee-ua), #0e7490, #0ea5c9 12%, #67e8f9 20%, #fff 24%, #67e8f9 28%, #0ea5c9 38%, #0e7490 55%, #0ea5c9 70%, #0e7490) !important;
+      animation: keeUltSpin 6s linear infinite; }
+    [data-kee-ult]:not([${QSLOT}="warm"]):not([${QSLOT}="hot"]):not([${QSLOT}="ultra"]) > .party-card > .party-card-surface { inset: 2px; }
+    [data-kee-ult]:not([${QSLOT}="warm"]):not([${QSLOT}="hot"]):not([${QSLOT}="ultra"]) > .party-card::after { content: ""; position: absolute; inset: 2px; pointer-events: none;
+      clip-path: polygon(13.5px 0, calc(100% - 13.5px) 0, 100% 13.5px, 100% calc(100% - 13.5px), calc(100% - 13.5px) 100%, 13.5px 100%, 0 calc(100% - 13.5px), 0 13.5px);
+      background: radial-gradient(ellipse 80% 30% at 50% 0%, rgba(34,211,238,.22), transparent 70%), radial-gradient(ellipse 60% 25% at 30% 0%, rgba(129,140,248,.16), transparent 70%);
+      animation: keeUltWash 5s ease-in-out infinite alternate; }
+    [data-kee-ult] > [${QBOX}="glow"]:not(.warm):not(.hot):not(.ultra) { animation: keeUltBreath 3s ease-in-out infinite; }
+    [data-kee-ult] > [${QBOX}="glow"]:not(.warm):not(.hot):not(.ultra) > i { background: linear-gradient(120deg, #22d3ee, #818cf8, #5eead4, #22d3ee); background-size: 300% 300%;
+      animation: keeUltAur 6s ease-in-out infinite alternate; }
+    @keyframes keeUltSpin { to { --kee-ua: 360deg; } }
+    @keyframes keeUltBreath { 0%, 100% { opacity: .35; } 50% { opacity: .6; } }
+    @keyframes keeUltAur { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+    @keyframes keeUltWash { to { filter: hue-rotate(40deg); opacity: .7; } }
+    @media (prefers-reduced-motion: reduce) { [${QSLOT}], [${QBOX}="glow"], [${QBOX}="glow"] > i, [data-kee-ult] > .party-card, [data-kee-ult] > .party-card::after { animation: none !important; } [${QBOX}="embers"] { display: none; } }
     /* Karasu puts a loss's "-22" chip to the LEFT of Your ELO (right: calc(100% + 6px)), where it covered
        our level hex; with the hex there it goes on the right like a win's "+12" (v4.0.2, Miroslav). */
     .queue-stat-value:has(> [${QBOX}="myhex"]) .queue-elo-delta.is-loss { left: calc(100% + 6px); right: auto; }
@@ -7683,6 +7702,7 @@
     if (off) {
       document.querySelectorAll(`[${QBOX}]`).forEach((x) => x.remove());
       document.querySelectorAll(`[${QSLOT}]`).forEach((w) => { w.removeAttribute(QSLOT); w.style.removeProperty("--kee-lc"); });
+      document.querySelectorAll("[data-kee-ult]").forEach((w) => w.removeAttribute("data-kee-ult"));
       document.querySelectorAll(`[${QELO}]`).forEach((x) => { x.removeAttribute(QELO); x.style.removeProperty("color"); });
       document.querySelectorAll("[data-kee-qrole]").forEach((x) => x.removeAttribute("data-kee-qrole"));
       if (bar) { bar.style.removeProperty("grid-template-columns"); bar.style.removeProperty("max-width"); }
@@ -7716,6 +7736,9 @@
       // While your card shows a made-up Elo (xmMirror), its form number moves by the same amount.
       // Display only: the tier, the synergy and everything else keep the real form.
       const fx = own && f && xmFaking() ? xmForm(f) : f;
+      // Ultimate by the Elo on the card (the made-up one while Santa has it).
+      const cardElo = own && xmFaking() ? xm.shown : elo;
+      w.toggleAttribute("data-kee-ult", Number.isFinite(cardElo) && !M.level(cardElo).next);
       players.push({ w, card, name, own, steam, invited: !!card?.classList.contains("is-invited"), f, fx });
       // The card: glow behind it, border in the form level's colour, form label above the avatar.
       if (!f) {
