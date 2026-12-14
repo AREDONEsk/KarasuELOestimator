@@ -7851,15 +7851,34 @@
   }
 
   // ---------- December queue visitor ----------
-  // From 5 minutes in queue in December, a sleigh flies in and carries the Your ELO figure off in a
+  // At 3 minutes in queue in December, a sleigh flies in and carries the Your ELO figure off in a
   // present: the shown number counts down to 1, with the level badge and colour following it down.
-  // Clicking the sleigh brings it down and the number counts back up. Display only: the text is put
-  // back exactly as Karasu wrote it, nothing is saved, and the sidebar Elo is never touched.
-  const XM_AFTER = 300; // seconds in queue
+  // Clicking the sleigh brings it down and the number counts back up. Shot down, he comes back at 6:00
+  // in bandages and tries again; shot down again, he limps in at 9:00 and hands over 2,000 Elo (v5.7.6).
+  // Display only: the text is put back exactly as Karasu wrote it when the queue ends, nothing is
+  // saved, and the sidebar Elo is never touched.
+  const XM_AT = [180, 360, 540]; // seconds in queue for visit 1, 2, 3
+  const XM_GIFT_ELO = 2000;
   const XM_BOX = "data-kee-xm";
   const XM_ESCAPE = 5000; // ms he hovers with the present before getting away
   let xm = null; // the running visit
-  let xmSeen = false; // already visited during this queue
+  let xmStage = 0; // the next visit this queue (0-2); 9 once it is over for this queue
+  let xmWait = 0; // no visit before this many seconds in queue (a gap after the last one)
+  // How this queue has gone so far, kept in the tab's sessionStorage so a refresh (F5) doesn't reset
+  // it: the queue is known by when it started (now minus Elapsed). out: "escaped" (the figure stays
+  // at 1) or "gift" (+2,000) until the queue ends. A refresh in the middle of a visit counts as
+  // him getting away (or, the third time, as the gift given).
+  const XM_KEY = "keeXm";
+  let xmQ = null, xmOut = null;
+  const xmSave = () => { try { sessionStorage.setItem(XM_KEY, JSON.stringify({ q: xmQ, stage: xmStage, wait: xmWait, out: xmOut })); } catch {} };
+  function xmQueue(secs) {
+    const q = Date.now() - secs * 1000;
+    if (xmQ !== null && Math.abs(q - xmQ) < 15000) return;
+    let r = null;
+    try { r = JSON.parse(sessionStorage.getItem(XM_KEY) || "null"); } catch {}
+    if (r && Math.abs(q - r.q) < 15000) { xmQ = r.q; xmStage = r.stage; xmWait = r.wait; xmOut = r.out; }
+    else { xmQ = q; xmStage = 0; xmWait = 0; xmOut = null; xmSave(); }
+  }
   function queueSecs(bar) {
     const col = [...bar.querySelectorAll(":scope > .queue-stat")]
       .find((c) => /elapsed|in queue|wait/i.test(c.querySelector(".queue-stat-label")?.textContent || ""));
@@ -7882,21 +7901,24 @@
     const bar = document.querySelector("dl.queue-stats");
     const secs = bar ? queueSecs(bar) : null;
     const ok = bar && new Date().getMonth() === 11 && feat("featQueue") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (secs === null || secs < 60) xmSeen = false; // a new queue
+    if (secs !== null) xmQueue(secs);
     if (xm) {
       // Karasu wrote a new value (a game ended) or the figure went away: just leave.
       if (!xm.node.isConnected || xm.node.nodeValue !== xm.wrote) return xmEnd(false);
-      if (!ok || secs === null || secs < XM_AFTER) return xmEnd(true);
+      if (!ok || secs === null || secs < XM_AT[0]) return xmEnd(true);
+      xm.secs = secs;
       return;
     }
-    if (!ok || xmSeen || secs === null || secs < XM_AFTER || document.hidden) return;
+    if (!ok || secs === null || secs < XM_AT[0]) return;
+    const hold = xmStage > 2 && xmOut;
+    if (!hold && (xmStage > 2 || secs < Math.max(XM_AT[xmStage], xmWait) || document.hidden)) return;
     const f = xmFigure(bar);
     const raw = f?.node.nodeValue || "";
     const m = raw.match(XM_NUM);
     const real = m ? toInt(m[0]) : NaN;
     if (!Number.isFinite(real) || real < 2) return;
-    xmSeen = true;
-    xmStart(bar, f, raw, m[0], real);
+    if (hold) return xmHold(bar, f, raw, m[0], xmOut === "gift" ? real + XM_GIFT_ELO : 1);
+    xmStart(bar, f, raw, m[0], real, xmStage, secs);
   }
   setInterval(xmTick, 1000);
 
@@ -7936,6 +7958,11 @@
       <circle cx="10" cy="26.5" r="1.2" fill="#111"/><circle cx="10.4" cy="26.1" r=".4" fill="#fff"/>
       <circle class="glow" cx="3.5" cy="29" r="8" fill="url(#nz)"/>
       <circle cx="3.5" cy="29" r="2.9" fill="#ef4444"/><circle cx="2.6" cy="28.1" r=".9" fill="#fecaca"/>
+      <g class="band"><rect x="37" y="35.5" width="4.5" height="17" rx="1.2" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".4"/>
+        <path d="M37.3 39 L41.2 40 M37.3 44 L41.2 45 M37.3 49 L41.2 50" stroke="#cbd5e1" stroke-width=".5"/>
+        <g fill="#e7c9a0" stroke="#c9a77a" stroke-width=".3"><rect x="9" y="23.8" width="7" height="2.2" rx=".6" transform="rotate(35 12.5 25)"/><rect x="9" y="23.8" width="7" height="2.2" rx=".6" transform="rotate(-35 12.5 25)"/></g></g>
+      <g class="band2"><path d="M4 26 Q11 21 19 27 L18.5 29.5 Q11 24 4.5 28.5 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".4"/>
+        <rect x="20.5" y="35.5" width="4" height="10" rx="1" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".4" transform="rotate(-20 22 40)"/></g>
     </g>
     <path d="M30 41 Q60 30 114 36" stroke="#7c2d12" stroke-width="1" fill="none" opacity=".9"/>
     <path d="M78 75 L154 75 Q167 75 163 63" stroke="url(#gold)" stroke-width="2.6" fill="none" stroke-linecap="round"/>
@@ -7963,12 +7990,28 @@
       <path class="arm" d="M118 36 Q110 32 108 24" stroke="url(#coat)" stroke-width="5.5" fill="none" stroke-linecap="round"/>
       <path d="M110.5 27.5 L106 26" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>
       <circle cx="108" cy="22" r="3.4" fill="#14532d"/>
+      <g class="band">
+        <circle cx="124.3" cy="21" r="2.7" fill="#6d28d9" opacity=".45"/>
+        <path d="M117.5 15.5 L120.5 13.2 L137.5 25.5 L134.8 27.6 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".4"/>
+        <path d="M121 16.5 L122.6 15.4 M126 20 L127.6 18.9 M131 23.6 L132.6 22.5" stroke="#cbd5e1" stroke-width=".5"/>
+        <g fill="#e7c9a0" stroke="#c9a77a" stroke-width=".3"><rect x="119.4" y="25" width="6" height="2" rx=".6" transform="rotate(35 122.4 26)"/><rect x="119.4" y="25" width="6" height="2" rx=".6" transform="rotate(-35 122.4 26)"/></g>
+        <path d="M110.8 30.2 L116 27.2 M109.6 27.4 L114.6 24.6" stroke="#f8fafc" stroke-width="2.2"/>
+      </g>
+      <g class="band2">
+        <path d="M136.5 15.5 L133.5 13.2 L117 26 L119.6 28 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".4"/>
+        <path d="M118.5 30 Q127 33.5 135.5 30 L135.5 33 Q127 36.5 118.5 33 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".4"/>
+        <rect x="113" y="34" width="9" height="12" rx="1" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".4" transform="rotate(25 117 40)"/>
+        <g class="dizzy" fill="#fde047"><path d="M117 4 l1 2 2 .2 -1.6 1.4 .5 2 -1.9 -1 -1.9 1 .5 -2 -1.6 -1.4 2 -.2Z"/><path d="M137 1 l.8 1.6 1.7 .2 -1.3 1.1 .4 1.7 -1.6 -.9 -1.6 .9 .4 -1.7 -1.3 -1.1 1.7 -.2Z"/><path d="M128 -3 l.7 1.4 1.5 .1 -1.1 1 .3 1.5 -1.4 -.8 -1.4 .8 .3 -1.5 -1.1 -1 1.5 -.1Z"/></g>
+      </g>
     </g>
     <path d="M80 46 Q78 66 96 66 L150 66 Q162 66 161 52 L161 36 Q151 37 147 47 L93 47 Q87 40 80 46 Z" fill="url(#sled)"/>
     <path d="M86 51 Q94 61 104 59 Q113 57 118 61 Q124 64 132 59 Q140 55 148 60" stroke="url(#gold)" stroke-width="1.3" fill="none"/>
     <circle cx="104" cy="56" r="1.6" fill="url(#gold)"/><circle cx="132" cy="56" r="1.6" fill="url(#gold)"/>
     <path d="M80 46 Q87 40 93 47 L147 47 Q151 37 161 36" stroke="url(#gold)" stroke-width="2" fill="none"/>
     <path d="M96 64 L150 64" stroke="#000" stroke-width="2" opacity=".18"/>
+    <g class="band" fill="#e7c9a0" stroke="#c9a77a" stroke-width=".4"><rect x="113" y="54" width="14" height="4" rx="1" transform="rotate(30 120 56)"/><rect x="113" y="54" width="14" height="4" rx="1" transform="rotate(-30 120 56)"/></g>
+    <g class="band2"><path d="M141 48 L137 54 L142 57 L138 64" stroke="#2a0505" stroke-width="1.3" fill="none"/>
+      <rect x="95" y="52" width="10" height="3.5" rx="1" fill="#e7c9a0" stroke="#c9a77a" stroke-width=".4" transform="rotate(-15 100 54)"/></g>
   </svg>`;
   const XM_GIFT = `<svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true">
     <g class="lid"><rect x="2" y="8" width="26" height="6" rx="1" fill="#16a34a"/><rect x="13" y="8" width="4" height="6" fill="#facc15"/>
@@ -7986,6 +8029,14 @@
     .legs line { transform-box: fill-box; transform-origin: top center; animation: xmLeg .32s ease-in-out infinite alternate; }
     .legs .lb, .legs .rf { animation-direction: alternate-reverse; }
     .glow { animation: xmNose 1.1s ease-in-out infinite; }
+    .band, .band2 { display: none; }
+    .sl.hurt .band, .sl.hurt2 .band2 { display: inline; }
+    .sl.hurt .legs line { animation-duration: .45s; }
+    .sl.hurt2 .legs line { animation-duration: 1.2s; }
+    .sl.hurt2 .deer, .sl.hurt2 .santa { animation-duration: 1.7s; }
+    .sl.hurt2 .glow { animation-duration: 2.6s; }
+    .dizzy { transform-box: view-box; transform-origin: 127px 2px; animation: xmDizzy 2.4s linear infinite; }
+    @keyframes xmDizzy { to { transform: rotate(360deg); } }
     .santa { animation: xmBob .9s ease-in-out infinite alternate; }
     .sl.mock .santa { animation: xmLaugh .16s ease-in-out 6 alternate; }
     .sl.fall .deer, .sl.fall .legs line, .sl.fall .santa { animation-play-state: paused; }
@@ -8024,8 +8075,21 @@
     @keyframes xmMiss { to { transform: translateY(-14px); } }
     .snow { position: absolute; left: 0; top: 0; width: 6px; height: 4px; }`;
 
-  function xmStart(bar, f, raw, numTxt, real) {
-    const grp = (numTxt.match(/\d([,.\s  ])\d{3}/) || [])[1];
+  const xmFmt = (numTxt) => {
+    const grp = (numTxt.match(/\d([,.\s\u00a0\u202f])\d{3}/) || [])[1] || ",";
+    return (v) => String(v).replace(/\B(?=(\d{3})+$)/g, grp);
+  };
+  // After a refresh: the figure goes straight back to what he left it at, no sleigh.
+  function xmHold(bar, f, raw, numTxt, n) {
+    const wrote = raw.replace(XM_NUM, xmFmt(numTxt)(n));
+    xm = { host: document.createElement("div"), node: f.node, fig: f.fig, raw, wrote, bar, raf: 0, timers: [], away: true };
+    f.node.nodeValue = wrote;
+    decorateMyElo(bar);
+  }
+  // kind: 0 first visit, 1 bandaged, 2 bandaged all over and handing Elo over.
+  function xmStart(bar, f, raw, numTxt, real, kind, secs) {
+    const grp = (numTxt.match(/\d([,.\s  ])\d{3}/) || [])[1] || ",";
+    const bribe = kind === 2;
     const fmt = (v) => (grp ? String(v).replace(/\B(?=(\d{3})+$)/g, grp) : String(v));
     const host = document.createElement("div");
     host.setAttribute(XM_BOX, "");
@@ -8033,15 +8097,15 @@
     const st = document.createElement("style");
     st.textContent = XM_CSS;
     const box = h("div", "root");
-    const sl = h("div", "sl");
+    const sl = h("div", "sl" + (kind ? " hurt" : "") + (bribe ? " hurt2" : ""));
     sl.innerHTML = XM_SVG;
     const hit = h("div", "hit");
-    hit.title = "Get it back!";
+    hit.title = bribe ? "" : "Get it back!";
     const say = h("div", "say");
     const gift = h("div", "gift");
     gift.innerHTML = XM_GIFT;
-    const tag = h("div", "tag", fmt(real));
-    tag.style.color = M.level(real).color;
+    const tag = h("div", "tag", bribe ? `+${fmt(XM_GIFT_ELO)}` : fmt(real));
+    tag.style.color = bribe ? "#16a34a" : M.level(real).color;
     tag.style.textShadow = "0 0 1px rgba(0,0,0,.6)";
     gift.append(tag);
     sl.append(hit, say);
@@ -8049,7 +8113,10 @@
     root.append(st, box);
     document.body.append(host);
 
-    const v = xm = { host, node: f.node, fig: f.fig, raw, wrote: raw, real, shown: real, bar, raf: 0, timers: [] };
+    const v = xm = { host, node: f.node, fig: f.fig, raw, wrote: raw, real, shown: real, bar, raf: 0, timers: [], secs };
+    xmStage = 9; // until this visit says otherwise (shot down: the next one)
+    xmOut = bribe ? "gift" : "escaped";
+    xmSave();
     const show = (n) => {
       if (n === v.shown || !v.node.isConnected) return;
       v.shown = n;
@@ -8102,27 +8169,42 @@
       { transform: `translate(${from.x}px, ${from.y}px) scale(${opts.s0 ?? 1})`, opacity: opts.o0 ?? 1 },
       { transform: `translate(${to.x}px, ${to.y}px) scale(${opts.s1 ?? 1})`, opacity: opts.o1 ?? 1 }], { duration: ms, easing: opts.ease || "ease-out", fill: "forwards" });
     const bit = (cls, x, y, color) => { const d = h("div", cls); if (color) d.style.background = color; place(d, x, y); box.append(d); return d; };
+    const puff = (x, y) => {
+      const p = bit("puff", x, y);
+      fly(p, { x, y }, { x: x - 8 - Math.random() * 14, y: y - 16 }, 1100, { s1: 2.2, o1: 0 }).finished.then(() => p.remove(), () => {});
+    };
     const sparkle = (x, y) => {
       const s = bit("spark", x, y);
       fly(s, { x, y }, { x: x - 10 - Math.random() * 24, y: y + (Math.random() - 0.3) * 26 }, 700, { o1: 0, s1: 0.3 }).finished.then(() => s.remove(), () => {});
     };
 
     const t0 = performance.now();
-    let phase = "in", tGrab = 0, tHover = 0, tAway = 0, from = null;
+    let phase = "in", tGrab = 0, tHover = 0, tAway = 0, from = null, given = false;
     const startX = -240, startY = Math.max(6, anchor().y - 260);
-    let giftFollow = false;
-    gift.style.opacity = "0";
+    const inMs = [2400, 2800, 6500][kind];
+    let giftFollow = bribe; // the third time he brings it with him
+    gift.style.opacity = bribe ? "1" : "0";
+    if (bribe) gift.classList.add("full");
     const loop = (now) => {
       if (xm !== v) return;
       const t = now - t0;
       if (phase === "in") {
-        // Swoop in from the top right over 2.4 s.
-        const k = Math.min(1, t / 2400), e = 1 - Math.pow(1 - k, 3);
+        // Swoop in from the top left (the third time a slow, wobbly limp in).
+        const k = Math.min(1, t / inMs), e = bribe ? k * (2 - k) : 1 - Math.pow(1 - k, 3);
         const to = hoverAt(t);
-        const x = startX + (to.x - startX) * e, y = startY + (to.y - startY) * e - Math.sin(k * Math.PI) * 40;
-        place(sl, x, y);
-        if (Math.random() < 0.6) sparkle(x + 50, y + 70);
-        if (k >= 1) { phase = "grab"; tGrab = now; talk("HO HO HO!"); gift.style.opacity = "1"; giftFollow = true; aim(true); }
+        const x = startX + (to.x - startX) * e, y = startY + (to.y - startY) * e - Math.sin(k * Math.PI) * (bribe ? 12 : 40);
+        place(sl, x, y, bribe ? ` rotate(${(Math.sin(t / 260) * 7).toFixed(2)}deg)` : "");
+        if (Math.random() < (bribe ? 0.15 : 0.6)) sparkle(x + 50, y + 70);
+        if (kind && Math.random() < (bribe ? 0.12 : 0.04)) puff(x + 130, y + 50);
+        if (k >= 1 && bribe) {
+          phase = "plead"; tGrab = now; aim(true);
+          say.textContent = "Take it, just don't hurt me"; say.classList.add("on");
+          later(() => give(), 1800);
+        } else if (k >= 1) { phase = "grab"; tGrab = now; talk(kind ? "Ho... ho... ow." : "HO HO HO!"); gift.style.opacity = "1"; giftFollow = true; aim(true); }
+      } else if (phase === "plead") {
+        const p = hoverAt(t * 0.5);
+        place(sl, p.x, p.y, ` rotate(${(Math.sin(t / 260) * 4).toFixed(2)}deg)`);
+        if (Math.random() < 0.06) puff(p.x + 130, p.y + 50);
       } else if (phase === "grab" || phase === "hover") {
         const p = hoverAt(t);
         // Holding the present he slowly makes off to the right (40 px a second) until he gets away.
@@ -8149,7 +8231,8 @@
           say.textContent = "See you next queue!"; say.classList.add("on"); sl.classList.add("mock");
         }
       } else if (phase === "away") {
-        const k = Math.min(1, (now - tAway) / 2200), e = k * k;
+        const k = Math.min(1, (now - tAway) / (bribe ? 7000 : 2200)), e = k * k;
+        if (bribe && Math.random() < 0.06) puff(from.x + (innerWidth + 260 - from.x) * e + 130, from.y + 50);
         const x = from.x + (innerWidth + 260 - from.x) * e, y = from.y - 150 * e + Math.sin(k * Math.PI) * 10;
         place(sl, x, y);
         if (Math.random() < 0.6) sparkle(x + 50, y + 72);
@@ -8164,14 +8247,13 @@
     v.raf = requestAnimationFrame(loop);
 
     hit.addEventListener("click", (ev) => {
-      if (phase === "in" || phase === "down" || phase === "away" || xm !== v) return;
+      if (phase === "in" || phase === "down" || (phase === "away" && !bribe) || xm !== v) return;
       ev.preventDefault(); ev.stopPropagation();
       phase = "down";
       giftFollow = false;
       aim(false);
       cancelAnimationFrame(v.raf);
       hit.remove();
-      gift.classList.remove("full");
       // Bang at the click.
       const boom = bit("boom", ev.clientX, ev.clientY);
       boom.append(h("b"), h("span", "", "POW!"));
@@ -8196,11 +8278,23 @@
       }, 70);
       v.timers.push(smoke);
       fall.finished.then(() => clearInterval(smoke), () => clearInterval(smoke));
-      // The present drops back onto the figure, pops open and the Elo counts back up.
+      if (!bribe) {
+        // The present drops back onto the figure, pops open and the Elo counts back up. Next time
+        // (if there is one) he comes back in bandages.
+        drop(sx, sy, 1, real, () => {
+          xmStage = kind + 1; xmWait = (v.secs || 0) + 45; xmOut = null; xmSave();
+          v.fig.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: 380, easing: "ease-out" });
+          later(() => xmEnd(true), 1200);
+        });
+      } else if (!given) give(sx, sy);
+      else later(() => { v.host.remove(); v.away = true; }, 1600);
+    });
+    function drop(sx, sy, n0, n1, done) {
       const g0 = { x: sx + 94 - 15, y: sy + 20 };
       const a = anchor();
       const g1 = { x: a.x - 15, y: a.y - 26 };
       gift.firstElementChild.style.scale = "1";
+      gift.classList.remove("full");
       gift.animate([
         { transform: `translate(${g0.x}px, ${g0.y}px)` },
         { transform: `translate(${(g0.x + g1.x) / 2}px, ${g0.y - 30}px)`, offset: 0.3, easing: "ease-in" },
@@ -8224,22 +8318,35 @@
         const up = (now) => {
           if (xm !== v) return;
           const k = Math.min(1, (now - t1) / 1800);
-          show(Math.max(1, Math.round(1 + (real - 1) * (1 - Math.pow(1 - k, 3)))));
-          if (k < 1) { v.raf = requestAnimationFrame(up); return; }
-          show(real);
-          v.fig.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: 380, easing: "ease-out" });
-          later(() => xmEnd(true), 1200);
+          show(Math.max(1, Math.round(n0 + (n1 - n0) * (1 - Math.pow(1 - k, 3)))));
+          if (k < 1) { v.upRaf = requestAnimationFrame(up); return; }
+          show(n1);
+          done();
         };
-        v.raf = requestAnimationFrame(up);
+        v.upRaf = requestAnimationFrame(up);
       }, 950);
-    });
+    }
+    // The third visit: the present goes onto the figure and it counts up by 2,000, whether or not he
+    // was shot first. Then he limps off (unless he is already on his way down) and the figure keeps
+    // the extra until the queue ends.
+    function give(sx, sy) {
+      if (given || xm !== v) return;
+      given = true;
+      giftFollow = false;
+      if (sx === undefined) [sx, sy] = (sl.style.transform.match(/-?[\d.]+/g) || [0, 0]).map(Number);
+      drop(sx, sy, real, real + XM_GIFT_ELO, () => {
+        v.fig.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: 380, easing: "ease-out" });
+        if (phase === "down") later(() => { v.host.remove(); v.away = true; }, 600);
+        else { phase = "away"; tAway = performance.now(); from = { x: sx, y: sy }; say.classList.remove("on"); aim(false); hit.remove(); }
+      });
+    }
   }
   // restore: put Karasu's own text back (false when Karasu already replaced it).
   function xmEnd(restore) {
     const v = xm;
     if (!v) return;
     xm = null;
-    cancelAnimationFrame(v.raf);
+    cancelAnimationFrame(v.raf); cancelAnimationFrame(v.upRaf);
     v.timers.forEach((t) => { clearTimeout(t); clearInterval(t); });
     v.host.remove();
     v.aim?.(false);
