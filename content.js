@@ -7936,12 +7936,18 @@
       <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b8860b"/><stop offset=".45" stop-color="#fde68a"/><stop offset="1" stop-color="#ca8a04"/></linearGradient>
       <linearGradient id="sack" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c2a27a"/><stop offset="1" stop-color="#7c5a36"/></linearGradient>
       <radialGradient id="skin" cx=".45" cy=".4"><stop offset="0" stop-color="#ffe0c7"/><stop offset="1" stop-color="#eab896"/></radialGradient>
+      <linearGradient id="bw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#eef2f6"/><stop offset="1" stop-color="#c9d1dc"/></linearGradient>
+      <pattern id="gz" width="1.6" height="1.6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><path d="M0 .8H1.6M.8 0V1.6" stroke="#94a3b8" stroke-width=".22" opacity=".32"/></pattern>
+      <radialGradient id="soot"><stop offset="0" stop-color="#0c0a09" stop-opacity=".85"/><stop offset="1" stop-color="#0c0a09" stop-opacity="0"/></radialGradient>
+      <radialGradient id="stain"><stop offset="0" stop-color="#b91c1c" stop-opacity=".75"/><stop offset="1" stop-color="#b91c1c" stop-opacity="0"/></radialGradient>
     </defs>
     <g class="deer">
       <path d="M46 44 Q63 47 81 53" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
       <g class="legs" stroke="#5a3418" stroke-width="3" stroke-linecap="round">
         <line class="lf" x1="22" y1="48" x2="16" y2="62"/><line class="lb" x1="26" y1="49" x2="28" y2="63"/>
         <line class="rf" x1="40" y1="49" x2="36" y2="63"/><line class="rb" x1="45" y1="48" x2="52" y2="61"/>
+        <line class="lf band" x1="22" y1="48" x2="16" y2="62" stroke="#f1f5f9" stroke-width="5" stroke-dasharray="0 3.5 9 100" stroke-linecap="butt"/>
+        <line class="rb band2" x1="45" y1="48" x2="52" y2="61" stroke="#f1f5f9" stroke-width="5" stroke-dasharray="0 3 9 100" stroke-linecap="butt"/>
       </g>
       <ellipse cx="33" cy="44" rx="16" ry="8.5" fill="url(#fur)"/>
       <path d="M22 47 Q33 51 46 46" stroke="#e8d8c0" stroke-width="1.5" fill="none" opacity=".55"/>
@@ -7958,14 +7964,21 @@
       <circle cx="10" cy="26.5" r="1.2" fill="#111"/><circle cx="10.4" cy="26.1" r=".4" fill="#fff"/>
       <circle class="glow" cx="3.5" cy="29" r="8" fill="url(#nz)"/>
       <circle cx="3.5" cy="29" r="2.9" fill="#ef4444"/><circle cx="2.6" cy="28.1" r=".9" fill="#fecaca"/>
-      <g class="band"><rect x="37" y="35.5" width="4.5" height="17" rx="1.2" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".4"/>
-        <path d="M37.3 39 L41.2 40 M37.3 44 L41.2 45 M37.3 49 L41.2 50" stroke="#cbd5e1" stroke-width=".5"/>
-        <g fill="#e7c9a0" stroke="#c9a77a" stroke-width=".3"><rect x="9" y="23.8" width="7" height="2.2" rx=".6" transform="rotate(35 12.5 25)"/><rect x="9" y="23.8" width="7" height="2.2" rx=".6" transform="rotate(-35 12.5 25)"/></g></g>
-      <g class="band2"><path d="M4 26 Q11 21 19 27 L18.5 29.5 Q11 24 4.5 28.5 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".4"/>
-        <rect x="20.5" y="35.5" width="4" height="10" rx="1" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".4" transform="rotate(-20 22 40)"/></g>
+      <g class="band">
+        <path d="M4.6 25.2 Q11 21.6 18.6 25.6 L18 28.6 Q11 24.8 5.2 28.2 Z" fill="url(#bw)" stroke="#aab4c2" stroke-width=".45"/><path d="M4.6 25.2 Q11 21.6 18.6 25.6 L18 28.6 Q11 24.8 5.2 28.2 Z" fill="url(#gz)"/>
+        <path d="M18 26.5 Q21.5 25 23 27.6 L21.6 28.6 Q20.4 27 18.2 28.2 Z" fill="#e2e8f0" stroke="#aab4c2" stroke-width=".4"/>
+        <path d="M35.5 35.6 Q38.5 35 41.5 35.8 L41.8 52.6 Q38.6 53.4 35.6 52.6 Z" fill="url(#bw)" stroke="#aab4c2" stroke-width=".45"/><path d="M35.5 35.6 Q38.5 35 41.5 35.8 L41.8 52.6 Q38.6 53.4 35.6 52.6 Z" fill="url(#gz)"/>
+        <path d="M35.7 40 Q38.6 41.2 41.6 40 M35.7 45 Q38.6 46.2 41.7 45 M35.7 49.6 Q38.6 50.8 41.7 49.6" stroke="#aab4c2" stroke-width=".45" fill="none"/>
+      </g>
+      <g class="band2">
+        <circle cx="10" cy="26.5" r="2.4" fill="#6d28d9" opacity=".5"/>
+        <path d="M26 36.4 Q29 35.8 32 36.6 L32.2 52.4 Q29 53.2 26 52.4 Z" fill="url(#bw)" stroke="#aab4c2" stroke-width=".45"/><path d="M26 36.4 Q29 35.8 32 36.6 L32.2 52.4 Q29 53.2 26 52.4 Z" fill="url(#gz)"/>
+        <path d="M15.6 22.5 L19.5 14.5 L21 15.3 L17.4 23.2 Z" fill="#0b0d12"/>
+        <path d="M15.4 17 L20.8 20" stroke="#e2e8f0" stroke-width="2.4"/>
+      </g>
     </g>
     <path d="M30 41 Q60 30 114 36" stroke="#7c2d12" stroke-width="1" fill="none" opacity=".9"/>
-    <path d="M78 75 L154 75 Q167 75 163 63" stroke="url(#gold)" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    <path class="run" d="M78 75 L154 75 Q167 75 163 63" stroke="url(#gold)" stroke-width="2.6" fill="none" stroke-linecap="round"/>
     <path d="M78 75 Q64 75 68 66 Q72 59 80 64 Q76 68 72 67" stroke="url(#gold)" stroke-width="2.4" fill="none" stroke-linecap="round"/>
     <path d="M92 66 L92 75 M138 66 L138 75" stroke="url(#gold)" stroke-width="2"/>
     <g class="santa">
@@ -7991,16 +8004,26 @@
       <path d="M110.5 27.5 L106 26" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>
       <circle cx="108" cy="22" r="3.4" fill="#14532d"/>
       <g class="band">
-        <circle cx="124.3" cy="21" r="2.7" fill="#6d28d9" opacity=".45"/>
-        <path d="M117.5 15.5 L120.5 13.2 L137.5 25.5 L134.8 27.6 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".4"/>
-        <path d="M121 16.5 L122.6 15.4 M126 20 L127.6 18.9 M131 23.6 L132.6 22.5" stroke="#cbd5e1" stroke-width=".5"/>
-        <g fill="#e7c9a0" stroke="#c9a77a" stroke-width=".3"><rect x="119.4" y="25" width="6" height="2" rx=".6" transform="rotate(35 122.4 26)"/><rect x="119.4" y="25" width="6" height="2" rx=".6" transform="rotate(-35 122.4 26)"/></g>
-        <path d="M110.8 30.2 L116 27.2 M109.6 27.4 L114.6 24.6" stroke="#f8fafc" stroke-width="2.2"/>
+        <circle cx="129.7" cy="21.2" r="3" fill="#7c3aed" opacity=".45"/>
+        <path d="M117.6 16.8 Q122.4 13.4 128.6 15.6 Q134.6 18 137 24 L134.5 26.8 Q132.4 21.4 127.8 19.4 Q122.8 17.4 118.4 20.4 Z" fill="url(#bw)" stroke="#aab4c2" stroke-width=".45"/><path d="M117.6 16.8 Q122.4 13.4 128.6 15.6 Q134.6 18 137 24 L134.5 26.8 Q132.4 21.4 127.8 19.4 Q122.8 17.4 118.4 20.4 Z" fill="url(#gz)"/>
+        <path d="M118 19.4 Q123.4 16.4 129.4 18.6 Q134.4 20.6 136.4 25.4 L135.4 26.5 Q133.2 22.2 128.6 20.6 Q123.4 19 118.4 21.6 Z" fill="url(#bw)" stroke="#aab4c2" stroke-width=".45"/><path d="M118 19.4 Q123.4 16.4 129.4 18.6 Q134.4 20.6 136.4 25.4 L135.4 26.5 Q133.2 22.2 128.6 20.6 Q123.4 19 118.4 21.6 Z" fill="url(#gz)"/>
+        <path d="M118.4 19.6 Q114.6 21.4 113.2 25.4 L115.2 26.2 Q116.2 23 119 21.4 Z" fill="url(#bw)" stroke="#aab4c2" stroke-width=".45"/>
+        <rect x="117" y="18.6" width="2.6" height="1.6" rx=".4" fill="#94a3b8"/>
+        <circle cx="131.6" cy="20.6" r="1.6" fill="url(#stain)"/>
+        <g fill="#e7c9a0" stroke="#c9a77a" stroke-width=".3"><rect x="120" y="25.4" width="6" height="2" rx=".6" transform="rotate(35 123 26.4)"/><rect x="120" y="25.4" width="6" height="2" rx=".6" transform="rotate(-35 123 26.4)"/></g>
+        <path d="M118 36 Q110 32 108 24" stroke="url(#bw)" stroke-width="6.6" fill="none" stroke-dasharray="0 3 11 100" stroke-linecap="butt"/>
+        <path d="M113.6 32.6 L116.4 29.4 M111.8 30.6 L114.8 27.8 M110.4 28.4 L113.4 26" stroke="#aab4c2" stroke-width=".45"/>
       </g>
       <g class="band2">
-        <path d="M136.5 15.5 L133.5 13.2 L117 26 L119.6 28 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".4"/>
-        <path d="M118.5 30 Q127 33.5 135.5 30 L135.5 33 Q127 36.5 118.5 33 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".4"/>
-        <rect x="113" y="34" width="9" height="12" rx="1" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".4" transform="rotate(25 117 40)"/>
+        <path d="M117.8 17.6 Q127 21.4 136.4 17.6 L136.6 21.4 Q127 25.2 117.6 21.4 Z" fill="url(#bw)" stroke="#aab4c2" stroke-width=".45"/><path d="M117.8 17.6 Q127 21.4 136.4 17.6 L136.6 21.4 Q127 25.2 117.6 21.4 Z" fill="url(#gz)"/>
+        <path d="M119 27.4 Q127 31.4 135 27.4 L134.6 31 Q127 35 119.4 31 Z" fill="url(#bw)" stroke="#aab4c2" stroke-width=".45"/><path d="M119 27.4 Q127 31.4 135 27.4 L134.6 31 Q127 35 119.4 31 Z" fill="url(#gz)"/>
+        <path d="M131.4 12.6 Q137.4 18.6 135.8 31 L133 31.4 Q134.2 20 128.6 14.4 Z" fill="url(#bw)" stroke="#aab4c2" stroke-width=".45"/><path d="M131.4 12.6 Q137.4 18.6 135.8 31 L133 31.4 Q134.2 20 128.6 14.4 Z" fill="url(#gz)"/>
+        <circle cx="124.3" cy="21.2" r="1.25" fill="#111"/><circle cx="124.3" cy="21.2" r="2.2" fill="none" stroke="#a16207" stroke-width=".7"/>
+        <path d="M122 23.4 L126.6 23.4" stroke="#a16207" stroke-width=".5" opacity=".7"/>
+        <circle cx="133.4" cy="22" r="2.2" fill="url(#stain)"/><circle cx="121" cy="30" r="1.4" fill="url(#stain)"/>
+        <path d="M113 33 L131 46 L118 47 Z" fill="url(#bw)" stroke="#aab4c2" stroke-width=".45"/><path d="M113 33 L131 46 L118 47 Z" fill="url(#gz)"/>
+        <path d="M118 36 Q110 32 108 24" stroke="url(#bw)" stroke-width="7.4" fill="none" stroke-dasharray="0 1 14 100" stroke-linecap="butt"/>
+        <path d="M117 34.4 L118.6 31.4 M114.8 33 L116.4 30 M112.6 31 L114.4 28.2 M110.8 28.6 L113 26.4" stroke="#aab4c2" stroke-width=".45"/>
         <g class="dizzy" fill="#fde047"><path d="M117 4 l1 2 2 .2 -1.6 1.4 .5 2 -1.9 -1 -1.9 1 .5 -2 -1.6 -1.4 2 -.2Z"/><path d="M137 1 l.8 1.6 1.7 .2 -1.3 1.1 .4 1.7 -1.6 -.9 -1.6 .9 .4 -1.7 -1.3 -1.1 1.7 -.2Z"/><path d="M128 -3 l.7 1.4 1.5 .1 -1.1 1 .3 1.5 -1.4 -.8 -1.4 .8 .3 -1.5 -1.1 -1 1.5 -.1Z"/></g>
       </g>
     </g>
@@ -8009,9 +8032,29 @@
     <circle cx="104" cy="56" r="1.6" fill="url(#gold)"/><circle cx="132" cy="56" r="1.6" fill="url(#gold)"/>
     <path d="M80 46 Q87 40 93 47 L147 47 Q151 37 161 36" stroke="url(#gold)" stroke-width="2" fill="none"/>
     <path d="M96 64 L150 64" stroke="#000" stroke-width="2" opacity=".18"/>
-    <g class="band" fill="#e7c9a0" stroke="#c9a77a" stroke-width=".4"><rect x="113" y="54" width="14" height="4" rx="1" transform="rotate(30 120 56)"/><rect x="113" y="54" width="14" height="4" rx="1" transform="rotate(-30 120 56)"/></g>
-    <g class="band2"><path d="M141 48 L137 54 L142 57 L138 64" stroke="#2a0505" stroke-width="1.3" fill="none"/>
-      <rect x="95" y="52" width="10" height="3.5" rx="1" fill="#e7c9a0" stroke="#c9a77a" stroke-width=".4" transform="rotate(-15 100 54)"/></g>
+    <g class="band">
+      <ellipse cx="150" cy="44" rx="11" ry="7" fill="url(#soot)"/>
+      <ellipse cx="102" cy="58" rx="6" ry="3.4" fill="#3b0707" opacity=".6"/><path d="M97 57 Q102 55.6 107 57.4" stroke="#f87171" stroke-width=".5" opacity=".5" fill="none"/>
+      <ellipse cx="141" cy="55" rx="4.4" ry="2.8" fill="#3b0707" opacity=".55"/>
+      <path d="M118 47.4 L121 52 L117.6 55.4 L121.4 60.6" stroke="#2a0505" stroke-width="1.1" fill="none"/>
+      <g fill="#e7c9a0" stroke="#b08a5c" stroke-width=".4"><rect x="121" y="52.5" width="20" height="5" rx="1" transform="rotate(28 131 55)"/><rect x="121" y="52.5" width="20" height="5" rx="1" transform="rotate(-28 131 55)"/></g>
+      <g fill="#c9a77a"><circle cx="126" cy="53" r=".5"/><circle cx="136" cy="53" r=".5"/><circle cx="126" cy="57.2" r=".5"/><circle cx="136" cy="57.2" r=".5"/></g>
+      <path d="M154 75 Q160 76 161 71" stroke="#0b0d12" stroke-width="3.4" fill="none"/>
+      <path d="M154 75 Q158 77.5 163 73.5" stroke="url(#gold)" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    </g>
+    <g class="band2">
+      <path d="M128 47.6 L131 50.4 L129.4 52.6 L133.6 55 L131 58.6 L135.6 60.4 L140.4 57 L138.4 54 L142 51.4 L139.2 47.6 Z" fill="#160303"/>
+      <path d="M131 50.4 L127.8 49 M133.6 55 L130.4 56.6 M140.4 57 L143.4 59.4 M142 51.4 L145 50" stroke="#d6b27a" stroke-width=".8" stroke-linecap="round"/>
+      <path d="M86 47.4 L89.6 52.6 L86.6 56.4 L91 62 L88.6 65.6" stroke="#160303" stroke-width="1.4" fill="none"/>
+      <ellipse cx="96" cy="52" rx="9" ry="5.6" fill="url(#soot)"/><ellipse cx="160" cy="40" rx="6" ry="9" fill="url(#soot)"/>
+      <g transform="rotate(-8 102 56)"><rect x="93" y="50.6" width="19" height="6" rx=".8" fill="#92643a" stroke="#5c3d1e" stroke-width=".5"/>
+        <path d="M95 52.6 H110 M95 54.6 H109" stroke="#6b4423" stroke-width=".35"/><circle cx="95.4" cy="53.6" r=".7" fill="#9ca3af"/><circle cx="109.6" cy="53.6" r=".7" fill="#9ca3af"/></g>
+      <path d="M78 75 L117 75" stroke="url(#gold)" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M123 75.6 L146 84.5" stroke="url(#gold)" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M117 75 L119 73.4 M123 75.6 L121.4 77.4" stroke="#fde68a" stroke-width="1" stroke-linecap="round"/>
+      <path d="M152 74.6 Q160 75 162 67 Q163 63 160.5 61" stroke="url(#gold)" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      <path d="M138 66 L141 74" stroke="#0b0d12" stroke-width="2.6"/><path d="M138 66 L136 71.4" stroke="url(#gold)" stroke-width="2"/>
+    </g>
   </svg>`;
   const XM_GIFT = `<svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true">
     <g class="lid"><rect x="2" y="8" width="26" height="6" rx="1" fill="#16a34a"/><rect x="13" y="8" width="4" height="6" fill="#facc15"/>
@@ -8031,6 +8074,7 @@
     .glow { animation: xmNose 1.1s ease-in-out infinite; }
     .band, .band2 { display: none; }
     .sl.hurt .band, .sl.hurt2 .band2 { display: inline; }
+    .sl.hurt2 .run { display: none; }
     .sl.hurt .legs line { animation-duration: .45s; }
     .sl.hurt2 .legs line { animation-duration: 1.2s; }
     .sl.hurt2 .deer, .sl.hurt2 .santa { animation-duration: 1.7s; }
