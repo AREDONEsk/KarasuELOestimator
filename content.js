@@ -10498,30 +10498,28 @@
     host.style.visibility = "";
     host.style.left = `${l && l.left < 40 ? Math.round(l.right) : 0}px`;
     let right = r && innerWidth - r.right < 40 ? Math.round(innerWidth - r.left) : 0;
-    // Karasu's chat dock (v5.9.0): friend chats stack at the bottom right, just left of the right
-    // rail. While one is open the strip ends 12px short of it, and stretches back once it closes.
-    const dock = swDock();
-    const db = dock?.firstElementChild?.getBoundingClientRect();
-    if (db && db.height > 0 && db.width > 0 && getComputedStyle(dock).display !== "none") right = Math.max(right, Math.round(innerWidth - db.left) + 12);
+    // Karasu's chat docks (v5.9.0/5.9.1): friend chats sit at the bottom right, just left of the right
+    // rail. While one shows, the strip ends 12px short of it, and stretches back once it closes.
+    for (const db of swDocks()) if (db.height > 0 && db.width > 0 && db.top < innerHeight && db.left > 0) right = Math.max(right, Math.round(innerWidth - db.left) + 12);
     host.style.right = `${right}px`;
   }
-  // The dock's outer box is a fixed, click-through column (md:w-[340px] md:right-[4.75rem]); its child
-  // holds the chat cards and is empty (0 px tall) with no chat open. Watched so the strip follows it
-  // straight away, also while it slides with the right rail.
-  let swDockEl = null;
+  // Two docks: div.chat-dock (fixed, bottom 0, right of the page, z 40; the minimised chat tabs and
+  // open chat windows) and an older column of chat cards (pointer-events-none, md:w-[340px],
+  // md:right-[4.75rem]) whose child is 0 px tall with no chat. Watched so the strip follows them
+  // straight away, also while they slide with the right rail.
+  let swDockEls = [];
   const swDockRO = new ResizeObserver(() => placeSession());
-  function swDock() {
-    const d = document.querySelector('div.fixed.pointer-events-none[class*="md:w-[340px]"]');
-    if (d !== swDockEl) {
+  const swDockMoved = () => placeSession();
+  function swDocks() {
+    const col = document.querySelector('div.fixed.pointer-events-none[class*="md:w-[340px]"]');
+    const els = [...document.querySelectorAll(".chat-dock"), ...(col?.firstElementChild ? [col.firstElementChild] : [])];
+    if (els.length !== swDockEls.length || els.some((e, i) => e !== swDockEls[i])) {
       swDockRO.disconnect();
-      swDockEl = d;
-      if (d) {
-        swDockRO.observe(d);
-        if (d.firstElementChild) swDockRO.observe(d.firstElementChild);
-        d.addEventListener("transitionend", () => placeSession());
-      }
+      swDockEls = els;
+      for (const e of els) { swDockRO.observe(e); e.addEventListener("transitionend", swDockMoved); }
+      col?.addEventListener("transitionend", swDockMoved);
     }
-    return d;
+    return els.filter((e) => e.isConnected && getComputedStyle(e).display !== "none" && getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect());
   }
   // The post-match card floats just above the strip at the bottom right.
   const sessionTop = () => (swHost?.isConnected ? SW_H + 12 : 20);

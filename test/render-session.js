@@ -101,5 +101,13 @@ const hover = async (p) => { const [x, y] = await hintAt(p); await p.mouse.move(
     await p.evaluate(() => { document.querySelector(".pointer-events-auto").innerHTML = ""; }); await p.waitForTimeout(300);
   } });
   check("chat closed: strip full width again", dk2.right === 0, dk2);
+  // v5.9.1: the live dock is div.chat-dock, fixed at bottom 0, 67px from the right, 250px wide.
+  const dk3 = await shot("chat-dock-live", { games: goodGames, extra: async (p) => {
+    await p.evaluate(() => { const d = document.createElement("div"); d.className = "chat-dock";
+      d.style.cssText = "position:fixed;bottom:0;right:67px;width:250px;height:44px;background:#1a1b22;border-radius:10px 10px 0 0;color:#fff;padding:8px;box-sizing:border-box;z-index:40";
+      d.textContent = "enjoyinglife · Available"; document.body.append(d); });
+    await p.waitForTimeout(400);
+  } });
+  check("chat-dock tab: strip ends 12px left of it", dk3.right === 67 + 250 + 12, dk3);
   process.exit(fail ? 1 : 0);
 })();
