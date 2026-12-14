@@ -5773,7 +5773,7 @@
   // A section under Behaviour in the "Last 30 games" card (Miroslav, 2026-12-11): a 0–100 score with a slider
   // (Weakest · Typical · Top) and one small slider per part; a part's numbers show when its row is hovered.
   // Each part is compared with players of about the same Elo (621 Karasu players' last 30 games, Dec 2026),
-  // then they are mixed, 25% each (v5.8.5, Miroslav: equal weight even though clutch over 30 games is mostly
+  // then they are mixed, 25% each (v5.8.7, Miroslav: equal weight even though clutch over 30 games is mostly
   // luck), and turned into a percentile again, so 50 is a typical player. Parts:
   //   Clutch: clutches won per 100 rounds, a 1v2 counting 1, a 1v3 2, a 1v4+ 3 (Karasu has no 1v1 rows).
   //   Entry:  opening kills per round × share of opening duels won (pulled toward 50% when few).
@@ -5806,8 +5806,8 @@
       [-0.3004, -0.2094, -0.1082, -0.0554, -0.0097, 0.0306, 0.1125, 0.1528, 0.2291, 0.3299, 0.5381], [-0.2749, -0.1431, -0.0896, -0.0326, 0.0265, 0.0676, 0.116, 0.1698, 0.2187, 0.288, 0.4869],
       [-0.2425, -0.0497, 0.0034, 0.0621, 0.1022, 0.1419, 0.1776, 0.2426, 0.288, 0.3719, 0.6162], [-0.152, 0.0823, 0.1463, 0.1776, 0.2051, 0.2827, 0.2919, 0.3615, 0.4254, 0.5726, 0.6706]],
   };
-  const IMP_CQ = [13.36, 24.5, 32.55, 38.25, 44, 49.13, 54.25, 59.18, 64.7, 71.97, 84.33]; // the mixed parts, same percentiles (v5.8.5, 762 players)
-  const IMP_W = { cl: 0.25, en: 0.25, tr: 0.25, ca: 0.25 }; // v5.8.5, Miroslav: all four parts count the same
+  const IMP_CQ = [13.36, 24.5, 32.55, 38.25, 44, 49.13, 54.25, 59.18, 64.7, 71.97, 84.33]; // the mixed parts, same percentiles (v5.8.7, 762 players)
+  const IMP_W = { cl: 0.25, en: 0.25, tr: 0.25, ca: 0.25 }; // v5.8.7, Miroslav: all four parts count the same
   const IMP_PARTS = [["cl", "Clutch"], ["en", "Entry"], ["tr", "Trade"], ["ca", "Carry"]];
   // [score floor, word, class, colour] (Miroslav's names and colours)
   const IMP_TIERS = [[80, "Playmaker", "t5", "#22d3ee"], [60, "Impactful", "t4", "#fbbf24"], [40, "Average", "t3", "#86efac"], [20, "Low", "t2", "#f3d4d4"], [0, "Bot", "t1", "#f05252"]];
