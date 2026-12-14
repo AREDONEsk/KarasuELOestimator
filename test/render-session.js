@@ -73,8 +73,10 @@ const hover = async (p) => { const [x, y] = await hintAt(p); await p.mouse.move(
   check("tilt, red band", c.open && /TILT WARNING/.test(c.text) && /band dn/.test(c.band), c);
   const d = await shot("narrow", { games: tiltGames, width: 820, height: 760, sidebar: false, extra: hover });
   check("no sidebar: floats bottom left, panel still fits", d.left === 16 && d.bottom === 16 && d.open && d.dwRight <= 820, d);
-  const e = await shot("pinned", { games: goodGames, pin: true });
-  check("pinned stays open", e.open, e);
+  const e = await shot("old-pin", { games: goodGames, pin: true });
+  check("an old saved pin is ignored and cleared (v5.9.3)", !e.open, e);
+  const ec = await shot("click-leave", { games: goodGames, extra: async (p) => { const [x, y] = await hintAt(p); await p.mouse.click(x, y); await p.waitForTimeout(300); await p.mouse.move(700, 100); await p.waitForTimeout(600); } });
+  check("clicking DETAILS doesn't pin: closes once the pointer leaves", !ec.open, ec);
   const f = await shot("leave", { games: goodGames, extra: async (p) => { await hover(p); await p.mouse.move(700, 100); await p.waitForTimeout(600); } });
   check("closes on leave", !f.open, f);
   const g = await shot("close", { games: goodGames, extra: async (p) => {
