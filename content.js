@@ -1358,6 +1358,7 @@
     decorateCompareBtn();
     compactStats();
     decorateRows();
+    compactLeftPills();
     tintSiteRatings();
     decorateProfileBroke();
     decoratePartyFrames();
@@ -2791,7 +2792,38 @@
     decorateRowRoles(rows);
   }
 
-  // ---------- Our form tier as a text pill after the name (v3.2.0) ----------
+  // ---------- Karasu's "Left match" pill, compact (v5.8.5) ----------
+  // Karasu puts a wide red "Left match" pill on the name line of a player who abandoned the match.
+  // Next to our Verified / PC checked / tier pills it pushed the match room name line over the
+  // FACEIT block and the Role tile, and on the Match Stats scoreboard over the role pill. It now
+  // reads "LEFT" (same red, hover says what it means), and both name lines may shrink (the name
+  // truncates) instead of running over their neighbours.
+  const LEFT_CSS = `
+    [data-kee-left] { font-size: 0 !important; padding: 1px 4px !important; line-height: 1 !important; cursor: help; flex: none !important; }
+    [data-kee-left]::after { content: "LEFT"; font-size: 8.5px; font-weight: 800; letter-spacing: .1em; line-height: 1; }
+    .match-overview__name { max-width: calc(100% - var(--kee-fcw, 0px)); }
+    .match-overview__name > .match-overview__player-name { min-width: 3ch; flex-shrink: 1; }
+    .match-overview__name > [data-kee-row="tier"] { position: relative; z-index: 5; } /* its hover label overlays, it never pushes */
+    .match-scoreboard-row .match-player-compact > div:has([data-kee-left]),
+    .match-scoreboard-row .match-player-compact .text-left > div:has(> [data-kee-left]),
+    .match-scoreboard-row .match-player-compact .text-left > div:has(> [data-kee-left]) > div { min-width: 0; }
+    .match-scoreboard-row .match-player-compact .text-left > div:has(> [data-kee-left]) > div > button { min-width: 3ch; }
+  `;
+  function compactLeftPills() {
+    if (!document.getElementById("kee-left-css")) {
+      const st = document.createElement("style");
+      st.id = "kee-left-css";
+      st.textContent = LEFT_CSS;
+      document.head.append(st);
+    }
+    for (const sp of document.querySelectorAll(".match-overview__name > span.text-destructive:not([data-kee-left]), .match-scoreboard-row span.text-destructive:not([data-kee-left])")) {
+      if (sp.textContent.trim().toLowerCase() !== "left match") continue;
+      sp.setAttribute("data-kee-left", "");
+      sp.title = "Left match: this player abandoned the match";
+    }
+  }
+
+  // ---------- Our form tier as a text pill after the name (v5.8.5) ----------
   // Replaces Karasu's own "Strong form" trend icon (hidden in decorateRows): "Strong form" (+250), "Unstoppable" (+660) or
   // "Overperforming" (+450), styled like the tags on the profile Plays like card.
   const TIERCSS = `
@@ -3540,6 +3572,9 @@
   function scOpen(p, dd, on) {
     if (p.classList.contains("sc")) p.classList.toggle("open", on); // only our pill (the leaderboard anchors on a Karasu cell)
     if (!on) { dd.remove(); return; }
+    // v5.8.5: never on top of a player hover card. The leaderboard's row card waits while one is
+    // open; pointing at the match room's red triangle itself closes the hover card instead.
+    if (hcHost) { if (p.classList.contains("sc")) hcClose(); else return; }
     if (!scPortal || !scPortal.isConnected) {
       scPortal = document.createElement("div");
       scPortal.setAttribute(RBOX, "sc-card");
@@ -3752,6 +3787,10 @@
     const wrapped = !!rank && rank.height > 0 && hb.top - cur >= rank.bottom - 2;
     if (wrapped !== host.hasAttribute("data-wrap")) host.toggleAttribute("data-wrap", wrapped);
     const want = beside && !wrapped ? dy : 0;
+    // v5.8.5: while the FACEIT block is lifted next to the name line, that line must stop short of
+    // it (a long name line with Left match + badges ran over "FACEIT" and the Role tile).
+    const fcw = beside && !wrapped ? `${Math.ceil(hb.width) + 8}px` : "";
+    if (li.style.getPropertyValue("--kee-fcw") !== fcw) { if (fcw) li.style.setProperty("--kee-fcw", fcw); else li.style.removeProperty("--kee-fcw"); }
     if (want === cur) return;
     host.dataset.dy = String(want);
     host.style.transform = want ? `translateY(${want}px)` : "";
@@ -6499,6 +6538,7 @@
     hcHost = document.createElement("div");
     hcHost.setAttribute("data-kee-hc", "");
     hcFor = tg.el;
+    scPortal?.shadowRoot.querySelectorAll(".dd").forEach((x) => x.remove()); // v5.8.5: no sanctions card over it
     const root = hcHost.attachShadow({ mode: "open" });
     const st = document.createElement("style");
     st.textContent = HC_CSS;
