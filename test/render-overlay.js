@@ -16,6 +16,12 @@ const base = {
   ],
   last_20: { adr: 88.8, kd: 1.37, kr: 0.83, win_rate: 85 },
 };
+const hot = { ...base, recent_matches: [
+  { result: "win", elo_change: 21, map: "de_dust2", kills: 20, deaths: 12 },
+  { result: "win", elo_change: 14, map: "de_inferno", kills: 15, deaths: 15 },
+  { result: "win", elo_change: 12, map: "de_nuke", kills: 18, deaths: 9 },
+  { result: "win", elo_change: 9, map: "de_anubis", kills: 14, deaths: 8 },
+  { result: "loss", elo_change: -20, map: "de_mirage", kills: 10, deaths: 16 }] };
 const ult = { ...base, elo: { current: 4620, level: null, level_name: "Ultimate", level_color: "#0ea5c9", change_24h: -12 },
   leaderboard: { position: 2 }, last_20: { adr: 110, kd: 1.9, kr: 1.05, win_rate: 70 } };
 (async () => {
@@ -23,7 +29,7 @@ const ult = { ...base, elo: { current: 4620, level: null, level_name: "Ultimate"
   const page = await browser.newPage({ viewport: { width: 440, height: 160 }, deviceScaleFactor: 2 });
   let fails = 0;
   const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (!ok) fails++; };
-  for (const [data, out] of [[base, "overlay.png"], [ult, "overlay-ult.png"]]) {
+  for (const [data, out] of [[base, "overlay.png"], [hot, "overlay-hot.png"], [ult, "overlay-ult.png"]]) {
     let calls = 0;
     await page.route("https://api.karasu.live/public/v1/players/**", (r) => { calls++; r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(data) }); });
     await page.goto("file://" + path.join(__dirname, "..", "overlay.html") + "?steam=76561198026105265");
@@ -31,7 +37,8 @@ const ult = { ...base, elo: { current: 4620, level: null, level_name: "Ultimate"
     await page.waitForSelector("#ov:not([hidden])");
     const v = await page.evaluate(() => ({ lvl: lvl.querySelector("text")?.textContent, lc: getComputedStyle(elo).color, rkc: getComputedStyle(rk).color, elo: elo.textContent, day: day.textContent, rk: rk.textContent,
       last: [...document.querySelectorAll("#last .t")].map((t) => t.className + ":" + t.textContent),
-      st: st.textContent, hcls: st.querySelector("b.h0,b.h1,b.h2,b.h3,b.h4,b.h5")?.className }));
+      gold: [...document.querySelectorAll("#last .t b")].map((b) => b.className === "gold"),
+      st: st.textContent, cls: [...st.querySelectorAll("b")].map((b) => b.className).join(",") }));
     console.log(JSON.stringify(v));
     await page.screenshot({ path: path.join(__dirname, out) });
     await page.unroute("https://api.karasu.live/public/v1/players/**");
@@ -39,9 +46,13 @@ const ult = { ...base, elo: { current: 4620, level: null, level_name: "Ultimate"
       check(v.lc === "rgb(168, 85, 247)" && v.rkc === "rgb(251, 191, 36)", "Elo in level colour, gold rank");
       check(v.lvl === "5" && v.elo === "1 827" && v.day === "+68 TODAY" && v.rk === "#13", "top row");
       check(v.last.length === 3 && v.last[0] === "t win:Dust2+3" && v.last[1] === "t loss:Inferno−18" && v.last[2] === "t tie:OG Train±0", "last 3");
-      check(/K\/D 1\.37/.test(v.st) && /ADR 89/.test(v.st) && /HLTV 1\.39/.test(v.st) && /WIN 85%/.test(v.st) && v.hcls === "h3", "stats + HLTV estimate");
+      check(/K\/D 1\.37/.test(v.st) && /ADR 89/.test(v.st) && /HLTV 1\.39/.test(v.st) && /WIN 85%/.test(v.st) && v.cls === "good,good,good,", "stats + HLTV estimate");
       check(calls === 1, "one request on load");
+    } else if (data === hot) {
+      check(JSON.stringify(v.gold) === "[true,true,false]", "gold win-streak Elo: 1st + 2nd (3 wins, K>=D), not 3rd (5th game a loss)");
     } else {
+      check(JSON.stringify(v.gold) === "[false,false,false]", "no gold without a streak");
+      check(v.cls === "ult,gold,gold,", "K/D, ADR, HLTV colour tiers at the top");
       check(v.lvl === "★" && v.day === "−12 TODAY" && v.rk === "#2", "Ultimate");
     }
   }
