@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   Karasu ELO Estimator: stream overlay (v5.9.8; K/D + ADR colours v6.0.2).
-  For OBS: add a Browser source, tick "Local file" and pick this file. Size 420 x 150.
+  For OBS: add a Browser source, tick "Local file" and pick this file. Size 420 x 170.
   The extension's popup (Overview tab > Stream overlay > Save file) saves a copy with your Steam ID filled in.
   You can also open it as overlay.html?steam=7656119XXXXXXXXXX.
 
@@ -17,9 +17,14 @@
 <title>Karasu overlay</title>
 <style>
   html, body { margin: 0; background: transparent; overflow: hidden; }
-  body { font-family: "Segoe UI", Inter, Arial, sans-serif; color: #fff; padding: 6px 8px;
+  body { font-family: "Segoe UI", Inter, Arial, sans-serif; color: #fff; padding: 16px 20px;
     text-shadow: 0 1px 2px #000, 0 0 8px rgba(0,0,0,.8), 0 0 16px rgba(0,0,0,.5); }
-  .ov { --lc: #94a3b8; display: inline-block; }
+  .ov { --lc: #94a3b8; display: inline-flex; flex-direction: column; } /* as wide as the games row */
+  /* A faint dark haze behind it (Miroslav liked the blurred patch in the mockups). OBS doesn't let a
+     Browser source blur the game underneath it, so this is a soft-edged dark veil instead. */
+  .ov { position: relative; isolation: isolate; }
+  .ov::before { content: ""; position: absolute; inset: -10px -14px; z-index: -1; border-radius: 16px;
+    background: rgba(10, 12, 16, .42); filter: blur(9px); }
   .ov[hidden] { display: none; }
   .r1 { display: flex; align-items: center; gap: 8px; }
   /* The extension's level hexagon: tinted fill, level-colour rim and digit (★ for Ultimate). */
@@ -29,16 +34,16 @@
   .hx text { fill: var(--lc); font-weight: 800; font-family: inherit; }
   .elo { color: var(--lc); font-size: 27px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
   .cap { font-size: 10px; font-weight: 800; letter-spacing: .14em; color: #d1d5db; white-space: nowrap; }
-  .rk { font-size: 15px; font-weight: 900; color: #fbbf24; margin-left: 4px; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0,0,0,.8), 0 0 10px rgba(251,191,36,.35); }
+  .rk { margin-left: auto; font-size: 15px; font-weight: 900; color: #fbbf24; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0,0,0,.8), 0 0 10px rgba(251,191,36,.35); }
   .up { color: #4ade80; } .dn { color: #f87171; } .eq { color: #d1d5db; }
   .r2 { display: flex; gap: 8px; margin-top: 7px; }
-  .t { width: 82px; font-size: 13px; font-weight: 800; color: #e5e7eb; border-left: 4px solid #71717a; padding-left: 6px;
+  .t { width: 72px; font-size: 13px; font-weight: 800; color: #e5e7eb; border-left: 4px solid #71717a; padding-left: 6px;
     line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .t b { display: block; font-size: 22px; line-height: 1.05; color: #d4d4d8; }
   .t.win { border-color: #22c55e; } .t.win b { color: #4ade80; }
   .t.win.hot { border-color: #fbbf24; }
   .t.loss { border-color: #ef4444; } .t.loss b { color: #f87171; }
-  .st { margin-top: 5px; font-size: 13px; display: flex; gap: 12px; font-weight: 700; color: #e5e7eb; white-space: nowrap; }
+  .st { margin-top: 5px; font-size: 13px; display: flex; justify-content: space-between; gap: 10px; font-weight: 700; color: #e5e7eb; white-space: nowrap; }
   .st span { color: #cbd5e1; font-weight: 800; font-size: 11px; letter-spacing: .06em; }
   .st b { font-weight: 900; }
   /* The extension's shared stat colours (content.js HL_CSS): red, orange-red, white, green, gold sweep, Ultimate cyan
@@ -146,7 +151,7 @@ function draw(d) {
   $("rk").textContent = d.leaderboard?.position ? `#${d.leaderboard.position}` : "";
 
   const rm = d.recent_matches || [];
-  $("last").replaceChildren(...rm.slice(0, 3).map((m, i) => {
+  $("last").replaceChildren(...rm.slice(0, 4).map((m, i) => {
     const bonus = streakWin(rm, i);
     const t = el("div", "t " + (m.result === "win" ? "win" : m.result === "loss" ? "loss" : "tie") + (bonus ? " hot" : ""), mapName(m.map));
     t.title = `${m.kills ?? "?"}–${m.deaths ?? "?"}` + (bonus ? " · win-streak Elo bonus" : "");
