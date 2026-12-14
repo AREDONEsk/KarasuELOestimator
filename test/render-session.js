@@ -85,5 +85,21 @@ const hover = async (p) => { const [x, y] = await hintAt(p); await p.mouse.move(
   check("in match hidden once the game is in your results", !/In match/.test(l2.text), l2.text);
   const n = await shot("next-level", { games: [[22, 1.7], [-19, 1.45], [24, 1.8], [25, 1.75], [-17, 1.5]], start: 2360, extra: hover });
   check("ELO needed to next level + level line", /5 ELO needed to Level 7/.test(n.drawer) && /Level 7 · 2,400/.test(n.drawer), n.drawer.slice(0, 200));
+  // v5.9.0: Karasu's chat dock (bottom right, 340px wide, 4.75rem from the right): the strip ends 12px
+  // short of it while a chat is open and stretches back once the last chat closes.
+  const DOCK = `const d = document.createElement("div"); d.className = "pointer-events-none fixed bottom-4 md:w-[340px] md:right-[4.75rem]";
+    d.style.cssText = "position:fixed;bottom:16px;right:76px;width:340px;display:flex;flex-direction:column"; d.innerHTML = '<div class="pointer-events-auto"></div>'; document.body.append(d);`;
+  const dk = await shot("chat-dock", { games: goodGames, extra: async (p) => {
+    await p.evaluate(DOCK); await p.waitForTimeout(300);
+    await p.evaluate(() => { document.querySelector(".pointer-events-auto").innerHTML = '<div style="height:52px;background:#1a1b22;border-radius:10px;color:#fff;padding:8px">enjoyinglife · Available</div>'; });
+    await p.waitForTimeout(300);
+  } });
+  check("chat open: strip ends 12px left of the dock", dk.right === 76 + 340 + 12, dk);
+  const dk2 = await shot("chat-dock-closed", { games: goodGames, extra: async (p) => {
+    await p.evaluate(DOCK); await p.evaluate(() => { document.querySelector(".pointer-events-auto").innerHTML = '<div style="height:52px">x</div>'; });
+    await p.waitForTimeout(300);
+    await p.evaluate(() => { document.querySelector(".pointer-events-auto").innerHTML = ""; }); await p.waitForTimeout(300);
+  } });
+  check("chat closed: strip full width again", dk2.right === 0, dk2);
   process.exit(fail ? 1 : 0);
 })();

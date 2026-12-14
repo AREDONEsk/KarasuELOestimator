@@ -10497,7 +10497,31 @@
     const l = edge(4), r = edge(innerWidth - 4);
     host.style.visibility = "";
     host.style.left = `${l && l.left < 40 ? Math.round(l.right) : 0}px`;
-    host.style.right = `${r && innerWidth - r.right < 40 ? Math.round(innerWidth - r.left) : 0}px`;
+    let right = r && innerWidth - r.right < 40 ? Math.round(innerWidth - r.left) : 0;
+    // Karasu's chat dock (v5.9.0): friend chats stack at the bottom right, just left of the right
+    // rail. While one is open the strip ends 12px short of it, and stretches back once it closes.
+    const dock = swDock();
+    const db = dock?.firstElementChild?.getBoundingClientRect();
+    if (db && db.height > 0 && db.width > 0 && getComputedStyle(dock).display !== "none") right = Math.max(right, Math.round(innerWidth - db.left) + 12);
+    host.style.right = `${right}px`;
+  }
+  // The dock's outer box is a fixed, click-through column (md:w-[340px] md:right-[4.75rem]); its child
+  // holds the chat cards and is empty (0 px tall) with no chat open. Watched so the strip follows it
+  // straight away, also while it slides with the right rail.
+  let swDockEl = null;
+  const swDockRO = new ResizeObserver(() => placeSession());
+  function swDock() {
+    const d = document.querySelector('div.fixed.pointer-events-none[class*="md:w-[340px]"]');
+    if (d !== swDockEl) {
+      swDockRO.disconnect();
+      swDockEl = d;
+      if (d) {
+        swDockRO.observe(d);
+        if (d.firstElementChild) swDockRO.observe(d.firstElementChild);
+        d.addEventListener("transitionend", () => placeSession());
+      }
+    }
+    return d;
   }
   // The post-match card floats just above the strip at the bottom right.
   const sessionTop = () => (swHost?.isConnected ? SW_H + 12 : 20);
