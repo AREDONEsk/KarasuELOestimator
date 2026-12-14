@@ -9950,7 +9950,7 @@
   // last one when you're not playing. A card sits in Karasu's left sidebar just above your profile
   // block (a gap element in the sidebar footer keeps its room, the card itself floats over it so it
   // never gets caught in the sidebar's stacking): a green / red / grey band with the net Elo and a
-  // mini graph, then W–L, HLTV, the last results and a bar to your next level. Hovering the cyan
+  // mini graph, then W–L, HLTV, the last results, DETAILS, and a bar to your next level along the bottom edge. Hovering the cyan
   // DETAILS button (or focusing / clicking it) opens the wide panel to the right of the sidebar with every stat,
   // the Elo graphs, the tilt warning, best / worst game and the games list; it stays open
   // only while you're over it (v5.9.3: no pinning). With the sidebar hidden or
@@ -10013,15 +10013,13 @@
     .x svg { width: 9px; height: 9px; }
     .spk { width: 58px; height: 20px; flex: none; overflow: visible; }
     .spk polyline { fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-    .bd { display: flex; flex-direction: column; gap: 5px; padding: 6px 10px 7px; }
+    .bd { display: flex; flex-direction: column; gap: 5px; padding: 6px 10px 8px; }
     .r1 { display: flex; align-items: center; gap: 8px; white-space: nowrap; } .r1 .sq { margin-left: auto; }
     .u { font-size: 9.5px; color: #8a8b96; letter-spacing: .1em; margin-left: 3px; font-weight: 700; }
     .r2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .lk { font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: #8a8b96; font-weight: 700; }
     .sq { display: flex; gap: 3px; } .sq i { width: 7px; height: 7px; border-radius: 2px; background: #4ade80; } .sq i.l { background: #f87171; }
-    .lv { height: 4px; border-radius: 3px; background: #22242d; overflow: hidden; } .lv i { display: block; height: 100%; border-radius: 3px; }
-    .lt { display: flex; justify-content: space-between; gap: 6px; margin-top: -2px; font-size: 10px; color: #7a7b86; white-space: nowrap; }
-    .lt b { font-weight: 800; }
+    .lv { height: 4px; background: #22242d; overflow: hidden; } .lv i { display: block; height: 100%; border-radius: 0 2px 2px 0; }
     .tw { display: flex; align-items: center; gap: 5px; padding: 2px 6px; border-radius: 5px; color: #fca5a5;
       background: rgba(248,113,113,.12); border: 1px solid rgba(248,113,113,.4); font-size: 9.5px; font-weight: 700; letter-spacing: .1em; }
     .tw svg { width: 11px; height: 11px; color: #f87171; flex: none; }
@@ -10472,18 +10470,6 @@
       sq.title = `Last ${last.length} result${last.length === 1 ? "" : "s"}, oldest first`;
       for (const g of last) sq.append(h("i", g.win ? "" : "l"));
       r1.append(sq);
-      // Level bar: how far the Elo you're on is through its level, in that level's colours.
-      const L = M.level(s.end);
-      const lvb = h("div", "lv"), fill = h("i", "");
-      const pct = L.next ? Math.max(3, Math.min(100, ((s.end - L.min) / (L.next.at - L.min)) * 100)) : 100;
-      fill.style.width = `${pct}%`; fill.style.background = `linear-gradient(90deg, ${L.color}, ${L.color2})`;
-      lvb.append(fill);
-      const lt = h("div", "lt");
-      const fr = h("span", "", `${s.start.toLocaleString()} → `); const to = h("b", "", s.end.toLocaleString()); to.style.color = L.color; fr.append(to);
-      const nx = h("span", "", L.next ? `${L.next.toGo} to ${L.next.label.replace("Level", "Lvl")}` : L.label);
-      nx.style.color = L.next ? M.level(L.next.at).color : L.color;
-      lt.append(fr, nx);
-      bd.append(lvb, lt);
     }
     const det = h("button", "det" + (swPin ? " on" : ""));
     det.setAttribute("aria-expanded", String(swOpen || swPin));
@@ -10495,7 +10481,15 @@
     // A click (or tap) opens it too, but nothing stays pinned: it closes once the pointer leaves.
     det.addEventListener("click", () => { clearTimeout(swT); swOpen = true; placeSession(); swSync(); det.setAttribute("aria-expanded", "true"); });
     bd.append(det);
-    cd.append(bd);
+    // Level bar (v5.9.5, Miroslav: minimal): the card's bottom edge, border to border, filled as far as
+    // the Elo you're on is through its level, in that level's colours; the numbers are in its tooltip.
+    const L = M.level(s.end);
+    const lvb = h("div", "lv"), fill = h("i", "");
+    const pct = L.next ? Math.max(3, Math.min(100, ((s.end - L.min) / (L.next.at - L.min)) * 100)) : 100;
+    fill.style.width = `${pct}%`; fill.style.background = `linear-gradient(90deg, ${L.color}, ${L.color2})`; fill.style.boxShadow = `0 0 6px ${L.color}`;
+    lvb.append(fill);
+    lvb.title = `${s.start.toLocaleString()} → ${s.end.toLocaleString()} Elo · ${L.next ? `${L.next.toGo} to ${L.next.label}` : L.label}`;
+    cd.append(bd, lvb);
 
     root.append(cd, dw);
     // Only the DETAILS button opens the panel on hover; once open, the panel itself keeps it open, so
