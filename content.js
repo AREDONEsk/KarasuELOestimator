@@ -8151,10 +8151,6 @@
     const say = h("div", "say");
     const gift = h("div", "gift");
     gift.innerHTML = XM_GIFT;
-    const tag = h("div", "tag", bribe ? `+${fmt(XM_GIFT_ELO)}` : fmt(real));
-    tag.style.color = bribe ? "#16a34a" : M.level(real).color;
-    tag.style.textShadow = "0 0 1px rgba(0,0,0,.6)";
-    gift.append(tag);
     sl.append(hit, say);
     box.append(sl, gift);
     root.append(st, box);
