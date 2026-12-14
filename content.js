@@ -7854,7 +7854,8 @@
   // At 3 minutes in queue in December, a sleigh flies in and carries the Your ELO figure off in a
   // present: the shown number counts down to 1, with the level badge and colour following it down.
   // Clicking the sleigh brings it down and the number counts back up. Shot down, he comes back at 6:00
-  // in bandages and tries again; shot down again, he limps in at 9:00 and hands over 2,000 Elo (v5.7.6).
+  // battered (bandaged all over, sleigh wrecked) and tries again; shot down again, at 9:00 only his
+  // bandaged reindeer drags the broken sleigh in and drops off 2,000 Elo (v5.7.6, v5.7.8).
   // Display only: the text is put back exactly as Karasu wrote it when the queue ends, nothing is
   // saved, and the sidebar Elo is never touched.
   const XM_AT = [180, 360, 540]; // seconds in queue for visit 1, 2, 3
@@ -8075,6 +8076,7 @@
     .band, .band2 { display: none; }
     .sl.hurt .band, .sl.hurt2 .band2 { display: inline; }
     .sl.hurt2 .run { display: none; }
+    .sl.empty .santa { display: none; }
     .sl.hurt .legs line { animation-duration: .45s; }
     .sl.hurt2 .legs line { animation-duration: 1.2s; }
     .sl.hurt2 .deer, .sl.hurt2 .santa { animation-duration: 1.7s; }
@@ -8130,7 +8132,7 @@
     f.node.nodeValue = wrote;
     decorateMyElo(bar);
   }
-  // kind: 0 first visit, 1 bandaged, 2 bandaged all over and handing Elo over.
+  // kind: 0 first visit, 1 battered, 2 just the reindeer and the wrecked sleigh, bringing 2,000 Elo.
   function xmStart(bar, f, raw, numTxt, real, kind, secs) {
     const grp = (numTxt.match(/\d([,.\s  ])\d{3}/) || [])[1] || ",";
     const bribe = kind === 2;
@@ -8141,7 +8143,9 @@
     const st = document.createElement("style");
     st.textContent = XM_CSS;
     const box = h("div", "root");
-    const sl = h("div", "sl" + (kind ? " hurt" : "") + (bribe ? " hurt2" : ""));
+    const sl = h("div", "sl" + (kind ? " hurt hurt2" : "") + (bribe ? " empty" : ""));
+    // Where the present sits in the (flipped) art: Santa's hand, or the empty sleigh's seat.
+    const hx = bribe ? 80 : 94, hy = bribe ? 21 : 20;
     sl.innerHTML = XM_SVG;
     const hit = h("div", "hit");
     hit.title = bribe ? "" : "Get it back!";
@@ -8180,7 +8184,7 @@
     const hoverAt = (t) => {
       const r = v.fig.getBoundingClientRect();
       const bob = Math.sin(t / 700) * 6;
-      if (r.top >= 112) return { x: r.left + r.width / 2 - 94, y: r.top - 104 + bob };
+      if (r.top >= 112) return { x: r.left + r.width / 2 - hx, y: r.top - 104 + bob };
       return { x: r.right + 30, y: Math.max(4, r.top - 34) + bob };
     };
     // A scope cursor over the whole page while he has the present.
@@ -8242,7 +8246,6 @@
         if (kind && Math.random() < (bribe ? 0.12 : 0.04)) puff(x + 130, y + 50);
         if (k >= 1 && bribe) {
           phase = "plead"; tGrab = now; aim(true);
-          say.textContent = "Take it, just don't hurt me"; say.classList.add("on");
           later(() => give(), 1800);
         } else if (k >= 1) { phase = "grab"; tGrab = now; talk(kind ? "Ho... ho... ow." : "HO HO HO!"); gift.style.opacity = "1"; giftFollow = true; aim(true); }
       } else if (phase === "plead") {
@@ -8284,7 +8287,7 @@
       }
       if (giftFollow) {
         const r = sl.style.transform.match(/-?[\d.]+/g) || [0, 0];
-        place(gift, +r[0] + 94 - 15, +r[1] + 20);
+        place(gift, +r[0] + hx - 15, +r[1] + hy);
       }
       v.raf = requestAnimationFrame(loop);
     };
@@ -8308,7 +8311,7 @@
         .finished.then(() => boom.remove(), () => {});
       // The sleigh spins down off the screen, trailing smoke.
       const [sx, sy] = (sl.style.transform.match(/-?[\d.]+/g) || [0, 0]).map(Number);
-      say.textContent = "Ho ho NOOO!"; say.classList.add("on");
+      if (!bribe) { say.textContent = "Ho ho NOOO!"; say.classList.add("on"); }
       sl.classList.add("fall");
       const fall = sl.animate([
         { transform: `translate(${sx}px, ${sy}px) rotate(0deg)` },
@@ -8334,7 +8337,7 @@
       else later(() => { v.host.remove(); v.away = true; }, 1600);
     });
     function drop(sx, sy, n0, n1, done) {
-      const g0 = { x: sx + 94 - 15, y: sy + 20 };
+      const g0 = { x: sx + hx - 15, y: sy + hy };
       const a = anchor();
       const g1 = { x: a.x - 15, y: a.y - 26 };
       gift.firstElementChild.style.scale = "1";
@@ -8371,7 +8374,7 @@
       }, 950);
     }
     // The third visit: the present goes onto the figure and it counts up by 2,000, whether or not he
-    // was shot first. Then he limps off (unless he is already on his way down) and the figure keeps
+    // was shot first. Then the reindeer limps off (unless already on the way down) and the figure keeps
     // the extra until the queue ends.
     function give(sx, sy) {
       if (given || xm !== v) return;
