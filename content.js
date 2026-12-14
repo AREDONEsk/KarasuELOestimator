@@ -239,13 +239,13 @@
   const HL_COL = { bad: "#f87171", low: "#fb7a3c", mid: "#ffffff", good: "#4ade80" };
   const HL_CSS = `
     ${Object.entries(HL_COL).map(([t, c]) => `.kee-hl-${t}, [data-kee-hl="${t}"] { color: ${c} !important; -webkit-text-fill-color: ${c} !important; }`).join("\n    ")}
-    .kee-hl-gold, [data-kee-hl="gold"] { color: #fbbf24 !important; -webkit-text-fill-color: transparent !important;
+    .kee-hl-gold, [data-kee-hl="gold"] { color: #fbbf24 !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important;
       background-image: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) !important; background-size: 200% 100% !important;
       background-repeat: repeat !important; background-position: 0 0 !important;
       -webkit-background-clip: text !important; background-clip: text !important; }
-    /* v5.6.1 (Miroslav): a very faint glow around the cyan, gold in v5.6.1, cyan since v5.6.2, stronger in v5.6.3, v5.6.4 a thin dark edge first keeps the digits crisp (drop-shadow, since text-shadow would paint over the clipped gradient). v6.0.0 (Miroslav, "A+B"): the halo made it muddy; now a full-width deep cyan → white → cyan sweep with only a 1.5px edge glow; v6.0.1 the highlight is light cyan #a5f3fc, not white. */
+    /* v5.6.1 (Miroslav): a very faint glow around the cyan, gold in v5.6.1, cyan since v5.6.2, stronger in v5.6.3, v5.6.4 a thin dark edge first keeps the digits crisp (drop-shadow, since text-shadow would paint over the clipped gradient). v6.0.0 (Miroslav, "A+B"): the halo made it muddy; now a full-width deep cyan → white → cyan sweep with only a 1.5px edge glow; v6.0.1 the highlight is light cyan #a5f3fc, not white. v6.0.3: Karasu puts its own white-ish text-shadow glow on exceptional ratings, which paints over a clipped gradient and washed the cyan out; text-shadow is now forced off on gold/ult. */
     .kee-hl-ult, [data-kee-hl="ult"] { color: #22d3ee !important; -webkit-text-fill-color: transparent !important;
-      filter: drop-shadow(0 0 1.5px rgba(34, 211, 238, .55)) !important;
+      filter: drop-shadow(0 0 1.5px rgba(34, 211, 238, .55)) !important; text-shadow: none !important; box-shadow: none !important;
       background-image: linear-gradient(90deg, #06b6d4 0%, #22d3ee 30%, #a5f3fc 50%, #22d3ee 70%, #06b6d4 100%) !important; background-size: 100% 100% !important;
       background-repeat: repeat !important; background-position: 0 0 !important;
       -webkit-background-clip: text !important; background-clip: text !important; }
