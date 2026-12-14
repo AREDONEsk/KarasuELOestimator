@@ -92,6 +92,7 @@ The model is in [`model.js`](model.js).
 | `content.js` | Reads both teams' Elo on the match page and draws the estimate cards |
 | `session.js` | Loads your recent games for the session tracker |
 | `accept.js` | Optional auto-accept |
+| `overlay.html` | Stream overlay page that the popup saves as karasu-overlay.html for OBS (reads only your public player card from api.karasu.live) |
 | `profile-chart.js` | Recolours Karasu's profile Elo chart in the level colours (runs inside the page, only changes colours) |
 | `popup.html`, `popup.js` | Popup: Overview tab (level, rating) and Settings tab (feature switches, auto-accept) |
 | `icons/` | Icons |
@@ -104,6 +105,7 @@ The extension collects no data and sends nothing to the developer or any third p
 
 - `storage`: saves your settings, your own Elo and Steam ID, recent games for the session tracker, the match you're playing (for the session card) and a short-lived cache of lookups.
 - Content scripts on `https://karasu.live/*`: read karasu.live pages and show the estimates there. One small script (`profile-chart.js`) runs in the page itself, only to recolour the profile Elo chart; it makes no requests and reads no data.
+- The stream overlay is saved as an ordinary download from the popup, so it needs no downloads permission. The saved file runs in OBS (or a browser), not in the extension.
 - No other permissions: no tabs, history, cookies, scripting or remote code.
 - Host access to `https://api.karasu.live/*`: read-only queries to karasu.live's public stats API (players' public HLTV ratings, line-ups, match results).
 
