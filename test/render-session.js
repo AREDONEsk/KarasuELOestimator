@@ -47,7 +47,7 @@ const shot = async (tag, { pin = false, games, extra, width = 1440, height = 800
     return { text: h.shadowRoot.querySelector(".cd").textContent.replace(/\s+/g, " "), drawer: h.shadowRoot.querySelector(".dw").textContent.replace(/\s+/g, " "),
       left: Math.round(r.left), width: Math.round(r.width), bottom: Math.round(innerHeight - r.bottom), aboveMe: me ? Math.round(me.top - r.bottom) : null,
       gapH: gap ? Math.round(gap.height) : null, cardH: Math.round(r.height), open: h.classList.contains("open"), dwLeft: Math.round(dw.left), dwRight: Math.round(dw.right), dwTop: Math.round(dw.top),
-      band: h.shadowRoot.querySelector(".band").className, sq: h.shadowRoot.querySelectorAll(".sq i").length, belowPromo: Math.round(r.top - (document.getElementById("promo")?.getBoundingClientRect().bottom ?? 0)), ws: !!h.shadowRoot.querySelector(".wsb") };
+      band: h.shadowRoot.querySelector(".band").className, sq: h.shadowRoot.querySelectorAll(".sq i").length, lvBottom: Math.round(r.bottom - h.shadowRoot.querySelector(".lv").getBoundingClientRect().bottom), lvW: Math.round(h.shadowRoot.querySelector(".lv").getBoundingClientRect().width), lvTip: h.shadowRoot.querySelector(".lv").title, belowPromo: Math.round(r.top - (document.getElementById("promo")?.getBoundingClientRect().bottom ?? 0)), ws: !!h.shadowRoot.querySelector(".wsb") };
   });
   await browser.close();
   return out;
@@ -63,7 +63,7 @@ const hover = async (p) => { const [x, y] = await hintAt(p); await p.mouse.move(
   const a = await shot("card", { games: goodGames });
   check("card in the sidebar footer, over its gap, right above the profile", a.left === 8 && a.width === 213 && a.gapH === a.cardH && a.aboveMe === 8 && !a.open && /DETAILS/i.test(a.text) && /band up/.test(a.band), a);
   check("compact (v5.9.4): under the promos, right above the profile, short", a.belowPromo >= 8 && a.aboveMe === 8 && a.cardH <= 130, a);
-  check("card shows net, W-L, HLTV, last results, level line", /Session\+43ELO/.test(a.text) && /3W – 1L/.test(a.text) && /1.17HLTV/.test(a.text) && a.sq === 4 && /1,420 → 1,463/.test(a.text) && /to Lvl 5/.test(a.text), a.text);
+  check("card shows net, W-L, HLTV, last results, level line", /Session\+43ELO/.test(a.text) && /3W – 1L/.test(a.text) && /1.17HLTV/.test(a.text) && a.sq === 4 && !/1,420 → 1,463/.test(a.text) && a.lvBottom === 1 && a.lvW === a.width - 2, a.text);
   const b = await shot("hover", { games: goodGames, extra: hover });
   check("hovering DETAILS opens the panel right of the sidebar, inside the window", b.open && b.dwLeft === 8 + 213 + 12 && b.dwRight <= 1440 - 60 && b.dwTop >= 16, b);
   const bs = await shot("hover-band", { games: goodGames, extra: async (p) => { await p.mouse.move(60, 600); await p.waitForTimeout(600); } });
@@ -88,10 +88,10 @@ const hover = async (p) => { const [x, y] = await hintAt(p); await p.mouse.move(
   check("no win-streak label without the streak", !a.ws, a.text);
   const LIVE = { id: "m-live", map: "Mirage", win: 23, winLo: 18, winHi: 28, loss: 19, lossLo: 14, lossHi: 24, chance: 54, hot: 0, rating: 1.2 };
   const l = await shot("in-match", { games: goodGames, live: LIVE });
-  check("in match block with ranges replaces the level bar", /In matchMirageWIN\+2318–28LOSS−1914–2454% win chance/.test(l.text) && !l.sq, l.text);
+  check("in match block with ranges replaces the level bar", /In matchMirageWIN\+2318–28LOSS−1914–2454% win chance/.test(l.text) && !l.sq && l.lvBottom === 1, l.text);
   const l2 = await shot("in-match-done", { games: goodGames, live: { ...LIVE, id: "g3" } });
   check("in match hidden once the game is in your results", !/In match/.test(l2.text), l2.text);
   const n = await shot("next-level", { games: [[22, 1.7], [-19, 1.45], [24, 1.8], [25, 1.75], [-17, 1.5]], start: 2360, extra: hover });
-  check("ELO needed to next level + level line", /5 ELO needed to Level 7/.test(n.drawer) && /Level 7 · 2,400/.test(n.drawer) && /5 to Lvl 7/.test(n.text), n.drawer.slice(0, 200));
+  check("ELO needed to next level + level line", /5 ELO needed to Level 7/.test(n.drawer) && /Level 7 · 2,400/.test(n.drawer) && n.lvTip === "2,360 → 2,395 Elo · 5 to Level 7", n.drawer.slice(0, 200));
   process.exit(fail ? 1 : 0);
 })();
