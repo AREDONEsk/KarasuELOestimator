@@ -257,6 +257,12 @@
   .credit { margin: 2px 0 8px; text-align: center; font-size: 10.5px; font-weight: 600; color: #6f707b; }
   .credit .hrt { display: inline-block; font-size: 10px; }
   .dl.off { opacity: .4; pointer-events: none; }
+  .obs { flex: none; padding: 5px 10px; border: 1px solid #2d323d; border-radius: 6px; background: #161a22; color: #e7e7ea;
+    font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .obs:hover { border-color: var(--g); color: var(--g); }
+  .obsc { padding-top: 7px; padding-bottom: 7px; margin-bottom: 6px; }
+  .obsc .opt { padding: 0 !important; }
+  .obs:disabled { opacity: .45; cursor: not-allowed; border-color: #2d323d; color: #e7e7ea; }
   .dl input { width: 40px; padding: 1px 5px; border-radius: 5px; border: 1px solid #2d323d; background: #0f1116;
     color: #fff; font: inherit; font-size: 10.5px; text-align: right; }
 </style></head>
@@ -322,6 +328,10 @@
       <div class="l"><span class="lbl">Even match loss</span><b id="exl">−21</b></div>
     </div>
   </div>
+    <div class="card obsc">
+      <div class="opt" id="obsOpt"><span class="tx">Stream overlay<small id="obsHint" title="Your level, Elo, today, leaderboard place, last 3 matches and stats. In OBS: add a Browser source, tick Local file, pick the saved file, size 420 × 150">For OBS: Browser source → Local file</small></span>
+        <button type="button" class="obs" id="obsSave">Save file</button></div>
+    </div>
   </section>
 
   <section id="tabSettings" role="tabpanel" aria-labelledby="tabBtnSettings">
