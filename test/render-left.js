@@ -1,4 +1,6 @@
-// v5.8.5/5.8.6: Karasu's "Left match" pill becomes "ABANDONED", Verified / PC checked go icon-only on that row, and the name line stops short of the
+// v5.8.5-5.8.8: Karasu's "Left match" pill leaves the match room name line and shows as ABANDONED on the
+// line under the row (with BROKE STREAK when both), Verified / PC checked keep their words; on the scoreboard
+// it reads "ABANDONED". The name line stops short of the
 // lifted FACEIT block and the stat tiles (match room) / the role pill (Match Stats scoreboard).
 // Usage: node test/render-left.js   (writes test/left.png)
 // Based on render-row-roles.js: renders test/match-finished.html with a mocked API and checks the Role tile on match room rows (v5.2.5):
@@ -86,15 +88,16 @@ const ROLES = { 1: [...R("Entry", 12), ...R("Support", 9), ...R("Rifler", 9)], 2
     const lefts = [...document.querySelectorAll("[data-kee-left]")].map((x) => Math.round(x.getBoundingClientRect().width));
     const sb = document.querySelector(".match-scoreboard-row");
     const sl = [...sb.querySelectorAll("span")].find((x) => /left/i.test(x.textContent)).getBoundingClientRect(), role = sb.querySelector(".role").getBoundingClientRect();
-    return { short: li.querySelector('[data-kee-row="vb"]').hasAttribute("data-short"), lefts, nameRight: Math.round(nr.right), fcLeft: Math.round(fc.left), fcTop: Math.round(fc.top), nameBottom: Math.round(nr.bottom), histLeft: Math.round(hist.left), sbLeftRight: Math.round(sl.right), roleLeft: Math.round(role.left) };
+    const bs = li.querySelector('[data-kee-row="bs"]');
+    return { under: bs ? bs.shadowRoot.querySelector(".t").textContent : "", under0: bs ? Math.round(bs.shadowRoot.querySelector(".t").getBoundingClientRect().height) : 0, short: li.querySelector('[data-kee-row="vb"]').hasAttribute("data-short"), lefts, nameRight: Math.round(nr.right), fcLeft: Math.round(fc.left), fcTop: Math.round(fc.top), nameBottom: Math.round(nr.bottom), histLeft: Math.round(hist.left), sbLeftRight: Math.round(sl.right), roleLeft: Math.round(role.left) };
   });
   console.log(res);
   await page.screenshot({ path: path.join(__dirname, "left.png") });
   await browser.close();
   const bad = [];
-  if (res.lefts.length !== 2 || res.lefts.some((w) => w > 75)) bad.push("pill not compact");
-  if (!res.short) bad.push("Verified / PC checked not icon-only");
-  if (false) bad.push("pill not compact");
+  if (res.lefts.length !== 2 || res.lefts[0] !== 0 || !(res.lefts[1] > 0 && res.lefts[1] <= 75)) bad.push("match room pill not hidden / scoreboard pill not compact");
+  if (res.under !== "ABANDONED" || !res.under0) bad.push("no ABANDONED line under the row");
+  if (res.short) bad.push("Verified / PC checked should keep their words");
   if (res.fcTop < res.nameBottom && res.nameRight > res.fcLeft) bad.push("name line runs over FACEIT");
   if (res.nameRight > res.histLeft) bad.push("name line runs into the stat tiles");
   if (res.sbLeftRight > res.roleLeft) bad.push("scoreboard pill over the role pill");
