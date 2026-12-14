@@ -9944,15 +9944,19 @@
     if (host.previousElementSibling !== bar) bar.after(host);
   }
 
-  // ---------- Session bar, across the bottom of the page (v4.7.0; a floating card at the bottom right v3.9.3–v4.6.9) ----------
+  // ---------- Session card, in Karasu's left sidebar (v5.9.2; a strip across the page bottom v4.7.0–v5.9.1,
+  // a floating card at the bottom right v3.9.3–v4.6.9) ----------
   // Your current session (games started less than 3 hours apart, from session.js's cache), or your
-  // last one when you're not playing. A slim strip along the bottom edge (right of Karasu's left
-  // sidebar) shows the headline numbers; hovering its highlighted expand button (v5.1.1; or focusing it) opens a wide drawer upward with
-  // every stat, the Elo graph, the tilt warning, best / worst game and the games list. Clicking the
-  // strip pins the drawer open (chrome.storage.local "sessionBarPin", shared by all tabs); the pin
-  // button or another click unpins it. Karasu's page gets bottom padding the height of the strip, so
-  // the strip never covers the end of the page, and Karasu's toasts are lifted above it.
-  // Switches: featSession (the whole bar), featTilt (the warning).
+  // last one when you're not playing. A card sits in Karasu's left sidebar just above your profile
+  // block (a gap element in the sidebar footer keeps its room, the card itself floats over it so it
+  // never gets caught in the sidebar's stacking): a green / red / grey band with the net Elo and a
+  // mini graph, then W–L, HLTV, the last results and a bar to your next level. Hovering the cyan
+  // DETAILS button (or focusing it) opens the wide panel to the right of the sidebar with every stat,
+  // the Elo graphs, the tilt warning, best / worst game and the games list; clicking it pins the
+  // panel open (chrome.storage.local "sessionBarPin", shared by all tabs). With the sidebar hidden or
+  // collapsed the card floats at the bottom left instead. × closes the card in this tab until your
+  // next game (sessionStorage), and leaves the Session tracker switch alone.
+  // Switches: featSession (the whole card), featTilt (the warning).
   const SWBOX = "data-kee-session";
   const SW_PIN = "sessionBarPin";
   const SW_LIVE = "liveMatch"; // v4.8.0: { id, at, map, win, winLo, winHi, loss, lossLo, lossHi, chance, hot, rating } from the match room
@@ -9963,7 +9967,10 @@
     if (c?.games?.some((g) => g.id === m.id)) return null;
     return m;
   };
-  const SW_H = 30; // strip height in px
+  const SW_GAP = "data-kee-session-gap"; // the room kept for the card in the sidebar footer
+  const SW_SHUT = "keeSessionClosed"; // sessionStorage: the last game id of the session you closed
+  let swWatched = null;
+  const swRO = new ResizeObserver(() => { if (swHost) requestAnimationFrame(placeSession); });
   let swCache = null, swPin = false, swOpen = false, swHost = null, swKey = "", swT = 0;
   chrome.storage.local.get({ sessionCache: null, [SW_PIN]: false, [SW_LIVE]: null }, (v) => { swCache = v.sessionCache; swPin = !!v[SW_PIN]; swLiveM = v[SW_LIVE]; if (alive()) decorateSession(); });
   chrome.storage.onChanged.addListener((c, area) => {
@@ -9977,8 +9984,8 @@
   addEventListener("resize", () => { if (swHost) placeSession(); });
 
   const SW_CSS = `
-    :host { all: initial; position: fixed; left: 0; right: 0; bottom: 0; z-index: 2147482990; display: flex; flex-direction: column;
-      font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea; font-variant-numeric: tabular-nums; container-type: inline-size; }
+    :host { all: initial; position: fixed; left: 16px; bottom: 16px; width: 220px; z-index: 2147482990; display: block;
+      font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea; font-variant-numeric: tabular-nums; }
     * { box-sizing: border-box; }
     button { all: unset; cursor: pointer; }
     .pos { color: #4ade80; } .neg { color: #f87171; } .mu { color: #62636e; }
@@ -9990,48 +9997,65 @@
     .rt.hl-gold, .rt.hl-ult { justify-self: end; }
     .live { width: 6px; height: 6px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 6px #38bdf8; flex: none; animation: pulse 1.8s ease-in-out infinite; }
     @keyframes pulse { 50% { opacity: .35; } }
-    /* The strip; its top rim glows with your net Elo: green up, red down, white even (like the old pill). */
-    .bar { --g: 255,255,255; display: flex; align-items: center; height: ${SW_H}px; width: 100%;
-      background: linear-gradient(180deg, #16181f, #101117); border-top: 1px solid rgba(var(--g),.5);
-      box-shadow: 0 -6px 18px rgba(0,0,0,.45), 0 -1px 12px rgba(var(--g),.2);
-      font: 700 12px/1 Oxanium, "Segoe UI", system-ui, sans-serif; white-space: nowrap; overflow: hidden; }
-    .bar.up { --g: 74,222,128; } .bar.dn { --g: 248,113,113; }
-    .op { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 16px; overflow: hidden; }
-    .bar:hover { background: linear-gradient(180deg, #1b1e27, #121319); }
-    .op:focus-visible, .x:focus-visible { outline: 1px solid rgba(56,189,248,.7); outline-offset: -2px; }
-    /* v4.7.1: the hide × sits in a small red-stroked box. */
-    .x { display: grid; place-items: center; width: 20px; height: 20px; margin: 0 8px 0 4px; flex: none; border-radius: 5px;
-      color: #f87171; border: 1px solid rgba(248,113,113,.65); background: rgba(248,113,113,.06); }
-    .x:hover, .x:focus-visible { color: #fff; background: rgba(248,113,113,.25); border-color: #f87171; }
-    .x svg { width: 10px; height: 10px; }
-    .k { font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: #38bdf8; text-shadow: 0 0 6px rgba(56,189,248,.45); }
-    .u { font-size: 9.5px; color: #8a8b96; letter-spacing: .06em; margin-left: 3px; }
-    .sep { width: 2px; height: 13px; border-radius: 1px; background: #38bdf8; box-shadow: 0 0 6px rgba(56,189,248,.6); flex: none; }
-    .sq { display: flex; gap: 3px; } .sq i { width: 7px; height: 7px; border-radius: 2px; background: #4ade80; } .sq i.l { background: #f87171; }
-    .spk { width: 90px; height: 16px; flex: none; overflow: visible; }
-    .spk polyline { fill: none; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-    .rg { font-size: 10.5px; font-weight: 600; color: #7a7b86; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-    .tw { display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px; border-radius: 6px; color: #fca5a5;
-      background: rgba(248,113,113,.12); border: 1px solid rgba(248,113,113,.4); font-size: 9.5px; letter-spacing: .1em; }
-    .tw svg { width: 11px; height: 11px; color: #f87171; }
-    /* v5.1.1: the expand button. Only hovering this opens the drawer (not the whole strip). */
-    .hint { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; flex: none; height: 20px; padding: 0 9px;
-      border-radius: 6px; color: #e0f2fe; font-size: 9.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
-      background: rgba(56,189,248,.18); border: 1px solid rgba(56,189,248,.7); box-shadow: 0 0 8px rgba(56,189,248,.35), inset 0 0 6px rgba(56,189,248,.15);
-      cursor: pointer; transition: background .15s, box-shadow .15s, color .15s; }
-    .hint:hover, :host(.open) .hint { color: #fff; background: rgba(56,189,248,.32); box-shadow: 0 0 12px rgba(56,189,248,.6), inset 0 0 6px rgba(56,189,248,.25); }
-    .hint svg { width: 10px; height: 10px; transition: transform .2s; }
-    :host(.open) .hint svg { transform: rotate(180deg); }
-    /* Narrow windows drop the extras from the strip, least useful first. */
-    @container (max-width: 760px) { .rg, .spk { display: none; } }
-    @container (max-width: 560px) { .sq, .hint .ht, .s3 { display: none; } }
-    /* The drawer: closed it takes no room and catches no pointer; open it slides up above the strip. */
-    .dw { max-height: 0; overflow: hidden; opacity: 0; transform: translateY(8px); pointer-events: none;
-      transition: max-height .25s cubic-bezier(.2,.9,.25,1), opacity .18s, transform .25s; }
-    :host(.open) .dw { max-height: calc(100vh - ${SW_H + 40}px); overflow-y: auto; opacity: 1; transform: none; pointer-events: auto;
+    /* The card (v5.9.2, Miroslav's pick "A"): a band coloured by the net Elo, then the numbers. */
+    .cd { border-radius: 10px; background: #16171e; border: 1px solid #262833; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,.35);
+      font: 600 12px/1.2 Oxanium, "Segoe UI", system-ui, sans-serif; }
+    .band { --lc: #a1a1aa; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; background: linear-gradient(180deg, #2a2d38, #1a1b22); }
+    .band.up { --lc: #86efac; background: linear-gradient(180deg, #14532d, #0f2a1c); }
+    .band.dn { --lc: #fca5a5; background: linear-gradient(180deg, #7f1d1d, #2a1212); }
+    .bn { display: flex; flex-direction: column; line-height: 1.05; min-width: 0; }
+    .bk { display: flex; align-items: center; gap: 5px; font-size: 9px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--lc); white-space: nowrap; }
+    .bn b { font-size: 26px; font-weight: 800; }
+    .bn .bu { font-size: 9px; font-weight: 700; letter-spacing: .14em; color: var(--lc); }
+    .bs { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex: none; }
+    .x { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; color: var(--lc); opacity: .8; }
+    .x:hover, .x:focus-visible { opacity: 1; color: #fff; background: rgba(255,255,255,.14); }
+    .x svg { width: 9px; height: 9px; }
+    .spk { width: 78px; height: 24px; flex: none; overflow: visible; }
+    .spk polyline { fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+    .bd { display: flex; flex-direction: column; gap: 7px; padding: 8px 12px 10px; }
+    .r1 { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+    .u { font-size: 9.5px; color: #8a8b96; letter-spacing: .1em; margin-left: 3px; font-weight: 700; }
+    .r2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .lk { font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: #8a8b96; font-weight: 700; }
+    .sq { display: flex; gap: 3px; } .sq i { width: 8px; height: 8px; border-radius: 2px; background: #4ade80; } .sq i.l { background: #f87171; }
+    .lv { height: 5px; border-radius: 3px; background: #22242d; overflow: hidden; } .lv i { display: block; height: 100%; border-radius: 3px; }
+    .lt { display: flex; justify-content: space-between; gap: 6px; margin-top: -3px; font-size: 10.5px; color: #7a7b86; white-space: nowrap; }
+    .lt b { font-weight: 800; }
+    .tw { display: flex; align-items: center; gap: 5px; padding: 4px 7px; border-radius: 6px; color: #fca5a5;
+      background: rgba(248,113,113,.12); border: 1px solid rgba(248,113,113,.4); font-size: 9.5px; font-weight: 700; letter-spacing: .1em; }
+    .tw svg { width: 11px; height: 11px; color: #f87171; flex: none; }
+    /* v5.9.2 (Miroslav): the win-streak bonus sits in the seam between the band and the card, a soft
+       fade from the band colour to the card's, in gold text with a slow shimmer. */
+    .wsb { --bb: #1a1b22; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 5px 8px 4px;
+      background: linear-gradient(180deg, var(--bb), #16171e); font-size: 9.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
+    .wsb.up { --bb: #0f2a1c; } .wsb.dn { --bb: #2a1212; }
+    .wsb span { color: #fbbf24; -webkit-text-fill-color: transparent; background: linear-gradient(90deg, #f59e0b, #fde68a, #fbbf24, #f59e0b) 0 0 / 250% 100%;
+      -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 6px rgba(251,191,36,.45)); animation: wsShine 3.2s ease-in-out infinite; }
+    @keyframes wsShine { 0% { background-position: 100% 0; } 100% { background-position: -150% 0; } }
+    /* In a live match the level bar makes way for the match: map, Elo for a win / a loss, win chance. */
+    .im { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; border-radius: 7px; border: 1px solid rgba(248,113,113,.35); background: rgba(248,113,113,.07); font-size: 11px; }
+    .im > div { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .imd { width: 7px; height: 7px; border-radius: 50%; background: #f87171; box-shadow: 0 0 6px #f87171; animation: pulse 1.2s ease-in-out infinite; flex: none; }
+    .imk { font-size: 9px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #fca5a5; }
+    .imm { color: #e7e7ea; margin-left: auto; } .im .u { margin: 0; } .imc { color: #8a8b96; font-size: 10px; } .imh { font-size: 10px; }
+    .rng { font-size: 9.5px; opacity: .7; }
+    /* DETAILS button, in Ultimate cyan (Miroslav, v5.9.2). Hovering it opens the panel, a click pins it. */
+    .det { display: flex; align-items: center; justify-content: center; gap: 6px; height: 24px; border-radius: 6px; color: #cffafe;
+      font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase;
+      background: rgba(34,211,238,.14); border: 1px solid rgba(34,211,238,.75); box-shadow: 0 0 8px rgba(34,211,238,.35), inset 0 0 6px rgba(34,211,238,.15);
+      transition: background .15s, box-shadow .15s, color .15s; }
+    .det:hover, .det:focus-visible, :host(.open) .det { color: #fff; background: rgba(34,211,238,.28); box-shadow: 0 0 14px rgba(34,211,238,.6), inset 0 0 6px rgba(34,211,238,.25); }
+    .det.on { border-color: #67e8f9; }
+    .det svg { width: 10px; height: 10px; transition: transform .2s; }
+    :host(.open) .det svg { transform: rotate(180deg); }
+    /* The panel: to the right of the card, bottom edges level; left / width / max-height set by placeSession. */
+    .dw { position: absolute; left: calc(100% + 12px); bottom: 0; width: 900px; container-type: inline-size; overflow: hidden; opacity: 0;
+      transform: translateX(-8px); pointer-events: none; visibility: hidden; transition: opacity .18s, transform .22s cubic-bezier(.2,.9,.25,1), visibility 0s .22s; }
+    :host(.open) .dw { overflow-y: auto; opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition: opacity .18s, transform .22s cubic-bezier(.2,.9,.25,1);
       scrollbar-width: thin; scrollbar-color: rgba(56,189,248,.35) transparent; }
-    .pn { padding: 13px 16px 12px; background: linear-gradient(180deg, #1a1c24, #121319); border-top: 1px solid rgba(56,189,248,.35);
-      box-shadow: 0 -18px 40px rgba(0,0,0,.6), 0 -1px 14px rgba(56,189,248,.14); }
+    .pn { padding: 13px 16px 12px; border-radius: 12px; background: linear-gradient(180deg, #1a1c24, #121319); border: 1px solid rgba(34,211,238,.4);
+      box-shadow: 0 18px 40px rgba(0,0,0,.6), 0 0 14px rgba(34,211,238,.14); }
     .hd { display: flex; align-items: center; gap: 8px; font: 700 10px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
     .hd .t { color: #38bdf8; text-shadow: 0 0 6px rgba(56,189,248,.45); }
     .hd .ago { margin-left: auto; letter-spacing: .04em; text-transform: none; font-weight: 600; color: #62636e; overflow: hidden; text-overflow: ellipsis; }
@@ -10106,7 +10130,7 @@
       font: 700 9px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #38bdf8; }
     .gh .r > :first-child { grid-column: span 2; }
     .gl .wd { width: 8px; height: 8px; border-radius: 2px; } .gl .wd.w { background: #4ade80; } .gl .wd.l { background: #f87171; }
-    @media (prefers-reduced-motion: reduce) { .live, .dw { animation: none; transition: none; } }`;
+    @media (prefers-reduced-motion: reduce) { .live, .imd, .dw, .wsb span { animation: none; transition: none; } }`;
 
   const swSvg = (tag, attrs) => {
     const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -10333,9 +10357,10 @@
     const S = globalThis.KarasuSession;
     const c = feat("featSession") && S && swCache && settings.mySteam && String(swCache.steam) === String(settings.mySteam) ? swCache : null;
     const s = c && S.session(c.games);
-    if (!s) { swHost?.remove(); swHost = null; swKey = ""; swPad(false); return; }
+    const lv = s && swLive(c);
+    let shut = ""; try { shut = sessionStorage.getItem(SW_SHUT) || ""; } catch {}
+    if (!s || shut === swLast(s, lv)) { swHost?.remove(); swHost = null; swKey = ""; swGapRemove(); return; }
     const t = feat("featTilt") && s.live ? S.tilt(s) : null;
-    const lv = swLive(c);
     const key = `${c.t}|${swPin}|${s.live}|${!!t}|${s.today}|${lv ? JSON.stringify(lv) : ""}`;
     if (!force && key === swKey && swHost?.isConnected) { placeSession(); return; }
     swKey = key;
@@ -10349,7 +10374,7 @@
     const day = new Date(s.games[0].t).toLocaleDateString([], { day: "numeric", month: "short" });
     const title = s.today ? (s.live ? "Today's session" : "Today's session") : `Last session · ${day}`;
 
-    // Drawer (above the strip).
+    // The details panel (right of the card).
     const dw = h("div", "dw");
     dw.setAttribute("role", "region"); dw.setAttribute("aria-label", "Session details");
     const pn = h("div", "pn");
@@ -10383,147 +10408,164 @@
     pn.append(hd, gd);
     dw.append(pn);
 
-    // The strip.
-    const strip = h("div", "bar " + (s.net > 0 ? "up" : s.net < 0 ? "dn" : "even"));
-    const bar = h("button", "op");
-    bar.setAttribute("aria-expanded", String(swOpen || swPin));
-    bar.setAttribute("aria-label", `${title}: ${signed(s.net)} Elo, ${s.w} wins ${s.l} losses${t ? ", tilt warning" : ""}. ${swPin ? "Unpin" : "Pin"} the session details`);
-    if (s.live) bar.append(h("span", "live"));
-    bar.append(h("span", "k", s.today ? "Session" : `Last session · ${day}`));
-    const ne = h("span", s.net > 0 ? "pos" : s.net < 0 ? "neg" : ""); ne.textContent = signed(s.net); ne.append(h("span", "u", "ELO"));
-    const wl = h("span", ""); wl.append(h("span", "pos", String(s.w)), h("span", "u", "W"), document.createTextNode(" "), h("span", "mu", "–"), document.createTextNode(" "), h("span", "neg", String(s.l)), h("span", "u", "L"));
-    bar.append(ne, h("span", "sep"), wl);
-    if (s.hltv !== null) { const hv = h("span", "s3 " + swHl(s.hltv)); hv.textContent = s.hltv.toFixed(2); hv.append(h("span", "u", "HLTV")); bar.append(h("span", "sep s3"), hv); }
-    const sq = h("span", "sq");
-    for (const g of s.games.slice(-10)) sq.append(h("i", g.win ? "" : "l"));
-    // v4.7.2: while Karasu's win-streak bonus is on (2+ wins in a row above your team's average), an
-    // amber flame label takes the place of the Elo range.
-    const hot = S.hotStreak ? S.hotStreak([...c.games].sort((a, b) => b.t - a.t)) : 0;
-    const ws = h("span", "ws", `🔥 WINSTREAK ELO BONUS ×${hot >= 3 ? "1.2" : "1.15"}`);
-    ws.title = `${hot} wins in a row above your team's average: your next win like that gets Karasu's ×${hot >= 3 ? "1.20" : "1.15"} Elo bonus`;
-    // v4.8.0: while you're in a live match (saved by the match room, see saveLiveMatch), the strip
-    // shows it instead of the squares / mini graph / Elo range: map, your Elo for a win and a loss at
-    // your average HLTV with your usual range beside it (as the match room tiles), and the win chance.
-    const lm = swLive(c);
-    if (lm) {
-      const im = h("span", "im");
-      im.append(h("span", "imd"), h("span", "imk", "In match"));
-      if (lm.map) im.append(h("span", "imm", lm.map));
-      const wv = h("span", "pos", `+${lm.win}`);
-      if (lm.hot >= 2) wv.append(h("span", "imh", " 🔥"));
-      im.append(h("span", "u", "WIN"), wv);
-      if (lm.winLo != null) im.append(h("span", "rng pos", `+${lm.winLo}–${lm.winHi}`));
-      im.append(h("span", "u", "LOSS"), h("span", "neg", `−${lm.loss}`));
-      if (lm.lossLo != null) im.append(h("span", "rng neg", `−${lm.lossLo}–${lm.lossHi}`));
-      if (lm.chance != null) im.append(h("span", "imc", `${lm.chance}% win chance`));
-      im.title = `Live match: +${lm.win} if you win, −${lm.loss} if you lose at your ${lm.rating?.toFixed(2) ?? ""} HLTV average`
-        + (lm.winLo != null ? `; from +${lm.winLo} to +${lm.winHi} for a win and −${lm.lossLo} to −${lm.lossHi} for a loss across your usual HLTV range` : "")
-        + (lm.hot >= 2 ? `. Win-streak bonus on: a win above your team's average gets ×${lm.hot >= 3 ? "1.20" : "1.15"}` : "") + ".";
-      bar.append(h("span", "sep s3"), im);
-    } else
-    bar.append(h("span", "sep s3"), sq, swSpark(s), hot >= 2 ? ws
-      : h("span", "rg", `${s.start.toLocaleString()} → ${s.end.toLocaleString()} Elo · ${s.games.length} game${s.games.length === 1 ? "" : "s"}`));
-    if (t) { const tw = h("span", "tw"); tw.append(swWarn(), document.createTextNode("TILT WARNING")); bar.append(tw); }
-    const hint = h("span", "hint");
-    const ch = swSvg("svg", { viewBox: "0 0 10 10", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" });
-    ch.append(swSvg("path", { d: "M2 6.5 5 3.5 8 6.5" }));
-    hint.title = "Hover to expand the session details (click the bar to pin them open)";
-    hint.append(h("span", "ht", "Hover for details"), ch);
-    bar.append(hint);
-    bar.addEventListener("click", () => swSetPin(!swPin));
-    // Hide button (v4.7.0): turns the Session tracker switch off, the same as in the popup's Settings.
+    // The card.
+    const dir = s.net > 0 ? "up" : s.net < 0 ? "dn" : "even";
+    const cd = h("div", "cd");
+    const band = h("div", "band " + dir);
+    const bn = h("div", "bn");
+    const bk = h("span", "bk");
+    if (s.live) bk.append(h("span", "live"));
+    bk.append(document.createTextNode(s.today ? "Session" : `Last session · ${day}`));
+    bn.append(bk, h("b", dir === "up" ? "pos" : dir === "dn" ? "neg" : "", signed(s.net)), h("span", "bu", "ELO"));
+    const bs = h("div", "bs");
+    // × (v5.9.2): closes the card in this tab until your next game; the Session tracker switch stays on.
     const x = h("button", "x");
-    x.title = "Hide the session bar (turn it back on under Session tracker in the extension's Settings)";
-    x.setAttribute("aria-label", "Hide the session bar");
+    x.title = "Close (it comes back after your next game, or in a new tab)";
+    x.setAttribute("aria-label", "Close the session card");
     const xi = swSvg("svg", { viewBox: "0 0 10 10", fill: "none", stroke: "currentColor", "stroke-width": 1.6, "stroke-linecap": "round", "aria-hidden": "true" });
     xi.append(swSvg("path", { d: "M2 2l6 6M8 2 2 8" }));
     x.append(xi);
-    x.addEventListener("click", () => { settings.featSession = false; save("sync", { featSession: false }); decorateSession(true); });
-    strip.append(bar, x);
+    x.addEventListener("click", () => { try { sessionStorage.setItem(SW_SHUT, swLast(s, lv)); } catch {} swOpen = false; decorateSession(true); });
+    bs.append(x, swSpark(s));
+    band.append(bn, bs);
+    cd.append(band);
+    // v4.7.2: while Karasu's win-streak bonus is on (2+ wins in a row above your team's average), a gold
+    // label sits in the seam under the band (v5.9.2).
+    const hot = S.hotStreak ? S.hotStreak([...c.games].sort((a, b) => b.t - a.t)) : 0;
+    if (hot >= 2) {
+      const ws = h("div", "wsb " + dir);
+      ws.append(h("span", "", `🔥 Winstreak Elo bonus ×${hot >= 3 ? "1.2" : "1.15"}`));
+      ws.title = `${hot} wins in a row above your team's average: your next win like that gets Karasu's ×${hot >= 3 ? "1.20" : "1.15"} Elo bonus`;
+      cd.append(ws);
+    }
+    const bd = h("div", "bd");
+    const r1 = h("div", "r1");
+    const wl = h("span", ""); wl.append(h("span", "pos", String(s.w)), h("span", "u", "W"), h("span", "mu", " – "), h("span", "neg", String(s.l)), h("span", "u", "L"));
+    r1.append(wl);
+    if (s.hltv !== null) { const hv = h("span", ""); hv.append(h("span", swHl(s.hltv), s.hltv.toFixed(2)), h("span", "u", "HLTV")); r1.append(hv); }
+    bd.append(r1);
+    if (t) { const tw = h("div", "tw"); tw.append(swWarn(), document.createTextNode("TILT WARNING")); bd.append(tw); }
+    // v4.8.0: while you're in a live match (saved by the match room, see saveLiveMatch), the card shows
+    // it in place of the results and level bar: map, your Elo for a win and a loss at your average
+    // HLTV with your usual range (as the match room tiles), and the win chance.
+    const lm = lv;
+    if (lm) {
+      const im = h("div", "im");
+      const l1 = h("div", ""); l1.append(h("span", "imd"), h("span", "imk", "In match")); if (lm.map) l1.append(h("span", "imm", lm.map));
+      const l2 = h("div", "");
+      const wv = h("span", "pos", `+${lm.win}`);
+      if (lm.hot >= 2) wv.append(h("span", "imh", " 🔥"));
+      l2.append(h("span", "u", "WIN"), wv);
+      if (lm.winLo != null) l2.append(h("span", "rng pos", `${lm.winLo}–${lm.winHi}`));
+      l2.append(h("span", "u", "LOSS"), h("span", "neg", `−${lm.loss}`));
+      if (lm.lossLo != null) l2.append(h("span", "rng neg", `${lm.lossLo}–${lm.lossHi}`));
+      im.append(l1, l2);
+      if (lm.chance != null) im.append(h("div", "imc", `${lm.chance}% win chance`));
+      im.title = `Live match: +${lm.win} if you win, −${lm.loss} if you lose at your ${lm.rating?.toFixed(2) ?? ""} HLTV average`
+        + (lm.winLo != null ? `; from +${lm.winLo} to +${lm.winHi} for a win and −${lm.lossLo} to −${lm.lossHi} for a loss across your usual HLTV range` : "")
+        + (lm.hot >= 2 ? `. Win-streak bonus on: a win above your team's average gets ×${lm.hot >= 3 ? "1.20" : "1.15"}` : "") + ".";
+      bd.append(im);
+    } else {
+      const last = s.games.slice(-8);
+      const r2 = h("div", "r2"), sq = h("span", "sq");
+      for (const g of last) sq.append(h("i", g.win ? "" : "l"));
+      r2.append(h("span", "lk", `Last ${last.length}`), sq);
+      // Level bar: how far the Elo you're on is through its level, in that level's colours.
+      const L = M.level(s.end);
+      const lvb = h("div", "lv"), fill = h("i", "");
+      const pct = L.next ? Math.max(3, Math.min(100, ((s.end - L.min) / (L.next.at - L.min)) * 100)) : 100;
+      fill.style.width = `${pct}%`; fill.style.background = `linear-gradient(90deg, ${L.color}, ${L.color2})`;
+      lvb.append(fill);
+      const lt = h("div", "lt");
+      const fr = h("span", "", `${s.start.toLocaleString()} → `); const to = h("b", "", s.end.toLocaleString()); to.style.color = L.color; fr.append(to);
+      const nx = h("span", "", L.next ? `${L.next.toGo} to ${L.next.label.replace("Level", "Lvl")}` : L.label);
+      nx.style.color = L.next ? M.level(L.next.at).color : L.color;
+      lt.append(fr, nx);
+      bd.append(r2, lvb, lt);
+    }
+    const det = h("button", "det" + (swPin ? " on" : ""));
+    det.setAttribute("aria-expanded", String(swOpen || swPin));
+    det.setAttribute("aria-label", `${title}: ${signed(s.net)} Elo, ${s.w} wins ${s.l} losses${t ? ", tilt warning" : ""}. ${swPin ? "Unpin" : "Pin"} the session details`);
+    det.title = "Hover for the session details (click to pin them open)";
+    const ch = swSvg("svg", { viewBox: "0 0 10 10", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" });
+    ch.append(swSvg("path", { d: "M2 6.5 5 3.5 8 6.5" }));
+    det.append(document.createTextNode("Details"), ch);
+    det.addEventListener("click", () => swSetPin(!swPin));
+    bd.append(det);
+    cd.append(bd);
 
-    root.append(dw, strip);
-    // v5.1.1: only the highlighted expand button opens the drawer on hover; once open, the drawer
-    // itself keeps it open, so you can move up into it. The rest of the strip no longer expands.
-    const swIn = () => { clearTimeout(swT); swT = setTimeout(() => { swOpen = true; swSync(); bar.setAttribute("aria-expanded", "true"); }, 120); };
-    const swOut = () => { clearTimeout(swT); swT = setTimeout(() => { swOpen = false; swSync(); bar.setAttribute("aria-expanded", String(swPin)); }, 250); };
-    hint.addEventListener("mouseenter", swIn);
-    hint.addEventListener("mouseleave", swOut);
+    root.append(cd, dw);
+    // Only the DETAILS button opens the panel on hover; once open, the panel itself keeps it open, so
+    // you can move across into it.
+    const swIn = () => { clearTimeout(swT); swT = setTimeout(() => { swOpen = true; placeSession(); swSync(); det.setAttribute("aria-expanded", "true"); }, 120); };
+    const swOut = () => { clearTimeout(swT); swT = setTimeout(() => { swOpen = false; swSync(); det.setAttribute("aria-expanded", String(swPin)); }, 250); };
+    det.addEventListener("mouseenter", swIn);
+    det.addEventListener("mouseleave", swOut);
     dw.addEventListener("mouseenter", () => { if (swOpen) clearTimeout(swT); });
     dw.addEventListener("mouseleave", swOut);
-    host.addEventListener("focusin", (e) => { if (!e.composedPath()[0]?.matches?.(":focus-visible")) return; clearTimeout(swT); swOpen = true; swSync(); });
-    host.addEventListener("focusout", (e) => { if (!host.contains(e.relatedTarget) && !root.contains(e.relatedTarget)) { swOpen = hint.matches(":hover") || dw.matches(":hover"); swSync(); } });
+    host.addEventListener("focusin", (e) => { if (!e.composedPath()[0]?.matches?.(":focus-visible")) return; clearTimeout(swT); swOpen = true; placeSession(); swSync(); });
+    host.addEventListener("focusout", (e) => { if (!host.contains(e.relatedTarget) && !root.contains(e.relatedTarget)) { swOpen = det.matches(":hover") || dw.matches(":hover"); swSync(); } });
     document.body.append(host);
     swHost = host;
-    swOpen = swOpen && (hint.matches(":hover") || dw.matches(":hover"));
+    swOpen = swOpen && (det.matches(":hover") || dw.matches(":hover"));
+    placeSession();
     swSync();
     if (keepDw) dw.scrollTop = keepDw;
-    swPad(true);
-    placeSession();
-    if (focused) (root.querySelector(`button.${focused}`) || bar).focus();
+    if (focused) (root.querySelector(`button.${focused}`) || det).focus();
   }
+  // What × remembers: the session's last game (and the live match, if any), so the card returns after your next game.
+  function swLast(s, lv) { return `${s.games[s.games.length - 1]?.id || ""}|${lv?.id || ""}`; }
+  function swGapRemove() { document.querySelectorAll(`[${SW_GAP}]`).forEach((e) => e.remove()); }
 
-  // Room for the strip: Karasu's page gets bottom padding the strip's height (the site scrolls the
-  // document, so its last row ends above the strip), and Karasu's toast list is lifted above it.
-  function swPad(on) {
-    let st = document.getElementById("kee-session-pad");
-    if (!on) { st?.remove(); return; }
-    if (st) return;
-    st = document.createElement("style");
-    st.id = "kee-session-pad";
-    st.textContent = `body { padding-bottom: ${SW_H}px !important; }
-      ol.fixed[class*="max-h-screen"], [data-sonner-toaster] { margin-bottom: ${SW_H}px !important; }`;
-    document.head.append(st);
+  // Karasu's left sidebar footer (holds "Install App" and your profile block), while the sidebar is
+  // open at full width.
+  function swFoot() {
+    const f = document.querySelector('[data-side="left"] [data-sidebar="footer"]') || document.querySelector('[data-sidebar="footer"]');
+    if (!f) return null;
+    const b = f.getBoundingClientRect();
+    return b.width >= 150 && b.left < 40 && b.bottom > 0 && getComputedStyle(f).visibility !== "hidden" ? f : null;
   }
-
-  // Left edge: just right of Karasu's left sidebar (a tall fixed or sticky column at the left edge),
-  // so your profile block stays visible; full width when the sidebar is hidden. Same on the right
-  // for a tall side panel there.
+  // Puts the card over its gap in the sidebar footer (the gap is made as tall as the card), or at the
+  // bottom left when there's no open sidebar; then sizes the panel to the room right of the card.
   function placeSession() {
     const host = swHost;
     if (!host?.isConnected) return;
-    const edge = (x) => {
-      for (const el of document.elementsFromPoint(x, innerHeight - 4)) {
-        if (el === host || el === document.body || el === document.documentElement || el.closest(`[${SWBOX}]`)) continue;
-        for (let f = el; f && f !== document.body; f = f.parentElement) {
-          const p = getComputedStyle(f).position;
-          if (p !== "fixed" && p !== "sticky") continue;
-          const b = f.getBoundingClientRect();
-          if (b.height >= innerHeight * 0.6 && b.width <= Math.min(420, innerWidth * 0.4)) return b;
-        }
-      }
-      return null;
-    };
-    host.style.visibility = "hidden"; // let the probes see through the strip itself
-    const l = edge(4), r = edge(innerWidth - 4);
-    host.style.visibility = "";
-    host.style.left = `${l && l.left < 40 ? Math.round(l.right) : 0}px`;
-    let right = r && innerWidth - r.right < 40 ? Math.round(innerWidth - r.left) : 0;
-    // Karasu's chat docks (v5.9.0/5.9.1): friend chats sit at the bottom right, just left of the right
-    // rail. While one shows, the strip ends 12px short of it, and stretches back once it closes.
-    for (const db of swDocks()) if (db.height > 0 && db.width > 0 && db.top < innerHeight && db.left > 0) right = Math.max(right, Math.round(innerWidth - db.left) + 12);
-    host.style.right = `${right}px`;
-  }
-  // Two docks: div.chat-dock (fixed, bottom 0, right of the page, z 40; the minimised chat tabs and
-  // open chat windows) and an older column of chat cards (pointer-events-none, md:w-[340px],
-  // md:right-[4.75rem]) whose child is 0 px tall with no chat. Watched so the strip follows them
-  // straight away, also while they slide with the right rail.
-  let swDockEls = [];
-  const swDockRO = new ResizeObserver(() => placeSession());
-  const swDockMoved = () => placeSession();
-  function swDocks() {
-    const col = document.querySelector('div.fixed.pointer-events-none[class*="md:w-[340px]"]');
-    const els = [...document.querySelectorAll(".chat-dock"), ...(col?.firstElementChild ? [col.firstElementChild] : [])];
-    if (els.length !== swDockEls.length || els.some((e, i) => e !== swDockEls[i])) {
-      swDockRO.disconnect();
-      swDockEls = els;
-      for (const e of els) { swDockRO.observe(e); e.addEventListener("transitionend", swDockMoved); }
-      col?.addEventListener("transitionend", swDockMoved);
+    const foot = swFoot();
+    swWatch(foot);
+    if (foot) {
+      let gap = foot.querySelector(`:scope > [${SW_GAP}]`);
+      if (!gap) { swGapRemove(); gap = document.createElement("div"); gap.setAttribute(SW_GAP, ""); gap.style.cssText = "flex: none; pointer-events: none;"; foot.prepend(gap); }
+      const fb = foot.getBoundingClientRect(), cs = getComputedStyle(foot);
+      const w = Math.round(fb.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+      host.style.width = `${w}px`;
+      const ht = `${host.getBoundingClientRect().height}px`;
+      if (gap.style.height !== ht) gap.style.height = ht;
+      const gb = gap.getBoundingClientRect();
+      host.style.left = `${Math.round(gb.left)}px`;
+      host.style.bottom = `${Math.round(innerHeight - gb.bottom)}px`;
+    } else {
+      swGapRemove();
+      host.style.left = host.style.bottom = "16px";
+      host.style.width = "220px";
     }
-    return els.filter((e) => e.isConnected && getComputedStyle(e).display !== "none" && getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect());
+    const hb = host.getBoundingClientRect();
+    const dw = host.shadowRoot?.querySelector(".dw");
+    if (dw) {
+      dw.style.width = `${Math.max(320, Math.min(1180, innerWidth - hb.right - 12 - 72))}px`;
+      dw.style.maxHeight = `${Math.max(200, hb.bottom - 16)}px`;
+    }
   }
-  // The post-match card floats just above the strip at the bottom right.
-  const sessionTop = () => (swHost?.isConnected ? SW_H + 12 : 20);
-  const sessionRight = () => (swHost?.isConnected ? Math.round(innerWidth - swHost.getBoundingClientRect().right) + 20 : 20);
+  // Follow the footer when the sidebar collapses / opens or its contents change size (no DOM nodes
+  // added, so the page watcher wouldn't see it).
+  function swWatch(f) {
+    const el = f || document.querySelector('[data-side="left"] [data-sidebar="footer"]');
+    if (el === swWatched) return;
+    swRO.disconnect(); swWatched = el;
+    if (el) swRO.observe(el);
+  }
+  // The post-match card floats at the bottom right; the session card no longer sits there.
+  const sessionTop = () => 20;
+  const sessionRight = () => 20;
 
   // ---------- The Ultimate moment (v3.4.5) ----------
   // Reaching Ultimate (4,500 Elo) for real, on the queue strip: the count slows to single points as a
