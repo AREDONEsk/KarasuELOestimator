@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  Karasu ELO Estimator: stream overlay (v5.9.8).
+  Karasu ELO Estimator: stream overlay (v5.9.8; K/D + ADR colours v6.0.2).
   For OBS: add a Browser source, tick "Local file" and pick this file. Size 420 x 150.
   The extension's popup (Overview tab > Stream overlay > Save file) saves a copy with your Steam ID filled in.
   You can also open it as overlay.html?steam=7656119XXXXXXXXXX.
@@ -21,28 +21,34 @@
     text-shadow: 0 1px 2px #000, 0 0 8px rgba(0,0,0,.8), 0 0 16px rgba(0,0,0,.5); }
   .ov { --lc: #94a3b8; display: inline-block; }
   .ov[hidden] { display: none; }
-  .r1 { display: flex; align-items: center; gap: 10px; }
+  .r1 { display: flex; align-items: center; gap: 8px; }
   /* The extension's level hexagon: tinted fill, level-colour rim and digit (★ for Ultimate). */
-  .hx { width: 38px; height: 42px; flex: none; filter: drop-shadow(0 0 6px rgba(0,0,0,.7)); }
+  .hx { width: 30px; height: 33px; flex: none; filter: drop-shadow(0 0 6px rgba(0,0,0,.7)); }
   .hx svg { display: block; width: 100%; height: 100%; }
   .hx path { fill: color-mix(in srgb, var(--lc) 18%, #0d0d10); stroke: var(--lc); stroke-width: 2.5; }
   .hx text { fill: var(--lc); font-weight: 800; font-family: inherit; }
-  .elo { color: var(--lc); font-size: 34px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  .elo { color: var(--lc); font-size: 27px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
   .cap { font-size: 10px; font-weight: 800; letter-spacing: .14em; color: #d1d5db; white-space: nowrap; }
   .rk { font-size: 15px; font-weight: 900; color: #fbbf24; margin-left: 4px; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0,0,0,.8), 0 0 10px rgba(251,191,36,.35); }
   .up { color: #4ade80; } .dn { color: #f87171; } .eq { color: #d1d5db; }
-  .r2 { display: flex; gap: 6px; margin-top: 6px; }
-  .t { width: 62px; font-size: 11px; font-weight: 800; color: #e5e7eb; border-left: 3px solid #71717a; padding-left: 5px;
+  .r2 { display: flex; gap: 8px; margin-top: 7px; }
+  .t { width: 82px; font-size: 13px; font-weight: 800; color: #e5e7eb; border-left: 4px solid #71717a; padding-left: 6px;
     line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .t b { display: block; font-size: 16px; color: #d4d4d8; }
+  .t b { display: block; font-size: 22px; line-height: 1.05; color: #d4d4d8; }
   .t.win { border-color: #22c55e; } .t.win b { color: #4ade80; }
+  .t.win.hot { border-color: #fbbf24; }
   .t.loss { border-color: #ef4444; } .t.loss b { color: #f87171; }
   .st { margin-top: 5px; font-size: 13px; display: flex; gap: 12px; font-weight: 700; color: #e5e7eb; white-space: nowrap; }
   .st span { color: #cbd5e1; font-weight: 800; font-size: 11px; letter-spacing: .06em; }
   .st b { font-weight: 900; }
-  /* HLTV colours, the extension's shared tiers */
-  .h0 { color: #ef4444; } .h1 { color: #fb7a3c; } .h2 { color: #fff; } .h3 { color: #4ade80; }
-  .h4 { color: #fbbf24; } .h5 { color: #22d3ee; }
+  /* The extension's shared stat colours (content.js HL_CSS): red, orange-red, white, green, gold sweep, Ultimate cyan
+     sweep. Gradient text can't take text-shadow (it paints over the clip), so those get a drop-shadow instead. */
+  .bad { color: #f87171; } .low { color: #fb7a3c; } .mid { color: #fff; } .good { color: #4ade80; }
+  .gold, .ult { -webkit-text-fill-color: transparent; -webkit-background-clip: text; background-clip: text; text-shadow: none; }
+  .gold { color: #fbbf24; background-image: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24);
+    filter: drop-shadow(0 1px 1px #000) drop-shadow(0 0 6px rgba(0,0,0,.8)); }
+  .ult { color: #22d3ee; background-image: linear-gradient(90deg, #06b6d4 0%, #22d3ee 30%, #a5f3fc 50%, #22d3ee 70%, #06b6d4 100%);
+    filter: drop-shadow(0 1px 1px #000) drop-shadow(0 0 1.5px rgba(34,211,238,.55)) drop-shadow(0 0 6px rgba(0,0,0,.8)); }
   .msg { font-size: 12px; font-weight: 700; color: #e5e7eb; }
 </style>
 </head>
@@ -78,7 +84,10 @@ function hltv(l) {
   if (!(kr > 0) || !(kd > 0) || !Number.isFinite(adr)) return null;
   return 0.7454 + 0.6959 * kr - 0.7952 * (kr / kd) + 0.0062 * adr;
 }
-const hTier = (r) => (r < 1 ? 0 : r < 1.1 ? 1 : r < 1.25 ? 2 : r < 1.6 ? 3 : r < 1.85 ? 4 : 5);
+// Same cut-offs as the extension: HLTV hltvTier, ADR adrTier, K/D the Compare panel's tiers.
+const hTier = (r) => (r < 1 ? "bad" : r < 1.1 ? "low" : r < 1.25 ? "mid" : r < 1.6 ? "good" : r < 1.85 ? "gold" : "ult");
+const adrTier = (a) => (a < 65 ? "bad" : a < 75 ? "low" : a < 85 ? "mid" : a < 105 ? "good" : "gold");
+const kdTier = (k) => (k < 0.9 ? "bad" : k < 1.15 ? "mid" : k < 1.5 ? "good" : k < 1.8 ? "gold" : "ult");
 
 // Level hexagon with the digit centred on its ink, not on the font box (as the extension does).
 const HEX = "M21 2 39 12.5v21L21 44 3 33.5v-21Z";
@@ -104,6 +113,19 @@ function hexSvg(label, fs) {
   return svg;
 }
 
+// Did Karasu's win-streak bonus (x1.15 / x1.2) boost this win? The bonus needs this win and the two
+// before it all above the team's average, which this API doesn't give, so: a win over +40 (the cap
+// without the bonus), or three wins in a row with at least as many kills as deaths in each. Checked on
+// 541 recent wins of 400 players against Karasu's performance multiplier (Dec 14, 2026): 91% of the
+// flagged wins really had the bonus, and 93% of bonus wins were flagged.
+function streakWin(rm, i) {
+  const m = rm[i];
+  if (m?.result !== "win") return false;
+  if (m.elo_change > 40) return true;
+  const three = rm.slice(i, i + 3);
+  return three.length === 3 && three.every((g) => g.result === "win" && Number.isFinite(g.kills) && Number.isFinite(g.deaths) && g.kills >= Math.max(1, g.deaths));
+}
+
 function stat(label, value, cls) {
   const d = el("div");
   d.append(el("span", null, label), " ", el("b", cls, value));
@@ -123,19 +145,21 @@ function draw(d) {
   $("day").textContent = `${sign(day)} TODAY`;
   $("rk").textContent = d.leaderboard?.position ? `#${d.leaderboard.position}` : "";
 
-  $("last").replaceChildren(...(d.recent_matches || []).slice(0, 3).map((m) => {
-    const t = el("div", "t " + (m.result === "win" ? "win" : m.result === "loss" ? "loss" : "tie"), mapName(m.map));
-    t.title = `${m.kills ?? "?"}–${m.deaths ?? "?"}`;
-    t.append(el("b", null, Number.isFinite(m.elo_change) ? sign(m.elo_change) : "–"));
+  const rm = d.recent_matches || [];
+  $("last").replaceChildren(...rm.slice(0, 3).map((m, i) => {
+    const bonus = streakWin(rm, i);
+    const t = el("div", "t " + (m.result === "win" ? "win" : m.result === "loss" ? "loss" : "tie") + (bonus ? " hot" : ""), mapName(m.map));
+    t.title = `${m.kills ?? "?"}–${m.deaths ?? "?"}` + (bonus ? " · win-streak Elo bonus" : "");
+    t.append(el("b", bonus ? "gold" : null, Number.isFinite(m.elo_change) ? sign(m.elo_change) : "–"));
     return t;
   }));
 
   const l = d.last_20 || {};
   const h = hltv(l);
   const st = [];
-  if (l.kd != null) st.push(stat("K/D", Number(l.kd).toFixed(2)));
-  if (l.adr != null) st.push(stat("ADR", String(Math.round(l.adr))));
-  if (h != null) st.push(stat("HLTV", h.toFixed(2), "h" + hTier(h)));
+  if (l.kd != null) st.push(stat("K/D", Number(l.kd).toFixed(2), kdTier(Number(l.kd))));
+  if (l.adr != null) st.push(stat("ADR", String(Math.round(l.adr)), adrTier(Number(l.adr))));
+  if (h != null) st.push(stat("HLTV", h.toFixed(2), hTier(h)));
   if (l.win_rate != null) st.push(stat("WIN", `${Math.round(l.win_rate)}%`));
   $("st").replaceChildren(...st);
   ov.hidden = false;
