@@ -8148,7 +8148,6 @@
     const hx = bribe ? 80 : 94, hy = bribe ? 21 : 20;
     sl.innerHTML = XM_SVG;
     const hit = h("div", "hit");
-    hit.title = bribe ? "" : "Get it back!";
     const say = h("div", "say");
     const gift = h("div", "gift");
     gift.innerHTML = XM_GIFT;
