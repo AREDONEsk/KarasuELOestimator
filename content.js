@@ -2796,11 +2796,11 @@
   // Karasu puts a wide red "Left match" pill on the name line of a player who abandoned the match.
   // Next to our Verified / PC checked / tier pills it pushed the match room name line over the
   // FACEIT block and the Role tile, and on the Match Stats scoreboard over the role pill. It now
-  // reads "LEFT" (same red, hover says what it means), and both name lines may shrink (the name
+  // reads "ABANDONED" (v5.8.6; "LEFT" in v5.8.5), same red, and both name lines may shrink (the name
   // truncates) instead of running over their neighbours.
   const LEFT_CSS = `
     [data-kee-left] { font-size: 0 !important; padding: 1px 4px !important; line-height: 1 !important; cursor: help; flex: none !important; }
-    [data-kee-left]::after { content: "LEFT"; font-size: 8.5px; font-weight: 800; letter-spacing: .1em; line-height: 1; }
+    [data-kee-left]::after { content: "ABANDONED"; font-size: 8.5px; font-weight: 800; letter-spacing: .1em; line-height: 1; }
     .match-overview__name { max-width: calc(100% - var(--kee-fcw, 0px)); }
     .match-overview__name > .match-overview__player-name { min-width: 3ch; flex-shrink: 1; }
     .match-overview__name > [data-kee-row="tier"] { position: relative; z-index: 5; } /* its hover label overlays, it never pushes */
@@ -2819,7 +2819,12 @@
     for (const sp of document.querySelectorAll(".match-overview__name > span.text-destructive:not([data-kee-left]), .match-scoreboard-row span.text-destructive:not([data-kee-left])")) {
       if (sp.textContent.trim().toLowerCase() !== "left match") continue;
       sp.setAttribute("data-kee-left", "");
-      sp.title = "Left match: this player abandoned the match";
+      sp.title = "Abandoned: this player left the match";
+    }
+    // v5.8.6: Verified / PC checked go icon-only on that row, so the name line stays short.
+    for (const vb of document.querySelectorAll(`.match-overview__name > [${RBOX}="vb"]`)) {
+      const short = !!vb.parentElement.querySelector(":scope > [data-kee-left]");
+      if (short !== vb.hasAttribute("data-short")) vb.toggleAttribute("data-short", short);
     }
   }
 
@@ -3059,6 +3064,13 @@
     .v svg { filter: drop-shadow(0 0 3px rgba(0,165,203,.6)); }
     .pc { background: rgba(143,0,255,.12); border: 1px solid rgba(143,0,255,.35); color: #c9a8ff; }
     .pc svg { filter: drop-shadow(0 0 3px rgba(143,0,255,.6)); }
+    /* v5.8.6 (Miroslav): on a row with Karasu's Abandoned pill the badges are icon-only; hover shows the word. */
+    .lb { display: inline-block; max-width: 80px; overflow: hidden; }
+    :host([data-short]) .kp { padding: 2px 3px; gap: 0; }
+    :host([data-short]) .lb { max-width: 0; opacity: 0; transition: max-width .25s ease, opacity .2s ease, margin-left .25s ease; }
+    :host([data-short]) .kp:hover { padding: 2px 5px 2px 3px; }
+    :host([data-short]) .kp:hover .lb { max-width: 80px; opacity: 1; margin-left: 3px; }
+    @media (prefers-reduced-motion: reduce) { .lb { transition: none !important; } }
   `;
   // Karasu's own Verified badge shape (heptagon + check), shrunk; and a small monitor with a check.
   const VB_SVG = `<svg viewBox="70 57 360 351" width="11" height="11"><defs><linearGradient id="kee-vg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fe3f5"/><stop offset="1" stop-color="#00a5cb"/></linearGradient></defs><path d="M250 67 L386 133 L420 280 L325 398 L175 398 L80 280 L114 133 Z" fill="url(#kee-vg)" stroke="rgba(255,255,255,.45)" stroke-width="14"/><path d="M371 189 L220 333 L217 333 L129 249 L129 247 L150 227 L152 227 L219 291 L349 167 L353 167 L371 184 Z" fill="#fff" transform="translate(250 250) scale(.8) translate(-250 -250)"/></svg>`;
@@ -3066,7 +3078,7 @@
   function vbPill(cls, svg, label, b, fallback) {
     const s = h("span", "kp " + cls);
     s.innerHTML = svg;
-    s.append(label);
+    s.append(h("span", "lb", label));
     s.title = `${b.name || fallback}: ${b.desc}`.replace(/: $/, "");
     return s;
   }
