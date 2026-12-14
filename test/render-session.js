@@ -19,7 +19,7 @@ const shot = async (tag, { pin = false, games, extra, width = 1440, height = 800
     let elo = start;
     for (const g of gs) { g.pre = elo; g.post = elo + g.d; elo = g.post; }
     gs.reverse(); gs.push(...old);
-    const area = (name, data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }),
+    const area = (name, data) => ({ remove: (k) => { delete data[k]; }, get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }),
       set: (o) => { const c = {}; for (const [k, v] of Object.entries(o)) { c[k] = { oldValue: data[k], newValue: v }; data[k] = v; } window.__set = { ...(window.__set || {}), ...o }; ls.forEach((f) => f(c, name)); } });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area("sync", { mySteam: ME }),
       local: area("local", { sessionCache: { steam: ME, t: now - 60e3, games: gs }, sessionBarPin: pin, liveMatch: live ? { ...live, at: now - 5 * 60e3 } : null }), onChanged: { addListener: (f) => ls.push(f) } } };
@@ -27,7 +27,7 @@ const shot = async (tag, { pin = false, games, extra, width = 1440, height = 800
   // Karasu's left sidebar (v5.9.2 shape): data-side="left", a flex column whose data-sidebar="footer" holds the profile block.
   const side = sidebar ? `<div data-side="left"><div style="position:fixed;left:0;top:0;bottom:0;width:230px;box-sizing:border-box;background:#101116;border-right:1px solid #1d1f27;display:flex;flex-direction:column">
     <div style="padding:20px"><b style="letter-spacing:.14em">KARASU</b></div><div style="flex:1;overflow:auto;padding:0 20px">Play<br>Matches</div>
-    <div data-sidebar="footer" style="display:flex;flex-direction:column;gap:8px;padding:8px"><div id="me" style="padding:10px;background:#16171e;border-radius:10px">AREDONE</div></div></div></div>` : "";
+    <div data-sidebar="footer" style="display:flex;flex-direction:column;gap:8px;padding:8px"><a id="promo" style="padding:8px;background:#0ea5c9;border-radius:8px;color:#fff">Install App</a><div id="me" style="padding:10px;background:#16171e;border-radius:10px">AREDONE</div></div></div></div>` : "";
   const cards = Array.from({ length: 5 }, (_, i) => `<div style="width:160px;height:230px;border:1px solid #2a2d38;border-radius:14px;background:#12141a"></div>`).join("");
   await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html><body style="margin:0;background:#0a0a0c;color:#ccc;font-family:sans-serif">
     ${side}<main style="margin-left:${sidebar ? 230 : 0}px;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:40px 0 24px;box-sizing:border-box">
@@ -47,7 +47,7 @@ const shot = async (tag, { pin = false, games, extra, width = 1440, height = 800
     return { text: h.shadowRoot.querySelector(".cd").textContent.replace(/\s+/g, " "), drawer: h.shadowRoot.querySelector(".dw").textContent.replace(/\s+/g, " "),
       left: Math.round(r.left), width: Math.round(r.width), bottom: Math.round(innerHeight - r.bottom), aboveMe: me ? Math.round(me.top - r.bottom) : null,
       gapH: gap ? Math.round(gap.height) : null, cardH: Math.round(r.height), open: h.classList.contains("open"), dwLeft: Math.round(dw.left), dwRight: Math.round(dw.right), dwTop: Math.round(dw.top),
-      band: h.shadowRoot.querySelector(".band").className, ws: !!h.shadowRoot.querySelector(".wsb") };
+      band: h.shadowRoot.querySelector(".band").className, sq: h.shadowRoot.querySelectorAll(".sq i").length, belowPromo: Math.round(r.top - (document.getElementById("promo")?.getBoundingClientRect().bottom ?? 0)), ws: !!h.shadowRoot.querySelector(".wsb") };
   });
   await browser.close();
   return out;
@@ -62,7 +62,8 @@ const hover = async (p) => { const [x, y] = await hintAt(p); await p.mouse.move(
   const check = (n, ok, v) => { console.log(n, ok ? "ok" : "FAIL", JSON.stringify(v)); if (!ok) fail = true; };
   const a = await shot("card", { games: goodGames });
   check("card in the sidebar footer, over its gap, right above the profile", a.left === 8 && a.width === 213 && a.gapH === a.cardH && a.aboveMe === 8 && !a.open && /DETAILS/i.test(a.text) && /band up/.test(a.band), a);
-  check("card shows net, W-L, HLTV, last results, level line", /Session\+43ELO/.test(a.text) && /3W – 1L/.test(a.text) && /1.17HLTV/.test(a.text) && /Last 4/.test(a.text) && /1,420 → 1,463/.test(a.text) && /to Lvl 5/.test(a.text), a.text);
+  check("compact (v5.9.4): under the promos, right above the profile, short", a.belowPromo >= 8 && a.aboveMe === 8 && a.cardH <= 130, a);
+  check("card shows net, W-L, HLTV, last results, level line", /Session\+43ELO/.test(a.text) && /3W – 1L/.test(a.text) && /1.17HLTV/.test(a.text) && a.sq === 4 && /1,420 → 1,463/.test(a.text) && /to Lvl 5/.test(a.text), a.text);
   const b = await shot("hover", { games: goodGames, extra: hover });
   check("hovering DETAILS opens the panel right of the sidebar, inside the window", b.open && b.dwLeft === 8 + 213 + 12 && b.dwRight <= 1440 - 60 && b.dwTop >= 16, b);
   const bs = await shot("hover-band", { games: goodGames, extra: async (p) => { await p.mouse.move(60, 600); await p.waitForTimeout(600); } });
@@ -87,7 +88,7 @@ const hover = async (p) => { const [x, y] = await hintAt(p); await p.mouse.move(
   check("no win-streak label without the streak", !a.ws, a.text);
   const LIVE = { id: "m-live", map: "Mirage", win: 23, winLo: 18, winHi: 28, loss: 19, lossLo: 14, lossHi: 24, chance: 54, hot: 0, rating: 1.2 };
   const l = await shot("in-match", { games: goodGames, live: LIVE });
-  check("in match block with ranges replaces the level bar", /In matchMirageWIN\+2318–28LOSS−1914–2454% win chance/.test(l.text) && !/Last 4/.test(l.text), l.text);
+  check("in match block with ranges replaces the level bar", /In matchMirageWIN\+2318–28LOSS−1914–2454% win chance/.test(l.text) && !l.sq, l.text);
   const l2 = await shot("in-match-done", { games: goodGames, live: { ...LIVE, id: "g3" } });
   check("in match hidden once the game is in your results", !/In match/.test(l2.text), l2.text);
   const n = await shot("next-level", { games: [[22, 1.7], [-19, 1.45], [24, 1.8], [25, 1.75], [-17, 1.5]], start: 2360, extra: hover });

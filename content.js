@@ -10000,34 +10000,34 @@
     /* The card (v5.9.2, Miroslav's pick "A"): a band coloured by the net Elo, then the numbers. */
     .cd { border-radius: 10px; background: #16171e; border: 1px solid #262833; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,.35);
       font: 600 12px/1.2 Oxanium, "Segoe UI", system-ui, sans-serif; }
-    .band { --lc: #a1a1aa; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; background: linear-gradient(180deg, #2a2d38, #1a1b22); }
+    .band { --lc: #a1a1aa; display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 10px; background: linear-gradient(180deg, #2a2d38, #1a1b22); }
     .band.up { --lc: #86efac; background: linear-gradient(180deg, #14532d, #0f2a1c); }
     .band.dn { --lc: #fca5a5; background: linear-gradient(180deg, #7f1d1d, #2a1212); }
     .bn { display: flex; flex-direction: column; line-height: 1.05; min-width: 0; }
     .bk { display: flex; align-items: center; gap: 5px; font-size: 9px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--lc); white-space: nowrap; }
-    .bn b { font-size: 26px; font-weight: 800; }
+    .bn .bv { display: flex; align-items: baseline; gap: 4px; } .bn b { font-size: 20px; font-weight: 800; }
     .bn .bu { font-size: 9px; font-weight: 700; letter-spacing: .14em; color: var(--lc); }
-    .bs { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex: none; }
+    .bs { margin-left: auto; display: flex; align-items: center; gap: 4px; flex: none; }
     .x { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; color: var(--lc); opacity: .8; }
     .x:hover, .x:focus-visible { opacity: 1; color: #fff; background: rgba(255,255,255,.14); }
     .x svg { width: 9px; height: 9px; }
-    .spk { width: 78px; height: 24px; flex: none; overflow: visible; }
+    .spk { width: 58px; height: 20px; flex: none; overflow: visible; }
     .spk polyline { fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-    .bd { display: flex; flex-direction: column; gap: 7px; padding: 8px 12px 10px; }
-    .r1 { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+    .bd { display: flex; flex-direction: column; gap: 5px; padding: 6px 10px 7px; }
+    .r1 { display: flex; align-items: center; gap: 8px; white-space: nowrap; } .r1 .sq { margin-left: auto; }
     .u { font-size: 9.5px; color: #8a8b96; letter-spacing: .1em; margin-left: 3px; font-weight: 700; }
     .r2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .lk { font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: #8a8b96; font-weight: 700; }
-    .sq { display: flex; gap: 3px; } .sq i { width: 8px; height: 8px; border-radius: 2px; background: #4ade80; } .sq i.l { background: #f87171; }
-    .lv { height: 5px; border-radius: 3px; background: #22242d; overflow: hidden; } .lv i { display: block; height: 100%; border-radius: 3px; }
-    .lt { display: flex; justify-content: space-between; gap: 6px; margin-top: -3px; font-size: 10.5px; color: #7a7b86; white-space: nowrap; }
+    .sq { display: flex; gap: 3px; } .sq i { width: 7px; height: 7px; border-radius: 2px; background: #4ade80; } .sq i.l { background: #f87171; }
+    .lv { height: 4px; border-radius: 3px; background: #22242d; overflow: hidden; } .lv i { display: block; height: 100%; border-radius: 3px; }
+    .lt { display: flex; justify-content: space-between; gap: 6px; margin-top: -2px; font-size: 10px; color: #7a7b86; white-space: nowrap; }
     .lt b { font-weight: 800; }
-    .tw { display: flex; align-items: center; gap: 5px; padding: 4px 7px; border-radius: 6px; color: #fca5a5;
+    .tw { display: flex; align-items: center; gap: 5px; padding: 2px 6px; border-radius: 5px; color: #fca5a5;
       background: rgba(248,113,113,.12); border: 1px solid rgba(248,113,113,.4); font-size: 9.5px; font-weight: 700; letter-spacing: .1em; }
     .tw svg { width: 11px; height: 11px; color: #f87171; flex: none; }
     /* v5.9.2 (Miroslav): the win-streak bonus sits in the seam between the band and the card, a soft
        fade from the band colour to the card's, in gold text with a slow shimmer. */
-    .wsb { --bb: #1a1b22; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 5px 8px 4px;
+    .wsb { --bb: #1a1b22; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 3px 8px 2px;
       background: linear-gradient(180deg, var(--bb), #16171e); font-size: 9.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
     .wsb.up { --bb: #0f2a1c; } .wsb.dn { --bb: #2a1212; }
     .wsb span { color: #fbbf24; -webkit-text-fill-color: transparent; background: linear-gradient(90deg, #f59e0b, #fde68a, #fbbf24, #f59e0b) 0 0 / 250% 100%;
@@ -10041,7 +10041,7 @@
     .imm { color: #e7e7ea; margin-left: auto; } .im .u { margin: 0; } .imc { color: #8a8b96; font-size: 10px; } .imh { font-size: 10px; }
     .rng { font-size: 9.5px; opacity: .7; }
     /* DETAILS button, in Ultimate cyan (Miroslav, v5.9.2). Hovering it opens the panel, a click pins it. */
-    .det { display: flex; align-items: center; justify-content: center; gap: 6px; height: 24px; border-radius: 6px; color: #cffafe;
+    .det { display: flex; align-items: center; justify-content: center; gap: 6px; height: 20px; border-radius: 5px; color: #cffafe;
       font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase;
       background: rgba(34,211,238,.14); border: 1px solid rgba(34,211,238,.75); box-shadow: 0 0 8px rgba(34,211,238,.35), inset 0 0 6px rgba(34,211,238,.15);
       transition: background .15s, box-shadow .15s, color .15s; }
@@ -10415,7 +10415,8 @@
     const bk = h("span", "bk");
     if (s.live) bk.append(h("span", "live"));
     bk.append(document.createTextNode(s.today ? "Session" : `Last session · ${day}`));
-    bn.append(bk, h("b", dir === "up" ? "pos" : dir === "dn" ? "neg" : "", signed(s.net)), h("span", "bu", "ELO"));
+    const bv = h("span", "bv"); bv.append(h("b", dir === "up" ? "pos" : dir === "dn" ? "neg" : "", signed(s.net)), h("span", "bu", "ELO"));
+    bn.append(bk, bv);
     const bs = h("div", "bs");
     // × (v5.9.2): closes the card in this tab until your next game; the Session tracker switch stays on.
     const x = h("button", "x");
@@ -10425,7 +10426,7 @@
     xi.append(swSvg("path", { d: "M2 2l6 6M8 2 2 8" }));
     x.append(xi);
     x.addEventListener("click", () => { try { sessionStorage.setItem(SW_SHUT, swLast(s, lv)); } catch {} swOpen = false; decorateSession(true); });
-    bs.append(x, swSpark(s));
+    bs.append(swSpark(s), x);
     band.append(bn, bs);
     cd.append(band);
     // v4.7.2: while Karasu's win-streak bonus is on (2+ wins in a row above your team's average), a gold
@@ -10465,10 +10466,12 @@
         + (lm.hot >= 2 ? `. Win-streak bonus on: a win above your team's average gets ×${lm.hot >= 3 ? "1.20" : "1.15"}` : "") + ".";
       bd.append(im);
     } else {
+      // v5.9.4 (Miroslav: smaller): the last results sit at the end of the W–L / HLTV row.
       const last = s.games.slice(-8);
-      const r2 = h("div", "r2"), sq = h("span", "sq");
+      const sq = h("span", "sq");
+      sq.title = `Last ${last.length} result${last.length === 1 ? "" : "s"}, oldest first`;
       for (const g of last) sq.append(h("i", g.win ? "" : "l"));
-      r2.append(h("span", "lk", `Last ${last.length}`), sq);
+      r1.append(sq);
       // Level bar: how far the Elo you're on is through its level, in that level's colours.
       const L = M.level(s.end);
       const lvb = h("div", "lv"), fill = h("i", "");
@@ -10480,7 +10483,7 @@
       const nx = h("span", "", L.next ? `${L.next.toGo} to ${L.next.label.replace("Level", "Lvl")}` : L.label);
       nx.style.color = L.next ? M.level(L.next.at).color : L.color;
       lt.append(fr, nx);
-      bd.append(r2, lvb, lt);
+      bd.append(lvb, lt);
     }
     const det = h("button", "det" + (swPin ? " on" : ""));
     det.setAttribute("aria-expanded", String(swOpen || swPin));
@@ -10534,7 +10537,9 @@
     swWatch(foot);
     if (foot) {
       let gap = foot.querySelector(`:scope > [${SW_GAP}]`);
-      if (!gap) { swGapRemove(); gap = document.createElement("div"); gap.setAttribute(SW_GAP, ""); gap.style.cssText = "flex: none; pointer-events: none;"; foot.prepend(gap); }
+      // v5.9.4: right above your profile block (the footer's last child), under Discord / Install App.
+      const me = [...foot.children].filter((e) => !e.hasAttribute(SW_GAP)).pop();
+      if (!gap || gap.nextElementSibling !== me) { swGapRemove(); gap = document.createElement("div"); gap.setAttribute(SW_GAP, ""); gap.style.cssText = "flex: none; pointer-events: none;"; me ? me.before(gap) : foot.append(gap); }
       const fb = foot.getBoundingClientRect(), cs = getComputedStyle(foot);
       const w = Math.round(fb.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
       host.style.width = `${w}px`;
