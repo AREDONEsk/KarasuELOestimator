@@ -8275,7 +8275,7 @@
           // Too slow: he gets away with it, and the figure stays at 1 until this queue ends.
           phase = "away"; tAway = now; from = p;
           aim(false); hit.remove();
-          say.textContent = "See you next queue!"; say.classList.add("on"); sl.classList.add("mock");
+          say.textContent = "Thanks for the ELO!"; say.classList.add("on"); sl.classList.add("mock");
         }
       } else if (phase === "away") {
         const k = Math.min(1, (now - tAway) / (bribe ? 7000 : 2200)), e = k * k;
