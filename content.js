@@ -8090,19 +8090,19 @@
   }
 
   // ---------- December queue visitor ----------
-  // In December, now and then while you queue (a 1 in 100 roll every 30 seconds after the first
-  // minute, at most once a queue), a sleigh flies in and carries the Your ELO figure off in a
+  // In December, now and then while you queue (a roll every 30 seconds after the first minute:
+  // 1 in 80 Santa, 1 in 160 the reindeer below; at most one visit a queue), a sleigh flies in and carries the Your ELO figure off in a
   // present: the shown number counts down to 1, with the level badge and colour following it down.
   // Clicking the sleigh brings it down and the number counts back up. Shoot him down and for the
   // next 2 hours, in this browser, he comes back battered (bandaged all over, sleigh wrecked); let
-  // him get away and he is fine again. Ultra rare (1 visit in 20): only his bandaged reindeer drags
-  // the broken sleigh in and drops off 2,000 Elo (v5.7.6, v5.7.8, v6.0.6).
+  // him get away and he is fine again. Rarer still: only his bandaged reindeer drags the broken
+  // sleigh in and drops off 2,000 Elo (v5.7.6, v5.7.8, v6.0.6, v6.0.7).
   // Display only: the text is put back exactly as Karasu wrote it when the queue ends, and the
   // sidebar Elo is never touched.
   const XM_MIN = 60; // no visit in the first minute of a queue
   const XM_ROLL = 30; // seconds between rolls
-  const XM_P = 0.01; // chance per roll
-  const XM_DEER = 0.05; // share of visits that are the reindeer with the gift
+  const XM_SANTA = 1 / 80; // chance per roll of Santa
+  const XM_DEER = 1 / 160; // chance per roll of the reindeer with the gift
   const XM_HURT_MS = 2 * 3600e3; // how long he stays battered after being shot down
   const XM_HURT_KEY = "keeXmHurt"; // localStorage: when he was last shot down
   const XM_GIFT_ELO = 2000;
@@ -8168,8 +8168,9 @@
       const slot = Math.floor(secs / XM_ROLL);
       if (slot === xmRoll || document.hidden) return;
       xmRoll = slot; xmSave();
-      if (Math.random() >= XM_P) return;
-      kind = Math.random() < XM_DEER ? 2 : xmHurt() ? 1 : 0;
+      const r = Math.random();
+      if (r >= XM_DEER + XM_SANTA) return;
+      kind = r < XM_DEER ? 2 : xmHurt() ? 1 : 0;
     }
     const f = xmFigure(bar);
     const raw = f?.node.nodeValue || "";
