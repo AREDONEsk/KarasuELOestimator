@@ -1584,6 +1584,13 @@
     return !!name && shown === name;
   }
 
+  // Karasu's "Last 30 games" profile card. Its label is "Last N games", so a player with fewer than
+  // 30 games has e.g. "Last 29 games" (v6.0.8: Compare with me was missing there).
+  function profileFormCard() {
+    return document.querySelector('section.profile-summary-panel[aria-label^="Last "][aria-label$=" games"]')
+      || document.querySelector(".profile-form-tiles")?.closest("section");
+  }
+
   // Your average HLTV rating over the last 30 games, from your profile's "Last 30 games" box:
   //   <div class="profile-form-tile"><dt>Rating</dt><dd>1.03 <span>Average</span></dd></div>
   let ratingSeenWritten = 0;
@@ -5514,8 +5521,7 @@
   function decorateConsistency() {
     const old = document.querySelectorAll(`[${CON_BOX}]`);
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    const card = document.querySelector('section.profile-summary-panel[aria-label="Last 30 games"]')
-      || document.querySelector(".profile-form-tiles")?.closest("section");
+    const card = profileFormCard();
     if (!steam || !card || !feat("featProfile")) { old.forEach((x) => x.remove()); conKey = ""; return; }
     if (!consistencies.has(steam)) loadConsistency(steam);
     const c = consistencies.get(steam);
@@ -5731,8 +5737,7 @@
   function decorateBehaviour() {
     const old = document.querySelectorAll(`[${BEH_BOX}]`);
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    const card = document.querySelector('section.profile-summary-panel[aria-label="Last 30 games"]')
-      || document.querySelector(".profile-form-tiles")?.closest("section");
+    const card = profileFormCard();
     if (!steam || !card || !feat("featProfile")) { old.forEach((x) => x.remove()); behKey = ""; return; }
     if (!behaviours.has(steam)) loadBehaviour(steam);
     const b = behaviours.get(steam);
@@ -5997,8 +6002,7 @@
   function decorateImpact() {
     const old = document.querySelectorAll(`[${IMP_BOX}]`);
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    const card = document.querySelector('section.profile-summary-panel[aria-label="Last 30 games"]')
-      || document.querySelector(".profile-form-tiles")?.closest("section");
+    const card = profileFormCard();
     if (!steam || !card || !feat("featProfile")) { old.forEach((x) => x.remove()); impKey = ""; return; }
     if (!impacts.has(steam)) loadImpact(steam);
     const x = impacts.get(steam);
@@ -7202,7 +7206,7 @@
   function decorateCompareBtn() {
     const them = location.pathname.match(/^\/players\/(\d+)/)?.[1];
     const me = settings.mySteam ? String(settings.mySteam) : null;
-    const head = document.querySelector('section.profile-summary-panel[aria-label="Last 30 games"] > .profile-rating-range');
+    const head = profileFormCard()?.querySelector(":scope > .profile-rating-range");
     const old = document.querySelector(`[${KBTN}]`);
     if (!feat("featProfile") || !them || !me || me === them || !head) { old?.remove(); return; }
     if (old && old.parentElement === head && old.getAttribute(KBTN) === them) return;
