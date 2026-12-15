@@ -8090,37 +8090,46 @@
   }
 
   // ---------- December queue visitor ----------
-  // At 3 minutes in queue in December, a sleigh flies in and carries the Your ELO figure off in a
+  // In December, now and then while you queue (a 1 in 100 roll every 30 seconds after the first
+  // minute, at most once a queue), a sleigh flies in and carries the Your ELO figure off in a
   // present: the shown number counts down to 1, with the level badge and colour following it down.
-  // Clicking the sleigh brings it down and the number counts back up. Shot down, he comes back at 6:00
-  // battered (bandaged all over, sleigh wrecked) and tries again; shot down again, at 9:00 only his
-  // bandaged reindeer drags the broken sleigh in and drops off 2,000 Elo (v5.7.6, v5.7.8).
-  // Display only: the text is put back exactly as Karasu wrote it when the queue ends, nothing is
-  // saved, and the sidebar Elo is never touched.
-  const XM_AT = [180, 360, 540]; // seconds in queue for visit 1, 2, 3
+  // Clicking the sleigh brings it down and the number counts back up. Shoot him down and for the
+  // next 2 hours, in this browser, he comes back battered (bandaged all over, sleigh wrecked); let
+  // him get away and he is fine again. Ultra rare (1 visit in 20): only his bandaged reindeer drags
+  // the broken sleigh in and drops off 2,000 Elo (v5.7.6, v5.7.8, v6.0.6).
+  // Display only: the text is put back exactly as Karasu wrote it when the queue ends, and the
+  // sidebar Elo is never touched.
+  const XM_MIN = 60; // no visit in the first minute of a queue
+  const XM_ROLL = 30; // seconds between rolls
+  const XM_P = 0.01; // chance per roll
+  const XM_DEER = 0.05; // share of visits that are the reindeer with the gift
+  const XM_HURT_MS = 2 * 3600e3; // how long he stays battered after being shot down
+  const XM_HURT_KEY = "keeXmHurt"; // localStorage: when he was last shot down
   const XM_GIFT_ELO = 2000;
   const XM_BOX = "data-kee-xm";
   const XM_ESCAPE = 5000; // ms he hovers with the present before getting away
   let xm = null; // the running visit
-  let xmStage = 0; // the next visit this queue (0-2); 9 once it is over for this queue
-  let xmWait = 0; // no visit before this many seconds in queue (a gap after the last one)
+  let xmDone = false; // this queue has had its visit
+  let xmRoll = -1; // the last 30-second slot rolled this queue
   // How this queue has gone so far, kept in the tab's sessionStorage so a refresh (F5) doesn't reset
   // it: the queue is known by when it started (now minus Elapsed). out: "escaped" (the figure stays
   // at 1) or "gift" (+2,000) until the queue ends. A refresh in the middle of a visit counts as
-  // him getting away (or, the third time, as the gift given).
+  // him getting away (or, for the reindeer, as the gift given).
   const XM_KEY = "keeXm";
-  // amt: the third visit's gift, rolled once when it starts (a 1 in 4 critical hit doubles it, v5.8.2).
+  // amt: the reindeer's gift, rolled once when it starts (a 1 in 4 critical hit doubles it, v5.8.2).
   let xmQ = null, xmOut = null, xmAmt = 0;
   const XM_CRIT = 0.25;
-  const xmSave = () => { try { sessionStorage.setItem(XM_KEY, JSON.stringify({ q: xmQ, stage: xmStage, wait: xmWait, out: xmOut, amt: xmAmt })); } catch {} };
+  const xmSave = () => { try { sessionStorage.setItem(XM_KEY, JSON.stringify({ q: xmQ, done: xmDone, roll: xmRoll, out: xmOut, amt: xmAmt })); } catch {} };
   function xmQueue(secs) {
     const q = Date.now() - secs * 1000;
     if (xmQ !== null && Math.abs(q - xmQ) < 15000) return;
     let r = null;
     try { r = JSON.parse(sessionStorage.getItem(XM_KEY) || "null"); } catch {}
-    if (r && Math.abs(q - r.q) < 15000) { xmQ = r.q; xmStage = r.stage; xmWait = r.wait; xmOut = r.out; xmAmt = r.amt || 0; }
-    else { xmQ = q; xmStage = 0; xmWait = 0; xmOut = null; xmAmt = 0; xmSave(); }
+    if (r && Math.abs(q - r.q) < 15000) { xmQ = r.q; xmDone = !!r.done; xmRoll = r.roll ?? -1; xmOut = r.out; xmAmt = r.amt || 0; }
+    else { xmQ = q; xmDone = false; xmRoll = Math.floor(secs / XM_ROLL); xmOut = null; xmAmt = 0; xmSave(); }
   }
+  const xmHurt = () => { try { return Date.now() - (+localStorage.getItem(XM_HURT_KEY) || 0) < XM_HURT_MS; } catch { return false; } };
+  const xmSetHurt = (on) => { try { if (on) localStorage.setItem(XM_HURT_KEY, String(Date.now())); else localStorage.removeItem(XM_HURT_KEY); } catch {} };
   function queueSecs(bar) {
     const col = [...bar.querySelectorAll(":scope > .queue-stat")]
       .find((c) => /elapsed|in queue|wait/i.test(c.querySelector(".queue-stat-label")?.textContent || ""));
@@ -8147,20 +8156,28 @@
     if (xm) {
       // Karasu wrote a new value (a game ended) or the figure went away: just leave.
       if (!xm.node.isConnected || xm.node.nodeValue !== xm.wrote) return xmEnd(false);
-      if (!ok || secs === null || secs < XM_AT[0]) return xmEnd(true);
+      if (!ok || secs === null || secs < XM_MIN) return xmEnd(true);
       xm.secs = secs;
       return;
     }
-    if (!ok || secs === null || secs < XM_AT[0]) return;
-    const hold = xmStage > 2 && xmOut;
-    if (!hold && (xmStage > 2 || secs < Math.max(XM_AT[xmStage], xmWait) || document.hidden)) return;
+    if (!ok || secs === null || secs < XM_MIN) return;
+    const hold = xmDone && xmOut;
+    let kind = 0;
+    if (xmDone && !hold) return;
+    if (!hold) {
+      const slot = Math.floor(secs / XM_ROLL);
+      if (slot === xmRoll || document.hidden) return;
+      xmRoll = slot; xmSave();
+      if (Math.random() >= XM_P) return;
+      kind = Math.random() < XM_DEER ? 2 : xmHurt() ? 1 : 0;
+    }
     const f = xmFigure(bar);
     const raw = f?.node.nodeValue || "";
     const m = raw.match(XM_NUM);
     const real = m ? toInt(m[0]) : NaN;
     if (!Number.isFinite(real) || real < 2) return;
     if (hold) return xmHold(bar, f, raw, m[0], xmOut === "gift" ? real + (xmAmt || XM_GIFT_ELO) : 1, real);
-    xmStart(bar, f, raw, m[0], real, xmStage, secs);
+    xmStart(bar, f, raw, m[0], real, kind, secs);
   }
   setInterval(xmTick, 1000);
 
@@ -8423,7 +8440,7 @@
     decorateMyElo(bar);
     xmMirror(xm, n);
   }
-  // kind: 0 first visit, 1 battered, 2 just the reindeer and the wrecked sleigh, bringing 2,000 Elo.
+  // kind: 0 Santa, 1 battered Santa, 2 just the reindeer and the wrecked sleigh, bringing 2,000 Elo.
   function xmStart(bar, f, raw, numTxt, real, kind, secs) {
     const grp = (numTxt.match(/\d([,.\s  ])\d{3}/) || [])[1] || ",";
     const bribe = kind === 2;
@@ -8448,8 +8465,9 @@
     document.body.append(host);
 
     const v = xm = { host, node: f.node, fig: f.fig, raw, wrote: raw, real, shown: real, bar, raf: 0, timers: [], secs };
-    xmStage = 9; // until this visit says otherwise (shot down: the next one)
+    xmDone = true;
     xmOut = bribe ? "gift" : "escaped";
+    if (!bribe) xmSetHurt(false); // back to fine unless he is shot down (a refresh now counts as an escape)
     const crit = bribe && Math.random() < XM_CRIT;
     if (bribe) xmAmt = crit ? XM_GIFT_ELO * 2 : XM_GIFT_ELO;
     xmSave();
@@ -8615,10 +8633,9 @@
       v.timers.push(smoke);
       fall.finished.then(() => clearInterval(smoke), () => clearInterval(smoke));
       if (!bribe) {
-        // The present drops back onto the figure, pops open and the Elo counts back up. Next time
-        // (if there is one) he comes back in bandages.
+        // The Elo counts back up. For the next 2 hours he comes back in bandages.
+        xmOut = null; xmSave(); xmSetHurt(true);
         burst(sx, sy, 1, real, () => {
-          xmStage = kind + 1; xmWait = (v.secs || 0) + 45; xmOut = null; xmSave();
           v.fig.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: 380, easing: "ease-out" });
           later(() => xmEnd(true), 1200);
         });
