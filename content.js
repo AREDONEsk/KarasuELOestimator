@@ -5261,6 +5261,36 @@
     } catch { if (!re) consistencies.set(steam, { failed: true }); }
     if (alive()) decorateConsistency();
   }
+  const CMP_ICO = {
+    "Locked in": `<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>`,
+    "Reliable": `<path d="M7 10v10H4V10zM7 10l4-6c1.5 0 2.5 1 2 3l-.6 3H19a1.6 1.6 0 0 1 1.5 2l-1.6 6.3a2 2 0 0 1-2 1.7H7"/>`,
+    "Average": `<path d="M6 9.5h12M6 14.5h12"/>`,
+    "Shaky": `<path d="M4 14l3.5-6 3.5 10 3.5-10 3.5 6 2-2"/>`,
+    "Coinflip": `<circle cx="12" cy="12" r="7.5"/><path d="M10 10a2 2 0 1 1 2.8 1.8c-.6.3-.8.7-.8 1.4"/><circle cx="12" cy="16" r=".5" fill="currentColor"/>`,
+  };
+  const CMP_IICO = {
+    "Playmaker": `<path d="M4 17l1.5-9 4.5 4 2-6 2 6 4.5-4 1.5 9z"/><path d="M5 20h14"/>`,
+    "Impactful": `<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>`,
+    "Average": `<circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>`,
+    "Low": `<path d="M12 5v13M6.5 12.5L12 18l5.5-5.5"/>`,
+    "Bot": `<rect x="5" y="8" width="14" height="11" rx="2.5"/><path d="M12 8V5M9.5 13h.01M14.5 13h.01M9.5 16.5h5"/><circle cx="12" cy="4.5" r="1"/>`,
+  };
+  // v6.1.1 (Miroslav): the Compare panel's tier symbols, shared with the profile's own Consistency / Impact headers.
+  // kind "con" = round badge, "imp" = rounded square; cc = solid colour; px = drawn size.
+  function tierSym(kind, word, cc, px) {
+    const frame = kind === "con" ? `<circle cx="22" cy="22" r="19" fill="${cc}22" stroke="${cc}" stroke-width="2.2"/>`
+      : `<rect x="3" y="3" width="38" height="38" rx="11" fill="${cc}22" stroke="${cc}" stroke-width="2.2"/>`;
+    const ico = (kind === "con" ? CMP_ICO : CMP_IICO)[word] || "";
+    return `<svg width="${px}" height="${px}" viewBox="0 0 44 44" aria-hidden="true">${frame}<g transform="translate(10 10)" fill="none" stroke="${cc}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="color:${cc}">${ico}</g></svg>`;
+  }
+  const impSolid = (s) => { const t = impTier(s); return t[2] === "t5" ? "#22d3ee" : t[2] === "t4" ? "#fbbf24" : t[3]; };
+  function tierSymEl(kind, score) {
+    const [, word, c3, c4] = kind === "con" ? conTier(score) : impTier(score);
+    const el = h("span", "sym");
+    el.title = word;
+    el.innerHTML = tierSym(kind, word, kind === "con" ? c3 : impSolid(score), 20);
+    return el;
+  }
   const CON_CSS = `
     :host { display: block; font-family: inherit; }
     .cs { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
@@ -5291,6 +5321,7 @@
     .pips { display: flex; gap: 3px; } .pips i { flex: 1; height: 5px; border-radius: 2px; background: #25252b; }
     .say { font-size: 11.5px; margin-top: 10px; line-height: 1.45; } .say b { color: #fff; }
     .few { font-size: 11.5px; }
+    .sym { display: inline-flex; flex: none; margin-right: 2px; } .sym svg { display: block; }
   `;
   let conKey = "";
   function decorateConsistency() {
@@ -5321,6 +5352,7 @@
       + ` and at bad games: ones well below the player's average rating (0.35 below at 1.15, 0.43 at 1.65). KAST (rounds with a kill, assist, survival or trade) counts most (40%), then bad games (25%), ADR (20%) and K/D (15%).`
       + ` Games in matches the team was expected to lose (under ${Math.round(CON_DOG_FULL * 100)}% win chance, where a loss costs only a few Elo) count less, and so do big ADR games when the team was clearly expected to win.`;
     const ttl = h("div", "ttl");
+    if (c.score !== undefined) ttl.append(tierSymEl("con", c.score));
     ttl.append("Consistency", info);
     const trend = c.trend || [];
     if (c.score !== undefined && trend.length >= 2) {
@@ -5777,6 +5809,7 @@
     .pr:hover .tk { opacity: .75; }
     .pr:hover .tip { opacity: 1; transform: none; }
     .few { font-size: 11.5px; margin-top: 6px; }
+    .sym { display: inline-flex; flex: none; margin-right: 2px; } .sym svg { display: block; }
     ${IMP_TIER_CSS}
     .im.flash::before { inset: 1px -10px -8px; border-radius: 10px; }
   `;
@@ -5810,6 +5843,7 @@
       + " Carry: top frag of the team in wins, and not bottom frag in losses; in games the team was clearly expected to win or lose (by Karasu's win chance), a bottom frag in a loss the team was expected to lose counts less. All four parts count the same (25% each)."
       + " Hover a row for the numbers.";
     const ttl = h("span", "ttl");
+    if (x.score !== undefined) ttl.append(tierSymEl("imp", x.score));
     ttl.append("Impact", info);
     if (x.score === undefined) {
       box.append(ttl, h("div", "few", `Needs ${IMP_MIN} games to score (${x.games} so far).`));
@@ -6774,20 +6808,6 @@
   const CMP_TYP = { r: 1.19, adr: 78, kd: 1.05, kast: 72 }; // typical player (last-30 medians, rough)
   const CMP_MAX = { r: 1.9, adr: 120, kd: 2, kast: 95 };
   const cmpTier = (x, cut) => (x < cut[0] ? "#f87171" : x < cut[1] ? "#ffffff" : x < cut[2] ? "#4ade80" : x < cut[3] ? "gold" : "ult");
-  const CMP_ICO = {
-    "Locked in": `<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>`,
-    "Reliable": `<path d="M7 10v10H4V10zM7 10l4-6c1.5 0 2.5 1 2 3l-.6 3H19a1.6 1.6 0 0 1 1.5 2l-1.6 6.3a2 2 0 0 1-2 1.7H7"/>`,
-    "Average": `<path d="M6 9.5h12M6 14.5h12"/>`,
-    "Shaky": `<path d="M4 14l3.5-6 3.5 10 3.5-10 3.5 6 2-2"/>`,
-    "Coinflip": `<circle cx="12" cy="12" r="7.5"/><path d="M10 10a2 2 0 1 1 2.8 1.8c-.6.3-.8.7-.8 1.4"/><circle cx="12" cy="16" r=".5" fill="currentColor"/>`,
-  };
-  const CMP_IICO = {
-    "Playmaker": `<path d="M4 17l1.5-9 4.5 4 2-6 2 6 4.5-4 1.5 9z"/><path d="M5 20h14"/>`,
-    "Impactful": `<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>`,
-    "Average": `<circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>`,
-    "Low": `<path d="M12 5v13M6.5 12.5L12 18l5.5-5.5"/>`,
-    "Bot": `<rect x="5" y="8" width="14" height="11" rx="2.5"/><path d="M12 8V5M9.5 13h.01M14.5 13h.01M9.5 16.5h5"/><circle cx="12" cy="4.5" r="1"/>`,
-  };
   const cmpEsc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const CMP_CSS = `
     :host { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: flex-start; justify-content: center;
@@ -6864,12 +6884,12 @@
     return `<div class="gr"><div class="l">${one(a, b, true)}</div><div class="k">${label}<small>${cmpLead(a, b, them)}</small></div><div class="r">${one(b, a, false)}</div></div>`;
   }
   const cmpSym = (v, c) => {
-    const cc = cmpSolid(c), w = conTier(v)[1];
-    return `<span class="badge"><svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="${cc}22" stroke="${cc}" stroke-width="2.2"/><g transform="translate(10 10)" fill="none" stroke="${cc}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="color:${cc}">${CMP_ICO[w]}</g></svg><b style="color:${cc}">${v}</b></span>`;
+    const cc = cmpSolid(c);
+    return `<span class="badge">${tierSym("con", conTier(v)[1], cc, 44)}<b style="color:${cc}">${v}</b></span>`;
   };
   const cmpImpSym = (v, c) => {
-    const cc = cmpSolid(c), w = impTier(v)[1];
-    return `<span class="badge"><svg width="44" height="44" viewBox="0 0 44 44"><rect x="3" y="3" width="38" height="38" rx="11" fill="${cc}22" stroke="${cc}" stroke-width="2.2"/><g transform="translate(10 10)" fill="none" stroke="${cc}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="color:${cc}">${CMP_IICO[w]}</g></svg><b style="color:${cc}">${v}</b></span>`;
+    const cc = cmpSolid(c);
+    return `<span class="badge">${tierSym("imp", impTier(v)[1], cc, 44)}<b style="color:${cc}">${v}</b></span>`;
   };
   const cmpShield = (v, c) => {
     const cc = cmpSolid(c), ok = v >= 75;
