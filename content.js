@@ -5404,7 +5404,7 @@
   const CON_BAD = [0.15, 0.17];
   const conBadGap = (mr) => CON_BAD[0] + CON_BAD[1] * mr;
   const CON_TIERS = [ // score floor, word, colour (HLTV tier colours; the top band in Ultimate cyan)
-    [80, "Locked in", "#22d3ee"], [60, "Reliable", "#34d399"], [40, "Average", "#e4e4e7"], [20, "Erratic", "#fb7a3c"], [0, "Coinflip", "#f05252"]];
+    [80, "Locked in", "#22d3ee"], [60, "Reliable", "#34d399"], [40, "Average", "#e4e4e7"], [20, "Shaky", "#fb7a3c"], [0, "Coinflip", "#f05252"]];
   const conTier = (s) => CON_TIERS.find((t) => s >= t[0]);
   // Percentile of x in a quantile table (ties take the middle of their run).
   function conPct(q, x) {
@@ -6996,7 +6996,7 @@
     "Locked in": `<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>`,
     "Reliable": `<path d="M7 10v10H4V10zM7 10l4-6c1.5 0 2.5 1 2 3l-.6 3H19a1.6 1.6 0 0 1 1.5 2l-1.6 6.3a2 2 0 0 1-2 1.7H7"/>`,
     "Average": `<path d="M6 9.5h12M6 14.5h12"/>`,
-    "Erratic": `<path d="M4 14l3.5-6 3.5 10 3.5-10 3.5 6 2-2"/>`,
+    "Shaky": `<path d="M4 14l3.5-6 3.5 10 3.5-10 3.5 6 2-2"/>`,
     "Coinflip": `<circle cx="12" cy="12" r="7.5"/><path d="M10 10a2 2 0 1 1 2.8 1.8c-.6.3-.8.7-.8 1.4"/><circle cx="12" cy="16" r=".5" fill="currentColor"/>`,
   };
   const CMP_IICO = {
