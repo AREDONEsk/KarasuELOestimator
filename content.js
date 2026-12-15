@@ -5657,13 +5657,14 @@
       [0.0734, 0.0978, 0.1065, 0.1126, 0.117, 0.1222, 0.1298, 0.1359, 0.1457, 0.1615, 0.1853],
       [0.0934, 0.1058, 0.1146, 0.1209, 0.1252, 0.1317, 0.1404, 0.1467, 0.1557, 0.1669, 0.2055],
       [0.1049, 0.1214, 0.1302, 0.1398, 0.1472, 0.1557, 0.164, 0.1695, 0.1742, 0.1868, 0.2113]],
-    // Carry, bottom frags as a heavy underdog count less (v5.5.5), 722 players 2026-12-11.
-    ca: [[-0.6504, -0.4706, -0.3861, -0.3454, -0.2967, -0.2531, -0.1939, -0.1417, -0.0606, 0.0108, 0.1957], [-0.4779, -0.2831, -0.1858, -0.1158, -0.084, -0.0352, 0.0171, 0.0843, 0.117, 0.209, 0.3291],
-      [-0.3004, -0.2094, -0.1082, -0.0554, -0.0097, 0.0306, 0.1125, 0.1528, 0.2291, 0.3299, 0.5381], [-0.2749, -0.1431, -0.0896, -0.0326, 0.0265, 0.0676, 0.116, 0.1698, 0.2187, 0.288, 0.4869],
-      [-0.2425, -0.0497, 0.0034, 0.0621, 0.1022, 0.1419, 0.1776, 0.2426, 0.288, 0.3719, 0.6162], [-0.152, 0.0823, 0.1463, 0.1776, 0.2051, 0.2827, 0.2919, 0.3615, 0.4254, 0.5726, 0.6706]],
   };
   const IMP_CQ = [13.36, 24.5, 32.55, 38.25, 44, 49.13, 54.25, 59.18, 64.7, 71.97, 84.33]; // the mixed parts, same percentiles (v5.8.7, 762 players)
   const IMP_RATE_W = 0.6, IMP_TR_K = 20; // Entry / Trade: share of the rate (v6.1.2); the % traded is pulled toward a typical 16.5% by this many deaths
+  // Carry tables (v6.1.5): top frag share in wins and (underdog-weighted) bottom frag share in losses, each pulled toward the
+  // typical share (IMP_CA_P) by IMP_CA_K games; all Elos pooled, 1,059 players 2026-12-15.
+  const IMP_CA_K = 3, IMP_CA_P = [0.2168, 0.2118], IMP_CA_FLOOR = 55, IMP_CA_MINL = 3;
+  const IMP_CA_T = [0.0342, 0.0458, 0.082, 0.1121, 0.1559, 0.1921, 0.2281, 0.265, 0.3167, 0.4027, 0.5465];
+  const IMP_CA_B = [0.0372, 0.0554, 0.0922, 0.1207, 0.153, 0.1844, 0.2146, 0.248, 0.2981, 0.3893, 0.5818];
   const IMP_W = { cl: 0.25, en: 0.25, tr: 0.25, ca: 0.25 }; // v5.8.7, Miroslav: all four parts count the same
   const IMP_PARTS = [["cl", "Clutch"], ["en", "Entry"], ["tr", "Trade"], ["ca", "Carry"]];
   // [score floor, word, class, colour] (Miroslav's names and colours)
@@ -5714,12 +5715,16 @@
       cl: (cv / R) * 100,
       enR: (ok + 10) / (ok + od + 20), enV: (ok + od) / R, // opening duels won (pulled toward 50% when few), duels taken per round
       trR: (td + IMP_TR_K * 0.165) / (D + IMP_TR_K), trV: tk / R, // deaths traded (pulled toward 16.5%), trade kills per round
-      ca: (wTop + 0.4) / (wW + 2) - (lBot + 0.4) / (lW + 2),
+      caT: (wTop + IMP_CA_K * IMP_CA_P[0]) / (wW + IMP_CA_K), caB: (lBot + IMP_CA_K * IMP_CA_P[1]) / (lW + IMP_CA_K), // top frag share in wins, bottom frag share in losses
     };
     const e = Number.isFinite(elo) ? elo : 500;
     let b = 0; while (b + 1 < IMP_EDGES.length && e >= IMP_EDGES[b + 1]) b++;
     const part = {};
-    for (const k of ["cl", "ca"]) part[k] = Math.round(impPct(IMP_Q[k][b], raw[k]));
+    part.cl = Math.round(impPct(IMP_Q.cl[b], raw.cl));
+    // Carry (v6.1.5, Miroslav): half top frags in wins, half staying off the bottom in losses, both against all players.
+    // No bottom frag in a loss (or only as a heavy underdog) always lands above the middle.
+    part.ca = Math.max(1, Math.min(99, Math.round(0.5 * impPct(IMP_CA_T, raw.caT) + 0.5 * (100 - impPct(IMP_CA_B, raw.caB)))));
+    if (losses >= IMP_CA_MINL && botL - dogBot === 0) part.ca = Math.max(part.ca, IMP_CA_FLOOR);
     const blend = (r, v) => Math.max(1, Math.min(99, Math.round(IMP_RATE_W * impPct(IMP_Q[r], raw[r]) + (1 - IMP_RATE_W) * impPct(IMP_Q[v][b], raw[v]))));
     part.en = blend("enR", "enV");
     part.tr = blend("trR", "trV");
@@ -5855,7 +5860,7 @@
     const info = h("span", "info", "i");
     info.title = `How much ${you ? "you swing" : "this player swings"} rounds, from 0 to 100, compared with players of about the same Elo over the last ${x.games} games (50 is typical).`
       + " Clutch: clutches won, harder ones counting more. Entry: how often the opening duel is won (60%) and how many opening duels are taken (40%). Trade: how often a death gets traded (60%) and trade kills (40%)."
-      + " Carry: top frag of the team in wins, and not bottom frag in losses; in games the team was clearly expected to win or lose (by Karasu's win chance), a bottom frag in a loss the team was expected to lose counts less. All four parts count the same (25% each)."
+      + " Carry: half top frag of the team in wins, half staying off the bottom in losses; a bottom frag in a loss the team was expected to lose (by Karasu's win chance) counts less, and no bottom frags at all (or only as a heavy underdog) always scores above the middle. All four parts count the same (25% each)."
       + " Hover a row for the numbers.";
     const ttl = h("span", "ttl");
     if (x.score !== undefined) ttl.append(tierSymEl("imp", x.score));
