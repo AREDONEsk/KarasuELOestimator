@@ -5620,10 +5620,10 @@
   // Each part is compared with players of about the same Elo (621 Karasu players' last 30 games, Dec 2026),
   // then they are mixed, 25% each (v5.8.7, Miroslav: equal weight even though clutch over 30 games is mostly
   // luck), and turned into a percentile again, so 50 is a typical player. Parts:
-  //   Clutch: 60% clutches won vs expected from 1v2/1v3 tries (all players), 40% won per 100 rounds (1v2 1, 1v3 1.5, 1v4+ 2) at the Elo (v6.1.6).
-  //   Entry:  60% opening duels won (all players), 40% duels taken per round at the Elo (v6.1.3/6.1.4).
-  //   Trade:  60% share of own deaths traded (all players), 40% trade kills per round at the Elo.
-  //   Carry:  half top frag share in wins, half staying off the bottom in losses (all players, v6.1.5).
+  //   Clutch: clutches won per 100 rounds, a 1v2 counting 1, a 1v3 2, a 1v4+ 3 (Karasu has no 1v1 rows).
+  //   Entry:  opening kills per round × share of opening duels won (pulled toward 50% when few).
+  //   Trade:  trade kills per round + half of (share of own deaths that got traded − 16.5%).
+  //   Carry:  how often top frag of the team in wins, minus how often bottom frag in losses.
   // Two requests per profile: the last 30 maps (with opening / trade numbers), then those maps' clutches and
   // every player's kills on them.
   const IMP_BOX = "data-kee-impact";
@@ -5637,14 +5637,9 @@
   const IMP_EDGES = [0, 300, 500, 700, 1000, 1300]; // Elo bins the tables below are for
   const IMP_PS = [2, 10, 20, 30, 40, 50, 60, 70, 80, 90, 98];
   const IMP_Q = {
-    // Clutch (v6.1.6): clR all players pooled, clV per Elo bin; 1,058 players 2026-12-15.
-    clR: [0.2481, 0.4869, 0.6318, 0.7612, 0.8723, 1.0056, 1.1191, 1.2443, 1.4115, 1.653, 2.0677],
-    clV: [[0, 0, 0.1602, 0.2497, 0.345, 0.4532, 0.5347, 0.699, 0.886, 1.1337, 1.6338],
-      [0, 0.2361, 0.3315, 0.4753, 0.5999, 0.6557, 0.768, 0.8725, 1.0163, 1.2926, 1.866],
-      [0, 0.211, 0.3378, 0.5155, 0.6557, 0.7752, 0.8721, 1.0109, 1.3261, 1.6892, 2.199],
-      [0, 0.3297, 0.4827, 0.6018, 0.7614, 0.8814, 1.0125, 1.1924, 1.279, 1.5695, 1.9269],
-      [0.1653, 0.3852, 0.6568, 0.7258, 0.8475, 0.9788, 1.1194, 1.3093, 1.4354, 1.831, 2.572],
-      [0.2445, 0.4646, 0.669, 0.8032, 0.8935, 1.0384, 1.1668, 1.276, 1.5251, 1.7649, 2.3426]],
+    cl: [[0, 0, 0.1681, 0.3048, 0.4699, 0.5686, 0.6658, 0.8352, 1.1136, 1.2945, 2.1806], [0, 0.2505, 0.336, 0.5294, 0.6489, 0.7968, 0.9186, 1.0705, 1.3051, 1.5994, 2.3514],
+      [0.1729, 0.3515, 0.4975, 0.6941, 0.8495, 1.0084, 1.1101, 1.3076, 1.6527, 1.8536, 2.3391], [0, 0.3095, 0.4741, 0.5988, 0.8096, 0.9554, 1.1402, 1.3189, 1.5307, 1.7223, 2.5262],
+      [0.1942, 0.5957, 0.7229, 0.9001, 1.0169, 1.0982, 1.2821, 1.4309, 1.5873, 2.0175, 2.7677], [0.1942, 0.5926, 0.7891, 0.9569, 1.1692, 1.3504, 1.5429, 1.6807, 1.957, 2.3318, 2.8663]],
     // v6.1.2 (Miroslav): Entry and Trade are 60% the rate (opening duels won, deaths traded) and 40% the volume
     // (opening duels taken per round, trade kills per round), volume as a percentile at the player's Elo,
     // the rate against all players (v6.1.4, Miroslav: 50% won should sit in the middle at any Elo). 1,061 players, 2026-12-15.
@@ -5664,7 +5659,6 @@
       [0.1049, 0.1214, 0.1302, 0.1398, 0.1472, 0.1557, 0.164, 0.1695, 0.1742, 0.1868, 0.2113]],
   };
   const IMP_CQ = [13.36, 24.5, 32.55, 38.25, 44, 49.13, 54.25, 59.18, 64.7, 71.97, 84.33]; // the mixed parts, same percentiles (v5.8.7, 762 players)
-  const IMP_CL_P = [0.1763, 0.05], IMP_CL_K = 1; // typical 1v2 / 1v3 win rates; rate pulled toward typical by 1 expected win
   const IMP_RATE_W = 0.6, IMP_TR_K = 20; // Entry / Trade: share of the rate (v6.1.2); the % traded is pulled toward a typical 16.5% by this many deaths
   // Carry tables (v6.1.5): top frag share in wins and (underdog-weighted) bottom frag share in losses, each pulled toward the
   // typical share (IMP_CA_P) by IMP_CA_K games; all Elos pooled, 1,059 players 2026-12-15.
@@ -5694,16 +5688,13 @@
     const sum = (k) => g.reduce((a, x) => a + (Number(x[k]) || 0), 0);
     const R = sum("rounds"), D = sum("deaths"), ok = sum("open_kills"), od = sum("open_deaths");
     const tk = sum("trade_kill_successes"), td = sum("traded_death_successes");
-    // Clutch rate (v6.1.6, Miroslav): wins against the wins a typical player would get from the same 1v2/1v3 tries.
-    // 1v4/1v5 tries are often just "last alive", so they never count against; their wins still count for.
-    let cw = 0, cv = 0, cn = 0, cBest = 0, cExp = 0;
+    let cw = 0, cv = 0, cn = 0, cBest = 0;
     for (const c of clutches || []) {
       if (!ids.has(c.match_map_id)) continue;
       cn++;
-      const x = Number(c.against_count) || 2;
-      if (x <= 3) cExp += IMP_CL_P[x - 2];
       if (c.outcome !== "won") continue;
-      cw++; cv += x >= 4 ? 2 : x === 3 ? 1.5 : 1; cBest = Math.max(cBest, x);
+      const x = Number(c.against_count) || 2;
+      cw++; cv += Math.min(3, x - 1); cBest = Math.max(cBest, x);
     }
     const kills = new Map();
     for (const k of team || []) { const key = `${k.match_map_id}|${k.lineup_id}`; if (!kills.has(key)) kills.set(key, []); kills.get(key).push(Number(k.kills) || 0); }
@@ -5721,7 +5712,7 @@
       }
     }
     const raw = {
-      clR: (cw + IMP_CL_K) / (cExp + IMP_CL_K), clV: (cv / R) * 100,
+      cl: (cv / R) * 100,
       enR: (ok + 10) / (ok + od + 20), enV: (ok + od) / R, // opening duels won (pulled toward 50% when few), duels taken per round
       trR: (td + IMP_TR_K * 0.165) / (D + IMP_TR_K), trV: tk / R, // deaths traded (pulled toward 16.5%), trade kills per round
       caT: (wTop + IMP_CA_K * IMP_CA_P[0]) / (wW + IMP_CA_K), caB: (lBot + IMP_CA_K * IMP_CA_P[1]) / (lW + IMP_CA_K), // top frag share in wins, bottom frag share in losses
@@ -5729,12 +5720,12 @@
     const e = Number.isFinite(elo) ? elo : 500;
     let b = 0; while (b + 1 < IMP_EDGES.length && e >= IMP_EDGES[b + 1]) b++;
     const part = {};
+    part.cl = Math.round(impPct(IMP_Q.cl[b], raw.cl));
     // Carry (v6.1.5, Miroslav): half top frags in wins, half staying off the bottom in losses, both against all players.
     // No bottom frag in a loss (or only as a heavy underdog) always lands above the middle.
     part.ca = Math.max(1, Math.min(99, Math.round(0.5 * impPct(IMP_CA_T, raw.caT) + 0.5 * (100 - impPct(IMP_CA_B, raw.caB)))));
     if (losses >= IMP_CA_MINL && botL - dogBot === 0) part.ca = Math.max(part.ca, IMP_CA_FLOOR);
     const blend = (r, v) => Math.max(1, Math.min(99, Math.round(IMP_RATE_W * impPct(IMP_Q[r], raw[r]) + (1 - IMP_RATE_W) * impPct(IMP_Q[v][b], raw[v]))));
-    part.cl = blend("clR", "clV");
     part.en = blend("enR", "enV");
     part.tr = blend("trR", "trV");
     const mix = IMP_PARTS.reduce((a, [k]) => a + IMP_W[k] * part[k], 0);
@@ -5868,7 +5859,7 @@
     const box = h("div", "im");
     const info = h("span", "info", "i");
     info.title = `How much ${you ? "you swing" : "this player swings"} rounds, from 0 to 100, compared with players of about the same Elo over the last ${x.games} games (50 is typical).`
-      + " Clutch: clutches won compared with what a typical player wins from the same 1v2 and 1v3 tries (60%), and clutches won per round, harder ones counting a bit more (40%). Entry: how often the opening duel is won (60%) and how many opening duels are taken (40%). Trade: how often a death gets traded (60%) and trade kills (40%)."
+      + " Clutch: clutches won, harder ones counting more. Entry: how often the opening duel is won (60%) and how many opening duels are taken (40%). Trade: how often a death gets traded (60%) and trade kills (40%)."
       + " Carry: half top frag of the team in wins, half staying off the bottom in losses; a bottom frag in a loss the team was expected to lose (by Karasu's win chance) counts less, and no bottom frags at all (or only as a heavy underdog) always scores above the middle. All four parts count the same (25% each)."
       + " Hover a row for the numbers.";
     const ttl = h("span", "ttl");
