@@ -5271,7 +5271,7 @@
   const CMP_IICO = {
     "Playmaker": `<path d="M4 17l1.5-9 4.5 4 2-6 2 6 4.5-4 1.5 9z"/><path d="M5 20h14"/>`,
     "Impactful": `<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>`,
-    "Average": `<circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>`,
+    "Solid": `<circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>`,
     "Low": `<path d="M12 5v13M6.5 12.5L12 18l5.5-5.5"/>`,
     "Bot": `<rect x="5" y="8" width="14" height="11" rx="2.5"/><path d="M12 8V5M9.5 13h.01M14.5 13h.01M9.5 16.5h5"/><circle cx="12" cy="4.5" r="1"/>`,
   };
@@ -5655,7 +5655,7 @@
   const IMP_W = { cl: 0.25, en: 0.25, tr: 0.25, ca: 0.25 }; // v5.8.7, Miroslav: all four parts count the same
   const IMP_PARTS = [["cl", "Clutch"], ["en", "Entry"], ["tr", "Trade"], ["ca", "Carry"]];
   // [score floor, word, class, colour] (Miroslav's names and colours)
-  const IMP_TIERS = [[80, "Playmaker", "t5", "#22d3ee"], [60, "Impactful", "t4", "#fbbf24"], [40, "Average", "t3", "#86efac"], [20, "Low", "t2", "#f3d4d4"], [0, "Bot", "t1", "#f05252"]];
+  const IMP_TIERS = [[80, "Playmaker", "t5", "#22d3ee"], [60, "Impactful", "t4", "#fbbf24"], [40, "Solid", "t3", "#86efac"], [20, "Low", "t2", "#f3d4d4"], [0, "Bot", "t1", "#f05252"]];
   const impTier = (s) => IMP_TIERS.find((t) => s >= t[0]);
   function impPct(q, x) {
     if (!Number.isFinite(x)) return 50;
