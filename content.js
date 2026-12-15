@@ -1585,7 +1585,7 @@
   }
 
   // Karasu's "Last 30 games" profile card. Its label is "Last N games", so a player with fewer than
-  // 30 games has e.g. "Last 29 games" (v6.0.8: Compare with me was missing there).
+  // 30 games has e.g. "Last 29 games" (v6.0.9: Compare with me was missing there).
   function profileFormCard() {
     return document.querySelector('section.profile-summary-panel[aria-label^="Last "][aria-label$=" games"]')
       || document.querySelector(".profile-form-tiles")?.closest("section");
@@ -2289,13 +2289,9 @@
   const playerRanges = new Map(); // Steam ID -> [low, high], or null when unknown
   const playerFades = new Map(); // Steam ID -> { r: faded last-30 HLTV, n } (v4.6.3), for the profile's Plays like
   const playerTrends = new Map(); // Steam ID -> M.formTrend() from the same 30 games
-  // Wins and losses in their last OUTLOOK_GAMES matches (v2.9.7), for the profile's Level outlook.
-  // Karasu's "Last 30 games" tile felt too slow to react and 10 too jumpy, so it uses 15.
-  const OUTLOOK_GAMES = 15;
-  const playerRecords = new Map(); // Steam ID -> { wins, losses, rating, rn } over the last OUTLOOK_GAMES (rating: HLTV average, v3.2.8)
   const PLAYER_QUERY = `query ($s: bigint!) { v_player_match_map_hltv(where: { steam_id: { _eq: $s } },
-    order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { hltv_rating }
-    v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: ${OUTLOOK_GAMES}) { match_result } }`;
+    order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { hltv_rating } }`;
+  // (Until v6.0.8 it also fetched the last 15 results for the profile's Level outlook, now removed.)
   // Hot streak (v4.2.7; v4.2.9 per match): their Competitive games just before this match, newest
   // first, for M.streakBonus. Keyed by Steam ID + match, so an old match uses the games before it.
   const playerHot = new Map(); // "steam|match" -> [{ win, pm }], or null while loading
@@ -2335,18 +2331,13 @@
     try {
       const data = (await lq(PLAYER_QUERY, { s: steam }, TTL.profile, null, null,
         () => loadPlayerRange(steam, true).then((g) => g && freshRedraw()))) || {};
-      const results = (data.v_player_elo || []).map((r) => r.match_result);
-      const wins = results.filter((r) => r === "win").length, losses = results.filter((r) => r === "loss").length;
       const rows = data.v_player_match_map_hltv || [];
       const recent = rows.map((r) => Number(r.hltv_rating)).filter(Number.isFinite); // newest first
       const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-      // The outlook's HLTV average uses the same last 15 games as its win rate (v3.2.8), so it reacts faster.
-      const r15 = recent.slice(0, OUTLOOK_GAMES);
-      if (wins + losses) playerRecords.set(steam, { wins, losses, rating: r15.length ? Math.round(mean(r15) * 100) / 100 : null, rn: r15.length });
       if (recent.length) playerTrends.set(steam, M.formTrend(mean(recent.slice(0, 10)), mean(recent), recent.length));
       if (recent.length) playerFades.set(steam, { r: Math.round(M.fadeAvg(recent) * 100) / 100, n: recent.length });
       const xs = [...recent].sort((a, b) => a - b);
-      if (xs.length < 5) return wins + losses > 0;
+      if (xs.length < 5) return recent.length > 0;
       playerRanges.set(steam, [r2(pctl(xs, 0.1)), r2(pctl(xs, 0.9))]);
       return true;
     } catch { if (!re) playerRanges.delete(steam); return false; }
@@ -4481,12 +4472,10 @@
     for (const k of keyed) if (k.tr.parentElement === body) body.insertBefore(k.tr, end);
   }
 
-  // ---------- profile page: where this player's form is taking them ----------
-  // Under "Level 3 · 294 to next" on any player's profile. It takes the HLTV rating average
-  // and the win rate from their last 15 games (OUTLOOK_GAMES, via the API), and works out the average Elo per game with the
-  // match-room model (an even match each game; the win chance blends their win rate with what their
-  // HLTV form predicts, see profileTrend). That gives how many games to the next level, or to dropping one. "Form" is the
-  // same HLTV-form Elo the match room uses: Elo + 700 x (rating − 1.10).
+  // ---------- profile page: Plays like (form Elo) ----------
+  // Under "Level 3 · 294 to next" on any player's profile: the same HLTV-form Elo the match room uses
+  // (Elo + 700 x (rating − 1.10)) as the level they're playing at. The Level outlook card that sat under it
+  // (Elo per game, games to the next level, leaderboard race) was removed in v6.0.9; Behavior sits there now.
   const PBOX = "data-kee-profile";
   const PCSS = `
     :host { display: block; margin-top: 8px; font-family: inherit; }
@@ -4697,15 +4686,6 @@
     .pl .why .hlv { font-weight: 700; }
     ${HL_CSS}
   `;
-  const MAX_GAMES = 200; // beyond this it says "200+ games"
-  const PREVIEW_GAMES = 10; // the striped part of the bar: where the next 10 games take you
-
-  // Average Elo per game and where it leads, for a player at `elo` with this HLTV average and win rate.
-  // Win chance for the outlook (v2.3.0): half their real win rate, half what their HLTV form predicts.
-  // Form predicts: their form edge (form Elo − Elo) lifts their team's average by a fifth of it, and
-  // that team's chance in an even match is what their form "should" win. Win/loss sizes stay at an
-  // even match at their average rating.
-  const OUTLOOK_FORM_SHARE = 0.5;
   // Plain-language form tooltip (v3.6.0, Miroslav: no formula walls): what Elo their HLTV plays like, and why.
   function formPlain(elo, fe, rating, games) {
     const d = Math.round(fe - elo);
@@ -4716,22 +4696,7 @@
       + ` (1.10 HLTV is par.)`;
   }
 
-  function profileTrend(elo, rating, winRate, games) {
-    // An average can't be a flame game, so keep it just under the flame line.
-    const e = M.estimate(elo, elo, Math.min(rating, M.FLAME_RATING - 0.01));
-    const edge = (M.formElo(elo, rating, games) - elo) / 5;
-    const formChance = M.winChance(elo + edge, elo);
-    const chance = (1 - OUTLOOK_FORM_SHARE) * winRate + OUTLOOK_FORM_SHARE * formChance;
-    const perGame = chance * e.win - (1 - chance) * e.loss;
-    const lv = M.level(elo);
-    let target = null; // { label, games, up }
-    if (perGame >= 0.5 && lv.next) target = { label: lv.next.label, games: Math.ceil(lv.next.toGo / perGame), up: true };
-    else if (perGame <= -0.5 && lv.min > 0) {
-      const below = M.levels.find(([min]) => min < lv.min);
-      target = { label: below[1], games: Math.ceil((elo - lv.min + 1) / -perGame), up: false };
-    }
-    return { perGame, win: e.win, loss: e.loss, target, level: lv, chance, formChance };
-  }
+
 
   // The numbers this needs, read from the profile: Elo, last-30 W/L and HLTV rating average.
   function readProfile() {
@@ -4815,7 +4780,6 @@
   // /api/leaderboard (50 a page). Steam ID -> { rank, elo, above, below, top } (above/below: the places right
   // next to them, top: #1; each { rank, name, elo } or null), false when not found, null while loading.
   const ULT_PAGES = 2; // the top 100
-  const ZOOM_SHARE = 62; // % of the outlook bar the zoomed stretch around you takes
   const ultRanks = new Map();
   async function loadUltRank(steam, re) {
     if (!re) ultRanks.set(steam, null);
@@ -4844,221 +4808,36 @@
     const old = document.querySelectorAll(`[${PBOX}]`);
     const p = feat("featProfile") && /^\/players\//.test(location.pathname) ? readProfile() : null;
     if (!p) { old.forEach((b) => b.remove()); profileKey = ""; return; }
-    // Their usual HLTV range (10th–90th percentile of the last 30 games), loaded once per player
-    // from Karasu's API like the match-room chips; the card redraws when it arrives.
+    // The API answer brings the trend arrow and the faded last-30 rating; the card redraws when it arrives.
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1] || null;
     if (steam && !playerRanges.has(steam)) loadPlayerRange(steam).then((got) => { if (got && alive()) { profileKey = ""; refreshProfile(); } });
-    const usual = steam ? playerRanges.get(steam) || null : null;
-    const rec = steam ? playerRecords.get(steam) || null : null;
     // Plays like uses the faded last 30 (newest games count more, v4.6.3) once the API answers.
     const fd = steam ? playerFades.get(steam) : null;
     if (fd && Number.isFinite(fd.r)) p.rating = fd.r;
     if (steam && !formHistories.has(steam)) loadFormHistory(steam).then((got) => { if (got && alive()) { profileKey = ""; refreshProfile(); } });
     const hist = steam ? formHistories.get(steam) || null : null;
-    const ult = steam ? ultRanks.get(steam) : undefined;
-    if (steam && ult === undefined) loadUltRank(steam).then((got) => { if (got && alive()) { profileKey = ""; refreshProfile(); } });
-    const key = `${location.pathname}|${p.elo}|${ult ? ult.rank : ult}|${p.wins}|${p.losses}|${p.rating}|${p.gained}|${usual}|${playerTrends.get(steam)?.dir}|${rec?.wins}-${rec?.losses}-${rec?.rating}|${hist?.length}`;
+    const key = `${location.pathname}|${p.elo}|${p.wins}|${p.losses}|${p.rating}|${p.gained}|${playerTrends.get(steam)?.dir}|${hist?.length}`;
     if (key === profileKey && old.length === 1 && p.standing.contains(old[0])) return;
+    // The Level outlook card that sat under Plays like was removed in v6.0.9 (Miroslav): Behavior takes its place.
+    // A redraw goes back where the old card was, ahead of Behavior and the nemeses.
+    const spot = old[0]?.parentElement === p.standing ? old[0].nextElementSibling : p.standing.querySelector(`:scope > [${BEH_BOX}], :scope > [${RIVAL_BOX}]`);
     old.forEach((b) => b.remove());
     profileKey = key;
-
-    // Under 10 games, pull the rating toward 1.10 and the win rate toward 50% in proportion,
-    // like the match room does, so one lucky game doesn't promise a level in 5 games.
-    // Both the HLTV average and the win rate come from the last 15 games once the API answers
-    // (the 30-game tiles until then, v3.2.8). The Plays like card keeps the last-30 form.
     const games = p.wins + p.losses;
-    const oRating = rec?.rating ?? p.rating, oGames = rec?.rating != null ? rec.rn : games;
-    const wl = rec || p, wlGames = wl.wins + wl.losses, winRate = wl.wins / wlGames;
-    const few = oGames < M.FORM_FULL_GAMES;
-    const useRating = M.formRating(oRating, oGames);
-    const useWin = 0.5 + (winRate - 0.5) * Math.min(1, wlGames / M.FORM_FULL_GAMES);
-    const t = profileTrend(p.elo, useRating, useWin, oGames);
     const host = document.createElement("div");
     host.setAttribute(PBOX, "");
     const root = host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent = PCSS;
-    const pg = Math.round(t.perGame * 10) / 10;
-    const signed = (x, d = 1) => `${x > 0 ? "+" : x < 0 ? "−" : "±"}${Math.abs(x).toFixed(d)}`;
-    // At Ultimate there is no next level, so a positive pace reads as "climbing" (v3.2.9).
-    const climbing = !t.target && !t.level.next && t.perGame >= 0.5;
-    const dir = t.target ? (t.target.up ? "up" : "dn") : climbing ? "up" : "eq";
-    const box = h("div", `est ${dir}`);
-
-    // Head: where they're heading, and the Elo per game.
-    const head = h("div", "head");
-    const left = h("div");
-    const go = h("div", "go");
-    if (t.target) {
-      const lb = h("span", "", t.target.label);
-      lb.style.color = M.level(t.target.up ? t.level.next.at : t.level.min - 1).color;
-      go.append(h("span", "ar", t.target.up ? "▲" : "▼"), lb,
-        h("small", "", t.target.games > MAX_GAMES ? `in ${MAX_GAMES}+ games` : `in ~${t.target.games} game${t.target.games === 1 ? "" : "s"}`));
-    } else if (climbing) {
-      const lb = h("span", "", t.level.label);
-      lb.style.color = t.level.color;
-      go.append(h("span", "ar", "▲"), lb, h("small", "", "climbing"));
-    } else go.append(h("span", "ar", "●"), `Holding ${t.level.label}`);
-    left.append(h("div", "tag", "Level outlook"), go);
-    // In the top 50: their place on the leaderboard and the gap to the player above (v3.3.0, all levels since v3.4.1).
-    // Its own full-width line under the head since v3.5.3, so a long name can't push the Elo-in-10-games figure off the card.
-    let lbRow = null;
-    if (ult) {
-      const lb = h("div", "lbp");
-      lb.style.setProperty("--rc", t.level.color);
-      lb.append(h("b", "", `#${ult.rank}`), " on the leaderboard · ");
-      if (ult.above) lb.append(h("b", "", `${Math.max(0, ult.above.elo - p.elo).toLocaleString()} Elo`), ` to #${ult.above.rank} ${ult.above.name}`);
-      else if (ult.below) lb.append(h("b", "", `${Math.max(0, p.elo - ult.below.elo).toLocaleString()} Elo`), ` ahead of #${ult.below.rank} ${ult.below.name}`);
-      lbRow = lb;
-    }
-    // Top right (v3.7.4, Miroslav): the Elo the next 10 games add up to; the per-game pace is on hover.
-    const lv = t.level;
-    const then = p.elo + t.perGame * PREVIEW_GAMES;
-    const in10 = Math.max(0, Math.round(then)) - p.elo;
-    const pace = h("div", "pace");
-    pace.append(h("b", "", signed(in10, 0)), h("small", "", `Estimated Elo in ${PREVIEW_GAMES} games`));
-    pace.title = `${signed(pg)} Elo a game: ${signed(in10, 0)} over the next ${PREVIEW_GAMES} games at this pace (the striped part of the bar), landing at ${(p.elo + in10).toLocaleString()} Elo.`;
-    head.append(left, pace);
-
-    // Track: this level's band, with where they are now and (striped) where 10 games take them.
-    // Ultimate is open-ended: the band runs past where they'll be in 10 games, ending in ∞ (v3.2.9).
-    // With a leaderboard place it runs to #1's Elo and ends in "#1" (v3.5.6; v3.3.0–v3.5.5 ran to the player above).
-    const lo = lv.min, hi = lv.next ? lv.next.at
-      : ult?.top && ult.rank > 1 ? Math.max(ult.top.elo, p.elo + 1)
-      // #1 has nobody to chase: the bar is (nearly) full, the dot just short of the end (v3.3.1).
-      : ult ? p.elo + Math.max(15, (p.elo - lv.min) * 0.05)
-      : Math.max(lv.min + 400, p.elo + 300, then + 150);
-    // Zoom (v3.5.6): on the leaderboard, the stretch from the player behind to the player in front is widened to
-    // ZOOM_SHARE of the bar so close races stay readable; the rest of the band shares what's left. One bar, no breaks.
-    // A neighbour outside this level's band (e.g. #2 below the level floor) still gets a tag, pinned to that end
-    // of the bar with an arrow (v3.5.9), and the zoom runs to that end.
-    const front = ult?.above || null, back = ult?.below || null;
-    const clampE = (e) => Math.max(lo, Math.min(hi, e));
-    let zlo = (back ? clampE(back.elo) : p.elo) - 5, zhi = (front ? clampE(front.elo) : p.elo) + 5;
-    if (zhi - zlo < 20) { const m = (zhi + zlo) / 2; zlo = m - 10; zhi = m + 10; }
-    zlo = Math.max(lo, zlo); zhi = Math.min(hi, zhi);
-    const zoom = (front || back) && (zhi - zlo) / (hi - lo) < ZOOM_SHARE / 100;
-    const zA = zoom ? (100 - ZOOM_SHARE) * (zlo - lo) / (hi - lo - (zhi - zlo)) : 0, zB = zA + ZOOM_SHARE;
-    const at = (e) => {
-      e = Math.max(lo, Math.min(hi, e));
-      if (!zoom) return ((e - lo) / (hi - lo)) * 100;
-      if (e <= zlo) return zlo > lo ? ((e - lo) / (zlo - lo)) * zA : 0;
-      if (e <= zhi) return zA + ((e - zlo) / (zhi - zlo)) * (zB - zA);
-      return zB + ((e - zhi) / (hi - zhi)) * (100 - zB);
-    };
     const hexOf = (l, dim, fs = 18.5) => {
       const x = h("span", `hex${dim ? " dim" : ""}`);
       x.style.setProperty("--lc", l.color);
       x.append(hexSvg(l, fs));
       return x;
     };
-    const track = h("div", "track");
-    const rail = h("div", "rail");
-    rail.style.setProperty("--lc", lv.color);
-    rail.style.setProperty("--lc2", lv.color2);
-    if (zoom) {
-      const lens = h("i", "lens");
-      lens.style.left = `${zA}%`;
-      lens.style.width = `${zB - zA}%`;
-      rail.append(lens);
-    }
-    const now = h("i", "now");
-    fillTo(now, at(Math.min(p.elo, then)));
-    const ghost = h("i", "ghost");
-    ghost.style.left = `${at(Math.min(p.elo, then))}%`;
-    ghost.style.width = `${Math.abs(at(then) - at(p.elo))}%`;
-    const dot = h("i", "dot");
-    dot.style.left = `${at(p.elo)}%`;
-    rail.append(now, ghost);
-    // Small ticks every 5 Elo show the zoomed stretch.
-    if (zoom) for (let e = Math.ceil(zlo / 5) * 5; e <= zhi; e += 5) {
-      const mk = h("i", "mtk");
-      mk.style.left = `${at(e)}%`;
-      rail.append(mk);
-    }
-    // The player in front (cyan, above the bar) and behind (red, below), each a pin with a name tag (v3.5.6).
-    for (const [o, cls] of [[front, "f"], [back, "b"]]) {
-      if (!o) continue;
-      const x = at(o.elo), gap = Math.abs(o.elo - p.elo);
-      const pin = h("i", `pin ${cls}${x < 18 ? " l" : x > 82 ? " r" : ""}`);
-      pin.style.left = `${x}%`;
-      // Clicking a tag opens that player's profile (v3.6.4).
-      const chip = h(o.steam ? "a" : "span", "chip");
-      if (o.steam) chip.href = `/players/${o.steam}`;
-      const out = o.elo < lo || o.elo > hi;
-      if (out && o.elo < lo) chip.append(h("span", "oa", "‹"));
-      chip.append(h("b", "", `#${o.rank}`), h("span", "nm", o.name), h("em", "", `${cls === "f" ? "+" : "−"}${gap.toLocaleString()}`));
-      if (out && o.elo > hi) chip.append(h("span", "oa", "›"));
-      if (out) pin.classList.add("out");
-      pin.append(chip);
-      pin.title = `#${o.rank} ${o.name}: ${o.elo.toLocaleString()} Elo (${cls === "f" ? "+" : "−"}${gap.toLocaleString()})${o.steam ? " · click to open their profile" : ""}`;
-      rail.append(pin);
-    }
-    rail.append(dot);
-    // Their Elo in a white bubble right under the dot, like the queue page's Level bar (v3.7.9, Miroslav).
-    const atMe = at(p.elo);
-    const me = h("i", "pin me");
-    me.style.left = `${atMe}%`;
-    const mc = h("span", "chip");
-    mc.append(h("b", "", p.elo.toLocaleString()), h("small", "", "ELO"));
-    me.append(mc);
-    rail.append(me);
-    if (front) track.classList.add("hasf");
-    let endMark;
-    if (lv.next) endMark = hexOf(M.level(lv.next.at), true);
-    else {
-      endMark = h("span", ult ? "inf rk" : "inf", ult ? "#1" : "∞");
-      endMark.style.setProperty("--lc", lv.color);
-      endMark.title = ult?.top && ult.rank > 1 ? `#1 ${ult.top.name}: ${ult.top.elo.toLocaleString()} Elo` : ult ? "#1 on the leaderboard" : "Ultimate is the top level: no ceiling";
-    }
-    track.append(hexOf(lv, false), rail, endMark);
-    // Under the bar: the band's ends under the badges.
-    const scale = h("div", `scale${back ? " hasb" : " hasme"}`);
-    // The striped "X in 10 games" tag that sat here was dropped in v3.7.6 (Miroslav): the head shows the change.
-    const mid = h("span", "mid");
-    scale.append(h("span", "end", lo.toLocaleString()), mid, h("span", "end", lv.next || (ult && ult.rank > 1) ? Math.round(hi).toLocaleString() : ""));
-
-    // Win / loss, like the match room: from their usual weak game to their usual strong game
-    // (10th–90th percentile of the last 30, at an even match). Without the range yet, the average.
-    const rAvg = Math.round(Math.min(2.5, Math.max(0.3, oRating)) * 100) / 100;
-    const range = usual && !few ? [Math.min(usual[0], rAvg), Math.max(usual[1], rAvg)] : null;
-    const est = (r) => M.estimate(p.elo, p.elo, r);
-    const loE = range && est(range[0]), hiE = range && est(range[1]);
-    const span = (key, sign, cls) => {
-      const b = h("b", cls, range && loE[key] !== hiE[key] ? `${sign}${loE[key]} to ${sign}${hiE[key]}` : `${sign}${range ? loE[key] : t[key]}`);
-      return b;
-    };
-    const wlPill = h("span", "pill");
-    wlPill.append("Win", span("win", "+", "up"), "· Loss", span("loss", "−", "dn"));
-    wlPill.title = range ? `Even match, from a ${range[0].toFixed(2)} game to a ${range[1].toFixed(2)} game (their usual range over the last 30)`
-      : `Even match, at a ${useRating.toFixed(2)} rating`;
-
-    // Pills: what it's based on.
-    const pill = (...parts) => { const x = h("span", "pill"); x.append(...parts); return x; };
-    const pills = h("div", "pills");
-    pills.append(
-      Object.assign(pill("HLTV", h("b", hltvTone(oRating), oRating.toFixed(2))),
-        { title: `Last-${oGames} average` + (range ? `; usual range ${range[0].toFixed(2)}–${range[1].toFixed(2)} over the last 30` : "") }),
-      wlPill,
-      Object.assign(pill(h("b", winRate < 0.45 ? "bad" : winRate > 0.55 ? "good" : "", `${Math.round(winRate * 100)}%`), "winrate"),
-        { title: `${wl.wins} wins, ${wl.losses} losses in the last ${wlGames} games` }),
-    );
-    // No "Actual +X per game" pill (removed v2.3.1 at Miroslav's request).
     const fe = Math.max(0, Math.round(M.formElo(p.elo, p.rating, games)));
     const flv = M.level(fe);
     const ftr = steam ? playerTrends.get(steam) : null;
-    if (few) pills.append(Object.assign(pill(`Only ${oGames} game${oGames === 1 ? "" : "s"} · damped`), { className: "pill warn" }));
-
-    // Hover (v3.6.0): the pace in plain words, and what drives it, instead of the formula.
-    const wonPct = Math.round(winRate * 100), formPct = Math.round(t.formChance * 100);
-    const why = formPct >= wonPct + 6 ? `Their play says they should win more than they have, so the pace may pick up.`
-      : formPct <= wonPct - 6 ? `They're winning more than their play suggests, so the pace may slow down.`
-      : `Their wins match how they play.`;
-    box.title = `${signed(pg)} Elo a game: about ${Math.round(t.chance * 10)} wins in 10 even games, +${Math.round(t.win)} a win and −${Math.round(t.loss)} a loss.\n`
-      + `From the last ${wlGames} games: ${wonPct}% won, ${oRating.toFixed(2)} HLTV. ${why}`
-      + (few ? `\nOnly ${oGames} game${oGames === 1 ? "" : "s"}, so pulled toward average.` : "")
-      + `\nStriped: where ${PREVIEW_GAMES} more games at this pace land.`;
-    box.append(head, ...(lbRow ? [lbRow] : []), track, scale, pills);
 
     // "Plays like": their form Elo (Elo + 700 x (HLTV − 1.10), the number the match-room win chance
     // uses) as the level they're playing at right now, in its own card above the outlook.
@@ -5067,7 +4846,7 @@
     const plMid = h("div", "mid");
     const plBig = h("div", "big");
     plBig.append(h("span", "lvn", flv.label), h("small", "", `${fe.toLocaleString()} form Elo`));
-    const diff = fe - p.elo, real = t.level;
+    const diff = fe - p.elo, real = M.level(p.elo);
     const plWhy = h("div", "why");
     const steps = M.levels.findIndex(([, l]) => l === real.label) - M.levels.findIndex(([, l]) => l === flv.label);
     plWhy.append(
@@ -5120,35 +4899,8 @@
     if (hist?.length >= 2) pl.append(formSpark(hist, fe, p.elo));
     pl.title = formPlain(p.elo, fe, p.rating, games)
       + (ftr && ftr.dir !== "few" ? ` Lately ${ftr.last10 > ftr.last30 + 0.02 ? "better" : ftr.last10 < ftr.last30 - 0.02 ? "worse" : "steady"}: ${ftr.last10.toFixed(2)} over the last 10.` : "");
-    root.append(style, pl, box);
-    p.standing.append(host);
-    // The player behind shares the line under the bar with the Elo bubble: slide their tag left, clear of it.
-    requestAnimationFrame(() => {
-      const bc = root.querySelector(".rail .pin.b .chip"), mcc = root.querySelector(".rail .pin.me .chip");
-      if (!mcc) return;
-      const r = root.querySelector(".rail").getBoundingClientRect();
-      // Near either end of the bar the bubble is nudged inward so it stays inside the bar (clear of the
-      // threshold numbers under the badges); its pointer stays on the dot (v3.8.1, Miroslav).
-      const m0 = mcc.getBoundingClientRect();
-      const edge = m0.left < r.left ? r.left - m0.left : m0.right > r.right ? r.right - m0.right : 0;
-      if (edge) { mcc.style.marginLeft = `${edge}px`; mcc.style.setProperty("--pt", `${edge}px`); }
-      if (!bc) return;
-      let a = bc.getBoundingClientRect(), b = mcc.getBoundingClientRect();
-      let need = a.right + 6 - b.left;
-      if (need <= 0) return;
-      let room = Math.max(0, a.left - r.left);
-      // Still no room: drop their name (the tag keeps #rank and the gap; the name is in its hover), like the queue page.
-      const nm = bc.querySelector(".nm");
-      if (need > room + 16 && nm) {
-        nm.style.display = "none";
-        a = bc.getBoundingClientRect(); b = mcc.getBoundingClientRect();
-        need = a.right + 6 - b.left; room = Math.max(0, a.left - r.left);
-        if (need <= 0) return;
-      }
-      const dx = Math.min(need, room);
-      bc.style.marginLeft = `${-dx}px`;
-      if (dx < need) { mcc.style.marginLeft = `${edge + need - dx}px`; mcc.style.setProperty("--pt", `${edge + need - dx}px`); }
-    });
+    root.append(style, pl);
+    if (spot && spot.parentElement === p.standing) spot.before(host); else p.standing.append(host);
   }
 
   // ---------- Rivals: top 5 nemeses on every profile (v3.1.5; victim removed v3.1.8; top 3 v3.1.9; top 5 v4.8.2) ----------
@@ -5292,6 +5044,16 @@
     a.row.inm { border-color: rgba(34,197,94,.4); }
     .rec { font-size: 10.5px; color: #8a8b96; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
     .rec b { font-weight: 800; } .rec .w { color: #4ade80; } .rec .l { color: #f87171; }
+    .more { display: inline-flex; align-items: center; gap: 4px; color: #a1a1aa; font-weight: 800; }
+    .more i { width: 6px; height: 6px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 6px rgba(34,197,94,.8); }
+    .fold:hover .more, .fold:focus-within .more { opacity: 0; }
+    .more { transition: opacity .2s; }
+    .rest { display: grid; grid-template-rows: 0fr; margin-top: -4px; transition: grid-template-rows .28s cubic-bezier(.16,1,.3,1), margin-top .28s; }
+    .restIn { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 4px; }
+    .restIn > a.row { opacity: 0; transform: translateY(-4px); transition: opacity .2s, transform .2s; }
+    .fold:hover .rest, .fold:focus-within .rest { grid-template-rows: 1fr; margin-top: 0; }
+    .fold:hover .restIn > a.row, .fold:focus-within .restIn > a.row { opacity: 1; transform: none; }
+    @media (prefers-reduced-motion: reduce) { .rest, .restIn > a.row { transition: none; } }
   `;
   function decorateRivals() {
     const old = document.querySelectorAll(`[${RIVAL_BOX}]`);
@@ -5306,8 +5068,8 @@
     const live = r?.nems?.length ? nemLiveFor(steam, r.nems) : new Map();
     const key = `${steam}|${you}|${r ? `${r.games}|${(r.nems || []).map((o) => `${o.steam}${o.w}-${o.l}`).join(",")}` : "…"}`
       + `|${[...live].map(([id, x]) => `${id}:${x.id}:${x.status}:${nlScore(x)}`).join(",")}`;
-    // After the estimate cards when they're there, else at the end of the standing column.
-    const est = standing.querySelector(`:scope > [${PBOX}]`);
+    // After Behavior / Plays like when they're there, else at the end of the standing column.
+    const est = standing.querySelector(`:scope > [${BEH_BOX}]`) || standing.querySelector(`:scope > [${PBOX}]`);
     const host0 = old[0];
     if (key === rivalKey && old.length === 1 && host0.parentElement === standing && (!est || host0.previousElementSibling === est)) return;
     old.forEach((x) => x.remove());
@@ -5318,12 +5080,24 @@
     const root = host.attachShadow({ mode: "open" });
     const st = document.createElement("style");
     st.textContent = RIVAL_CSS;
-    const box = h("div", "rv");
+    // v6.0.9 (Miroslav): only the top nemesis at a glance; the rest slide open on hover (or keyboard focus).
+    const more = r.nems.length - 1;
+    const box = h("div", `rv${more ? " fold" : ""}`);
     const top = h("div", "top");
-    top.append(h("span", "tag", r.nems.length === 1 ? "Nemesis" : `Top ${r.nems.length} nemeses`), h("small", "", `last ${r.games} game${r.games === 1 ? "" : "s"}`));
+    const meta = h("small", "", `last ${r.games} game${r.games === 1 ? "" : "s"}`);
+    if (more) {
+      const hint = h("span", "more", `· +${more} more`);
+      // A hidden nemesis in a match gets a green dot on the hint so it isn't missed.
+      if (r.nems.slice(1).some((o) => live.get(o.steam)?.status === "Live")) hint.append(h("i"));
+      meta.append(" ", hint);
+    }
+    top.append(h("span", "tag", r.nems.length === 1 ? "Nemesis" : `Top ${r.nems.length} nemeses`), meta);
     top.title = `The opponents this player lost to most often in their last ${r.games} finished game${r.games === 1 ? "" : "s"}: games against them, won–lost, and the latest run.`;
     const pr = you ? "You" : "They";
     const list = h("div", "list");
+    const rest = h("div", "rest");
+    const restIn = h("div", "restIn");
+    rest.append(restIn);
     r.nems.forEach((o, i) => {
       const ae = o.run >= AE_N;
       const a = h("a", `row${i === 0 ? " first" : ""}${ae ? " ae" : ""}`);
@@ -5357,8 +5131,9 @@
       a.title = `${pr} lost ${o.run >= 2 ? `the last ${o.run} games in a row` : `${o.l} of ${o.seq.length} games`} against ${o.name} (${o.w}–${o.l} overall)`
         + (ae ? `: an Archenemy, ${pr.toLowerCase()} haven't won once in the last ${AE_N}` : o.run >= 2 ? `. ${AE_N - o.run} more and they're an Archenemy` : "");
       a.append(h("span", "n", String(i + 1)), hex, who, rec);
-      list.append(a);
+      (i === 0 || !more ? list : restIn).append(a);
     });
+    if (more) list.append(rest);
     box.append(top, list);
     root.append(st, box);
     if (est) est.after(host); else standing.append(host);
@@ -5644,8 +5419,9 @@
     return g;
   }
   // ---------- Behaviour index: sanctions in the last 30 days (v5.3.3) ----------
-  // A section under Consistency in the "Last 30 games" card (Miroslav picked mockup 2: shield, score bar,
-  // count chips). Starts at 100; each sanction in the last BEH_DAYS days takes points, fading from full
+  // Miroslav picked mockup 2 (shield, score bar, count chips). Until v6.0.8 a section under Consistency in the
+  // "Last 30 games" card; since v6.0.9 its own card in the profile's left column, where the Level outlook was
+  // (under Plays like, above the nemeses). Starts at 100; each sanction in the last BEH_DAYS days takes points, fading from full
   // (today) to half (30 days ago). Cheating / anti-cheat / smurf / account sharing caps the score at 10.
   // On 1,338 active players (Dec 2026): 85% Clean, 11% Good, ~4% lower; 55% had at least one sanction,
   // nearly all missed accepts, so those cost little. One request per profile, cached like the others.
@@ -5705,8 +5481,12 @@
     if (alive()) decorateBehaviour();
   }
   const BEH_CSS = `
-    :host { display: block; font-family: inherit; }
-    .bh { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
+    :host { display: block; margin-top: 8px; font-family: inherit; }
+    .bh { --c: #34d399; position: relative; overflow: hidden; padding: 10px 11px 10px 13px; border-radius: 10px; color: #8f8c84;
+      background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--c) 12%, transparent), transparent 55%), linear-gradient(180deg, #16181f, #0f1116);
+      border: 1px solid rgba(255,255,255,.07); box-shadow: 0 8px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04);
+      line-height: 1.3; animation: in .35s ease-out both; }
+    .bh::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--c); box-shadow: 0 0 12px var(--c); }
     @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
     @media (prefers-reduced-motion: reduce) { .bh, .bar i { animation: none; } }
     .top { display: flex; align-items: center; gap: 11px; }
@@ -5737,15 +5517,16 @@
   function decorateBehaviour() {
     const old = document.querySelectorAll(`[${BEH_BOX}]`);
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    const card = profileFormCard();
+    const card = document.querySelector(".profile-identity-standing");
     if (!steam || !card || !feat("featProfile")) { old.forEach((x) => x.remove()); behKey = ""; return; }
     if (!behaviours.has(steam)) loadBehaviour(steam);
     const b = behaviours.get(steam);
-    // Under Consistency when it's there, else after the Current ELO / Peak block.
-    const after = card.querySelector(`:scope > [${CON_BOX}]`) || card.querySelector(":scope > .profile-rating-range") || card.querySelector(":scope > .profile-form-tiles");
+    // Under Plays like, where the Level outlook was (v6.0.9); above the nemeses card.
+    const after = card.querySelector(`:scope > [${PBOX}]`);
     const key = `${steam}|${b ? `${b.score}|${b.n}|${b.active?.until}` : "…"}`;
     const host0 = old[0];
-    if (key === behKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
+    const rv = card.querySelector(`:scope > [${RIVAL_BOX}]`);
+    if (key === behKey && old.length === 1 && host0.parentElement === card && (after ? host0.previousElementSibling === after : !rv || host0.nextElementSibling === rv)) return;
     old.forEach((x) => x.remove());
     behKey = key;
     if (!b || b.failed) return;
@@ -5757,6 +5538,7 @@
     const st = document.createElement("style");
     st.textContent = BEH_CSS;
     const box = h("div", "bh");
+    box.style.setProperty("--c", col);
     const top = h("div", "top");
     top.innerHTML = behShield(col, b.score >= 75);
     const mid = h("div", "mid");
@@ -5797,7 +5579,7 @@
     box.append(top, chips);
     if (b.chips.length) box.append(h("div", "foot", `Sanctions in the last ${BEH_DAYS} days`));
     root.append(st, box);
-    if (after) after.after(host); else card.append(host);
+    if (after) after.after(host); else if (rv) rv.before(host); else card.append(host);
   }
 
   // ---------- Impact: clutch, entry, trade and carry in one score (v5.4.2) ----------
@@ -6006,8 +5788,8 @@
     if (!steam || !card || !feat("featProfile")) { old.forEach((x) => x.remove()); impKey = ""; return; }
     if (!impacts.has(steam)) loadImpact(steam);
     const x = impacts.get(steam);
-    // Under Behaviour (or Consistency, or the Current ELO / Peak block).
-    const after = card.querySelector(`:scope > [${BEH_BOX}]`) || card.querySelector(`:scope > [${CON_BOX}]`)
+    // Under Consistency (or the Current ELO / Peak block); Behavior moved to the left column in v6.0.9.
+    const after = card.querySelector(`:scope > [${CON_BOX}]`)
       || card.querySelector(":scope > .profile-rating-range") || card.querySelector(":scope > .profile-form-tiles");
     const key = `${steam}|${x ? `${x.games}|${x.score}|${IMP_PARTS.map(([k]) => x.part?.[k]).join(",")}` : "…"}`;
     const host0 = old[0];
