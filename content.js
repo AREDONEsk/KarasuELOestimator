@@ -48,7 +48,44 @@
   // After the extension is reloaded or updated, this copy of the script keeps running in tabs that
   // were already open but can no longer reach chrome.storage ("Extension context invalidated").
   // Every storage write goes through save(), which does nothing then instead of throwing.
-  const alive = () => { try { return !!chrome.runtime?.id; } catch { return false; } };
+  // v6.5.0: the first time alive() sees that, this copy shuts itself down: every interval is cleared, every
+  // observer disconnects the next time it fires, and timers still waiting do nothing when they fire (setTimeout / setInterval /
+  // MutationObserver / ResizeObserver below are this script's own guarded copies, so no timer can reach
+  // chrome.* after the extension is gone). Reloading the tab starts the new copy.
+  let dead = false;
+  const liveIv = new Set();
+  const die = () => {
+    if (dead) return;
+    dead = true;
+    for (const id of liveIv) window.clearInterval(id);
+    liveIv.clear();
+  };
+  const alive = () => {
+    if (dead) return false;
+    let ok = false;
+    try { ok = !!chrome.runtime?.id; } catch { /* context gone */ }
+    if (!ok) die();
+    return ok;
+  };
+  const guard = (fn) => function (...a) {
+    if (!alive()) return;
+    try { return fn.apply(this, a); } catch (e) { if (/context invalidated/i.test(e?.message || "")) { die(); return; } throw e; }
+  };
+  const setTimeout = (fn, ms, ...a) => window.setTimeout(guard(fn), ms, ...a);
+  const setInterval = (fn, ms, ...a) => { if (dead) return 0; const id = window.setInterval(guard(fn), ms, ...a); liveIv.add(id); return id; };
+  const clearInterval = (id) => { liveIv.delete(id); window.clearInterval(id); };
+  // Observers disconnect themselves the next time they fire after the extension is gone.
+  const watched = (Base) => class extends Base {
+    constructor(cb) { const run = guard(cb); super((recs, obs) => { if (!alive()) { obs.disconnect(); return; } run(recs, obs); }); }
+    observe(...a) { if (!dead) super.observe(...a); }
+  };
+  const MutationObserver = watched(window.MutationObserver);
+  const ResizeObserver = watched(window.ResizeObserver);
+  // Anything that still slips through (a click handler, a promise) is caught here instead of showing up as
+  // "Uncaught Error: Extension context invalidated" on chrome://extensions.
+  const swallowGone = (e, err) => { if (/context invalidated/i.test(err?.message || String(err || ""))) { die(); e.preventDefault(); } };
+  window.addEventListener("error", (e) => swallowGone(e, e.error || e.message));
+  window.addEventListener("unhandledrejection", (e) => swallowGone(e, e.reason));
   const save = (area, data) => {
     if (!alive()) return;
     try { chrome.storage[area].set(data); } catch { /* extension reloaded meanwhile */ }
@@ -120,7 +157,10 @@
     if (diagTimer || !alive()) return;
     diagTimer = setTimeout(() => {
       diagTimer = 0;
-      save("local", { [DIAG_KEY]: { ...diag, t: Date.now(), page: diagPage(), perf: perfOn, v: chrome.runtime.getManifest?.().version || "" } });
+      if (!alive()) return;
+      let v = "";
+      try { v = chrome.runtime.getManifest?.().version || ""; } catch { return; } // extension reloaded meanwhile
+      save("local", { [DIAG_KEY]: { ...diag, t: Date.now(), page: diagPage(), perf: perfOn, v } });
     }, 3000);
   }
   const diagErr = (where, e) => diagNote((d) => { d.lastErr = { t: Date.now(), where, msg: String(e?.message || e || "error").slice(0, 160) }; });
@@ -131,7 +171,9 @@
     });
   } catch { /* extension reloaded meanwhile */ }
   window.addEventListener("error", (e) => {
-    if (!alive() || !String(e.filename || "").startsWith(chrome.runtime.getURL(""))) return;
+    let mine = false;
+    try { mine = alive() && String(e.filename || "").startsWith(chrome.runtime.getURL("")); } catch { /* reloaded */ }
+    if (!mine) return;
     diagNote((d) => { d.jsErr++; });
     diagErr("script", e.error || e.message);
   });
@@ -4527,7 +4569,7 @@
   const lbfFresh = (s) => lbfCache?.[s] && Date.now() - lbfCache[s].t < LB_TTL;
   async function loadLbFaceit(ids) {
     if (!lbfCache) {
-      lbfCache = await new Promise((res) => chrome.storage.local.get({ [LBF_KEY]: {} }, (v) => res(v[LBF_KEY] || {})));
+      lbfCache = await new Promise((res) => { try { chrome.storage.local.get({ [LBF_KEY]: {} }, (v) => res(v?.[LBF_KEY] || {})); } catch { res({}); } });
       if (alive()) decorateLeaderboard(); // draws what the stored cache already has, then asks for the rest
       return;
     }
@@ -4606,7 +4648,7 @@
   const lbsFresh = (s) => lbsCache?.[s] && Date.now() - lbsCache[s].t < LB_TTL;
   async function loadLbSanctions(ids) {
     if (!lbsCache) {
-      lbsCache = await new Promise((res) => chrome.storage.local.get({ [LBS_KEY]: {} }, (v) => res(v[LBS_KEY] || {})));
+      lbsCache = await new Promise((res) => { try { chrome.storage.local.get({ [LBS_KEY]: {} }, (v) => res(v?.[LBS_KEY] || {})); } catch { res({}); } });
       if (alive()) decorateLeaderboard();
       return;
     }

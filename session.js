@@ -99,8 +99,9 @@
   // cache (if any) and again after a successful fetch. Failing fetches keep the cache.
   function load(steam, cb, force) {
     if (!steam) { cb(null); return; }
-    chrome.storage.local.get({ [KEY]: null }, async (v) => {
-      const c = v[KEY]?.steam === String(steam) ? v[KEY] : null;
+    // try: after the extension is reloaded the old copy in open tabs can't reach storage (v6.5.0).
+    try { chrome.storage.local.get({ [KEY]: null }, async (v) => {
+      const c = v?.[KEY]?.steam === String(steam) ? v[KEY] : null;
       if (c) cb(c);
       if (c && !force && Date.now() - c.t < FRESH) return;
       try {
@@ -108,7 +109,7 @@
         try { chrome.storage.local.set({ [KEY]: fresh }); } catch { /* extension reloaded */ }
         cb(fresh);
       } catch { if (!c) cb(null); }
-    });
+    }); } catch { cb(null); }
   }
 
   globalThis.KarasuSession = { fetchGames, session, tilt, hotStreak, load, KEY, GAP, FRESH };
