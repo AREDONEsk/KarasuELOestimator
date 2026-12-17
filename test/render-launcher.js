@@ -11,7 +11,7 @@ const html = `<!doctype html><html><head></head><body style="margin:0;background
   <div data-sidebar="header" style="padding:16px"><a href="/">Karasu</a></div>
   <div data-sidebar="content" style="flex:1;padding:0 8px">
     <div data-sidebar="group"><div data-sidebar="group-label" style="font-size:11px;color:#777;padding:8px">PLAY</div>
-      <ul data-sidebar="menu" style="list-style:none;margin:0;padding:0">${item("Play", "/play")}${item("My Stats", "/players/76561198000000001")}${item("Matches", "/matches")}${item("Leaderboard", "/leaderboard")}</ul></div>
+      <ul data-sidebar="menu" style="list-style:none;margin:0;padding:0">${item("Play", "/play")}${item("Moje statistiky", "/me")}${item("Matches", "/matches")}${item("Leaderboard", "/leaderboard")}</ul></div>
     <div data-sidebar="group"><div data-sidebar="group-label" style="font-size:11px;color:#777;padding:8px">STORE</div>
       <ul data-sidebar="menu" style="list-style:none;margin:0;padding:0">${item("Skins", "/skins")}${item("Customization", "/customization")}${item("Karasu+", "/plus")}</ul></div>
   </div>
@@ -54,7 +54,7 @@ const html = `<!doctype html><html><head></head><body style="margin:0;background
   const app = await run({ ...base, featLauncher: true }, "https://karasu.live/play?kee-app=1", null);
   await browser.close();
   console.log(JSON.stringify({ off, on, tab, app }, null, 1));
-  const keep = ["Play", "My Stats", "Leaderboard"];
+  const keep = ["Play", "Moje statistiky", "Leaderboard"];
   const ok = off.shown.length === 7 && !off.more
     && JSON.stringify(on.shown) === JSON.stringify(keep) && on.more === 1
     && JSON.stringify(on.menu) === JSON.stringify(["PLAY", "Matches", "STORE", "Skins", "Customization", "Karasu+"])

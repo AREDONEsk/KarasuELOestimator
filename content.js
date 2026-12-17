@@ -4142,7 +4142,9 @@
     const a = btn.closest("a[href]") || btn.querySelector("a[href]");
     let p = "";
     try { p = a ? new URL(a.href, location.href).pathname.replace(/\/+$/, "") : ""; } catch { /* not a link */ }
-    return /^\/(play|queue|leaderboard)$/.test(p) || (!!settings.mySteam && p === `/players/${settings.mySteam}`);
+    // Karasu's own entries (layouts.app_nav in its bundle, labels translated): My Stats = /me, Queue = /play,
+    // Leaderboard = /leaderboard. The address decides in every language.
+    return /^\/(me|play|queue|leaderboard)$/.test(p) || (!!settings.mySteam && p === `/players/${settings.mySteam}`);
   }
   // The sidebar's menu entries: shadcn-vue menu buttons, or (if Karasu drops those) the links and buttons
   // of the left sidebar's content part. The header (logo) and footer (Install App, your profile) stay.
