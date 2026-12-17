@@ -158,7 +158,7 @@ const LEGEND = [
     [["pl", "› Strong form", "#fdba74"], "Top ~15% at their Elo"],
     [["pl", "›› Overperf.", "#fde68a"], "Overperforming: top ~3%"],
     [["pl", "››› Unstoppable", "#67e8f9"], "Top ~1%, with lightning"],
-    [["nb", "1,809", "#818cf8"], "Form Elo (last-30 HLTV)"]]],
+    [["hx", "1,809", "rgb(99,102,241)", "5"], "Form Elo (last-30 HLTV)"]]],
   ["Match rows", [
     [["pl", "💀 Archenemy", "#fca5a5"], "Beat you 5 in a row"],
     [["pl", "Broke streak", "#a1a1aa"], "Ended their streak bonus"],
@@ -166,7 +166,7 @@ const LEGEND = [
     [["pl", "✓ Verified", "#86efac"], "Verified · PC checked"],
     [["tiers", "Role", "#e7e7ea", [["● Sniper", "rgb(167,139,250)"], ["● Entry", "rgb(248,113,113)"], ["● Support", "#38bdf8"], ["● Rifler", "rgb(74,222,128)"], ["? Unknown", "rgb(113,113,122)"]]],
       "Corner emblem = second role (last 30 maps)"],
-    [["nb", "2,140", "#fb923c"], "FACEIT Elo"],
+    [["fc", "2,140", "#fe1f00", "10"], "FACEIT Elo + level"],
     [["nb", "147", "#d4d4d8"], "Matches played"]]],
   ["Match room panel", [
     [["pl", "Duo", "#c4b5fd"], "Premade party"],
@@ -192,7 +192,10 @@ function buildLegend() {
   if (box.childElementCount) return;
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   for (const [head, rows] of LEGEND) {
-    box.append(el("div", "bg-h", head));
+    // Each group stays in one column (v6.2.9).
+    const grp = el("div", "bg-grp");
+    box.append(grp);
+    grp.append(el("div", "bg-h", head));
     for (const [[kind, a, b, list], text] of rows) {
       // A tier row (v6.2.3, Miroslav: show every rank): name, then each tier in its own colour, then a line under it.
       if (kind === "tiers") {
@@ -202,12 +205,19 @@ function buildLegend() {
         top.append(nm);
         for (const [w, c] of list) { const t = el("span", "", w); t.style.color = c; t.style.borderColor = `color-mix(in srgb, ${c} 40%, transparent)`; top.append(t); }
         r.append(top, el("div", "tx", text));
-        box.append(r);
+        grp.append(r);
         continue;
       }
       const r = el("div", "bg");
       let look;
-      if (kind === "dots") { look = el("span", "dots"); for (const c of a) { const i = el("i"); i.style.background = c; look.append(i); } }
+      // v6.2.9 (Miroslav): Form Elo with a level hexagon like the badges, FACEIT Elo with its level circle.
+      if (kind === "hx" || kind === "fc") {
+        look = el("span", "nb ic", a);
+        const mark = el("i", kind, list);
+        mark.style.setProperty("--c", b);
+        look.prepend(mark);
+        if (kind === "hx") look.style.color = b;
+      } else if (kind === "dots") { look = el("span", "dots"); for (const c of a) { const i = el("i"); i.style.background = c; look.append(i); } }
       else if (kind === "pl") {
         look = el("span", "pl", a);
         look.style.color = b;
@@ -218,7 +228,7 @@ function buildLegend() {
         if (b !== "gd" && b !== "cy") look.style.color = b;
       }
       r.append(look, el("span", "", text));
-      box.append(r);
+      grp.append(r);
     }
   }
   // v6.2.6 (Miroslav): the three profile scores side by side in their own row across the legend, every tier listed.
