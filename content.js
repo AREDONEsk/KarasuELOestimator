@@ -4172,8 +4172,10 @@
   }
   function launchOutside(ev) { if (!ev.composedPath().some((n) => n === launchPop || n?.getAttribute?.(LAUNCH) === "more")) launchClose(); }
   function launchKey(ev) { if (ev.key === "Escape") launchClose(); }
+  // True while Launcher mode applies to this window (v6.4.9: the session tracker stays hidden then).
+  function launchActive() { return settings.featLauncher === true && (settings.launcherApp === false || launchAppWin()); }
   function decorateLauncher() {
-    if (settings.featLauncher !== true || (settings.launcherApp !== false && !launchAppWin())) { if (document.querySelector(`[${LAUNCH}], #kee-launch-css`)) launchClear(); return; }
+    if (!launchActive()) { if (document.querySelector(`[${LAUNCH}], #kee-launch-css`)) launchClear(); return; }
     const all = launchEntries();
     const keep = all.filter((x) => launchKeep(x.btn));
     // Not the sidebar we know (nothing to keep, or nothing to hide): leave it as it is.
@@ -10574,7 +10576,7 @@
 
   function decorateSession(force) {
     const S = globalThis.KarasuSession;
-    const c = feat("featSession") && S && swCache && settings.mySteam && String(swCache.steam) === String(settings.mySteam) ? swCache : null;
+    const c = feat("featSession") && !launchActive() && S && swCache && settings.mySteam && String(swCache.steam) === String(settings.mySteam) ? swCache : null;
     const s = c && S.session(c.games);
     const lv = s && swLive(c);
     let shut = ""; try { shut = sessionStorage.getItem(SW_SHUT) || ""; } catch {}
