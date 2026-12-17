@@ -96,38 +96,6 @@ const ago = (t) => {
   return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
 };
 
-// v6.3.0 (Miroslav: the digit sat off-centre): legend level marks are SVGs whose digit is placed by its
-// measured ink box (canvas measureText), not centred as HTML text, so it sits in the middle in any font.
-function markSvg(kind, text, col) {
-  const hex = kind === "hx", W = 18, H = hex ? 20 : 18, fs = hex ? 9.5 : 8;
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("class", "mk");
-  svg.setAttribute("width", W); svg.setAttribute("height", H); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  const shape = document.createElementNS(SVG_NS, hex ? "path" : "circle");
-  if (hex) shape.setAttribute("d", "M9 .9 17.1 5.6v8.8L9 19.1.9 14.4V5.6Z");
-  else { shape.setAttribute("cx", 9); shape.setAttribute("cy", 9); shape.setAttribute("r", 8.25); }
-  shape.setAttribute("fill", hex ? `color-mix(in srgb, ${col} 18%, #111319)` : "none");
-  shape.setAttribute("stroke", col); shape.setAttribute("stroke-width", 1.5);
-  const t = document.createElementNS(SVG_NS, "text");
-  t.textContent = text; t.setAttribute("fill", col);
-  t.setAttribute("font-size", fs); t.setAttribute("font-weight", 800);
-  svg.append(shape, t);
-  const place = () => {
-    const fam = getComputedStyle(document.body).fontFamily;
-    const ctx = document.createElement("canvas").getContext("2d");
-    ctx.font = `800 ${fs * 8}px ${fam}`;
-    const m = ctx.measureText(text), k = 1 / 8;
-    const L = m.actualBoundingBoxLeft * k, R = m.actualBoundingBoxRight * k;
-    const A = m.actualBoundingBoxAscent * k, D = m.actualBoundingBoxDescent * k;
-    t.setAttribute("font-family", fam);
-    t.setAttribute("x", (W / 2 - (R - L) / 2).toFixed(3));
-    t.setAttribute("y", (H / 2 + (A - D) / 2).toFixed(3));
-  };
-  place();
-  if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(place);
-  return svg;
-}
-
 // Levels preview: the whole ladder, Ultimate at the top, your level marked.
 const SVG_NS = "http://www.w3.org/2000/svg";
 function hexBadge(text) {
@@ -175,176 +143,11 @@ $("lvBtn").addEventListener("click", () => {
   $("lvBtn").setAttribute("aria-expanded", String(open));
 });
 
-// Badge legend (v6.2.1, Miroslav: on Overview, opening like Levels preview): a short entry for every pill,
-// icon and colour the extension draws; "Open full page" shows legend.html with more detail in a tab.
-// Each row: [look, text]. Look: ["pl", label, colour] pill · ["nb", text, colour or "gd"/"cy"] number · ["dots", colours].
-const ROLES = [["● Sniper", "rgb(167,139,250)"], ["● Entry", "rgb(248,113,113)"], ["● Support", "#38bdf8"], ["● Rifler", "rgb(74,222,128)"], ["? Unknown", "rgb(113,113,122)"]];
-const LEGEND = [
-  ["HLTV rating (ADR same colours)", [
-    [["nb", "0.92", "#f87171"], "Under 1.00 · ADR <65"],
-    [["nb", "1.05", "#fb7a3c"], "1.00–1.09 · ADR 65–74"],
-    [["nb", "1.18", "#ffffff"], "1.10–1.24 · ADR 75–84"],
-    [["nb", "1.40", "#4ade80"], "1.25–1.59 · ADR 85–104"],
-    [["nb", "1.70", "gd"], "1.60–1.84 · ADR 105+"],
-    [["nb", "1.90", "cy"], "1.85+, Ultimate cyan"]]],
-  ["Form", [
-    [["pl", "Strong form", "#fdba74", "warm"], "Top ~15% at their Elo"],
-    [["pl", "Overperforming", "#fde68a", "hot"], "Top ~3% at their Elo"],
-    [["pl", "Unstoppable", "#67e8f9", "ultra"], "Top ~1%, with lightning"],
-    [["hx", "1,809", "rgb(99,102,241)", "5"], "Form Elo, last 30"]]],
-  ["Match rows", [
-    [["pl", "💀 Archenemy", "#fca5a5"], "Beat you 5 in a row"],
-    [["pl", "Broke streak", "#a1a1aa"], "Broke their win streak"],
-    [["nb", "▲", "#ef4444"], "Misbehavior"],
-    [["pl", "✓ Verified", "#86efac"], "Verified · PC checked"],
-    [["fc", "2,140", "#fe1f00", "10"], "FACEIT Elo + level"],
-    [["nb", "147", "#d4d4d8"], "Matches played"]]],
-  ["Match room panel", [
-    [["pl", "Duo", "#c4b5fd"], "Premade party"],
-    [["pl", "Solo", "#a1a1aa"], "Queued alone"],
-    [["pl", "ELO | FORM", "#e7e7ea"], "Show Elo or form Elo"],
-    [["pl", "Ban", "#fca5a5"], "Suggested map ban"]]],
-  ["Queue page & session", [
-    [["pl", "With you 62%", "#86efac"], "Your win rate together"],
-    [["pl", "#12 +3 to pass", "#e7e7ea"], "Ladder: ahead / behind"],
-    [["pl", "⚠ Tilt", "#fca5a5"], "3+ losses or HLTV falling"],
-    [["pl", "● Live", "#86efac"], "In a match right now"]]],
-  ["Profiles", [
-    [["nb", "Nemeses", "#f87171"], "Who they lose to most"],
-    [["nb", "▬▬", "#3f3f46"], "Grey bars: still loading"]]],
-];
-const SCORES = [
-  ["Consistency", "Steadiness, last 30 games", [["Locked in", "80+", "#22d3ee"], ["Reliable", "60–79", "#34d399"], ["Average", "40–59", "#e4e4e7"], ["Shaky", "20–39", "#fb7a3c"], ["Coinflip", "under 20", "#f05252"]]],
-  ["Impact", "Clutch, entry, trade and carry", [["Playmaker", "80+", "#22d3ee"], ["Impactful", "60–79", "#fbbf24"], ["Solid", "40–59", "#86efac"], ["Low", "20–39", "#f3d4d4"], ["Bot", "under 20", "#f05252"]]],
-  ["Behavior", "Sanctions, last 30 days", [["Trusted", "90+", "#34d399"], ["Good", "75–89", "#e4e4e7"], ["Warned", "50–74", "#fb7a3c"], ["Risky", "25–49", "#f05252"], ["Toxic", "under 25", "#dc2626"]]],
-];
-// v6.3.2 (Miroslav): each tier with its own little symbol, the same ones the profile and Compare panel use
-// (content.js CMP_ICO / CMP_IICO / cmpShield): Consistency round badge, Impact rounded square, Behavior shield.
-const TIER_ICO = {
-  "Locked in": `<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>`,
-  "Reliable": `<path d="M7 10v10H4V10zM7 10l4-6c1.5 0 2.5 1 2 3l-.6 3H19a1.6 1.6 0 0 1 1.5 2l-1.6 6.3a2 2 0 0 1-2 1.7H7"/>`,
-  "Average": `<path d="M6 9.5h12M6 14.5h12"/>`,
-  "Shaky": `<path d="M4 14l3.5-6 3.5 10 3.5-10 3.5 6 2-2"/>`,
-  "Coinflip": `<circle cx="12" cy="12" r="7.5"/><path d="M10 10a2 2 0 1 1 2.8 1.8c-.6.3-.8.7-.8 1.4"/><circle cx="12" cy="16" r=".5" fill="currentColor"/>`,
-  "Playmaker": `<path d="M4 17l1.5-9 4.5 4 2-6 2 6 4.5-4 1.5 9z"/><path d="M5 20h14"/>`,
-  "Impactful": `<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>`,
-  "Solid": `<circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>`,
-  "Low": `<path d="M12 5v13M6.5 12.5L12 18l5.5-5.5"/>`,
-  "Bot": `<rect x="5" y="8" width="14" height="11" rx="2.5"/><path d="M12 8V5M9.5 13h.01M14.5 13h.01M9.5 16.5h5"/><circle cx="12" cy="4.5" r="1"/>`,
-};
-function tierIcon(score, word, cc) {
-  if (score === "Behavior") {
-    const ok = word === "Trusted" || word === "Good";
-    return `<svg viewBox="0 0 38 44" aria-hidden="true"><path d="M19 2 L35 8 V21 C35 32 27 39 19 42 C11 39 3 32 3 21 V8 Z" fill="${cc}22" stroke="${cc}" stroke-width="2.6"/>`
-      + (ok ? `<path d="M12 22 l5 5 l9 -11" fill="none" stroke="${cc}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`
-        : `<path d="M19 13 V24" stroke="${cc}" stroke-width="3.4" stroke-linecap="round"/><circle cx="19" cy="30" r="2.2" fill="${cc}"/>`) + `</svg>`;
-  }
-  const frame = score === "Consistency" ? `<circle cx="22" cy="22" r="19" fill="${cc}22" stroke="${cc}" stroke-width="2.6"/>`
-    : `<rect x="3" y="3" width="38" height="38" rx="11" fill="${cc}22" stroke="${cc}" stroke-width="2.6"/>`;
-  return `<svg viewBox="0 0 44 44" aria-hidden="true">${frame}<g transform="translate(10 10)" fill="none" stroke="${cc}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="color:${cc}">${TIER_ICO[word] || ""}</g></svg>`;
-}
-// v6.3.4 (Miroslav): form tier pills carry the site's up chevrons (content.js CHEVRONS), not "›" marks.
-const CHEV = {
-  warm: ["0 1 9 7", ["M1 6.5 4.5 3 8 6.5"], "url(#bgWarm)"],
-  hot: ["0 0 9 11", ["M1 9.5 4.5 6 8 9.5", "M1 5 4.5 1.5 8 5"], "#fbbf24"],
-  ultra: ["0 0 9 14", ["M1 12.5 4.5 9 8 12.5", "M1 8.5 4.5 5 8 8.5", "M1 4.5 4.5 1 8 4.5"], "#22d3ee"],
-};
-function chevSvg(tier) {
-  const [vb, paths, stroke] = CHEV[tier];
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("class", "ch"); svg.setAttribute("viewBox", vb);
-  svg.innerHTML = (tier === "warm" ? '<defs><linearGradient id="bgWarm" gradientUnits="userSpaceOnUse" x1="0" y1="6.5" x2="0" y2="3">'
-    + '<stop offset="0" stop-color="#ef4444"/><stop offset="1" stop-color="#fde047"/></linearGradient></defs>' : "")
-    + paths.map((d) => `<path d="${d}" stroke="${stroke}"/>`).join("");
-  return svg;
-}
-function buildLegend() {
-  const box = $("bgList");
-  if (box.childElementCount) return;
-  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-  for (const [head, rows] of LEGEND) {
-    // Each group stays in one column (v6.2.9).
-    const grp = el("div", "bg-grp");
-    box.append(grp);
-    grp.append(el("div", "bg-h", head));
-    for (const [[kind, a, b, list], text] of rows) {
-      // A tier row (v6.2.3, Miroslav: show every rank): name, then each tier in its own colour, then a line under it.
-      if (kind === "tiers") {
-        const r = el("div", "bgt");
-        const top = el("div", "tl");
-        const nm = el("b", "", a); nm.style.color = b;
-        top.append(nm);
-        for (const [w, c] of list) { const t = el("span", "", w); t.style.color = c; t.style.borderColor = `color-mix(in srgb, ${c} 40%, transparent)`; top.append(t); }
-        r.append(top, el("div", "tx", text));
-        grp.append(r);
-        continue;
-      }
-      const r = el("div", "bg");
-      let look;
-      // v6.2.9 (Miroslav): Form Elo with a level hexagon like the badges, FACEIT Elo with its level circle.
-      if (kind === "hx" || kind === "fc") {
-        look = el("span", "nb ic", a);
-        look.prepend(markSvg(kind, list, b));
-        if (kind === "hx") look.style.color = b;
-      } else if (kind === "dots") { look = el("span", "dots"); for (const c of a) { const i = el("i"); i.style.background = c; look.append(i); } }
-      else if (kind === "pl") {
-        look = el("span", "pl", a);
-        look.style.color = b;
-        look.style.borderColor = `color-mix(in srgb, ${b} 45%, transparent)`;
-        look.style.background = `color-mix(in srgb, ${b} 12%, transparent)`;
-        if (list) look.prepend(chevSvg(list));
-      } else {
-        look = el("span", `nb${b === "gd" || b === "cy" ? ` ${b}` : ""}`, a);
-        if (b !== "gd" && b !== "cy") look.style.color = b;
-      }
-      r.append(look, el("span", "", text));
-      grp.append(r);
-    }
-  }
-  // v6.3.1 (Miroslav): roles in their own full-width row across the legend.
-  const roles = el("div", "bg-rl");
-  roles.append(el("b", "", "Roles"));
-  for (const [w, c] of ROLES) {
-    const t = el("span", "", w);
-    t.style.color = c; t.style.borderColor = `color-mix(in srgb, ${c} 40%, transparent)`;
-    roles.append(t);
-  }
-  roles.append(el("small", "", "Corner emblem = second role · last 30 maps"));
-  box.append(roles);
-  // v6.2.6 (Miroslav): the three profile scores side by side in their own row across the legend, every tier listed.
-  const band = el("div", "bg-sc");
-  for (const [name, what, tiers] of SCORES) {
-    const c = el("div", "sc");
-    const hd = el("div", "hd");
-    hd.append(el("b", "", name), el("small", "", what));
-    c.append(hd);
-    for (const [w, at, col] of tiers) {
-      const t = el("div", "t");
-      const nm = el("span", "", w); nm.style.color = col;
-      const bar = el("i", "ti"); bar.innerHTML = tierIcon(name, w, col);
-      t.append(bar, nm, el("em", "", at));
-      c.append(t);
-    }
-    band.append(c);
-  }
-  box.append(band);
-  const more = el("button", "bg-more", "Open full page with details");
-  more.type = "button";
-  more.addEventListener("click", () => {
-    const url = chrome.runtime.getURL("legend.html");
-    if (chrome.tabs?.create) chrome.tabs.create({ url }); else window.open(url, "_blank");
-  });
-  box.append(more);
-}
-// v6.2.2: open, it widens the popup (body.wide + body.leg) and lays the legend out in 3 columns; any tab click closes it.
-function showLegend(open) {
-  if (open) buildLegend();
-  $("bgList").classList.toggle("open", open);
-  $("bgBtn").setAttribute("aria-expanded", String(open));
-  document.body.classList.toggle("leg", open);
-  document.body.classList.toggle("wide", true);
-}
-$("bgBtn").addEventListener("click", () => showLegend(!$("bgList").classList.contains("open")));
+// Badge legend (v6.2.1; v6.3.9, Miroslav: only as the full page): the button opens legend.html in a new tab.
+$("bgBtn").addEventListener("click", () => {
+  const url = chrome.runtime.getURL("legend.html");
+  if (chrome.tabs?.create) chrome.tabs.create({ url }); else window.open(url, "_blank");
+});
 
 function loadRank() {
   chrome.storage.sync.get({ myElo: null }, (s) => chrome.storage.local.get({ myEloSeen: 0 }, (l) => {
@@ -474,7 +277,6 @@ function openTab(name) {
   document.body.classList.toggle("main", name === "tabMain");
   document.body.classList.toggle("set", name === "tabSettings");
   if (name === "tabTools") toolsOpen();
-  if ($("bgList")?.classList.contains("open")) showLegend(false);
 }
 for (const [id, panel] of TABS) $(id).addEventListener("click", () => openTab(panel));
 document.querySelector(".tabs").addEventListener("keydown", (e) => {

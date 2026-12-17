@@ -184,57 +184,6 @@
     animation: shine 4s linear infinite; }
   .lv.l10 .hx { animation: flameb 2.6s ease-in-out infinite; }
   @media (prefers-reduced-motion: reduce) { .lv .nm span, .lv .hx, #lvList.open { animation: none; } }
-  /* v6.2.1 Badge legend: opens under its button like Levels preview; every pill, icon and colour, grouped. */
-  #bgList { display: none; padding: 8px 10px 10px; }
-  #bgList.open { display: block; animation: drop .2s ease-out; }
-  @media (prefers-reduced-motion: reduce) { #bgList.open { animation: none; } }
-  .bg-h { margin: 10px 0 4px; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: #7a7b86; font-weight: 800; }
-  .bg-h:first-child { margin-top: 0; }
-  .bg { display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: center; padding: 3px 0; }
-  .bg > span:last-child { font-size: 10.5px; line-height: 1.3; color: #a1a1aa; }
-  .bg .pl { justify-self: start; display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 2px 5px; border-radius: 4px;
-    border: 1px solid; font-size: 8px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; line-height: 1.1; white-space: nowrap; overflow: hidden; }
-  .bg .pl svg.ch { flex: none; display: block; width: 7px; height: auto; margin: -3px 0; overflow: visible; }
-  .bg .pl svg.ch path { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-  .bg .nb { font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .bg .gd { background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .bg .cy { background: linear-gradient(90deg, #22d3ee, #e0fbff, #22d3ee); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .bg .dots { display: flex; gap: 4px; } .bg .dots i { width: 9px; height: 9px; border-radius: 50%; }
-  .bg-more { display: block; margin-top: 10px; padding: 6px; border-radius: 7px; border: 1px solid #2d323d; background: #161a22; color: #e7e7ea;
-    font: 600 11px/1.2 inherit; text-align: center; cursor: pointer; width: 100%; }
-  .bg-more:hover { border-color: var(--g); color: var(--g); }
-  .bgt { padding: 3px 0 4px; break-inside: avoid; }
-  .bgt .tl { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
-  .bgt .tl b { font-size: 11px; font-weight: 800; margin-right: 3px; }
-  .bgt .tl span { padding: 1px 4px; border-radius: 4px; border: 1px solid; font-size: 9px; font-weight: 800; line-height: 1.3; white-space: nowrap; }
-  .bgt .tx { margin-top: 2px; font-size: 10px; line-height: 1.25; color: #8a8b96; }
-  /* v6.2.2 (Miroslav: the list was too long): while the legend is open the popup goes wide like Settings and
-     the legend fills it in 3 columns; the other Overview cards step aside until it is closed. */
-  body.leg #tabMain > :not(.ocol):not(#bgList) { display: none; }
-  body.leg #bgBtn { margin-bottom: 8px; }
-  body.leg #bgList.open { columns: 3; column-gap: 18px; column-rule: 1px solid var(--line); padding: 10px 12px 12px; margin-bottom: 6px; }
-  body.leg .bg-h { break-after: avoid; }
-  body.leg .bg { break-inside: avoid; grid-template-columns: 112px 1fr; gap: 6px; padding: 2px 0; }
-  body.leg .bg > span:last-child { font-size: 10px; line-height: 1.25; }
-  body.leg .bg-more { padding: 4px; }
-  body.leg .bg-h:first-child, body.leg .bg-h { margin-top: 0; padding-top: 2px; }
-  body.leg .bg-more { column-span: all; margin-top: 8px; }
-  .bg-grp { break-inside: avoid; }
-  .bg-grp + .bg-grp { margin-top: 8px; }
-  .bg .nb.ic { display: inline-flex; align-items: center; gap: 5px; }
-  .bg .nb svg.mk { flex: none; display: block; font-variant-numeric: normal; letter-spacing: 0; }
-  .bg-rl { column-span: all; display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
-  .bg-rl b { font-size: 11.5px; font-weight: 800; margin-right: 3px; }
-  .bg-rl span { padding: 1px 5px; border: 1px solid; border-radius: 4px; font-size: 10px; font-weight: 700; }
-  .bg-rl small { margin-left: 5px; font-size: 10px; color: #8a8b96; }
-  .bg-sc { column-span: all; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
-  .bg-sc .sc { padding: 6px 10px 6px; border-radius: 8px; background: rgba(255,255,255,.025); border: 1px solid var(--line); }
-  .bg-sc b { font-size: 11.5px; font-weight: 800; }
-  .bg-sc small { margin-left: 5px; font-size: 9.5px; color: #8a8b96; }
-  .bg-sc .hd { display: flex; align-items: baseline; margin-bottom: 3px; white-space: nowrap; overflow: hidden; }
-  .bg-sc .t { display: grid; grid-template-columns: 14px 1fr auto; align-items: center; gap: 7px; padding: 1px 0; font-size: 10.5px; font-weight: 700; }
-  .bg-sc .t i.ti { display: block; width: 14px; height: 14px; } .bg-sc .t i.ti svg { display: block; width: 100%; height: 100%; }
-  .bg-sc .t em { font-style: normal; font-size: 10px; font-weight: 600; color: #7a7b86; font-variant-numeric: tabular-nums; }
   /* tabs */
   .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; margin: -2px 0 12px; padding: 3px;
     border-radius: 10px; background: #111319; border: 1px solid var(--line); }
@@ -294,18 +243,15 @@
   .credit p { margin: 4px 0 0; font-size: 10px; font-weight: 500; text-align: center; }
   /* v6.3.4 (Miroslav: Overview was much narrower than Settings / Tools): Overview is wide too, in two columns:
      level card, Levels preview and Badge legend on the left, the HLTV card and Stream overlay on the right.
-     An open Badge legend still takes the whole width (body.leg). */
+     Badge legend opens legend.html in a tab (v6.3.9). */
   #tabMain:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; align-items: start; }
   /* Left: level card, Levels preview, Badge legend; right: HLTV card, Stream overlay. Opened lists take the
      whole width under them; the level ladder runs in two columns. */
   #tabMain .ocol { display: flex; flex-direction: column; min-width: 0; }
-  #tabMain > #lvList, #tabMain > #bgList { grid-column: 1 / -1; }
-  body.leg #tabMain > .ocol.r, body.leg #tabMain .ocol > :not(#bgBtn) { display: none; }
-  body.leg #tabMain > .ocol.l { grid-column: 1 / -1; }
+  #tabMain > #lvList { grid-column: 1 / -1; }
   #tabMain > #lvList.open { display: grid; grid-template-rows: repeat(6, auto); grid-auto-flow: column; gap: 2px 18px; }
   #tabMain > #lvList .lv + .lv { margin-top: 0; }
   body.wide.main > p { display: block; grid-column: 1 / -1; }
-  body.wide.main.leg > p { display: none; }
   #tabSettings:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; align-items: start; }
   #tabSettings .col { display: flex; flex-direction: column; }
   #tabSettings .card { padding: 10px 12px; margin-bottom: 8px; }
@@ -449,11 +395,11 @@
     <span class="chev" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg></span>
   </button>
 
-  <button class="lvbtn" id="bgBtn" type="button" aria-expanded="false" aria-controls="bgList">
+  <button class="lvbtn" id="bgBtn" type="button" title="Opens in a new tab">
     <span class="ic" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.5h5M2.5 10.5h5"/><rect x="9.5" y="3.5" width="4" height="4" rx="1"/><rect x="9.5" y="8.5" width="4" height="4" rx="2"/></svg></span>
     <span class="tx">Badge legend<small>Pills, icons &amp; colours</small></span>
-    <span class="hint" aria-hidden="true"></span>
-    <span class="chev" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg></span>
+    <span class="hint" aria-hidden="true">Open page</span>
+    <span class="chev" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 3h4.5v4.5M9 3 3.5 8.5"/></svg></span>
   </button>
   </div>
   <div class="ocol r">
@@ -477,7 +423,6 @@
     </div>
   </div>
   <div class="card" id="lvList"></div>
-  <div class="card" id="bgList"></div>
   </section>
 
   <section id="tabSettings" role="tabpanel" aria-labelledby="tabBtnSettings">
