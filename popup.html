@@ -242,10 +242,10 @@
   body.wide > p { display: none; }
   .credit p { margin: 4px 0 0; font-size: 10px; font-weight: 500; text-align: center; }
   /* v6.3.4 (Miroslav: Overview was much narrower than Settings / Tools): Overview is wide too, in two columns:
-     level card, Levels preview and Badge legend on the left, the HLTV card and Stream overlay on the right.
-     Badge legend opens legend.html in a tab (v6.3.9). */
+     level card, Extension legend and Levels preview on the left, the HLTV card and Stream overlay on the right.
+     Extension legend (was Badge legend) opens legend.html in a tab (v6.3.9, above Levels preview since v6.4.0). */
   #tabMain:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; align-items: start; }
-  /* Left: level card, Levels preview, Badge legend; right: HLTV card, Stream overlay. Opened lists take the
+  /* Left: level card, Extension legend, Levels preview; right: HLTV card, Stream overlay. Opened lists take the
      whole width under them; the level ladder runs in two columns. */
   #tabMain .ocol { display: flex; flex-direction: column; min-width: 0; }
   #tabMain > #lvList { grid-column: 1 / -1; }
@@ -388,18 +388,18 @@
     </div>
   </div>
 
+  <button class="lvbtn" id="bgBtn" type="button" title="Opens in a new tab">
+    <span class="ic" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.5h5M2.5 10.5h5"/><rect x="9.5" y="3.5" width="4" height="4" rx="1"/><rect x="9.5" y="8.5" width="4" height="4" rx="2"/></svg></span>
+    <span class="tx">Extension legend<small>Pills, icons &amp; colours</small></span>
+    <span class="hint" aria-hidden="true">Open page</span>
+    <span class="chev" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 3h4.5v4.5M9 3 3.5 8.5"/></svg></span>
+  </button>
+
   <button class="lvbtn" id="lvBtn" type="button" aria-expanded="false" aria-controls="lvList">
     <span class="ic" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 13V9M8 13V6M13 13V3"/></svg></span>
     <span class="tx">Levels preview<small>All levels &amp; Elo ranges</small></span>
     <span class="hint" aria-hidden="true"></span>
     <span class="chev" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg></span>
-  </button>
-
-  <button class="lvbtn" id="bgBtn" type="button" title="Opens in a new tab">
-    <span class="ic" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.5h5M2.5 10.5h5"/><rect x="9.5" y="3.5" width="4" height="4" rx="1"/><rect x="9.5" y="8.5" width="4" height="4" rx="2"/></svg></span>
-    <span class="tx">Badge legend<small>Pills, icons &amp; colours</small></span>
-    <span class="hint" aria-hidden="true">Open page</span>
-    <span class="chev" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 3h4.5v4.5M9 3 3.5 8.5"/></svg></span>
   </button>
   </div>
   <div class="ocol r">
