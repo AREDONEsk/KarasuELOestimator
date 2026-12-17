@@ -45,10 +45,21 @@
   .ic svg.mk { flex: none; display: block; font-variant-numeric: normal; letter-spacing: 0; }
   .ic small { color: #8a8b96; font-size: 10px; letter-spacing: .08em; font-weight: 700; }
   .lv svg.mk { flex: none; }
-  .roles { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
-  .roles b { font-size: 12.5px; margin-right: 4px; }
-  .roles .r { padding: 2px 7px; border: 1px solid; border-radius: 4px; font-size: 11px; font-weight: 700; }
-  .roles p { flex-basis: 100%; margin: 4px 0 0; color: #b4b4bc; font-size: 12px; }
+  .roles { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .roles b { font-size: 12.5px; }
+  .roles p { margin: 4px 0 8px; color: #b4b4bc; font-size: 12px; }
+  .roles .rl { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .roles .r { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 3px; border: 1px solid; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  /* Round role emblems as on match rows and queue cards (content.js ROLE_ICON). */
+  .roles .em, .roles .em2 { display: grid; place-items: center; border-radius: 50%; color: var(--kc); background: #0b0c10; box-sizing: border-box; }
+  .roles .em { width: 17px; height: 17px; border: 1.5px solid var(--kc); box-shadow: 0 0 8px color-mix(in srgb, var(--kc) 50%, transparent); }
+  .roles .em svg { width: 10px; height: 10px; }
+  .roles .ex { display: inline-flex; align-items: center; gap: 13px; margin-left: 10px; }
+  .roles .ems { position: relative; width: 22px; height: 22px; }
+  .roles .ems .em { width: 22px; height: 22px; } .roles .ems .em svg { width: 13px; height: 13px; }
+  .roles .em2 { position: absolute; right: -6px; bottom: -3px; width: 12px; height: 12px; border: 1px solid var(--kc); }
+  .roles .em2 svg { width: 7px; height: 7px; }
+  .roles .ex small { color: #8a8b96; font-size: 11px; }
   .scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
   .sc { padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.025); border: 1px solid var(--line); }
   .sc > b { font-size: 13px; }
@@ -136,8 +147,9 @@
     <div class="it"><span class="num" style="font-size:12px;color:#d4d4d8"><small style="color:#71717a;letter-spacing:.1em">MATCHES</small> 147</span><p>Matches played on Karasu</p>
       <div class="more">Part of Compact player stats: Matches, Rating, ADR (in HLTV colours) and Win rate on one line. Switched off in Settings, you get Karasu's full stat grid instead. Karasu's last-5 W/L strip is hidden by default (Settings → Hide last-5 results).</div></div>
   </div>
-  <div class="roles"><b>Roles</b><span class="r" style="color:rgb(167,139,250);border-color:rgba(167,139,250,.4)">● Sniper</span><span class="r" style="color:rgb(248,113,113);border-color:rgba(248,113,113,.4)">● Entry</span><span class="r" style="color:#38bdf8;border-color:rgba(56,189,248,.4)">● Support</span><span class="r" style="color:rgb(74,222,128);border-color:rgba(74,222,128,.4)">● Rifler</span><span class="r" style="color:rgb(113,113,122);border-color:rgba(113,113,122,.4)">? Unknown</span>
-    <p>The role tile on a match row: the big emblem is the main role, the small corner one the second role, from their last 30 maps as on the Combat tab of their profile. A grey "?" means too few games. Hover for the names and map counts. On the queue page the party cards show the same roles (tinted lower half, split bar, emblems on the avatar). Switch: Settings → Display Roles.</p></div>
+  <div class="roles"><b>Roles</b>
+    <p>The role tile on a match row: the big emblem is the main role, the small corner one the second role, from their last 30 maps as on the Combat tab of their profile. A grey "?" means too few games. Hover for the names and map counts. On the queue page the party cards show the same roles (tinted lower half, split bar, emblems on the avatar). Switch: Settings → Display Roles.</p>
+    <div class="rl"><span class="r" style="color:rgb(167,139,250);border-color:color-mix(in srgb, rgb(167,139,250) 40%, transparent)"><i class="em" style="--kc:rgb(167,139,250)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5"/><path d="M8 1v4M8 11v4M1 8h4M11 8h4"/><circle cx="8" cy="8" r=".8" fill="currentColor"/></svg></i>Sniper</span><span class="r" style="color:rgb(248,113,113);border-color:color-mix(in srgb, rgb(248,113,113) 40%, transparent)"><i class="em" style="--kc:rgb(248,113,113)"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M9.5 1 3 9h4l-1 6 6.5-8h-4z"/></svg></i>Entry</span><span class="r" style="color:#38bdf8;border-color:color-mix(in srgb, #38bdf8 40%, transparent)"><i class="em" style="--kc:#38bdf8"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 1.5 2.5 3.5v4c0 3.3 2.3 5.8 5.5 7 3.2-1.2 5.5-3.7 5.5-7v-4z"/><path d="M8 5v5M5.5 7.5h5"/></svg></i>Support</span><span class="r" style="color:rgb(74,222,128);border-color:color-mix(in srgb, rgb(74,222,128) 40%, transparent)"><i class="em" style="--kc:rgb(74,222,128)"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 6.5c0-2 .7-3.5 1.5-4.5.8 1 1.5 2.5 1.5 4.5V14H3zM6.5 6.5c0-2 .7-3.5 1.5-4.5.8 1 1.5 2.5 1.5 4.5V14h-3zM10 6.5c0-2 .7-3.5 1.5-4.5.8 1 1.5 2.5 1.5 4.5V14h-3z"/></svg></i>Rifler</span><span class="r" style="color:rgb(113,113,122);border-color:color-mix(in srgb, rgb(113,113,122) 40%, transparent)"><i class="em" style="--kc:rgb(113,113,122)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5.6 5.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6"/><circle cx="8" cy="13" r="1.05" fill="currentColor" stroke="none"/></svg></i>Unknown</span><span class="ex"><span class="ems"><i class="em" style="--kc:rgb(167,139,250)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5"/><path d="M8 1v4M8 11v4M1 8h4M11 8h4"/><circle cx="8" cy="8" r=".8" fill="currentColor"/></svg></i><i class="em2" style="--kc:rgb(248,113,113)"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M9.5 1 3 9h4l-1 6 6.5-8h-4z"/></svg></i></span><small>Main role Sniper, second role Entry in the corner</small></span></div></div>
 </section>
 
 <section id="room">
