@@ -143,6 +143,90 @@ $("lvBtn").addEventListener("click", () => {
   $("lvBtn").setAttribute("aria-expanded", String(open));
 });
 
+// Badge legend (v6.2.1, Miroslav: on Overview, opening like Levels preview): a short entry for every pill,
+// icon and colour the extension draws; "Open full page" shows legend.html with more detail in a tab.
+// Each row: [look, text]. Look: ["pl", label, colour] pill · ["nb", text, colour or "gd"/"cy"] number · ["dots", colours].
+const LEGEND = [
+  ["HLTV rating (ADR on the same colours)", [
+    [["nb", "0.92", "#f87171"], "Below 1.00 · ADR under 65"],
+    [["nb", "1.05", "#fb7a3c"], "1.00–1.09 · ADR 65–74"],
+    [["nb", "1.18", "#ffffff"], "1.10–1.24, about average · ADR 75–84"],
+    [["nb", "1.40", "#4ade80"], "1.25–1.59 · ADR 85–104"],
+    [["nb", "1.70", "gd"], "1.60–1.84, shiny gold · ADR 105+"],
+    [["nb", "1.90", "cy"], "1.85+, Ultimate cyan"],
+    [["nb", "58%", "#4ade80"], "Win chance / win rate about 55%+ (red: 45% or less)"],
+    [["nb", "+24", "gd"], "A win that got the win-streak bonus (×1.15, ×1.20 from 3)"]]],
+  ["Form", [
+    [["pl", "› Strong form", "#fdba74"], "Top ~15% of form at the player's Elo"],
+    [["pl", "›› Overperf.", "#fde68a"], "Overperforming: top ~3%"],
+    [["pl", "››› Unstoppable", "#67e8f9"], "Top ~1%, cyan with lightning"],
+    [["pl", "Heating up", "#fca5a5"], "Last 10 games 0.10+ above the last 30: one tier up"],
+    [["nb", "1,809", "#818cf8"], "Form Elo: the Elo their last-30 HLTV plays like"]]],
+  ["Match rows", [
+    [["pl", "🏆 MVP 1.62", "#fbbf24"], "Karasu's MVP, with their HLTV this match"],
+    [["pl", "💀 Archenemy", "#fca5a5"], "Enemy you lost your last 5 games against"],
+    [["pl", "Abandoned", "#f87171"], "The player left the match"],
+    [["pl", "Broke streak", "#a1a1aa"], "This match ended their win-streak bonus"],
+    [["nb", "▲", "#ef4444"], "Misbehavior: Karasu has sanctioned them"],
+    [["pl", "✓ Verified", "#86efac"], "Verified account · PC checked: by Karasu staff"],
+    [["dots", ["rgb(167,139,250)", "rgb(248,113,113)", "#38bdf8", "rgb(74,222,128)"]], "Role: Sniper, Entry, Support, Rifler (corner = 2nd role)"],
+    [["nb", "2,140", "#fb923c"], "FACEIT Elo of the linked account"],
+    [["nb", "1.2k", "#d4d4d8"], "Matches played (1.2k = 1,200 on narrow windows)"]]],
+  ["Match room panel", [
+    [["pl", "Duo", "#c4b5fd"], "Premade party (Duo, Trio, 4-stack, Full stack)"],
+    [["pl", "Solo", "#a1a1aa"], "Queued alone"],
+    [["pl", "ELO | FORM", "#e7e7ea"], "Badges by Elo or by form Elo"],
+    [["pl", "Ban", "#fca5a5"], "Veto: the map we suggest banning"]]],
+  ["Queue page & session", [
+    [["pl", "With you 62%", "#86efac"], "Teammate synergy: your win rate together"],
+    [["pl", "#12 +3 to pass", "#e7e7ea"], "Ladder chase: players just ahead / behind"],
+    [["pl", "🔥 Winstreak", "#fde68a"], "Next good win gets ×1.15 / ×1.20"],
+    [["pl", "⚠ Tilt", "#fca5a5"], "3+ losses in a row or falling HLTV"],
+    [["pl", "● Live", "#86efac"], "Session / nemesis in a match right now"]]],
+  ["Profiles", [
+    [["nb", "Locked in", "#22d3ee"], "Consistency 80+ · Reliable · Average · Shaky · Coinflip"],
+    [["nb", "Playmaker", "#22d3ee"], "Impact 80+ · Impactful · Solid · Low · Bot"],
+    [["nb", "Trusted", "#34d399"], "Behavior 90+ · Good · Warned · Risky · Toxic"],
+    [["nb", "Nemeses", "#f87171"], "Who they lose to most; hover for all 5"],
+    [["nb", "▬▬", "#3f3f46"], "Grey bars: still loading"]]],
+];
+function buildLegend() {
+  const box = $("bgList");
+  if (box.childElementCount) return;
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  for (const [head, rows] of LEGEND) {
+    box.append(el("div", "bg-h", head));
+    for (const [[kind, a, b], text] of rows) {
+      const r = el("div", "bg");
+      let look;
+      if (kind === "dots") { look = el("span", "dots"); for (const c of a) { const i = el("i"); i.style.background = c; look.append(i); } }
+      else if (kind === "pl") {
+        look = el("span", "pl", a);
+        look.style.color = b;
+        look.style.borderColor = `color-mix(in srgb, ${b} 45%, transparent)`;
+        look.style.background = `color-mix(in srgb, ${b} 12%, transparent)`;
+      } else {
+        look = el("span", `nb${b === "gd" || b === "cy" ? ` ${b}` : ""}`, a);
+        if (b !== "gd" && b !== "cy") look.style.color = b;
+      }
+      r.append(look, el("span", "", text));
+      box.append(r);
+    }
+  }
+  const more = el("button", "bg-more", "Open full page with details");
+  more.type = "button";
+  more.addEventListener("click", () => {
+    const url = chrome.runtime.getURL("legend.html");
+    if (chrome.tabs?.create) chrome.tabs.create({ url }); else window.open(url, "_blank");
+  });
+  box.append(more);
+}
+$("bgBtn").addEventListener("click", () => {
+  buildLegend();
+  const open = $("bgList").classList.toggle("open");
+  $("bgBtn").setAttribute("aria-expanded", String(open));
+});
+
 function loadRank() {
   chrome.storage.sync.get({ myElo: null }, (s) => chrome.storage.local.get({ myEloSeen: 0 }, (l) => {
     const elo = eloOf(s.myElo);
@@ -309,6 +393,10 @@ chrome.storage.sync.get({ mySteam: null }, ({ mySteam }) => {
 // page changes once a second and holds redraws in background tabs.
 chrome.storage.sync.get({ perfMode: false }, (v) => { $("perfMode").checked = v.perfMode === true; });
 $("perfMode").addEventListener("change", () => chrome.storage.sync.set({ perfMode: $("perfMode").checked }));
+// Display (v6.2.0): Mute animations (sync featMuteAnim, off unless turned on) stops our glows, pulses and
+// shimmers but keeps colours.
+chrome.storage.sync.get({ featMuteAnim: false }, (v) => { $("featMuteAnim").checked = v.featMuteAnim === true; });
+$("featMuteAnim").addEventListener("change", () => chrome.storage.sync.set({ featMuteAnim: $("featMuteAnim").checked }));
 {
   const cores = navigator.hardwareConcurrency || 0, mem = navigator.deviceMemory || 0; // deviceMemory is capped at 8
   const bits = [cores && `${cores} CPU threads`, mem && `${mem >= 8 ? "8+" : mem} GB memory`].filter(Boolean);
