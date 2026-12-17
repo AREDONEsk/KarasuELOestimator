@@ -364,7 +364,7 @@ function renderDiag() {
     $("hDot").className = `dot ${tone}`;
     $("hText").textContent = text;
     $("hSub").textContent = sub;
-    $("dSince").textContent = s.since ? `since ${ago(s.since).replace(" ago", "")}`.replace("since just now", "just started") : "";
+    $("dSince").textContent = s.since ? ago(s.since) : "–";
     $("dReq").textContent = s.req.toLocaleString();
     $("dErr").textContent = `${s.err.toLocaleString()} · ${s.r429.toLocaleString()}`;
     $("dMs").textContent = s.req ? `${fmtMs(s.ms / s.req)} · ${fmtMs(s.slowMs)}` : "–";
@@ -386,6 +386,7 @@ function renderDiag() {
     if (lc) { const sz = document.createElement("small"); sz.textContent = ` · ${fmtKB(lcChars)}`; $("cEntries").append(sz); }
     $("cRate").textContent = looks ? `${Math.round(((s.hit + s.stale) / looks) * 100)}% of ${looks.toLocaleString()}` : "–";
     $("cRate").title = looks ? `${s.hit} fresh, ${s.stale} shown while refreshing, ${s.miss} asked Karasu` : "";
+    $("cSum").textContent = lc ? `${lc.toLocaleString()} saved answer${lc === 1 ? "" : "s"}${looks ? ` · ${Math.round(((s.hit + s.stale) / looks) * 100)}% from cache` : ""}` : "Empty";
     $("cStore").textContent = `${fmtKB(bytes)} of ${fmtKB(chrome.storage.local.QUOTA_BYTES || 10485760)}`;
     // The report leaves out your Steam ID and Elo; settings are the switches only.
     const sw = Object.fromEntries(featBoxes.map((b) => [b.dataset.feat, b.checked]));
@@ -395,6 +396,15 @@ function renderDiag() {
       autoAccept: $("autoAccept").checked, switches: sw, totals: s, apiTest, cache: { entries: lc, chars: lcChars, storageBytes: bytes },
       tabs: tabs.map((d) => ({ page: d.page, v: d.v, perf: d.perf, req: d.req, err: d.err, draws: d.draws, lastErr: d.lastErr, seen: new Date(d.t).toISOString() })),
     };
+  });
+}
+// "Details" buttons (v6.1.9): the cards show a summary; the numbers and buttons open on click.
+for (const b of document.querySelectorAll("#tabTools .more")) {
+  b.addEventListener("click", () => {
+    const open = b.getAttribute("aria-expanded") !== "true";
+    b.setAttribute("aria-expanded", String(open));
+    b.textContent = open ? "Hide" : "Details";
+    $(b.getAttribute("aria-controls")).hidden = !open;
   });
 }
 let diagTimer = 0, toolsOn = false;

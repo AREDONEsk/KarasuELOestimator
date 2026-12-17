@@ -37,7 +37,13 @@ const path = require("path");
     oldGone: await page.evaluate(() => !("diag:old" in window.__store.local)),
     height: await page.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height)),
   };
+  r.closed = await page.evaluate(() => document.getElementById("dMore").hidden && document.getElementById("cMore").hidden);
+  r.sum = await txt("cSum");
   await page.screenshot({ path: path.join(__dirname, "tools.png"), clip: { x: 0, y: 0, width: 780, height: r.height } });
+  // v6.1.9: the numbers open with "Details"
+  for (const b of await page.$$("#tabTools .more")) await b.click();
+  r.openHeight = await page.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height));
+  await page.screenshot({ path: path.join(__dirname, "tools-details.png"), clip: { x: 0, y: 0, width: 780, height: r.openHeight } });
   await page.click("#perfMode + span");
   r.perf = await page.evaluate(() => window.__store.sync.perfMode);
   await page.click("#cClear");
@@ -48,7 +54,7 @@ const path = require("path");
   console.log(r);
   const ok = r.req === "50" && r.err === "1 · 1" && r.merged === "25" && r.draws.startsWith("150") && r.draws.includes("+7 held") && r.tabs === "2"
     && r.entries.startsWith("2") && r.rate === "75% of 60" && r.health === "Karasu API is up" && r.last.includes("HTTP 429")
-    && r.presets === "none" && r.settingsHidden && r.oldGone && r.height < 600 && r.perf === true && r.cleared && r.presetsBack === "flex";
+    && r.presets === "none" && r.settingsHidden && r.oldGone && r.height < 600 && r.closed && r.sum === "2 saved answers · 75% from cache" && r.openHeight < 600 && r.perf === true && r.cleared && r.presetsBack === "flex";
   console.log(ok ? "PASS" : "FAIL");
   await browser.close();
   process.exit(ok ? 0 : 1);
