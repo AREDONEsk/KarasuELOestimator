@@ -330,6 +330,14 @@
   .obs:hover { border-color: var(--g); color: var(--g); }
   .obsc { padding-top: 7px; padding-bottom: 7px; margin-bottom: 6px; }
   .obsc .opt { padding: 0 !important; }
+  /* v6.3.8 (Miroslav): the Stream overlay card in Ultimate cyan: outline, title and Save file button. */
+  .card.obsc { border-color: rgba(34,211,238,.45); background: linear-gradient(180deg, rgba(34,211,238,.07), #111319 70%);
+    box-shadow: 0 0 14px rgba(34,211,238,.12); }
+  .obsc .opt .tx { color: #67e8f9; }
+  .obsc .opt .tx small { color: #7fb3bd; }
+  .obsc .obs { border-color: rgba(34,211,238,.5); color: #a5f3fc; background: rgba(34,211,238,.1); }
+  .obsc .obs:hover { border-color: #22d3ee; color: #ecfeff; background: rgba(34,211,238,.18); }
+  .obsc .obs:disabled { border-color: rgba(34,211,238,.25); color: #a5f3fc; background: rgba(34,211,238,.05); }
   .obs:disabled { opacity: .45; cursor: not-allowed; border-color: #2d323d; color: #e7e7ea; }
   .dl input { width: 40px; padding: 1px 5px; border-radius: 5px; border: 1px solid #2d323d; background: #0f1116;
     color: #fff; font: inherit; font-size: 10.5px; text-align: right; }
