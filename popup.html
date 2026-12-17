@@ -201,6 +201,18 @@
   .bg-more { display: block; margin-top: 10px; padding: 6px; border-radius: 7px; border: 1px solid #2d323d; background: #161a22; color: #e7e7ea;
     font: 600 11px/1.2 inherit; text-align: center; cursor: pointer; width: 100%; }
   .bg-more:hover { border-color: var(--g); color: var(--g); }
+  /* v6.2.2 (Miroslav: the list was too long): while the legend is open the popup goes wide like Settings and
+     the legend fills it in 3 columns; the other Overview cards step aside until it is closed. */
+  body.leg #tabMain > :not(#bgBtn):not(#bgList) { display: none; }
+  body.leg #bgBtn { margin-bottom: 8px; }
+  body.leg #bgList.open { columns: 3; column-gap: 18px; column-rule: 1px solid var(--line); padding: 10px 12px 12px; margin-bottom: 6px; }
+  body.leg .bg-h { break-after: avoid; }
+  body.leg .bg { break-inside: avoid; grid-template-columns: 86px 1fr; gap: 6px; padding: 2px 0; }
+  body.leg .bg > span:last-child { font-size: 10px; line-height: 1.25; }
+  body.leg .bg-more { padding: 4px; }
+  body.leg .bg-h:first-child, body.leg .bg-h { margin-top: 0; padding-top: 2px; }
+  body.leg .bg + .bg-h { margin-top: 8px; }
+  body.leg .bg-more { column-span: all; margin-top: 10px; }
   /* tabs */
   .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; margin: -2px 0 12px; padding: 3px;
     border-radius: 10px; background: #111319; border: 1px solid var(--line); }
