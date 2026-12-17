@@ -201,6 +201,11 @@
   .bg-more { display: block; margin-top: 10px; padding: 6px; border-radius: 7px; border: 1px solid #2d323d; background: #161a22; color: #e7e7ea;
     font: 600 11px/1.2 inherit; text-align: center; cursor: pointer; width: 100%; }
   .bg-more:hover { border-color: var(--g); color: var(--g); }
+  .bgt { padding: 3px 0 4px; break-inside: avoid; }
+  .bgt .tl { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+  .bgt .tl b { font-size: 11px; font-weight: 800; margin-right: 3px; }
+  .bgt .tl span { padding: 1px 4px; border-radius: 4px; border: 1px solid; font-size: 9px; font-weight: 800; line-height: 1.3; white-space: nowrap; }
+  .bgt .tx { margin-top: 2px; font-size: 10px; line-height: 1.25; color: #8a8b96; }
   /* v6.2.2 (Miroslav: the list was too long): while the legend is open the popup goes wide like Settings and
      the legend fills it in 3 columns; the other Overview cards step aside until it is closed. */
   body.leg #tabMain > :not(#bgBtn):not(#bgList) { display: none; }

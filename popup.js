@@ -154,39 +154,41 @@ const LEGEND = [
     [["nb", "1.40", "#4ade80"], "1.25–1.59 · ADR 85–104"],
     [["nb", "1.70", "gd"], "1.60–1.84 · ADR 105+"],
     [["nb", "1.90", "cy"], "1.85+, Ultimate cyan"],
-    [["nb", "58%", "#4ade80"], "Win % about 55+ (red: 45 or less)"],
-    [["nb", "+24", "gd"], "Win with the streak bonus (×1.15 / ×1.20)"]]],
+    [["nb", "58%", "#4ade80"], "Win % 55+ (red: 45 or less)"],
+    [["nb", "+24", "gd"], "Win with the streak bonus"]]],
   ["Form", [
-    [["pl", "› Strong form", "#fdba74"], "Top ~15% of form at their Elo"],
+    [["pl", "› Strong form", "#fdba74"], "Top ~15% at their Elo"],
     [["pl", "›› Overperf.", "#fde68a"], "Overperforming: top ~3%"],
     [["pl", "››› Unstoppable", "#67e8f9"], "Top ~1%, with lightning"],
-    [["pl", "Heating up", "#fca5a5"], "Last 10 games 0.10+ above last 30: tier up"],
-    [["nb", "1,809", "#818cf8"], "Form Elo: what their last-30 HLTV plays like"]]],
+    [["pl", "Heating up", "#fca5a5"], "Last 10 beat last 30 by 0.10+"],
+    [["nb", "1,809", "#818cf8"], "Form Elo (last-30 HLTV)"]]],
   ["Match rows", [
-    [["pl", "🏆 MVP 1.62", "#fbbf24"], "Karasu's MVP + their HLTV this match"],
-    [["pl", "💀 Archenemy", "#fca5a5"], "Enemy who beat you 5 in a row"],
+    [["pl", "🏆 MVP 1.62", "#fbbf24"], "MVP + their match HLTV"],
+    [["pl", "💀 Archenemy", "#fca5a5"], "Beat you 5 in a row"],
     [["pl", "Abandoned", "#f87171"], "The player left the match"],
-    [["pl", "Broke streak", "#a1a1aa"], "This match ended their streak bonus"],
-    [["nb", "▲", "#ef4444"], "Misbehavior: sanctioned by Karasu"],
-    [["pl", "✓ Verified", "#86efac"], "Verified · PC checked by Karasu staff"],
-    [["dots", ["rgb(167,139,250)", "rgb(248,113,113)", "#38bdf8", "rgb(74,222,128)"]], "Role: Sniper, Entry, Support, Rifler"],
+    [["pl", "Broke streak", "#a1a1aa"], "Ended their streak bonus"],
+    [["tiers", "▲ Misbehavior", "#ef4444", [["Toxicity", "#fca5a5"], ["Griefing", "#fca5a5"], ["Ghosting", "#fca5a5"], ["Hate speech", "#fca5a5"], ["Unsportsmanlike", "#fca5a5"], ["Left a match", "#fca5a5"]]],
+      "Sanctioned by Karasu for one of these; hover for the latest 5"],
+    [["pl", "✓ Verified", "#86efac"], "Verified · PC checked by staff"],
+    [["tiers", "Role", "#e7e7ea", [["● Sniper", "rgb(167,139,250)"], ["● Entry", "rgb(248,113,113)"], ["● Support", "#38bdf8"], ["● Rifler", "rgb(74,222,128)"], ["? Unknown", "rgb(113,113,122)"]]],
+      "Corner emblem = second role (last 30 maps)"],
     [["nb", "2,140", "#fb923c"], "FACEIT Elo (linked account)"],
-    [["nb", "1.2k", "#d4d4d8"], "Matches played (1.2k = 1,200)"]]],
+    [["nb", "147", "#d4d4d8"], "Matches played on Karasu"]]],
   ["Match room panel", [
-    [["pl", "Duo", "#c4b5fd"], "Premade party (Duo … Full stack)"],
+    [["pl", "Duo", "#c4b5fd"], "Premade (Duo … Full stack)"],
     [["pl", "Solo", "#a1a1aa"], "Queued alone"],
     [["pl", "ELO | FORM", "#e7e7ea"], "Badges by Elo or by form Elo"],
-    [["pl", "Ban", "#fca5a5"], "Veto: map we suggest banning"]]],
+    [["pl", "Ban", "#fca5a5"], "Suggested map ban"]]],
   ["Queue page & session", [
-    [["pl", "With you 62%", "#86efac"], "Your win rate with that teammate"],
-    [["pl", "#12 +3 to pass", "#e7e7ea"], "Ladder chase: players ahead / behind"],
-    [["pl", "🔥 Winstreak", "#fde68a"], "Next good win gets ×1.15 / ×1.20"],
-    [["pl", "⚠ Tilt", "#fca5a5"], "3+ losses in a row or HLTV falling"],
+    [["pl", "With you 62%", "#86efac"], "Your win rate together"],
+    [["pl", "#12 +3 to pass", "#e7e7ea"], "Ladder: ahead / behind"],
+    [["pl", "🔥 Winstreak", "#fde68a"], "Next good win ×1.15 / ×1.20"],
+    [["pl", "⚠ Tilt", "#fca5a5"], "3+ losses or HLTV falling"],
     [["pl", "● Live", "#86efac"], "In a match right now"]]],
   ["Profiles", [
-    [["nb", "Locked in", "#22d3ee"], "Consistency 80+ (Reliable … Coinflip)"],
-    [["nb", "Playmaker", "#22d3ee"], "Impact 80+ (Impactful … Bot)"],
-    [["nb", "Trusted", "#34d399"], "Behavior 90+ (Good … Toxic)"],
+    [["tiers", "Consistency", "#e7e7ea", [["Locked in 80+", "#22d3ee"], ["Reliable 60+", "#34d399"], ["Average 40+", "#e4e4e7"], ["Shaky 20+", "#fb7a3c"], ["Coinflip", "#f05252"]]], "How steady the last 30 games are"],
+    [["tiers", "Impact", "#e7e7ea", [["Playmaker 80+", "#22d3ee"], ["Impactful 60+", "#fbbf24"], ["Solid 40+", "#86efac"], ["Low 20+", "#f3d4d4"], ["Bot", "#f05252"]]], "Clutch, entry, trade and carry"],
+    [["tiers", "Behavior", "#e7e7ea", [["Trusted 90+", "#34d399"], ["Good 75+", "#e4e4e7"], ["Warned 50+", "#fb7a3c"], ["Risky 25+", "#f05252"], ["Toxic", "#dc2626"]]], "Sanctions in the last 30 days"],
     [["nb", "Nemeses", "#f87171"], "Who they lose to most"],
     [["nb", "▬▬", "#3f3f46"], "Grey bars: still loading"]]],
 ];
@@ -196,7 +198,18 @@ function buildLegend() {
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   for (const [head, rows] of LEGEND) {
     box.append(el("div", "bg-h", head));
-    for (const [[kind, a, b], text] of rows) {
+    for (const [[kind, a, b, list], text] of rows) {
+      // A tier row (v6.2.3, Miroslav: show every rank): name, then each tier in its own colour, then a line under it.
+      if (kind === "tiers") {
+        const r = el("div", "bgt");
+        const top = el("div", "tl");
+        const nm = el("b", "", a); nm.style.color = b;
+        top.append(nm);
+        for (const [w, c] of list) { const t = el("span", "", w); t.style.color = c; t.style.borderColor = `color-mix(in srgb, ${c} 40%, transparent)`; top.append(t); }
+        r.append(top, el("div", "tx", text));
+        box.append(r);
+        continue;
+      }
       const r = el("div", "bg");
       let look;
       if (kind === "dots") { look = el("span", "dots"); for (const c of a) { const i = el("i"); i.style.background = c; look.append(i); } }

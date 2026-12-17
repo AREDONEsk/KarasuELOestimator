@@ -53,15 +53,6 @@
     if (!alive()) return;
     try { chrome.storage[area].set(data); } catch { /* extension reloaded meanwhile */ }
   };
-  // Compact counts on narrow windows (v6.2.1): 1,234 → 1.2k, 12,345 → 12k when the window is under
-  // NARROW_W wide. Only counts (matches played, wins, losses), never Elo; the full number stays in the tooltip.
-  const NARROW_W = 1100;
-  const narrow = () => window.innerWidth < NARROW_W;
-  const cnum = (n) => {
-    if (!narrow() || !(Math.abs(n) >= 1000)) return Number(n).toLocaleString();
-    const k = n / 1000;
-    return `${Math.abs(k) >= 10 ? Math.round(k) : (Math.floor(k * 10) / 10).toFixed(1).replace(/\.0$/, "")}k`;
-  };
   // Panels you opened or closed (v6.2.1): stay that way after a reload and in other tabs.
   const FOLD_KEY = "uiFold";
   const saveFold = () => save("local", { [FOLD_KEY]: { conGraph, bmOpen } });
@@ -3083,16 +3074,16 @@
       if (steam && !totalCache.has(String(steam))) want.push(String(steam));
       const n = steam ? totalCache.get(String(steam)) : undefined;
       if (!on || !btn || !Number.isFinite(n)) { host?.remove(); continue; }
-      if (host && host.dataset.n === `${n}|${narrow()}` && host.parentElement === btn && !host.nextElementSibling) continue;
+      if (host && host.dataset.n === String(n) && host.parentElement === btn && !host.nextElementSibling) continue;
       host?.remove();
       host = document.createElement("kee-total");
       host.setAttribute(RBOX, "total");
-      host.dataset.n = `${n}|${narrow()}`;
+      host.dataset.n = String(n);
       const root = host.attachShadow({ mode: "open" });
       const st = document.createElement("style");
       st.textContent = TOTCSS;
       const t = h("span", "n", "Matches");
-      t.append(h("b", "", cnum(n)));
+      t.append(h("b", "", n.toLocaleString()));
       t.title = `${n.toLocaleString()} matches played on Karasu`;
       root.append(st, t);
       btn.append(host);
@@ -6302,7 +6293,7 @@
     if (!totalMatches.has(steam)) loadTotalMatches(steam);
     const p = totalMatches.get(steam);
     const after = card.querySelector(":scope > ul.profile-form-matches");
-    const key = `${steam}|${narrow()}|${p ? `${p.total_matches}|${p.wins}|${p.losses}` : "…"}`;
+    const key = `${steam}|${p ? `${p.total_matches}|${p.wins}|${p.losses}` : "…"}`;
     const host0 = old[0];
     if (key === tmKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
     old.forEach((x) => x.remove());
@@ -6326,11 +6317,11 @@
     if (since && !isNaN(since)) head.append(h("small", "", `since ${since.toLocaleDateString("en-US", { month: "short", year: "numeric" })}`));
     const body = h("div", "body");
     const big = h("div", "big");
-    big.append(h("b", "", cnum(n)), h("span", "", n === 1 ? "match" : "matches"));
+    big.append(h("b", "", n.toLocaleString()), h("span", "", n === 1 ? "match" : "matches"));
     body.append(big);
     if (dec) {
       const wl = h("div", "wl");
-      wl.append(h("b", "w", cnum(w)), " W · ", h("b", "l", cnum(l)), " L",
+      wl.append(h("b", "w", w.toLocaleString()), " W · ", h("b", "l", l.toLocaleString()), " L",
         h("small", "", `${Math.round((w / dec) * 100)}% win rate`));
       body.append(wl);
     }
@@ -6347,7 +6338,7 @@
       .map(([lab, k]) => [lab, (Number(p[`wins_${k}`]) || 0) + (Number(p[`losses_${k}`]) || 0)]).filter(([, c]) => c > 0);
     if (modes.length > 1) {
       const m = h("div", "modes");
-      for (const [lab, c] of modes) { const s = h("span", "", lab); const b = h("b", "", cnum(c)); b.title = `${c.toLocaleString()} ${lab} matches`; s.append(b); m.append(s); }
+      for (const [lab, c] of modes) { const s = h("span", "", lab); const b = h("b", "", c.toLocaleString()); b.title = `${c.toLocaleString()} ${lab} matches`; s.append(b); m.append(s); }
       box.append(m);
     }
     root.append(st, box);
@@ -10939,10 +10930,6 @@
     e.stopPropagation();
     window.open(`${location.origin}/players/${el.dataset.keeSteam}`, "_blank", "noopener");
   }, true);
-
-  // Redraw the compact counts when the window crosses NARROW_W.
-  let wasNarrow = narrow();
-  addEventListener("resize", () => { if (!alive() || narrow() === wasNarrow) return; wasNarrow = narrow(); refresh(true); });
 
   // ---------- hover tooltips (v4.8.5) ----------
   // Short labels (FORM, pills, badges, tiles) keep their explanation in a title. Over anything the
