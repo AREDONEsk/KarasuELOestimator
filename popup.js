@@ -218,6 +218,31 @@ const SCORES = [
   ["Impact", "Clutch, entry, trade and carry", [["Playmaker", "80+", "#22d3ee"], ["Impactful", "60–79", "#fbbf24"], ["Solid", "40–59", "#86efac"], ["Low", "20–39", "#f3d4d4"], ["Bot", "under 20", "#f05252"]]],
   ["Behavior", "Sanctions, last 30 days", [["Trusted", "90+", "#34d399"], ["Good", "75–89", "#e4e4e7"], ["Warned", "50–74", "#fb7a3c"], ["Risky", "25–49", "#f05252"], ["Toxic", "under 25", "#dc2626"]]],
 ];
+// v6.3.2 (Miroslav): each tier with its own little symbol, the same ones the profile and Compare panel use
+// (content.js CMP_ICO / CMP_IICO / cmpShield): Consistency round badge, Impact rounded square, Behavior shield.
+const TIER_ICO = {
+  "Locked in": `<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>`,
+  "Reliable": `<path d="M7 10v10H4V10zM7 10l4-6c1.5 0 2.5 1 2 3l-.6 3H19a1.6 1.6 0 0 1 1.5 2l-1.6 6.3a2 2 0 0 1-2 1.7H7"/>`,
+  "Average": `<path d="M6 9.5h12M6 14.5h12"/>`,
+  "Shaky": `<path d="M4 14l3.5-6 3.5 10 3.5-10 3.5 6 2-2"/>`,
+  "Coinflip": `<circle cx="12" cy="12" r="7.5"/><path d="M10 10a2 2 0 1 1 2.8 1.8c-.6.3-.8.7-.8 1.4"/><circle cx="12" cy="16" r=".5" fill="currentColor"/>`,
+  "Playmaker": `<path d="M4 17l1.5-9 4.5 4 2-6 2 6 4.5-4 1.5 9z"/><path d="M5 20h14"/>`,
+  "Impactful": `<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>`,
+  "Solid": `<circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>`,
+  "Low": `<path d="M12 5v13M6.5 12.5L12 18l5.5-5.5"/>`,
+  "Bot": `<rect x="5" y="8" width="14" height="11" rx="2.5"/><path d="M12 8V5M9.5 13h.01M14.5 13h.01M9.5 16.5h5"/><circle cx="12" cy="4.5" r="1"/>`,
+};
+function tierIcon(score, word, cc) {
+  if (score === "Behavior") {
+    const ok = word === "Trusted" || word === "Good";
+    return `<svg viewBox="0 0 38 44" aria-hidden="true"><path d="M19 2 L35 8 V21 C35 32 27 39 19 42 C11 39 3 32 3 21 V8 Z" fill="${cc}22" stroke="${cc}" stroke-width="2.6"/>`
+      + (ok ? `<path d="M12 22 l5 5 l9 -11" fill="none" stroke="${cc}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`
+        : `<path d="M19 13 V24" stroke="${cc}" stroke-width="3.4" stroke-linecap="round"/><circle cx="19" cy="30" r="2.2" fill="${cc}"/>`) + `</svg>`;
+  }
+  const frame = score === "Consistency" ? `<circle cx="22" cy="22" r="19" fill="${cc}22" stroke="${cc}" stroke-width="2.6"/>`
+    : `<rect x="3" y="3" width="38" height="38" rx="11" fill="${cc}22" stroke="${cc}" stroke-width="2.6"/>`;
+  return `<svg viewBox="0 0 44 44" aria-hidden="true">${frame}<g transform="translate(10 10)" fill="none" stroke="${cc}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="color:${cc}">${TIER_ICO[word] || ""}</g></svg>`;
+}
 function buildLegend() {
   const box = $("bgList");
   if (box.childElementCount) return;
@@ -280,7 +305,7 @@ function buildLegend() {
     for (const [w, at, col] of tiers) {
       const t = el("div", "t");
       const nm = el("span", "", w); nm.style.color = col;
-      const bar = el("i"); bar.style.background = col;
+      const bar = el("i", "ti"); bar.innerHTML = tierIcon(name, w, col);
       t.append(bar, nm, el("em", "", at));
       c.append(t);
     }
