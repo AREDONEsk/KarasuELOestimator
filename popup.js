@@ -163,8 +163,7 @@ const LEGEND = [
   ["Match rows", [
     [["pl", "💀 Archenemy", "#fca5a5"], "Beat you 5 in a row"],
     [["pl", "Broke streak", "#a1a1aa"], "Ended their streak bonus"],
-    [["tiers", "▲ Misbehavior", "#ef4444", [["Toxicity", "#fca5a5"], ["Griefing", "#fca5a5"], ["Ghosting", "#fca5a5"], ["Hate speech", "#fca5a5"], ["Unsportsmanlike", "#fca5a5"], ["Left a match", "#fca5a5"]]],
-      "Sanctioned by Karasu for one of these; hover for the latest 5"],
+    [["nb", "▲", "#ef4444"], "Misbehavior: sanctioned by Karasu"],
     [["pl", "✓ Verified", "#86efac"], "Verified · PC checked by staff"],
     [["tiers", "Role", "#e7e7ea", [["● Sniper", "rgb(167,139,250)"], ["● Entry", "rgb(248,113,113)"], ["● Support", "#38bdf8"], ["● Rifler", "rgb(74,222,128)"], ["? Unknown", "rgb(113,113,122)"]]],
       "Corner emblem = second role (last 30 maps)"],
