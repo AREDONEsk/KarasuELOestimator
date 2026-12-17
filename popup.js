@@ -256,22 +256,26 @@ chrome.storage.sync.remove("previewTier");
 // "off" value left behind. content.js ignores these keys anyway, so this is only tidying up.
 chrome.storage.sync.remove(["on", "featPanel", "featRows", "featParties", "featLeaderboard", "featClashes", "featOverviewElo", "featQueue", "featHover"]);
 
-// Overview / Settings tabs; the popup always opens on Settings (v4.3.9).
+// Overview / Settings / Tools tabs; the popup always opens on Settings (v4.3.9). Tools (v6.1.8) holds
+// Performance mode, Diagnostics and any later tool cards: new switches go there, never on Settings.
+const TABS = [["tabBtnMain", "tabMain"], ["tabBtnSettings", "tabSettings"], ["tabBtnTools", "tabTools"]];
 function openTab(name) {
-  for (const [id, panel] of [["tabBtnMain", "tabMain"], ["tabBtnSettings", "tabSettings"]]) {
+  for (const [id, panel] of TABS) {
     const on = panel === name;
     $(id).setAttribute("aria-selected", String(on));
     $(id).tabIndex = on ? 0 : -1;
     $(panel).hidden = !on;
   }
-  // Settings lays its groups out side by side, so the popup is wider there.
-  document.body.classList.toggle("wide", name === "tabSettings");
+  // Settings and Tools lay their cards out side by side, so the popup is wider there; the presets are Settings only.
+  document.body.classList.toggle("wide", name !== "tabMain");
+  document.body.classList.toggle("set", name === "tabSettings");
+  if (name === "tabTools") toolsOpen();
 }
-$("tabBtnMain").addEventListener("click", () => openTab("tabMain"));
-$("tabBtnSettings").addEventListener("click", () => openTab("tabSettings"));
+for (const [id, panel] of TABS) $(id).addEventListener("click", () => openTab(panel));
 document.querySelector(".tabs").addEventListener("keydown", (e) => {
   if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-  const next = $("tabBtnMain").getAttribute("aria-selected") === "true" ? "tabBtnSettings" : "tabBtnMain";
+  const i = TABS.findIndex(([id]) => $(id).getAttribute("aria-selected") === "true");
+  const [next] = TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
   $(next).click();
   $(next).focus();
 });
@@ -298,4 +302,150 @@ chrome.storage.sync.get({ mySteam: null }, ({ mySteam }) => {
     a.remove();
     $("obsSave").textContent = "Saved ✓";
   });
+});
+
+// ---------- Tools tab (v6.1.8) ----------
+// Performance mode (sync perfMode, off unless turned on): content.js ends our animations at once, checks
+// page changes once a second and holds redraws in background tabs.
+chrome.storage.sync.get({ perfMode: false }, (v) => { $("perfMode").checked = v.perfMode === true; });
+$("perfMode").addEventListener("change", () => chrome.storage.sync.set({ perfMode: $("perfMode").checked }));
+{
+  const cores = navigator.hardwareConcurrency || 0, mem = navigator.deviceMemory || 0; // deviceMemory is capped at 8
+  const bits = [cores && `${cores} CPU threads`, mem && `${mem >= 8 ? "8+" : mem} GB memory`].filter(Boolean);
+  $("devInfo").textContent = bits.length ? `This PC: ${bits.join(" · ")}` : "This PC: unknown";
+  $("devRec").hidden = !((cores && cores <= 4) || (mem && mem <= 4));
+}
+
+// Diagnostics: each open karasu.live tab keeps its counters in storage.local "diag:<id>" (content.js);
+// here they are added up. Tabs that haven't reported for a day are dropped.
+const DIAG_DAY = 24 * 3600e3;
+const fmtMs = (ms) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`);
+const fmtKB = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+const agoShort = (t) => (t ? ago(t) : "never");
+let apiTest = null; // { ok, ms, at, msg } from "Test now"
+function readDiag(cb) {
+  chrome.storage.local.get(null, (all) => {
+    const now = Date.now(), tabs = [], old = [];
+    let lc = 0, lcChars = 0;
+    for (const [k, v] of Object.entries(all || {})) {
+      if (k.startsWith("lc:")) { lc++; lcChars += JSON.stringify(v).length; }
+      else if (k.startsWith("diag:")) { if (v && now - v.t < DIAG_DAY) tabs.push(v); else old.push(k); }
+    }
+    if (old.length) chrome.storage.local.remove(old);
+    const sum = { req: 0, ok: 0, err: 0, r429: 0, ms: 0, slowMs: 0, merged: 0, hit: 0, stale: 0, miss: 0, draws: 0, drawMs: 0,
+      maxDrawMs: 0, skipped: 0, jsErr: 0, lastOk: 0, lastErr: null, since: 0 };
+    for (const d of tabs) {
+      for (const k of ["req", "ok", "err", "r429", "ms", "merged", "hit", "stale", "miss", "draws", "drawMs", "skipped", "jsErr"]) sum[k] += d[k] || 0;
+      sum.slowMs = Math.max(sum.slowMs, d.slowMs || 0);
+      sum.maxDrawMs = Math.max(sum.maxDrawMs, d.maxDrawMs || 0);
+      sum.lastOk = Math.max(sum.lastOk, d.lastOk || 0);
+      if (d.lastErr && (!sum.lastErr || d.lastErr.t > sum.lastErr.t)) sum.lastErr = d.lastErr;
+      if (d.since && (!sum.since || d.since < sum.since)) sum.since = d.since;
+    }
+    chrome.storage.local.getBytesInUse(null, (bytes) => cb({ sum, tabs, lc, lcChars, bytes }));
+  });
+}
+function healthOf(s) {
+  if (apiTest && (!s.lastOk || apiTest.at > s.lastOk)) {
+    return apiTest.ok ? ["ok", "Karasu API is up", `Answered in ${fmtMs(apiTest.ms)} · ${ago(apiTest.at)}`]
+      : ["bad", "Karasu API isn't answering", apiTest.msg];
+  }
+  if (!s.req) return ["", "Karasu API", "No requests yet: open karasu.live, or Test now"];
+  const recentErr = s.lastErr && s.lastErr.where === "api" && s.lastErr.t > s.lastOk;
+  if (recentErr && s.lastErr.msg === "HTTP 429") return ["warn", "Rate limited by Karasu", `Last answer ${agoShort(s.lastOk)}; the extension waits and retries`];
+  if (recentErr) return ["bad", "Karasu API is failing", `Last good answer ${agoShort(s.lastOk)}`];
+  if (s.err / s.req > 0.1) return ["warn", "Karasu API is patchy", `${Math.round((s.err / s.req) * 100)}% of requests failed`];
+  return ["ok", "Karasu API is up", `Last answer ${agoShort(s.lastOk)}`];
+}
+let lastReport = null;
+function renderDiag() {
+  readDiag(({ sum: s, tabs, lc, lcChars, bytes }) => {
+    const [tone, text, sub] = healthOf(s);
+    $("hDot").className = `dot ${tone}`;
+    $("hText").textContent = text;
+    $("hSub").textContent = sub;
+    $("dSince").textContent = s.since ? `since ${ago(s.since).replace(" ago", "")}`.replace("since just now", "just started") : "";
+    $("dReq").textContent = s.req.toLocaleString();
+    $("dErr").textContent = `${s.err.toLocaleString()} · ${s.r429.toLocaleString()}`;
+    $("dMs").textContent = s.req ? `${fmtMs(s.ms / s.req)} · ${fmtMs(s.slowMs)}` : "–";
+    $("dMerged").textContent = s.merged.toLocaleString();
+    $("dDraws").replaceChildren(s.draws.toLocaleString());
+    if (s.skipped) {
+      const held = document.createElement("small");
+      held.textContent = ` (+${s.skipped.toLocaleString()} held)`;
+      held.title = "Redraws Performance mode held back while the tab was in the background";
+      $("dDraws").append(held);
+    }
+    $("dDrawMs").textContent = s.draws ? `${fmtMs(s.drawMs / s.draws)} · ${fmtMs(s.maxDrawMs)}` : "–";
+    $("dTabs").textContent = String(tabs.length);
+    const e = s.lastErr;
+    $("dLast").className = e ? "lerr" : "lerr none";
+    $("dLast").textContent = e ? `Last error (${e.where}, ${ago(e.t)}): ${e.msg}` : "No errors";
+    const looks = s.hit + s.stale + s.miss;
+    $("cEntries").replaceChildren(lc.toLocaleString());
+    if (lc) { const sz = document.createElement("small"); sz.textContent = ` · ${fmtKB(lcChars)}`; $("cEntries").append(sz); }
+    $("cRate").textContent = looks ? `${Math.round(((s.hit + s.stale) / looks) * 100)}% of ${looks.toLocaleString()}` : "–";
+    $("cRate").title = looks ? `${s.hit} fresh, ${s.stale} shown while refreshing, ${s.miss} asked Karasu` : "";
+    $("cStore").textContent = `${fmtKB(bytes)} of ${fmtKB(chrome.storage.local.QUOTA_BYTES || 10485760)}`;
+    // The report leaves out your Steam ID and Elo; settings are the switches only.
+    const sw = Object.fromEntries(featBoxes.map((b) => [b.dataset.feat, b.checked]));
+    lastReport = {
+      version: chrome.runtime.getManifest().version, at: new Date().toISOString(), browser: navigator.userAgent,
+      device: { cores: navigator.hardwareConcurrency, memoryGB: navigator.deviceMemory }, perfMode: $("perfMode").checked,
+      autoAccept: $("autoAccept").checked, switches: sw, totals: s, apiTest, cache: { entries: lc, chars: lcChars, storageBytes: bytes },
+      tabs: tabs.map((d) => ({ page: d.page, v: d.v, perf: d.perf, req: d.req, err: d.err, draws: d.draws, lastErr: d.lastErr, seen: new Date(d.t).toISOString() })),
+    };
+  });
+}
+let diagTimer = 0, toolsOn = false;
+function toolsOpen() {
+  toolsOn = true;
+  renderDiag();
+}
+chrome.storage.onChanged.addListener((c, area) => {
+  if (!toolsOn || area !== "local" || !Object.keys(c).some((k) => k.startsWith("diag:") || k.startsWith("lc:"))) return;
+  clearTimeout(diagTimer);
+  diagTimer = setTimeout(renderDiag, 300);
+});
+setInterval(() => { if (toolsOn && !$("tabTools").hidden) renderDiag(); }, 15000); // keeps the "x min ago" fresh
+$("hTest").addEventListener("click", async () => {
+  const b = $("hTest");
+  b.disabled = true;
+  b.textContent = "Testing…";
+  const t0 = performance.now();
+  try {
+    const r = await fetch("https://api.karasu.live/v1/graphql", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query: "query { __typename }" }), signal: AbortSignal.timeout(10000) });
+    const j = r.ok ? await r.json() : null;
+    apiTest = { ok: !!j?.data, ms: performance.now() - t0, at: Date.now(), msg: r.ok ? "Answered, but not as expected" : `HTTP ${r.status}${r.status === 429 ? " (rate limited)" : ""}` };
+  } catch (e) {
+    apiTest = { ok: false, ms: performance.now() - t0, at: Date.now(), msg: e?.name === "TimeoutError" ? "No answer within 10 s" : "Couldn't reach Karasu (offline?)" };
+  }
+  b.disabled = false;
+  b.textContent = "Test now";
+  renderDiag();
+});
+$("cClear").addEventListener("click", () => {
+  chrome.storage.local.get(null, (all) => {
+    const keys = Object.keys(all || {}).filter((k) => k.startsWith("lc:"));
+    const done = () => { $("cClear").textContent = "Cleared ✓"; renderDiag(); setTimeout(() => { $("cClear").textContent = "Clear cache"; }, 1500); };
+    keys.length ? chrome.storage.local.remove(keys, done) : done();
+  });
+});
+$("dReset").addEventListener("click", () => {
+  // Tell open tabs to start again from zero first, then forget what they had reported.
+  chrome.storage.local.set({ diagReset: Date.now() }, () => chrome.storage.local.get(null, (all) => {
+    chrome.storage.local.remove(Object.keys(all || {}).filter((k) => k.startsWith("diag:")), () => {
+      apiTest = null;
+      renderDiag();
+    });
+  }));
+});
+$("dCopy").addEventListener("click", async () => {
+  if (!lastReport) return;
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(lastReport, null, 2));
+    $("dCopy").textContent = "Copied ✓";
+  } catch { $("dCopy").textContent = "Couldn't copy"; }
+  setTimeout(() => { $("dCopy").textContent = "Copy report"; }, 1500);
 });

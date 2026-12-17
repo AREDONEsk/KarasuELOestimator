@@ -185,7 +185,7 @@
   .lv.l10 .hx { animation: flameb 2.6s ease-in-out infinite; }
   @media (prefers-reduced-motion: reduce) { .lv .nm span, .lv .hx, #lvList.open { animation: none; } }
   /* tabs */
-  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: -2px 0 12px; padding: 3px;
+  .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; margin: -2px 0 12px; padding: 3px;
     border-radius: 10px; background: #111319; border: 1px solid var(--line); }
   .tab { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 8px; border: 0;
     border-radius: 7px; background: none; color: #8a8b96; font: 700 11.5px/1 "Segoe UI", Inter, system-ui, sans-serif;
@@ -221,9 +221,12 @@
   body.wide { display: grid; grid-template-columns: auto 1fr auto; column-gap: 12px; align-items: center; }
   body.wide > header { margin: 0 0 10px; }
   body.wide > .tabs { margin: 0 0 10px; }
+  /* three tabs (v6.1.8): keep the header's subtitle on one line, so the top row stays as tall as before */
+  body.wide > header small { white-space: nowrap; }
+  body.wide .tab { gap: 5px; padding: 7px 6px; }
   /* v4.8.6 presets: one row with the header and tabs, only in Settings */
   .presets { display: none; }
-  body.wide > .presets { display: flex; align-items: center; gap: 3px; margin: 0 0 10px; padding: 3px; border-radius: 10px;
+  body.wide.set > .presets { display: flex; align-items: center; gap: 3px; margin: 0 0 10px; padding: 3px; border-radius: 10px;
     background: #111319; border: 1px solid var(--line); }
   .presets .pl { padding: 0 6px 0 5px; font-size: 9px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #6b6c77; }
   .presets button { padding: 7px 9px; border: 0; border-radius: 7px; background: none; color: #8a8b96; cursor: pointer;
@@ -265,8 +268,48 @@
   .obs:disabled { opacity: .45; cursor: not-allowed; border-color: #2d323d; color: #e7e7ea; }
   .dl input { width: 40px; padding: 1px 5px; border-radius: 5px; border: 1px solid #2d323d; background: #0f1116;
     color: #fff; font: inherit; font-size: 10.5px; text-align: right; }
+  /* v6.1.8 Tools tab (Performance mode, Diagnostics). Built to take more cards: each .col stacks .card boxes. */
+  #tabTools:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; align-items: start; }
+  #tabTools .col { display: flex; flex-direction: column; }
+  #tabTools .card { padding: 10px 12px; margin-bottom: 8px; }
+  #tabTools .lbl { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  #tabTools .opt { gap: 10px; padding: 6px 0; }
+  #tabTools .opt .tx { font-size: 12px; line-height: 1.25; }
+  #tabTools .opt .tx small { font-size: 10px; line-height: 1.3; margin-top: 1px; color: #80818c; }
+  #tabTools .sw { width: 30px; height: 17px; }
+  #tabTools .sw span::after { width: 11px; height: 11px; }
+  #tabTools .sw input:checked + span::after { transform: translateX(13px); }
+  .card.pf { border-color: rgba(167,139,250,.4); box-shadow: 0 0 14px rgba(167,139,250,.08); }
+  .card.pf .lbl { color: #c4b5fd; }
+  .card.pf .sw input:checked + span { background: #a78bfa; box-shadow: 0 0 10px rgba(167,139,250,.5); }
+  .card.dg { border-color: rgba(45,212,191,.38); box-shadow: 0 0 14px rgba(45,212,191,.07); }
+  .card.dg .lbl, .card.ch .lbl { color: #5eead4; }
+  .card.ch { border-color: rgba(45,212,191,.22); }
+  .pfl { margin: 2px 0 0; padding: 0 0 0 14px; font-size: 10.5px; line-height: 1.45; color: #9a9ba6; }
+  .pfl li::marker { color: #a78bfa; }
+  .dev { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; padding-top: 7px;
+    border-top: 1px solid var(--line); font-size: 10.5px; color: #80818c; }
+  .rec { padding: 1px 6px; border-radius: 4px; font-size: 9px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+    color: #c4b5fd; border: 1px solid rgba(167,139,250,.45); white-space: nowrap; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0; font-size: 11px; }
+  .kv dt { color: #80818c; } .kv dd { margin: 0; text-align: right; color: #e7e7ea; font-weight: 600; font-variant-numeric: tabular-nums;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kv dd small { color: #7a7b86; font-weight: 500; }
+  .kv .sep { grid-column: 1 / -1; height: 1px; margin: 3px 0; background: var(--line); }
+  .health { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; padding: 7px 9px; border-radius: 9px;
+    background: #0f1116; border: 1px solid var(--line); font-size: 11.5px; font-weight: 700; }
+  .health small { display: block; font-size: 10px; font-weight: 500; color: #80818c; }
+  .health > span:nth-child(2) { flex: 1; min-width: 0; }
+  .dot { width: 9px; height: 9px; flex: none; border-radius: 50%; background: #6b6c77; }
+  .dot.ok { background: #4ade80; box-shadow: 0 0 8px rgba(74,222,128,.7); }
+  .dot.warn { background: #fbbf24; box-shadow: 0 0 8px rgba(251,191,36,.7); }
+  .dot.bad { background: #f87171; box-shadow: 0 0 8px rgba(248,113,113,.7); }
+  .btns { display: flex; gap: 6px; margin-top: 8px; }
+  .btns .obs { flex: 1; }
+  .lerr { margin-top: 6px; font-size: 10px; color: #fca5a5; overflow-wrap: anywhere; }
+  .lerr.none { color: #6f707b; }
 </style></head>
-<body class="wide">
+<body class="wide set">
   <header>
     <img src="icons/48.png" alt="">
     <div><b>Karasu ELO Estimator</b><small>Unofficial · win chance &amp; Elo change</small></div>
@@ -277,6 +320,8 @@
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 13V9M8 13V6M13 13V3"/></svg>Overview</button>
     <button class="tab" id="tabBtnSettings" type="button" role="tab" aria-selected="true" aria-controls="tabSettings">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg>Settings</button>
+    <button class="tab" id="tabBtnTools" type="button" role="tab" aria-selected="false" aria-controls="tabTools">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 1.5 4 9h4l-1.5 5.5L12 7H8z"/></svg>Tools</button>
   </nav>
 
   <div class="presets" id="presets" role="group" aria-label="Settings presets">
@@ -380,6 +425,51 @@
     </div>
     <div class="credit"><p>Unofficial. Estimates are based on real Karasu matches and are usually within 1–2 Elo. Not affiliated with Karasu.</p></div>
     <div class="credit">Vibecoded with <span class="hrt">❤️</span> by AREDONE (&amp; Claude)</div>
+    </div>
+  </section>
+  <!-- Tools tab (v6.1.8): add new tool cards to either .col below; nothing new goes on Settings. -->
+  <section id="tabTools" role="tabpanel" aria-labelledby="tabBtnTools" hidden>
+    <div class="col" id="toolsLeft">
+    <div class="card pf">
+      <div class="lbl"><span>Performance</span></div>
+      <label class="opt"><span class="tx">Performance mode<small>For slow PCs: lighter on the CPU while Karasu is open</small></span>
+        <span class="sw"><input type="checkbox" id="perfMode"><span></span></span></label>
+      <ul class="pfl">
+        <li>Our animations, glows and count-ups jump straight to the end</li>
+        <li>Page changes are checked once a second instead of 4 times</li>
+        <li>Tabs in the background don't redraw until you come back</li>
+      </ul>
+      <div class="dev"><span id="devInfo">This PC: …</span><span class="rec" id="devRec" hidden>Recommended</span></div>
+    </div>
+    <div class="card ch">
+      <div class="lbl"><span>Lookup cache</span></div>
+      <dl class="kv">
+        <dt>Saved answers</dt><dd id="cEntries">…</dd>
+        <dt>Hit rate</dt><dd id="cRate">…</dd>
+        <dt>Extension storage used</dt><dd id="cStore">…</dd>
+      </dl>
+      <div class="btns"><button type="button" class="obs" id="cClear" title="Forgets every saved Karasu answer, so pages ask Karasu again (open tabs keep their own copy until reloaded)">Clear cache</button></div>
+    </div>
+    </div>
+    <div class="col" id="toolsRight">
+    <div class="card dg">
+      <div class="lbl"><span>Diagnostics</span><span class="cnt" id="dSince"></span></div>
+      <div class="health"><span class="dot" id="hDot"></span><span><span id="hText">Karasu API</span><small id="hSub">No requests yet</small></span>
+        <button type="button" class="obs" id="hTest">Test now</button></div>
+      <dl class="kv">
+        <dt>API requests</dt><dd id="dReq">…</dd>
+        <dt>Errors · rate limited</dt><dd id="dErr">…</dd>
+        <dt>Average · slowest answer</dt><dd id="dMs">…</dd>
+        <dt>Requests saved by merging</dt><dd id="dMerged">…</dd>
+        <i class="sep"></i>
+        <dt>Redraws</dt><dd id="dDraws">…</dd>
+        <dt>Average · slowest redraw</dt><dd id="dDrawMs">…</dd>
+        <dt>Karasu tabs reporting</dt><dd id="dTabs">…</dd>
+      </dl>
+      <div class="lerr none" id="dLast">No errors</div>
+      <div class="btns"><button type="button" class="obs" id="dReset">Reset counters</button>
+        <button type="button" class="obs" id="dCopy" title="Copies a short report (no Steam ID) to paste when something looks wrong">Copy report</button></div>
+    </div>
     </div>
   </section>
   <p>Unofficial. Estimates are based on real Karasu matches and are usually within 1–2 Elo. Not affiliated with Karasu.</p>
