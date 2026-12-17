@@ -184,6 +184,23 @@
     animation: shine 4s linear infinite; }
   .lv.l10 .hx { animation: flameb 2.6s ease-in-out infinite; }
   @media (prefers-reduced-motion: reduce) { .lv .nm span, .lv .hx, #lvList.open { animation: none; } }
+  /* v6.2.1 Badge legend: opens under its button like Levels preview; every pill, icon and colour, grouped. */
+  #bgList { display: none; padding: 8px 10px 10px; }
+  #bgList.open { display: block; animation: drop .2s ease-out; }
+  @media (prefers-reduced-motion: reduce) { #bgList.open { animation: none; } }
+  .bg-h { margin: 10px 0 4px; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: #7a7b86; font-weight: 800; }
+  .bg-h:first-child { margin-top: 0; }
+  .bg { display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: center; padding: 3px 0; }
+  .bg > span:last-child { font-size: 10.5px; line-height: 1.3; color: #a1a1aa; }
+  .bg .pl { justify-self: start; display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 2px 5px; border-radius: 4px;
+    border: 1px solid; font-size: 8px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; line-height: 1.1; white-space: nowrap; overflow: hidden; }
+  .bg .nb { font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .bg .gd { background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .bg .cy { background: linear-gradient(90deg, #22d3ee, #e0fbff, #22d3ee); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .bg .dots { display: flex; gap: 4px; } .bg .dots i { width: 9px; height: 9px; border-radius: 50%; }
+  .bg-more { display: block; margin-top: 10px; padding: 6px; border-radius: 7px; border: 1px solid #2d323d; background: #161a22; color: #e7e7ea;
+    font: 600 11px/1.2 inherit; text-align: center; cursor: pointer; width: 100%; }
+  .bg-more:hover { border-color: var(--g); color: var(--g); }
   /* tabs */
   .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; margin: -2px 0 12px; padding: 3px;
     border-radius: 10px; background: #111319; border: 1px solid var(--line); }
@@ -283,13 +300,11 @@
   .card.pf .lbl { color: #c4b5fd; }
   .card.pf .sw input:checked + span { background: #a78bfa; box-shadow: 0 0 10px rgba(167,139,250,.5); }
   .card.dg { border-color: rgba(45,212,191,.38); box-shadow: 0 0 14px rgba(45,212,191,.07); }
-  .card.dg .lbl, .card.ch .lbl { color: #5eead4; }
-  .card.ch { border-color: rgba(45,212,191,.22); }
-  /* v6.2.0 Display card (Tools tab): Mute animations + Badge legend, amber like the other Tools accents. */
+  .card.dg .lbl { color: #5eead4; }
+  /* v6.2.1 Display card (Tools tab): Mute animations, amber like the other Tools accents. */
   .card.ds { border-color: rgba(251,191,36,.35); box-shadow: 0 0 14px rgba(251,191,36,.07); }
   .card.ds .lbl { color: #fcd34d; }
   .card.ds .sw input:checked + span { background: #fbbf24; box-shadow: 0 0 10px rgba(251,191,36,.5); }
-  .card.ds .btns { margin-top: 6px; }
   .pfl { margin: 2px 0 0; padding: 0 0 0 14px; font-size: 10.5px; line-height: 1.45; color: #9a9ba6; }
   .pfl li::marker { color: #a78bfa; }
   .dev { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; padding-top: 7px;
@@ -323,8 +338,9 @@
   .more:hover { color: #e7e7ea; border-color: #4b5160; }
   .more:focus-visible { outline: 2px solid #5eead4; outline-offset: 1px; }
   .sum { font-size: 11px; color: #9a9ba6; }
-  #dMore .kv { margin-top: 1px; }
-  #cMore .kv { margin-top: 6px; }
+  #dMore .kv { margin-top: 7px; }
+  /* v6.2.0: the lookup cache lives inside Diagnostics (summary line under the API row) */
+  .sum .sk { color: #5eead4; font-weight: 700; }
 </style></head>
 <body class="wide set">
   <header>
@@ -376,6 +392,14 @@
     <span class="chev" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg></span>
   </button>
   <div class="card" id="lvList"></div>
+
+  <button class="lvbtn" id="bgBtn" type="button" aria-expanded="false" aria-controls="bgList">
+    <span class="ic" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.5h5M2.5 10.5h5"/><rect x="9.5" y="3.5" width="4" height="4" rx="1"/><rect x="9.5" y="8.5" width="4" height="4" rx="2"/></svg></span>
+    <span class="tx">Badge legend<small>Every pill, icon &amp; colour explained</small></span>
+    <span class="hint" aria-hidden="true"></span>
+    <span class="chev" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg></span>
+  </button>
+  <div class="card" id="bgList"></div>
 
 
 
@@ -458,17 +482,10 @@
       </ul>
       <div class="dev"><span id="devInfo">This PC: …</span><span class="rec" id="devRec" hidden>Recommended</span></div>
     </div>
-    <div class="card ch">
-      <div class="lbl"><span>Lookup cache</span><button type="button" class="more" aria-expanded="false" aria-controls="cMore">Details</button></div>
-      <div class="sum" id="cSum">…</div>
-      <div class="moreBox" id="cMore" hidden>
-      <dl class="kv">
-        <dt>Saved answers</dt><dd id="cEntries">…</dd>
-        <dt>Hit rate</dt><dd id="cRate">…</dd>
-        <dt>Extension storage used</dt><dd id="cStore">…</dd>
-      </dl>
-      <div class="btns"><button type="button" class="obs" id="cClear" title="Forgets every saved Karasu answer, so pages ask Karasu again (open tabs keep their own copy until reloaded)">Clear cache</button></div>
-      </div>
+    <div class="card ds">
+      <div class="lbl"><span>Display</span></div>
+      <label class="opt"><span class="tx">Mute animations<small>Stops our glows, pulses and shimmers; every colour and tier stays</small></span>
+        <span class="sw"><input type="checkbox" id="featMuteAnim"><span></span></span></label>
     </div>
     </div>
     <div class="col" id="toolsRight">
@@ -476,6 +493,7 @@
       <div class="lbl"><span>Diagnostics</span><button type="button" class="more" aria-expanded="false" aria-controls="dMore">Details</button></div>
       <div class="health"><span class="dot" id="hDot"></span><span><span id="hText">Karasu API</span><small id="hSub">No requests yet</small></span>
         <button type="button" class="obs" id="hTest">Test now</button></div>
+      <div class="sum"><span class="sk">Lookup cache:</span> <span id="cSum">…</span></div>
       <div class="moreBox" id="dMore" hidden>
       <dl class="kv">
         <dt>Counting since</dt><dd id="dSince">…</dd>
@@ -487,17 +505,16 @@
         <dt>Redraws</dt><dd id="dDraws">…</dd>
         <dt>Average · slowest redraw</dt><dd id="dDrawMs">…</dd>
         <dt>Karasu tabs reporting</dt><dd id="dTabs">…</dd>
+        <i class="sep"></i>
+        <dt>Lookup cache: saved answers</dt><dd id="cEntries">…</dd>
+        <dt>Cache hit rate</dt><dd id="cRate">…</dd>
+        <dt>Extension storage used</dt><dd id="cStore">…</dd>
       </dl>
       <div class="lerr none" id="dLast">No errors</div>
       <div class="btns"><button type="button" class="obs" id="dReset">Reset counters</button>
-        <button type="button" class="obs" id="dCopy" title="Copies a short report (no Steam ID) to paste when something looks wrong">Copy report</button></div>
+        <button type="button" class="obs" id="dCopy" title="Copies a short report (no Steam ID) to paste when something looks wrong">Copy report</button>
+        <button type="button" class="obs" id="cClear" title="Forgets every saved Karasu answer, so pages ask Karasu again (open tabs keep their own copy until reloaded)">Clear cache</button></div>
       </div>
-    </div>
-    <div class="card ds">
-      <div class="lbl"><span>Display</span></div>
-      <label class="opt"><span class="tx">Mute animations<small>Stops our glows, pulses and shimmers; every colour and tier stays</small></span>
-        <span class="sw"><input type="checkbox" id="featMuteAnim"><span></span></span></label>
-      <div class="btns"><button type="button" class="obs" id="legendOpen" title="Opens a page explaining every pill, icon and colour the extension adds">Badge legend</button></div>
     </div>
     </div>
   </section>
