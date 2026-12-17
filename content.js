@@ -53,6 +53,18 @@
     if (!alive()) return;
     try { chrome.storage[area].set(data); } catch { /* extension reloaded meanwhile */ }
   };
+  // Compact counts on narrow windows (v6.1.9): 1,234 → 1.2k, 12,345 → 12k when the window is under
+  // NARROW_W wide. Only counts (matches played, wins, losses), never Elo; the full number stays in the tooltip.
+  const NARROW_W = 1100;
+  const narrow = () => window.innerWidth < NARROW_W;
+  const cnum = (n) => {
+    if (!narrow() || !(Math.abs(n) >= 1000)) return Number(n).toLocaleString();
+    const k = n / 1000;
+    return `${Math.abs(k) >= 10 ? Math.round(k) : (Math.floor(k * 10) / 10).toFixed(1).replace(/\.0$/, "")}k`;
+  };
+  // Panels you opened or closed (v6.1.9): stay that way after a reload and in other tabs.
+  const FOLD_KEY = "uiFold";
+  const saveFold = () => save("local", { [FOLD_KEY]: { conGraph, bmOpen } });
 
   // ---------- Performance mode + Diagnostics (v6.1.8, the popup's Tools tab) ----------
   // Performance mode (sync key perfMode, off unless turned on) is for slow PCs: our animations jump straight
@@ -75,18 +87,31 @@
   // Our marks on Karasu's own elements (HLTV tiers, gold Elo, Ultimate names, row tints, podium...) animate
   // through page-level styles; these selectors reach them.
   const PERF_ATTRS = ["hl", "ult", "gold", "tint", "row", "podium", "fc-cy", "sc-row", "lbsc", "qrole", "pbrow", "pframe", "left", "box"];
-  const PERF_DOC = PERF_ATTRS.map((a) => `[data-kee-${a}], [data-kee-${a}]::before, [data-kee-${a}]::after, [data-kee-${a}] *, [data-kee-${a}] *::before, [data-kee-${a}] *::after`).join(",\n") + " " + PERF_RULE;
-  function setPerf(on) {
-    perfOn = !!on;
-    try { perfSheet.replaceSync(perfOn ? `*, *::before, *::after, :host, :host::before, :host::after ${PERF_RULE}` : ""); } catch { /* no constructable sheets */ }
+  // Mute animations (sync key featMuteAnim, v6.1.9, the Tools tab; off unless turned on): glows, pulses and
+  // shimmers stop and text glows go, but every colour, gradient and tier stays. Unlike Performance mode it
+  // keeps transitions, count-ups and the normal redraw speed. Both share the sheets below.
+  let muteOn = false;
+  const MUTE_RULE = "{ animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; text-shadow: none !important; }";
+  const PERF_MUTE_RULE = PERF_RULE.replace(" }", " text-shadow: none !important; }");
+  const motionRule = () => (perfOn && muteOn ? PERF_MUTE_RULE : perfOn ? PERF_RULE : muteOn ? MUTE_RULE : "");
+  const PERF_SEL = PERF_ATTRS.map((a) => `[data-kee-${a}], [data-kee-${a}]::before, [data-kee-${a}]::after, [data-kee-${a}] *, [data-kee-${a}] *::before, [data-kee-${a}] *::after`).join(",\n")
+    + ",\n.match-overview__player.is-mvp::before, .match-overview__player.is-mvp::after"; // our MVP row shimmer + running light
+  function applyMotion() {
+    const rule = motionRule();
+    try { perfSheet.replaceSync(rule ? `*, *::before, *::after, :host, :host::before, :host::after ${rule}` : ""); } catch { /* no constructable sheets */ }
     let st = document.getElementById("kee-perf-css");
-    if (perfOn && !st) {
-      st = document.createElement("style");
-      st.id = "kee-perf-css";
-      st.textContent = PERF_DOC;
-      (document.head || document.documentElement).append(st);
-    } else if (!perfOn) st?.remove();
+    if (rule) {
+      if (!st) {
+        st = document.createElement("style");
+        st.id = "kee-perf-css";
+        (document.head || document.documentElement).append(st);
+      }
+      const css = `${PERF_SEL} ${rule}`;
+      if (st.textContent !== css) st.textContent = css;
+    } else st?.remove();
   }
+  function setPerf(on) { perfOn = !!on; applyMotion(); }
+  function setMute(on) { muteOn = !!on; applyMotion(); }
 
   // Diagnostics: this tab's counters (Karasu API requests, cache hits, redraws, errors), kept in
   // chrome.storage.local under "diag:<random id>" so every open tab reports on its own and the popup adds
@@ -639,6 +664,33 @@
     return e;
   };
 
+  // Skeleton (v6.1.9): grey placeholder bars where a profile card will be while its stats load, so the
+  // page doesn't jump when it arrives. It carries the card's own box attribute, so the card's decorator
+  // keeps it in place and swaps it for the real card (or removes it) once the data is in. `widths` are
+  // the bars' widths in %, the first one drawn as the card's small title.
+  const SKEL_CSS = `
+    :host { display: block; margin-top: 8px; font-family: inherit; }
+    .sk { padding: 11px 13px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.06);
+      background: linear-gradient(180deg, rgba(22,24,31,.85), rgba(15,17,22,.85)); display: flex; flex-direction: column; gap: 8px; }
+    .sk i { display: block; height: 10px; border-radius: 4px;
+      background: linear-gradient(90deg, rgba(255,255,255,.05) 30%, rgba(255,255,255,.11) 50%, rgba(255,255,255,.05) 70%) 0 0 / 220% 100%;
+      animation: skel 1.4s linear infinite; }
+    .sk i.t { height: 8px; margin-bottom: 2px; opacity: .8; }
+    @keyframes skel { from { background-position: 110% 0; } to { background-position: -110% 0; } }
+    @media (prefers-reduced-motion: reduce) { .sk i { animation: none; } }
+  `;
+  function skeleton(attr, widths) {
+    const host = document.createElement("div");
+    host.setAttribute(attr, "");
+    host.dataset.keeSkel = "";
+    const root = host.attachShadow({ mode: "open" });
+    const box = h("div", "sk");
+    box.setAttribute("aria-busy", "true");
+    widths.forEach((w, i) => { const b = h("i", i ? "" : "t"); b.style.width = `${w}%`; box.append(b); });
+    root.append(h("style", "", SKEL_CSS), box);
+    return host;
+  }
+
   // Marker position of `at` inside [lo, hi], as a percentage.
   const pos = (at, lo, hi) => (hi === lo ? 50 : Math.max(0, Math.min(100, ((at - lo) / (hi - lo)) * 100)));
 
@@ -780,6 +832,7 @@
       chip.addEventListener("click", pick);
       chip.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(); } });
       chip.style.setProperty("--lc", lv.color);
+      midProfile(chip, lineupInfo(p.name)?.steam);
       const n = h("div", "cn");
       n.append(miniHex(lv), h("span", "nm", p.name));
       const party = partyOf(p.name);
@@ -811,7 +864,8 @@
         + `${Number.isFinite(p.games) && p.games < M.FORM_FULL_GAMES ? ` (counted as ${M.formRating(p.rating, p.games).toFixed(2)}: few games)` : ""}`
         + ` · form Elo ${Math.round(p.eff).toLocaleString()} · bar = form vs team average`
         + (party ? ` · ${partyText(party, p.name)}` : "")
-        + (isMe ? "" : isSel ? (meIn ? " · click to show yours again" : "") : " · click to see their win/lose Elo");
+        + (isMe ? "" : isSel ? (meIn ? " · click to show yours again" : "") : " · click to see their win/lose Elo")
+        + (lineupInfo(p.name)?.steam ? " · middle-click opens their profile" : "");
       chip.append(n, e, mb);
       // Party members go next to each other inside one joined group (where the first of them is).
       if (party) {
@@ -1147,7 +1201,9 @@
         + (p.map && Number.isFinite(p.rating) ? ` · HLTV ${p.rating.toFixed(2)} on ${p.map} (${p.mapGames} game${p.mapGames === 1 ? "" : "s"} there, blended with their usual form)`
           : Number.isFinite(p.rating) ? ` · last-30 HLTV ${p.rating.toFixed(2)}${Number.isFinite(p.games) ? ` over ${p.games} game${p.games === 1 ? "" : "s"}` : ""}` : "")
         + (party ? ` · ${partyText(party, p.name)}` : "")
-        + " · click to see their win/lose Elo";
+        + " · click to see their win/lose Elo"
+        + (lineupInfo(p.name)?.steam ? " · middle-click opens their profile" : "");
+      midProfile(b, lineupInfo(p.name)?.steam);
       const go = () => pick(i, p.name);
       b.addEventListener("click", go);
       b.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } });
@@ -3027,16 +3083,16 @@
       if (steam && !totalCache.has(String(steam))) want.push(String(steam));
       const n = steam ? totalCache.get(String(steam)) : undefined;
       if (!on || !btn || !Number.isFinite(n)) { host?.remove(); continue; }
-      if (host && host.dataset.n === String(n) && host.parentElement === btn && !host.nextElementSibling) continue;
+      if (host && host.dataset.n === `${n}|${narrow()}` && host.parentElement === btn && !host.nextElementSibling) continue;
       host?.remove();
       host = document.createElement("kee-total");
       host.setAttribute(RBOX, "total");
-      host.dataset.n = String(n);
+      host.dataset.n = `${n}|${narrow()}`;
       const root = host.attachShadow({ mode: "open" });
       const st = document.createElement("style");
       st.textContent = TOTCSS;
       const t = h("span", "n", "Matches");
-      t.append(h("b", "", n.toLocaleString()));
+      t.append(h("b", "", cnum(n)));
       t.title = `${n.toLocaleString()} matches played on Karasu`;
       root.append(st, t);
       btn.append(host);
@@ -5137,16 +5193,23 @@
     a.row.inm { border-color: rgba(34,197,94,.4); }
     .rec { font-size: 10.5px; color: #8a8b96; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
     .rec b { font-weight: 800; } .rec .w { color: #4ade80; } .rec .l { color: #f87171; }
-    .more { display: inline-flex; align-items: center; gap: 4px; color: #a1a1aa; font-weight: 800; }
+    /* v6.1.8 (Miroslav): the top nemesis in full, the 2nd fading, the 3rd almost gone, "Hover for more" under them;
+       hovering (or keyboard focus) brings them all up and slides the 4th and 5th open. */
+    .list > a.row.pk { transition: opacity .25s, background .15s, border-color .15s; }
+    .list > a.row.pk2 { opacity: .45; }
+    .list > a.row.pk3 { opacity: .14; }
+    .fold:hover .list > a.row.pk, .fold:focus-within .list > a.row.pk { opacity: 1; }
+    .more { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 5px; font-size: 9.5px; font-weight: 700;
+      letter-spacing: .1em; text-transform: uppercase; color: #8a8b96; transition: opacity .2s, margin .28s, max-height .28s; max-height: 16px; overflow: hidden; }
+    .more svg { width: 9px; height: 9px; }
     .more i { width: 6px; height: 6px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 6px rgba(34,197,94,.8); }
-    .fold:hover .more, .fold:focus-within .more { opacity: 0; }
-    .more { transition: opacity .2s; }
+    .fold:hover .more, .fold:focus-within .more { opacity: 0; max-height: 0; margin-top: 0; }
     .rest { display: grid; grid-template-rows: 0fr; margin-top: -4px; transition: grid-template-rows .28s cubic-bezier(.16,1,.3,1), margin-top .28s; }
     .restIn { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 4px; }
     .restIn > a.row { opacity: 0; transform: translateY(-4px); transition: opacity .2s, transform .2s; }
     .fold:hover .rest, .fold:focus-within .rest { grid-template-rows: 1fr; margin-top: 0; }
     .fold:hover .restIn > a.row, .fold:focus-within .restIn > a.row { opacity: 1; transform: none; }
-    @media (prefers-reduced-motion: reduce) { .rest, .restIn > a.row { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .rest, .restIn > a.row, .list > a.row.pk, .more { transition: none; } }
   `;
   function decorateRivals() {
     const old = document.querySelectorAll(`[${RIVAL_BOX}]`);
@@ -5167,24 +5230,29 @@
     if (key === rivalKey && old.length === 1 && host0.parentElement === standing && (!est || host0.previousElementSibling === est)) return;
     old.forEach((x) => x.remove());
     rivalKey = key;
+    if (r == null) { const sk = skeleton(RIVAL_BOX, [26, 100]); if (est) est.after(sk); else standing.append(sk); return; } // still loading (v6.1.9)
     if (!r?.nems?.length) return; // nothing to say yet, no nemesis, or the request failed
     const host = document.createElement("div");
     host.setAttribute(RIVAL_BOX, "");
     const root = host.attachShadow({ mode: "open" });
     const st = document.createElement("style");
     st.textContent = RIVAL_CSS;
-    // v6.0.9 (Miroslav): only the top nemesis at a glance; the rest slide open on hover (or keyboard focus).
+    // v6.0.9 (Miroslav): only the top nemesis at a glance; v6.1.8: the 2nd and 3rd peek through, fading,
+    // with "Hover for more" under them; hover (or keyboard focus) shows them all.
     const more = r.nems.length - 1;
     const box = h("div", `rv${more ? " fold" : ""}`);
     const top = h("div", "top");
     const meta = h("small", "", `last ${r.games} game${r.games === 1 ? "" : "s"}`);
+    let hint = null;
     if (more) {
-      const hint = h("span", "more", `· +${more} more`);
-      // A hidden nemesis in a match gets a green dot on the hint so it isn't missed.
+      hint = h("div", "more");
+      hint.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+      hint.append(r.nems.length > 3 ? `Hover for ${r.nems.length - 3} more` : "Hover for more");
+      hint.title = `Hover the card to see all ${r.nems.length} nemeses`;
+      // A faded or hidden nemesis in a match gets a green dot on the hint so it isn't missed.
       if (r.nems.slice(1).some((o) => live.get(o.steam)?.status === "Live")) hint.append(h("i"));
-      meta.append(" ", hint);
     }
-    top.append(h("span", "tag", r.nems.length === 1 ? "Nemesis" : `Top ${r.nems.length} nemeses`), meta);
+    top.append(h("span", "tag", r.nems.length === 1 ? "Nemesis" : "Nemeses"), meta);
     top.title = `The opponents this player lost to most often in their last ${r.games} finished game${r.games === 1 ? "" : "s"}: games against them, won–lost, and the latest run.`;
     const pr = you ? "You" : "They";
     const list = h("div", "list");
@@ -5193,7 +5261,7 @@
     rest.append(restIn);
     r.nems.forEach((o, i) => {
       const ae = o.run >= AE_N;
-      const a = h("a", `row${i === 0 ? " first" : ""}${ae ? " ae" : ""}`);
+      const a = h("a", `row${i === 0 ? " first" : ""}${ae ? " ae" : ""}${i === 1 || i === 2 ? ` pk pk${i + 1}` : ""}`);
       a.href = `/players/${o.steam}`;
       const hex = h("span", "hex");
       if (Number.isFinite(o.elo)) {
@@ -5224,10 +5292,11 @@
       a.title = `${pr} lost ${o.run >= 2 ? `the last ${o.run} games in a row` : `${o.l} of ${o.seq.length} games`} against ${o.name} (${o.w}–${o.l} overall)`
         + (ae ? `: an Archenemy, ${pr.toLowerCase()} haven't won once in the last ${AE_N}` : o.run >= 2 ? `. ${AE_N - o.run} more and they're an Archenemy` : "");
       a.append(h("span", "n", String(i + 1)), hex, who, rec);
-      (i === 0 || !more ? list : restIn).append(a);
+      (i < 3 ? list : restIn).append(a);
     });
-    if (more) list.append(rest);
+    if (r.nems.length > 3) list.append(rest);
     box.append(top, list);
+    if (hint) box.append(hint);
     root.append(st, box);
     if (est) est.after(host); else standing.append(host);
   }
@@ -5342,7 +5411,7 @@
     }
     return out.reverse();
   }
-  let conGraph = false; // Graph toggle, kept while the page is open
+  let conGraph = false; // Graph toggle; v6.1.9 remembered across reloads (local uiFold.conGraph)
   async function loadConsistency(steam, re) {
     if (!re) consistencies.set(steam, null);
     try {
@@ -5432,6 +5501,7 @@
     if (key === conKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
     old.forEach((x) => x.remove());
     conKey = key;
+    if (c == null) { const sk = skeleton(CON_BOX, [38, 100, 80]); if (after) after.after(sk); else card.append(sk); return; } // still loading (v6.1.9)
     if (!c || c.failed || !c.games) return;
     const host = document.createElement("div");
     host.setAttribute(CON_BOX, "");
@@ -5453,7 +5523,7 @@
       gb.innerHTML = `<svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 8 4 5l2.5 2L11 2"/></svg>`;
       gb.append(conGraph ? "Hide" : "Graph");
       gb.title = `How the score moved over the last ${trend.length} games`;
-      gb.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); conGraph = !conGraph; conKey = ""; decorateConsistency(); });
+      gb.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); conGraph = !conGraph; saveFold(); conKey = ""; decorateConsistency(); });
       ttl.append(gb);
     }
     if (c.score === undefined) {
@@ -5654,6 +5724,7 @@
     if (key === behKey && old.length === 1 && host0.parentElement === card && (after ? host0.previousElementSibling === after : !rv || host0.nextElementSibling === rv)) return;
     old.forEach((x) => x.remove());
     behKey = key;
+    if (b == null) { const sk = skeleton(BEH_BOX, [34, 90]); if (after) after.after(sk); else if (rv) rv.before(sk); else card.append(sk); return; } // still loading (v6.1.9)
     if (!b || b.failed) return;
     const [, word, col] = BEH_TIERS.find((t) => b.score >= t[0]);
     const you = onMyProfile();
@@ -5666,6 +5737,7 @@
     box.style.setProperty("--c", col);
     const top = h("div", "top");
     top.innerHTML = behShield(col, b.score >= 75);
+    top.title = `Behavior ${b.score} / 100: ${word}`;
     const mid = h("div", "mid");
     const line = h("div", "line");
     const info = h("span", "info", "i");
@@ -5942,6 +6014,7 @@
     if (key === impKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
     old.forEach((n) => n.remove());
     impKey = key;
+    if (x == null) { const sk = skeleton(IMP_BOX, [30, 100, 70]); if (after) after.after(sk); else card.append(sk); return; } // still loading (v6.1.9)
     if (!x || x.failed || !x.games) return;
     const you = onMyProfile();
     const host = document.createElement("div");
@@ -6011,7 +6084,7 @@
     l: v_player_map_losses(where: { steam_id: { _eq: $s } }, order_by: { started_at: desc }, limit: ${BM_MAPS}) { match_id started_at map { name label } }
     h: v_player_match_map_hltv(where: { steam_id: { _eq: $s } }, order_by: { match: { started_at: desc_nulls_last } }, limit: ${BM_MAPS}) { match_id hltv_rating adr } }`;
   const bestMaps = new Map(); // steam -> result, null while loading, { failed }
-  let bmOpen = false;
+  let bmOpen = false; // "All N maps" open; v6.1.9 remembered across reloads (local uiFold.bmOpen)
   function bestMapOf(data) {
     const games = [...(data.w || []).map((x) => ({ ...x, win: 1 })), ...(data.l || []).map((x) => ({ ...x, win: 0 }))]
       .filter((x) => x.map?.name).sort((a, b) => String(b.started_at).localeCompare(String(a.started_at))).slice(0, BM_MAPS);
@@ -6107,6 +6180,7 @@
     if (key === bmKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
     old.forEach((x) => x.remove());
     bmKey = key;
+    if (r == null) { const sk = skeleton(BM_BOX, [30, 100, 60]); if (after) after.after(sk); else card.append(sk); return; } // still loading (v6.1.9)
     if (!r || r.failed || !r.best) return; // nothing to show until one map has BM_MIN games
     const host = document.createElement("div");
     host.setAttribute(BM_BOX, "");
@@ -6151,7 +6225,7 @@
       const tog = h("button", `tog${bmOpen ? " open" : ""}`);
       tog.type = "button";
       tog.append(bmOpen ? "Hide maps" : `All ${r.maps.length} maps`, h("i", "", "▾"));
-      tog.addEventListener("click", () => { bmOpen = !bmOpen; bmKey = ""; decorateBestMap(); });
+      tog.addEventListener("click", () => { bmOpen = !bmOpen; saveFold(); bmKey = ""; decorateBestMap(); });
       box.append(tog);
       if (bmOpen) {
         const list = h("div", "list");
@@ -6228,11 +6302,12 @@
     if (!totalMatches.has(steam)) loadTotalMatches(steam);
     const p = totalMatches.get(steam);
     const after = card.querySelector(":scope > ul.profile-form-matches");
-    const key = `${steam}|${p ? `${p.total_matches}|${p.wins}|${p.losses}` : "…"}`;
+    const key = `${steam}|${narrow()}|${p ? `${p.total_matches}|${p.wins}|${p.losses}` : "…"}`;
     const host0 = old[0];
     if (key === tmKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
     old.forEach((x) => x.remove());
     tmKey = key;
+    if (p == null) { const sk = skeleton(TM_BOX, [42, 60, 100]); if (after) after.after(sk); else card.append(sk); return; } // still loading (v6.1.9)
     if (!p || p.failed) return;
     const n = p.total_matches, w = Number(p.wins) || 0, l = Number(p.losses) || 0, dec = w + l;
     const host = document.createElement("div");
@@ -6251,15 +6326,15 @@
     if (since && !isNaN(since)) head.append(h("small", "", `since ${since.toLocaleDateString("en-US", { month: "short", year: "numeric" })}`));
     const body = h("div", "body");
     const big = h("div", "big");
-    big.append(h("b", "", n.toLocaleString()), h("span", "", n === 1 ? "match" : "matches"));
+    big.append(h("b", "", cnum(n)), h("span", "", n === 1 ? "match" : "matches"));
     body.append(big);
     if (dec) {
       const wl = h("div", "wl");
-      wl.append(h("b", "w", w.toLocaleString()), " W · ", h("b", "l", l.toLocaleString()), " L",
+      wl.append(h("b", "w", cnum(w)), " W · ", h("b", "l", cnum(l)), " L",
         h("small", "", `${Math.round((w / dec) * 100)}% win rate`));
       body.append(wl);
     }
-    body.title = `${n.toLocaleString()} matches on Karasu${dec ? `: ${w} won, ${l} lost` : ""}.`;
+    body.title = `${n.toLocaleString()} matches on Karasu${dec ? `: ${w.toLocaleString()} won, ${l.toLocaleString()} lost` : ""}.`;
     box.append(head, body);
     if (dec) {
       const bar = h("div", "bar");
@@ -6272,7 +6347,7 @@
       .map(([lab, k]) => [lab, (Number(p[`wins_${k}`]) || 0) + (Number(p[`losses_${k}`]) || 0)]).filter(([, c]) => c > 0);
     if (modes.length > 1) {
       const m = h("div", "modes");
-      for (const [lab, c] of modes) { const s = h("span", "", lab); s.append(h("b", "", c.toLocaleString())); m.append(s); }
+      for (const [lab, c] of modes) { const s = h("span", "", lab); const b = h("b", "", cnum(c)); b.title = `${c.toLocaleString()} ${lab} matches`; s.append(b); m.append(s); }
       box.append(m);
     }
     root.append(st, box);
@@ -7721,7 +7796,7 @@
     if (b) more.append(h("span", "kee-r2", `+ ${ROLE_LOOK[b.role][0]}`));
     t.append(col);
     if (!got.none) t.append(more); // no sliding name for the "?" (v5.7.0): the tooltip says it
-    if (got.none) t.title = roleTip(name, got);
+    t.title = roleTip(name, got); // v6.1.9: every role tile explains itself on hover
     t.setAttribute("aria-label", got.none ? "Role unknown" : a.rifler ? "Role: Rifler" : `Role: ${ROLE_LOOK[a.role][0]}${b ? `, secondary ${ROLE_LOOK[b.role][0]}` : ""}`);
     return t;
   }
@@ -9123,11 +9198,12 @@
     me.style.left = `${at(elo)}%`;
     const mc = h("span", "chip");
     mc.append(h("b", "", Math.round(elo).toLocaleString()), h("small", "", "ELO"));
+    me.title = `You: ${Math.round(elo).toLocaleString()} Elo`;
     me.append(mc);
     rail.append(me);
     const track = h("div", `track${maxRow >= 0 ? ` r${maxRow + 1}` : ""}`);
     let endMark;
-    if (lv.next) endMark = hexOf(M.level(lv.next.at), true);
+    if (lv.next) { endMark = hexOf(M.level(lv.next.at), true); endMark.title = `${lv.next.label} at ${Math.round(lv.next.at).toLocaleString()} Elo · ${lv.next.toGo} to go`; }
     else {
       endMark = h("span", ult ? "inf" : "inf oo", ult ? "#1" : "∞");
       endMark.style.setProperty("--lc", lv.color);
@@ -10346,7 +10422,7 @@
     dw.setAttribute("role", "region"); dw.setAttribute("aria-label", "Session details");
     const pn = h("div", "pn");
     const hd = h("div", "hd");
-    if (s.live) hd.append(h("span", "live"));
+    if (s.live) { const lv0 = h("span", "live"); lv0.title = "Live: this session is still going"; hd.append(lv0); }
     hd.append(h("span", "t", title),
       h("span", "ago", `Updated ${swAgo(c.t)} · ${s.games.length} game${s.games.length === 1 ? "" : "s"} · ${swTime(s.games[0].t)}–${swTime(s.games[s.games.length - 1].t)}`));
     const gd = h("div", "gd");
@@ -10381,7 +10457,7 @@
     const band = h("div", "band " + dir);
     const bn = h("div", "bn");
     const bk = h("span", "bk");
-    if (s.live) bk.append(h("span", "live"));
+    if (s.live) { const lv0 = h("span", "live"); lv0.title = "Live: this session is still going"; bk.append(lv0); }
     bk.append(document.createTextNode(s.today ? "Session" : `Last session · ${day}`));
     const bv = h("span", "bv"); bv.append(h("b", dir === "up" ? "pos" : dir === "dn" ? "neg" : "", signed(s.net)), h("span", "bu", "ELO"));
     bn.append(bk, bv);
@@ -10412,7 +10488,12 @@
     r1.append(wl);
     if (s.hltv !== null) { const hv = h("span", ""); hv.append(h("span", swHl(s.hltv), s.hltv.toFixed(2)), h("span", "u", "HLTV")); r1.append(hv); }
     bd.append(r1);
-    if (t) { const tw = h("div", "tw"); tw.append(swWarn(), document.createTextNode("TILT WARNING")); bd.append(tw); }
+    if (t) {
+      const tw = h("div", "tw"); tw.append(swWarn(), document.createTextNode("TILT WARNING"));
+      tw.title = ["Tilt warning: maybe take a break", t.streak ? `${t.streak} losses in a row (${t.lost > 0 ? "+" : ""}${t.lost} Elo)` : "",
+        t.drop ? `HLTV falling: ${t.drop.from.toFixed(2)} → ${t.drop.to.toFixed(2)} in the last ${t.drop.n} games` : ""].filter(Boolean).join(" · ");
+      bd.append(tw);
+    }
     // v4.8.0: while you're in a live match (saved by the match room, see saveLiveMatch), the card shows
     // it in place of the results and level bar: map, your Elo for a win and a loss at your average
     // HLTV with your usual range (as the match room tiles), and the win chance.
@@ -10843,6 +10924,26 @@
     setTimeout(ask, waits.shift());
   }
 
+  // ---------- middle-click a player chip for their profile (v6.1.9) ----------
+  // Our match room chips and badges are buttons (a click picks the player), not links, so a middle-click
+  // did nothing. midProfile() marks one with the player's Steam ID; a middle-click on it opens their
+  // Karasu profile in a new tab, as it would on a link. Works through our shadow roots (composedPath).
+  function midProfile(el, steam) { if (steam) el.dataset.keeSteam = String(steam); }
+  const midTarget = (e) => (e.button === 1 ? e.composedPath().find((n) => n.nodeType === 1 && n.dataset?.keeSteam) : null);
+  // Stop the browser's autoscroll circle from starting on a chip.
+  document.addEventListener("mousedown", (e) => { if (midTarget(e)) e.preventDefault(); }, true);
+  document.addEventListener("auxclick", (e) => {
+    const el = midTarget(e);
+    if (!el || !/^\d+$/.test(el.dataset.keeSteam)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    window.open(`${location.origin}/players/${el.dataset.keeSteam}`, "_blank", "noopener");
+  }, true);
+
+  // Redraw the compact counts when the window crosses NARROW_W.
+  let wasNarrow = narrow();
+  addEventListener("resize", () => { if (!alive() || narrow() === wasNarrow) return; wasNarrow = narrow(); refresh(true); });
+
   // ---------- hover tooltips (v4.8.5) ----------
   // Short labels (FORM, pills, badges, tiles) keep their explanation in a title. Over anything the
   // extension drew, that title shows in our own small dark tooltip after a short pause instead of the
@@ -10859,7 +10960,8 @@
     .t .h { color: #fafafa; font-weight: 700; }
   `;
   let tipHost = null, tipBox = null, tipEl = null, tipTimer = 0;
-  const isOurs = (n) => n?.nodeType === 1 && [...n.attributes].some((a) => a.name.startsWith("data-kee"));
+  // <html> carries page-wide switches (data-kee-rows-on...), so it doesn't make everything under it ours (v6.1.9 fix).
+  const isOurs = (n) => n?.nodeType === 1 && n !== document.documentElement && n !== document.body && [...n.attributes].some((a) => a.name.startsWith("data-kee"));
   function tipShow(el, text) {
     if (!tipHost || !tipHost.isConnected) {
       tipHost = document.createElement("div");
@@ -10921,18 +11023,21 @@
   });
   watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
 
-  chrome.storage.local.get({ [SB_KEY]: {}, [LB_KEY]: {}, [LB_SORT]: false, [LB_SORT_FC]: false }, (v) => { saved = v[SB_KEY] || {}; lbCache = v[LB_KEY] || {}; lbSort = !!v[LB_SORT]; lbSortFc = !lbSort && !!v[LB_SORT_FC]; booting--; refresh(true); });
+  chrome.storage.local.get({ [SB_KEY]: {}, [LB_KEY]: {}, [LB_SORT]: false, [LB_SORT_FC]: false, [FOLD_KEY]: {} }, (v) => { saved = v[SB_KEY] || {}; lbCache = v[LB_KEY] || {}; lbSort = !!v[LB_SORT]; lbSortFc = !lbSort && !!v[LB_SORT_FC];
+    const f = v[FOLD_KEY] || {}; conGraph = f.conGraph === true; bmOpen = f.bmOpen === true;
+    booting--; refresh(true); });
   // featMatches (v4.0.5) is on until it is set (v4.3.8; before that it started as the last-5 switch was).
   // featNemeses (v4.0.8) starts as the opposite of v4.0.6's "Hide nemeses" (featHideNemeses).
-  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, featLegacy: false, queueRoles: true, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null, perfMode: false }, (v) => {
+  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, featLegacy: false, queueRoles: true, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null, perfMode: false, featMuteAnim: false }, (v) => {
     if (typeof v.featMatches !== "boolean") v.featMatches = true;
     if (typeof v.featNemeses !== "boolean") v.featNemeses = v.featHideNemeses !== true;
-    settings = v; setPerf(v.perfMode === true); booting--; refresh(true);
+    settings = v; muteOn = v.featMuteAnim === true; setPerf(v.perfMode === true); booting--; refresh(true);
   });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "sync") return;
     for (const k of Object.keys(c)) settings[k] = c[k].newValue;
     if (c.perfMode) setPerf(c.perfMode.newValue === true);
+    if (c.featMuteAnim) setMute(c.featMuteAnim.newValue === true);
     refresh(true);
   });
 })();

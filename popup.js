@@ -309,6 +309,14 @@ chrome.storage.sync.get({ mySteam: null }, ({ mySteam }) => {
 // page changes once a second and holds redraws in background tabs.
 chrome.storage.sync.get({ perfMode: false }, (v) => { $("perfMode").checked = v.perfMode === true; });
 $("perfMode").addEventListener("change", () => chrome.storage.sync.set({ perfMode: $("perfMode").checked }));
+// Display (v6.1.9): Mute animations (sync featMuteAnim, off unless turned on) stops our glows, pulses and
+// shimmers but keeps colours; Badge legend opens legend.html in a new tab.
+chrome.storage.sync.get({ featMuteAnim: false }, (v) => { $("featMuteAnim").checked = v.featMuteAnim === true; });
+$("featMuteAnim").addEventListener("change", () => chrome.storage.sync.set({ featMuteAnim: $("featMuteAnim").checked }));
+$("legendOpen").addEventListener("click", () => {
+  const url = chrome.runtime.getURL("legend.html");
+  if (chrome.tabs?.create) chrome.tabs.create({ url }); else window.open(url, "_blank");
+});
 {
   const cores = navigator.hardwareConcurrency || 0, mem = navigator.deviceMemory || 0; // deviceMemory is capped at 8
   const bits = [cores && `${cores} CPU threads`, mem && `${mem >= 8 ? "8+" : mem} GB memory`].filter(Boolean);

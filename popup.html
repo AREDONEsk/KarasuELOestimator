@@ -285,6 +285,11 @@
   .card.dg { border-color: rgba(45,212,191,.38); box-shadow: 0 0 14px rgba(45,212,191,.07); }
   .card.dg .lbl, .card.ch .lbl { color: #5eead4; }
   .card.ch { border-color: rgba(45,212,191,.22); }
+  /* v6.1.9 Display card (Tools tab): Mute animations + Badge legend, amber like the other Tools accents. */
+  .card.ds { border-color: rgba(251,191,36,.35); box-shadow: 0 0 14px rgba(251,191,36,.07); }
+  .card.ds .lbl { color: #fcd34d; }
+  .card.ds .sw input:checked + span { background: #fbbf24; box-shadow: 0 0 10px rgba(251,191,36,.5); }
+  .card.ds .btns { margin-top: 6px; }
   .pfl { margin: 2px 0 0; padding: 0 0 0 14px; font-size: 10.5px; line-height: 1.45; color: #9a9ba6; }
   .pfl li::marker { color: #a78bfa; }
   .dev { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; padding-top: 7px;
@@ -469,6 +474,12 @@
       <div class="lerr none" id="dLast">No errors</div>
       <div class="btns"><button type="button" class="obs" id="dReset">Reset counters</button>
         <button type="button" class="obs" id="dCopy" title="Copies a short report (no Steam ID) to paste when something looks wrong">Copy report</button></div>
+    </div>
+    <div class="card ds">
+      <div class="lbl"><span>Display</span></div>
+      <label class="opt"><span class="tx">Mute animations<small>Stops our glows, pulses and shimmers; every colour and tier stays</small></span>
+        <span class="sw"><input type="checkbox" id="featMuteAnim"><span></span></span></label>
+      <div class="btns"><button type="button" class="obs" id="legendOpen" title="Opens a page explaining every pill, icon and colour the extension adds">Badge legend</button></div>
     </div>
     </div>
   </section>
