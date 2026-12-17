@@ -178,6 +178,7 @@ $("lvBtn").addEventListener("click", () => {
 // Badge legend (v6.2.1, Miroslav: on Overview, opening like Levels preview): a short entry for every pill,
 // icon and colour the extension draws; "Open full page" shows legend.html with more detail in a tab.
 // Each row: [look, text]. Look: ["pl", label, colour] pill · ["nb", text, colour or "gd"/"cy"] number · ["dots", colours].
+const ROLES = [["● Sniper", "rgb(167,139,250)"], ["● Entry", "rgb(248,113,113)"], ["● Support", "#38bdf8"], ["● Rifler", "rgb(74,222,128)"], ["? Unknown", "rgb(113,113,122)"]];
 const LEGEND = [
   ["HLTV rating (ADR same colours)", [
     [["nb", "0.92", "#f87171"], "Under 1.00 · ADR <65"],
@@ -190,18 +191,14 @@ const LEGEND = [
     [["pl", "› Strong form", "#fdba74"], "Top ~15% at their Elo"],
     [["pl", "›› Overperforming", "#fde68a"], "Top ~3% at their Elo"],
     [["pl", "››› Unstoppable", "#67e8f9"], "Top ~1%, with lightning"],
-    [["hx", "1,809", "rgb(99,102,241)", "5"], "Form Elo (last-30 HLTV)"]]],
+    [["hx", "1,809", "rgb(99,102,241)", "5"], "Form Elo, last 30"]]],
   ["Match rows", [
     [["pl", "💀 Archenemy", "#fca5a5"], "Beat you 5 in a row"],
-    [["pl", "Broke streak", "#a1a1aa"], "Ended their streak bonus"],
-    [["nb", "▲", "#ef4444"], "Misbehavior: sanctioned"],
+    [["pl", "Broke streak", "#a1a1aa"], "Broke their win streak"],
+    [["nb", "▲", "#ef4444"], "Misbehavior"],
     [["pl", "✓ Verified", "#86efac"], "Verified · PC checked"],
     [["fc", "2,140", "#fe1f00", "10"], "FACEIT Elo + level"],
     [["nb", "147", "#d4d4d8"], "Matches played"]]],
-  // v6.3.0 (Miroslav): roles get their own group.
-  ["Roles", [
-    [["tiers", "Role", "#e7e7ea", [["● Sniper", "rgb(167,139,250)"], ["● Entry", "rgb(248,113,113)"], ["● Support", "#38bdf8"], ["● Rifler", "rgb(74,222,128)"], ["? Unknown", "rgb(113,113,122)"]]],
-      "Corner emblem = second role (last 30 maps)"]]],
   ["Match room panel", [
     [["pl", "Duo", "#c4b5fd"], "Premade party"],
     [["pl", "Solo", "#a1a1aa"], "Queued alone"],
@@ -263,6 +260,16 @@ function buildLegend() {
       grp.append(r);
     }
   }
+  // v6.3.1 (Miroslav): roles in their own full-width row across the legend.
+  const roles = el("div", "bg-rl");
+  roles.append(el("b", "", "Roles"));
+  for (const [w, c] of ROLES) {
+    const t = el("span", "", w);
+    t.style.color = c; t.style.borderColor = `color-mix(in srgb, ${c} 40%, transparent)`;
+    roles.append(t);
+  }
+  roles.append(el("small", "", "Corner emblem = second role · last 30 maps"));
+  box.append(roles);
   // v6.2.6 (Miroslav): the three profile scores side by side in their own row across the legend, every tier listed.
   const band = el("div", "bg-sc");
   for (const [name, what, tiers] of SCORES) {
