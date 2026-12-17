@@ -1495,6 +1495,7 @@
     hideRecentResults();
     hideSidebarPromos();
     decorateLauncher();
+    sponsorLow();
     rowLayoutCss();
     decorateLeaderboard();
     decorateOverviewDrawer();
@@ -4142,7 +4143,9 @@
     const a = btn.closest("a[href]") || btn.querySelector("a[href]");
     let p = "";
     try { p = a ? new URL(a.href, location.href).pathname.replace(/\/+$/, "") : ""; } catch { /* not a link */ }
-    return /^\/(play|queue|leaderboard)$/.test(p) || (!!settings.mySteam && p === `/players/${settings.mySteam}`);
+    // Karasu's own entries (layouts.app_nav in its bundle, labels translated): My Stats = /me, Queue = /play,
+    // Leaderboard = /leaderboard. The address decides in every language.
+    return /^\/(me|play|queue|leaderboard)$/.test(p) || (!!settings.mySteam && p === `/players/${settings.mySteam}`);
   }
   // The sidebar's menu entries: shadcn-vue menu buttons, or (if Karasu drops those) the links and buttons
   // of the left sidebar's content part. The header (logo) and footer (Install App, your profile) stay.
@@ -4249,6 +4252,28 @@
     more.firstElementChild.shadowRoot.querySelector("button").setAttribute("aria-expanded", "true");
     addEventListener("pointerdown", launchOutside, true);
     addEventListener("keydown", launchKey, true);
+  }
+
+  // ---------- Sponsor under the Queue button (v6.4.8, Miroslav) ----------
+  // On /play Karasu's partner strip (.partner-strip, its PartnerStrip component) sits above the queue. Its
+  // scroll area (the parent of the strip and the role="main" page) becomes a flex column and the strip is
+  // ordered after the page, so it shows under the Queue button. Only CSS: Karasu's own elements are not moved.
+  const SPONSOR_LOW = "data-kee-sponsor-low";
+  function sponsorLow() {
+    const strip = document.querySelector(".partner-strip");
+    const box = strip?.parentElement;
+    const on = !!box && /^\/play\/?$/.test(location.pathname) && !!box.querySelector(':scope > [role="main"]');
+    document.querySelectorAll(`[${SPONSOR_LOW}]`).forEach((e) => { if (!on || e !== box) e.removeAttribute(SPONSOR_LOW); });
+    if (!on) { document.getElementById("kee-sponsor-low")?.remove(); return; }
+    if (!box.hasAttribute(SPONSOR_LOW)) box.setAttribute(SPONSOR_LOW, "");
+    if (!document.getElementById("kee-sponsor-low")) {
+      const st = document.createElement("style");
+      st.id = "kee-sponsor-low";
+      st.textContent = `[${SPONSOR_LOW}] { display: flex !important; flex-direction: column; }
+        [${SPONSOR_LOW}] > * { flex-shrink: 0; }
+        [${SPONSOR_LOW}] > .partner-strip { order: 1; padding-top: 0 !important; margin-bottom: 16px; }`;
+      document.head.append(st);
+    }
   }
 
   // ---------- premade frames on Karasu's own player rows ----------
