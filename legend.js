@@ -81,19 +81,23 @@
       : `<rect x="3" y="3" width="38" height="38" rx="11" fill="${cc}22" stroke="${cc}" stroke-width="2.6"/>`;
     return `<svg viewBox="0 0 44 44" aria-hidden="true">${frame}<g transform="translate(10 10)" fill="none" stroke="${cc}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="color:${cc}">${TIER_ICO[word] || ""}</g></svg>`;
   }
+  // [name, short line, how it's worked out (shown on click), tiers]
   const SCORES = [
-    ["Consistency", "How steady the last 30 games are: KAST, ADR and K/D swings plus bad games. 50 = a typical player",
+    ["Consistency", "How steady the last 30 games are. 50 = a typical player",
+      "KAST, ADR and K/D swings plus bad games, compared with players who average about the same. A bad game is well below the player's own average rating. Drops in games the team was expected to lose, and big ADR games in games it was clearly expected to win, count less. Needs 15 games. The Graph button shows how the score moved over the last 30 games.",
       [["Locked in", "80+", "#22d3ee"], ["Reliable", "60–79", "#34d399"], ["Average", "40–59", "#e4e4e7"], ["Shaky", "20–39", "#fb7a3c"], ["Coinflip", "under 20", "#f05252"]]],
     ["Impact", "Clutch, entry, trade and carry, compared with all players",
+      "Last 30 games: clutches won (1v2 or harder), opening duels won and taken, deaths traded and trade kills, top frag in wins and staying off the bottom in losses. Each part is 25%; hover a row on the profile for its numbers. Needs 15 games. Playmaker gets an occasional cyan flash behind it.",
       [["Playmaker", "80+", "#22d3ee"], ["Impactful", "60–79", "#fbbf24"], ["Solid", "40–59", "#86efac"], ["Low", "20–39", "#f3d4d4"], ["Bot", "under 20", "#f05252"]]],
     ["Behavior", "Starts at 100; sanctions in the last 30 days take points",
+      "Missed accept −2, not joining −4, leaving a match −8, team damage or a warning −10, toxicity, griefing, ghosting or hate speech −25. Older sanctions count less (half at 30 days); cheating or smurf sanctions cap it at 10. A chip per kind of sanction (hover for dates), plus one while they're restricted right now.",
       [["Trusted", "90+", "#34d399"], ["Good", "75–89", "#e4e4e7"], ["Warned", "50–74", "#fb7a3c"], ["Risky", "25–49", "#f05252"], ["Toxic", "under 25", "#dc2626"]]],
   ];
   const band = document.getElementById("scores");
   if (band) {
     const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-    for (const [name, what, tiers] of SCORES) {
-      const c = el("div", "sc");
+    for (const [name, what, how, tiers] of SCORES) {
+      const c = el("div", "sc x");
       c.append(el("b", "", name), el("p", "", what));
       for (const [w, at, col] of tiers) {
         const t = el("div", "t");
@@ -102,7 +106,24 @@
         t.append(ic, nm, el("em", "", at));
         c.append(t);
       }
+      c.append(el("div", "more", how));
       band.append(c);
     }
   }
+
+  // v6.4.1: entries with details (.more) open and close on click; "Show all details" opens every one.
+  const items = [...document.querySelectorAll(".it, .sc")].filter((x) => x.querySelector(":scope > .more"));
+  for (const x of items) {
+    x.classList.add("x");
+    x.tabIndex = 0;
+    const flip = () => x.classList.toggle("open");
+    x.addEventListener("click", flip);
+    x.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } });
+  }
+  const all = document.getElementById("allMore");
+  all?.addEventListener("click", () => {
+    const open = !items.every((x) => x.classList.contains("open"));
+    for (const x of items) x.classList.toggle("open", open);
+    all.textContent = open ? "Hide all details" : "Show all details";
+  });
 })();
