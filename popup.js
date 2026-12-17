@@ -96,6 +96,38 @@ const ago = (t) => {
   return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
 };
 
+// v6.3.0 (Miroslav: the digit sat off-centre): legend level marks are SVGs whose digit is placed by its
+// measured ink box (canvas measureText), not centred as HTML text, so it sits in the middle in any font.
+function markSvg(kind, text, col) {
+  const hex = kind === "hx", W = 18, H = hex ? 20 : 18, fs = hex ? 9.5 : 8;
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", "mk");
+  svg.setAttribute("width", W); svg.setAttribute("height", H); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const shape = document.createElementNS(SVG_NS, hex ? "path" : "circle");
+  if (hex) shape.setAttribute("d", "M9 .9 17.1 5.6v8.8L9 19.1.9 14.4V5.6Z");
+  else { shape.setAttribute("cx", 9); shape.setAttribute("cy", 9); shape.setAttribute("r", 8.25); }
+  shape.setAttribute("fill", hex ? `color-mix(in srgb, ${col} 18%, #111319)` : "none");
+  shape.setAttribute("stroke", col); shape.setAttribute("stroke-width", 1.5);
+  const t = document.createElementNS(SVG_NS, "text");
+  t.textContent = text; t.setAttribute("fill", col);
+  t.setAttribute("font-size", fs); t.setAttribute("font-weight", 800);
+  svg.append(shape, t);
+  const place = () => {
+    const fam = getComputedStyle(document.body).fontFamily;
+    const ctx = document.createElement("canvas").getContext("2d");
+    ctx.font = `800 ${fs * 8}px ${fam}`;
+    const m = ctx.measureText(text), k = 1 / 8;
+    const L = m.actualBoundingBoxLeft * k, R = m.actualBoundingBoxRight * k;
+    const A = m.actualBoundingBoxAscent * k, D = m.actualBoundingBoxDescent * k;
+    t.setAttribute("font-family", fam);
+    t.setAttribute("x", (W / 2 - (R - L) / 2).toFixed(3));
+    t.setAttribute("y", (H / 2 + (A - D) / 2).toFixed(3));
+  };
+  place();
+  if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(place);
+  return svg;
+}
+
 // Levels preview: the whole ladder, Ultimate at the top, your level marked.
 const SVG_NS = "http://www.w3.org/2000/svg";
 function hexBadge(text) {
@@ -156,7 +188,7 @@ const LEGEND = [
     [["nb", "1.90", "cy"], "1.85+, Ultimate cyan"]]],
   ["Form", [
     [["pl", "› Strong form", "#fdba74"], "Top ~15% at their Elo"],
-    [["pl", "›› Overperf.", "#fde68a"], "Overperforming: top ~3%"],
+    [["pl", "›› Overperforming", "#fde68a"], "Top ~3% at their Elo"],
     [["pl", "››› Unstoppable", "#67e8f9"], "Top ~1%, with lightning"],
     [["hx", "1,809", "rgb(99,102,241)", "5"], "Form Elo (last-30 HLTV)"]]],
   ["Match rows", [
@@ -164,10 +196,12 @@ const LEGEND = [
     [["pl", "Broke streak", "#a1a1aa"], "Ended their streak bonus"],
     [["nb", "▲", "#ef4444"], "Misbehavior: sanctioned"],
     [["pl", "✓ Verified", "#86efac"], "Verified · PC checked"],
-    [["tiers", "Role", "#e7e7ea", [["● Sniper", "rgb(167,139,250)"], ["● Entry", "rgb(248,113,113)"], ["● Support", "#38bdf8"], ["● Rifler", "rgb(74,222,128)"], ["? Unknown", "rgb(113,113,122)"]]],
-      "Corner emblem = second role (last 30 maps)"],
     [["fc", "2,140", "#fe1f00", "10"], "FACEIT Elo + level"],
     [["nb", "147", "#d4d4d8"], "Matches played"]]],
+  // v6.3.0 (Miroslav): roles get their own group.
+  ["Roles", [
+    [["tiers", "Role", "#e7e7ea", [["● Sniper", "rgb(167,139,250)"], ["● Entry", "rgb(248,113,113)"], ["● Support", "#38bdf8"], ["● Rifler", "rgb(74,222,128)"], ["? Unknown", "rgb(113,113,122)"]]],
+      "Corner emblem = second role (last 30 maps)"]]],
   ["Match room panel", [
     [["pl", "Duo", "#c4b5fd"], "Premade party"],
     [["pl", "Solo", "#a1a1aa"], "Queued alone"],
@@ -213,9 +247,7 @@ function buildLegend() {
       // v6.2.9 (Miroslav): Form Elo with a level hexagon like the badges, FACEIT Elo with its level circle.
       if (kind === "hx" || kind === "fc") {
         look = el("span", "nb ic", a);
-        const mark = el("i", kind, list);
-        mark.style.setProperty("--c", b);
-        look.prepend(mark);
+        look.prepend(markSvg(kind, list, b));
         if (kind === "hx") look.style.color = b;
       } else if (kind === "dots") { look = el("span", "dots"); for (const c of a) { const i = el("i"); i.style.background = c; look.append(i); } }
       else if (kind === "pl") {
