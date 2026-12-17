@@ -46,7 +46,7 @@ const ult = { ...base, elo: { current: 4620, level: null, level_name: "Ultimate"
     await page.unroute("https://api.karasu.live/public/v1/players/**");
     if (data === base) {
       check(v.lc === "rgb(168, 85, 247)" && v.rkc === "rgb(251, 191, 36)", "Elo in level colour, gold rank");
-      check(v.lvl === "5" && v.elo === "1 827" && v.day === "+68 TODAY" && v.rk === "#13", "top row");
+      check(v.lvl === "5" && v.elo === "1 827" && v.day === "+68TODAY" && v.rk === "#13", "top row");
       check(v.last.length === 4 && v.last[0] === "t win:Dust2+3" && v.last[1] === "t loss:Inferno−18" && v.last[2] === "t tie:OG Train±0" && v.last[3] === "t win:Anubis+15", "last 4");
       check(v.w.ov === v.w.games && v.w.r1 === v.w.games && v.w.rkRight >= v.w.games - 1, "overlay as wide as the games, #rank at the right edge");
       check(/K\/D 1\.37/.test(v.st) && /ADR 89/.test(v.st) && /HLTV 1\.39/.test(v.st) && /WIN 85%/.test(v.st) && v.cls === "good,good,good,", "stats + HLTV estimate");
@@ -56,7 +56,7 @@ const ult = { ...base, elo: { current: 4620, level: null, level_name: "Ultimate"
     } else {
       check(JSON.stringify(v.gold) === "[false,false,false,false]", "no gold without a streak");
       check(v.cls === "ult,gold,gold,", "K/D, ADR, HLTV colour tiers at the top");
-      check(v.lvl === "★" && v.day === "−12 TODAY" && v.rk === "#2", "Ultimate");
+      check(v.lvl === "★" && v.day === "−12TODAY" && v.rk === "#2", "Ultimate");
     }
   }
   // No Steam ID: a hint, no request.
