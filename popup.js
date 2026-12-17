@@ -309,7 +309,7 @@ chrome.storage.sync.get({ mySteam: null }, ({ mySteam }) => {
 // page changes once a second and holds redraws in background tabs.
 chrome.storage.sync.get({ perfMode: false }, (v) => { $("perfMode").checked = v.perfMode === true; });
 $("perfMode").addEventListener("change", () => chrome.storage.sync.set({ perfMode: $("perfMode").checked }));
-// Display (v6.1.9): Mute animations (sync featMuteAnim, off unless turned on) stops our glows, pulses and
+// Display (v6.2.0): Mute animations (sync featMuteAnim, off unless turned on) stops our glows, pulses and
 // shimmers but keeps colours; Badge legend opens legend.html in a new tab.
 chrome.storage.sync.get({ featMuteAnim: false }, (v) => { $("featMuteAnim").checked = v.featMuteAnim === true; });
 $("featMuteAnim").addEventListener("change", () => chrome.storage.sync.set({ featMuteAnim: $("featMuteAnim").checked }));
