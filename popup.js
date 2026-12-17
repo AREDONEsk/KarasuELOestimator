@@ -147,47 +147,47 @@ $("lvBtn").addEventListener("click", () => {
 // icon and colour the extension draws; "Open full page" shows legend.html with more detail in a tab.
 // Each row: [look, text]. Look: ["pl", label, colour] pill · ["nb", text, colour or "gd"/"cy"] number · ["dots", colours].
 const LEGEND = [
-  ["HLTV rating (ADR on the same colours)", [
+  ["HLTV rating (ADR same colours)", [
     [["nb", "0.92", "#f87171"], "Below 1.00 · ADR under 65"],
     [["nb", "1.05", "#fb7a3c"], "1.00–1.09 · ADR 65–74"],
-    [["nb", "1.18", "#ffffff"], "1.10–1.24, about average · ADR 75–84"],
+    [["nb", "1.18", "#ffffff"], "1.10–1.24 · ADR 75–84"],
     [["nb", "1.40", "#4ade80"], "1.25–1.59 · ADR 85–104"],
-    [["nb", "1.70", "gd"], "1.60–1.84, shiny gold · ADR 105+"],
+    [["nb", "1.70", "gd"], "1.60–1.84 · ADR 105+"],
     [["nb", "1.90", "cy"], "1.85+, Ultimate cyan"],
-    [["nb", "58%", "#4ade80"], "Win chance / win rate about 55%+ (red: 45% or less)"],
-    [["nb", "+24", "gd"], "A win that got the win-streak bonus (×1.15, ×1.20 from 3)"]]],
+    [["nb", "58%", "#4ade80"], "Win % about 55+ (red: 45 or less)"],
+    [["nb", "+24", "gd"], "Win with the streak bonus (×1.15 / ×1.20)"]]],
   ["Form", [
-    [["pl", "› Strong form", "#fdba74"], "Top ~15% of form at the player's Elo"],
+    [["pl", "› Strong form", "#fdba74"], "Top ~15% of form at their Elo"],
     [["pl", "›› Overperf.", "#fde68a"], "Overperforming: top ~3%"],
-    [["pl", "››› Unstoppable", "#67e8f9"], "Top ~1%, cyan with lightning"],
-    [["pl", "Heating up", "#fca5a5"], "Last 10 games 0.10+ above the last 30: one tier up"],
-    [["nb", "1,809", "#818cf8"], "Form Elo: the Elo their last-30 HLTV plays like"]]],
+    [["pl", "››› Unstoppable", "#67e8f9"], "Top ~1%, with lightning"],
+    [["pl", "Heating up", "#fca5a5"], "Last 10 games 0.10+ above last 30: tier up"],
+    [["nb", "1,809", "#818cf8"], "Form Elo: what their last-30 HLTV plays like"]]],
   ["Match rows", [
-    [["pl", "🏆 MVP 1.62", "#fbbf24"], "Karasu's MVP, with their HLTV this match"],
-    [["pl", "💀 Archenemy", "#fca5a5"], "Enemy you lost your last 5 games against"],
+    [["pl", "🏆 MVP 1.62", "#fbbf24"], "Karasu's MVP + their HLTV this match"],
+    [["pl", "💀 Archenemy", "#fca5a5"], "Enemy who beat you 5 in a row"],
     [["pl", "Abandoned", "#f87171"], "The player left the match"],
-    [["pl", "Broke streak", "#a1a1aa"], "This match ended their win-streak bonus"],
-    [["nb", "▲", "#ef4444"], "Misbehavior: Karasu has sanctioned them"],
-    [["pl", "✓ Verified", "#86efac"], "Verified account · PC checked: by Karasu staff"],
-    [["dots", ["rgb(167,139,250)", "rgb(248,113,113)", "#38bdf8", "rgb(74,222,128)"]], "Role: Sniper, Entry, Support, Rifler (corner = 2nd role)"],
-    [["nb", "2,140", "#fb923c"], "FACEIT Elo of the linked account"],
-    [["nb", "1.2k", "#d4d4d8"], "Matches played (1.2k = 1,200 on narrow windows)"]]],
+    [["pl", "Broke streak", "#a1a1aa"], "This match ended their streak bonus"],
+    [["nb", "▲", "#ef4444"], "Misbehavior: sanctioned by Karasu"],
+    [["pl", "✓ Verified", "#86efac"], "Verified · PC checked by Karasu staff"],
+    [["dots", ["rgb(167,139,250)", "rgb(248,113,113)", "#38bdf8", "rgb(74,222,128)"]], "Role: Sniper, Entry, Support, Rifler"],
+    [["nb", "2,140", "#fb923c"], "FACEIT Elo (linked account)"],
+    [["nb", "1.2k", "#d4d4d8"], "Matches played (1.2k = 1,200)"]]],
   ["Match room panel", [
-    [["pl", "Duo", "#c4b5fd"], "Premade party (Duo, Trio, 4-stack, Full stack)"],
+    [["pl", "Duo", "#c4b5fd"], "Premade party (Duo … Full stack)"],
     [["pl", "Solo", "#a1a1aa"], "Queued alone"],
     [["pl", "ELO | FORM", "#e7e7ea"], "Badges by Elo or by form Elo"],
-    [["pl", "Ban", "#fca5a5"], "Veto: the map we suggest banning"]]],
+    [["pl", "Ban", "#fca5a5"], "Veto: map we suggest banning"]]],
   ["Queue page & session", [
-    [["pl", "With you 62%", "#86efac"], "Teammate synergy: your win rate together"],
-    [["pl", "#12 +3 to pass", "#e7e7ea"], "Ladder chase: players just ahead / behind"],
+    [["pl", "With you 62%", "#86efac"], "Your win rate with that teammate"],
+    [["pl", "#12 +3 to pass", "#e7e7ea"], "Ladder chase: players ahead / behind"],
     [["pl", "🔥 Winstreak", "#fde68a"], "Next good win gets ×1.15 / ×1.20"],
-    [["pl", "⚠ Tilt", "#fca5a5"], "3+ losses in a row or falling HLTV"],
-    [["pl", "● Live", "#86efac"], "Session / nemesis in a match right now"]]],
+    [["pl", "⚠ Tilt", "#fca5a5"], "3+ losses in a row or HLTV falling"],
+    [["pl", "● Live", "#86efac"], "In a match right now"]]],
   ["Profiles", [
-    [["nb", "Locked in", "#22d3ee"], "Consistency 80+ · Reliable · Average · Shaky · Coinflip"],
-    [["nb", "Playmaker", "#22d3ee"], "Impact 80+ · Impactful · Solid · Low · Bot"],
-    [["nb", "Trusted", "#34d399"], "Behavior 90+ · Good · Warned · Risky · Toxic"],
-    [["nb", "Nemeses", "#f87171"], "Who they lose to most; hover for all 5"],
+    [["nb", "Locked in", "#22d3ee"], "Consistency 80+ (Reliable … Coinflip)"],
+    [["nb", "Playmaker", "#22d3ee"], "Impact 80+ (Impactful … Bot)"],
+    [["nb", "Trusted", "#34d399"], "Behavior 90+ (Good … Toxic)"],
+    [["nb", "Nemeses", "#f87171"], "Who they lose to most"],
     [["nb", "▬▬", "#3f3f46"], "Grey bars: still loading"]]],
 ];
 function buildLegend() {
@@ -221,11 +221,15 @@ function buildLegend() {
   });
   box.append(more);
 }
-$("bgBtn").addEventListener("click", () => {
-  buildLegend();
-  const open = $("bgList").classList.toggle("open");
+// v6.2.2: open, it widens the popup (body.wide + body.leg) and lays the legend out in 3 columns; any tab click closes it.
+function showLegend(open) {
+  if (open) buildLegend();
+  $("bgList").classList.toggle("open", open);
   $("bgBtn").setAttribute("aria-expanded", String(open));
-});
+  document.body.classList.toggle("leg", open);
+  document.body.classList.toggle("wide", open || $("tabMain").hidden);
+}
+$("bgBtn").addEventListener("click", () => showLegend(!$("bgList").classList.contains("open")));
 
 function loadRank() {
   chrome.storage.sync.get({ myElo: null }, (s) => chrome.storage.local.get({ myEloSeen: 0 }, (l) => {
@@ -354,6 +358,7 @@ function openTab(name) {
   document.body.classList.toggle("wide", name !== "tabMain");
   document.body.classList.toggle("set", name === "tabSettings");
   if (name === "tabTools") toolsOpen();
+  if ($("bgList")?.classList.contains("open")) showLegend(false);
 }
 for (const [id, panel] of TABS) $(id).addEventListener("click", () => openTab(panel));
 document.querySelector(".tabs").addEventListener("keydown", (e) => {
