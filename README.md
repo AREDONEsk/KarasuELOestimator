@@ -100,6 +100,7 @@ The model is in [`model.js`](model.js).
 | `overlay.html` | Stream overlay page that the popup saves as karasu-overlay.html for OBS (reads only your public player card from api.karasu.live) |
 | `profile-chart.js` | Recolours Karasu's profile Elo chart in the level colours (runs inside the page, only changes colours) |
 | `popup.html`, `popup.js` | Popup: Overview tab (level, rating), Settings tab (feature switches, auto-accept) and Tools tab (Performance mode, Diagnostics, lookup cache) |
+| `legend.html`, `legend.js` | Full-page badge legend opened from the popup (static, loads nothing from the internet) |
 | `icons/` | Icons |
 
 ## Privacy
@@ -108,7 +109,7 @@ The extension collects no data and sends nothing to the developer or any third p
 
 ## Permissions
 
-- `storage`: saves your settings, your own Elo and Steam ID, recent games for the session tracker, the match you're playing (for the session card) and a short-lived cache of lookups.
+- `storage`: saves your settings, your own Elo and Steam ID, recent games for the session tracker, the match you're playing (for the session card), which panels you left open, the Tools tab's diagnostics counters and a short-lived cache of lookups.
 - Content scripts on `https://karasu.live/*`: read karasu.live pages and show the estimates there. One small script (`profile-chart.js`) runs in the page itself, only to recolour the profile Elo chart; it makes no requests and reads no data.
 - The stream overlay is saved as an ordinary download from the popup, so it needs no downloads permission. The saved file runs in OBS (or a browser), not in the extension.
 - No other permissions: no tabs, history, cookies, scripting or remote code.
