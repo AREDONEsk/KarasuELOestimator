@@ -163,8 +163,8 @@ const LEGEND = [
   ["Match rows", [
     [["pl", "💀 Archenemy", "#fca5a5"], "Beat you 5 in a row"],
     [["pl", "Broke streak", "#a1a1aa"], "Ended their streak bonus"],
-    [["nb", "▲", "#ef4444"], "Misbehavior: sanctioned by Karasu"],
-    [["pl", "✓ Verified", "#86efac"], "Verified · PC checked by staff"],
+    [["nb", "▲", "#ef4444"], "Misbehavior: sanctioned"],
+    [["pl", "✓ Verified", "#86efac"], "Verified · PC checked"],
     [["tiers", "Role", "#e7e7ea", [["● Sniper", "rgb(167,139,250)"], ["● Entry", "rgb(248,113,113)"], ["● Support", "#38bdf8"], ["● Rifler", "rgb(74,222,128)"], ["? Unknown", "rgb(113,113,122)"]]],
       "Corner emblem = second role (last 30 maps)"],
     [["nb", "2,140", "#fb923c"], "FACEIT Elo (linked account)"],
@@ -180,11 +180,13 @@ const LEGEND = [
     [["pl", "⚠ Tilt", "#fca5a5"], "3+ losses or HLTV falling"],
     [["pl", "● Live", "#86efac"], "In a match right now"]]],
   ["Profiles", [
-    [["tiers", "Consistency", "#e7e7ea", [["Locked in 80+", "#22d3ee"], ["Reliable 60+", "#34d399"], ["Average 40+", "#e4e4e7"], ["Shaky 20+", "#fb7a3c"], ["Coinflip", "#f05252"]]], "How steady the last 30 games are"],
-    [["tiers", "Impact", "#e7e7ea", [["Playmaker 80+", "#22d3ee"], ["Impactful 60+", "#fbbf24"], ["Solid 40+", "#86efac"], ["Low 20+", "#f3d4d4"], ["Bot", "#f05252"]]], "Clutch, entry, trade and carry"],
-    [["tiers", "Behavior", "#e7e7ea", [["Trusted 90+", "#34d399"], ["Good 75+", "#e4e4e7"], ["Warned 50+", "#fb7a3c"], ["Risky 25+", "#f05252"], ["Toxic", "#dc2626"]]], "Sanctions in the last 30 days"],
     [["nb", "Nemeses", "#f87171"], "Who they lose to most"],
     [["nb", "▬▬", "#3f3f46"], "Grey bars: still loading"]]],
+];
+const SCORES = [
+  ["Consistency", "Steadiness, last 30 games", [["Locked in", "80+", "#22d3ee"], ["Reliable", "60–79", "#34d399"], ["Average", "40–59", "#e4e4e7"], ["Shaky", "20–39", "#fb7a3c"], ["Coinflip", "under 20", "#f05252"]]],
+  ["Impact", "Clutch, entry, trade and carry", [["Playmaker", "80+", "#22d3ee"], ["Impactful", "60–79", "#fbbf24"], ["Solid", "40–59", "#86efac"], ["Low", "20–39", "#f3d4d4"], ["Bot", "under 20", "#f05252"]]],
+  ["Behavior", "Sanctions, last 30 days", [["Trusted", "90+", "#34d399"], ["Good", "75–89", "#e4e4e7"], ["Warned", "50–74", "#fb7a3c"], ["Risky", "25–49", "#f05252"], ["Toxic", "under 25", "#dc2626"]]],
 ];
 function buildLegend() {
   const box = $("bgList");
@@ -220,6 +222,23 @@ function buildLegend() {
       box.append(r);
     }
   }
+  // v6.2.6 (Miroslav): the three profile scores side by side in their own row across the legend, every tier listed.
+  const band = el("div", "bg-sc");
+  for (const [name, what, tiers] of SCORES) {
+    const c = el("div", "sc");
+    const hd = el("div", "hd");
+    hd.append(el("b", "", name), el("small", "", what));
+    c.append(hd);
+    for (const [w, at, col] of tiers) {
+      const t = el("div", "t");
+      const nm = el("span", "", w); nm.style.color = col;
+      const bar = el("i"); bar.style.background = col;
+      t.append(bar, nm, el("em", "", at));
+      c.append(t);
+    }
+    band.append(c);
+  }
+  box.append(band);
   const more = el("button", "bg-more", "Open full page with details");
   more.type = "button";
   more.addEventListener("click", () => {
