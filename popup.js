@@ -154,18 +154,14 @@ const LEGEND = [
     [["nb", "1.40", "#4ade80"], "1.25–1.59 · ADR 85–104"],
     [["nb", "1.70", "gd"], "1.60–1.84 · ADR 105+"],
     [["nb", "1.90", "cy"], "1.85+, Ultimate cyan"],
-    [["nb", "58%", "#4ade80"], "Win % 55+ (red: 45 or less)"],
-    [["nb", "+24", "gd"], "Win with the streak bonus"]]],
+    [["nb", "58%", "#4ade80"], "Win % 55+ (red: 45 or less)"]]],
   ["Form", [
     [["pl", "› Strong form", "#fdba74"], "Top ~15% at their Elo"],
     [["pl", "›› Overperf.", "#fde68a"], "Overperforming: top ~3%"],
     [["pl", "››› Unstoppable", "#67e8f9"], "Top ~1%, with lightning"],
-    [["pl", "Heating up", "#fca5a5"], "Last 10 beat last 30 by 0.10+"],
     [["nb", "1,809", "#818cf8"], "Form Elo (last-30 HLTV)"]]],
   ["Match rows", [
-    [["pl", "🏆 MVP 1.62", "#fbbf24"], "MVP + their match HLTV"],
     [["pl", "💀 Archenemy", "#fca5a5"], "Beat you 5 in a row"],
-    [["pl", "Abandoned", "#f87171"], "The player left the match"],
     [["pl", "Broke streak", "#a1a1aa"], "Ended their streak bonus"],
     [["tiers", "▲ Misbehavior", "#ef4444", [["Toxicity", "#fca5a5"], ["Griefing", "#fca5a5"], ["Ghosting", "#fca5a5"], ["Hate speech", "#fca5a5"], ["Unsportsmanlike", "#fca5a5"], ["Left a match", "#fca5a5"]]],
       "Sanctioned by Karasu for one of these; hover for the latest 5"],
@@ -182,7 +178,6 @@ const LEGEND = [
   ["Queue page & session", [
     [["pl", "With you 62%", "#86efac"], "Your win rate together"],
     [["pl", "#12 +3 to pass", "#e7e7ea"], "Ladder: ahead / behind"],
-    [["pl", "🔥 Winstreak", "#fde68a"], "Next good win ×1.15 / ×1.20"],
     [["pl", "⚠ Tilt", "#fca5a5"], "3+ losses or HLTV falling"],
     [["pl", "● Live", "#86efac"], "In a match right now"]]],
   ["Profiles", [
