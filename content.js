@@ -54,6 +54,72 @@
     try { chrome.storage[area].set(data); } catch { /* extension reloaded meanwhile */ }
   };
 
+  // ---------- Performance mode + Diagnostics (v6.1.8, the popup's Tools tab) ----------
+  // Performance mode (sync key perfMode, off unless turned on) is for slow PCs: our animations jump straight
+  // to their end, number count-ups are skipped, page changes are re-checked at most once a second instead of
+  // ~4 times, and a tab in the background does no redraws until you come back to it.
+  // Animations end at once instead of being removed, so anything that waits for animationend still runs.
+  let perfOn = false;
+  const PERF_RULE = "{ animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; transition-delay: 0s !important; }";
+  const perfSheet = new CSSStyleSheet();
+  // Every shadow root this script makes (most of our boxes) gets perfSheet. Patching attachShadow here only
+  // changes this extension's own calls: Karasu's page scripts run in another JavaScript world.
+  try {
+    const attach = Element.prototype.attachShadow;
+    Element.prototype.attachShadow = function (init) {
+      const root = attach.call(this, init);
+      try { root.adoptedStyleSheets = [...root.adoptedStyleSheets, perfSheet]; } catch { /* old browser: animations stay */ }
+      return root;
+    };
+  } catch { /* nothing to patch */ }
+  // Our marks on Karasu's own elements (HLTV tiers, gold Elo, Ultimate names, row tints, podium...) animate
+  // through page-level styles; these selectors reach them.
+  const PERF_ATTRS = ["hl", "ult", "gold", "tint", "row", "podium", "fc-cy", "sc-row", "lbsc", "qrole", "pbrow", "pframe", "left", "box"];
+  const PERF_DOC = PERF_ATTRS.map((a) => `[data-kee-${a}], [data-kee-${a}]::before, [data-kee-${a}]::after, [data-kee-${a}] *, [data-kee-${a}] *::before, [data-kee-${a}] *::after`).join(",\n") + " " + PERF_RULE;
+  function setPerf(on) {
+    perfOn = !!on;
+    try { perfSheet.replaceSync(perfOn ? `*, *::before, *::after, :host, :host::before, :host::after ${PERF_RULE}` : ""); } catch { /* no constructable sheets */ }
+    let st = document.getElementById("kee-perf-css");
+    if (perfOn && !st) {
+      st = document.createElement("style");
+      st.id = "kee-perf-css";
+      st.textContent = PERF_DOC;
+      (document.head || document.documentElement).append(st);
+    } else if (!perfOn) st?.remove();
+  }
+
+  // Diagnostics: this tab's counters (Karasu API requests, cache hits, redraws, errors), kept in
+  // chrome.storage.local under "diag:<random id>" so every open tab reports on its own and the popup adds
+  // them up. Written at most every 3 s, and only after something changed. Nothing leaves your PC.
+  const DIAG_KEY = "diag:" + Math.random().toString(36).slice(2, 10);
+  const diagZero = () => ({ req: 0, ok: 0, err: 0, r429: 0, ms: 0, slowMs: 0, merged: 0, hit: 0, stale: 0, miss: 0,
+    draws: 0, drawMs: 0, maxDrawMs: 0, skipped: 0, jsErr: 0, lastOk: 0, lastErr: null, since: Date.now() });
+  let diag = diagZero(), diagTimer = 0;
+  const diagPage = () => {
+    const p = location.pathname.split("/")[1] || "home";
+    return /^[a-z-]{1,20}$/i.test(p) ? p : "other";
+  };
+  function diagNote(fn) {
+    try { fn(diag); } catch { return; }
+    if (diagTimer || !alive()) return;
+    diagTimer = setTimeout(() => {
+      diagTimer = 0;
+      save("local", { [DIAG_KEY]: { ...diag, t: Date.now(), page: diagPage(), perf: perfOn, v: chrome.runtime.getManifest?.().version || "" } });
+    }, 3000);
+  }
+  const diagErr = (where, e) => diagNote((d) => { d.lastErr = { t: Date.now(), where, msg: String(e?.message || e || "error").slice(0, 160) }; });
+  try {
+    chrome.storage.onChanged.addListener((c, area) => {
+      // "Reset" in the popup: start counting again from zero.
+      if (area === "local" && c.diagReset) { diag = diagZero(); clearTimeout(diagTimer); diagTimer = 0; }
+    });
+  } catch { /* extension reloaded meanwhile */ }
+  window.addEventListener("error", (e) => {
+    if (!alive() || !String(e.filename || "").startsWith(chrome.runtime.getURL(""))) return;
+    diagNote((d) => { d.jsErr++; });
+    diagErr("script", e.error || e.message);
+  });
+
 
   // ---------- reading the page ----------
   const ELO_INLINE = /^(\d{1,3}(?:[ ,.'\u00a0\u2009\u202f]?\d{3})*)\s*elo$/i;
@@ -1195,7 +1261,7 @@
   // to the new one with a short glow. Unchanged numbers don't move, so redraws stay calm.
   const numMemo = new Map(); // "path|card|slot|n" -> last shown value
   const NUM_RE = /\d+(?:,\d{3})*/;
-  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const calm = () => perfOn || matchMedia("(prefers-reduced-motion: reduce)").matches; // Performance mode counts as reduced motion
   function numSlot(el) {
     const card = el.closest(".card");
     const ci = card ? [...card.parentElement.children].indexOf(card) : "x";
@@ -1341,8 +1407,24 @@
     holdTimer = setTimeout(() => { if (alive() && pageMatchId() === id) refresh(true); }, left + 20);
     return true;
   }
+  // Every redraw goes through here: Performance mode holds them while the tab is in the background, and
+  // Diagnostics times them.
+  let hiddenDirty = false;
   function refresh(force) {
     if (!alive() || booting) return;
+    if (perfOn && document.hidden) { hiddenDirty = true; diagNote((d) => { d.skipped++; }); return; }
+    const t0 = performance.now();
+    try { refreshCore(force); } catch (e) { diagErr("redraw", e); throw e; } finally {
+      const ms = performance.now() - t0;
+      diagNote((d) => { d.draws++; d.drawMs += ms; d.maxDrawMs = Math.max(d.maxDrawMs, ms); });
+    }
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !hiddenDirty) return;
+    hiddenDirty = false;
+    if (alive()) refresh(true);
+  });
+  function refreshCore(force) {
     const old = document.querySelectorAll(`[${BOX}]`);
     rememberMyElo();
     rememberMyRating();
@@ -1710,11 +1792,13 @@
     if (lcWait.has(k)) return lcWait.get(k).then(onStale);
     const p = (async () => {
       const got = await lcGet(k), now = Date.now();
-      if (got && got.x > now && got.t <= now) return { data: got.d, hit: true };
+      if (got && got.x > now && got.t <= now) { diagNote((d) => { d.hit++; }); return { data: got.d, hit: true }; }
       if (got && ttl > MIN && got.t <= now && now - got.t < LC_STALE && got.d != null) {
+        diagNote((d) => { d.stale++; });
         lcRevalidate(k, ttl, run, keep, got.d);
         return { data: got.d, hit: true, stale: true };
       }
+      diagNote((d) => { d.miss++; });
       const data = await run();
       if (keep(data)) lcPut(k, ttl, data);
       return { data, hit: false };
@@ -1742,10 +1826,18 @@
       if (wait > 0) { setTimeout(kPump, wait + 10); return; }
       const job = kQueue.shift();
       kBusy++;
+      const t0 = performance.now();
       fetch(job.url, job.opts).then((r) => {
         if (r.status === 429) kPauseUntil = Date.now() + (Number(r.headers.get("retry-after")) * 1000 || 20000);
+        const ms = performance.now() - t0;
+        diagNote((d) => {
+          d.req++; d.ms += ms; d.slowMs = Math.max(d.slowMs, ms);
+          if (r.ok) { d.ok++; d.lastOk = Date.now(); } else { d.err++; if (r.status === 429) d.r429++; }
+        });
+        if (!r.ok) diagErr("api", `HTTP ${r.status}`);
         job.res(r);
-      }, job.rej).finally(() => { kBusy--; kPump(); });
+      }, (e) => { diagNote((d) => { d.req++; d.err++; }); diagErr("api", e?.message === "Failed to fetch" ? "No connection to Karasu" : e); job.rej(e); })
+        .finally(() => { kBusy--; kPump(); });
     }
   }
   const gqPostOne = async (query, variables) => {
@@ -1812,6 +1904,7 @@
       for (const [k, v] of Object.entries(groups[i][0].variables || {})) variables[`${k}__${i}`] = v;
     });
     const query = `query ${defs.length ? `(${defs.join(", ")}) ` : ""}{ ${fields.join("\n")} }`;
+    diagNote((d) => { d.merged += groups.length - 1; }); // requests saved by merging
     let j;
     try { j = await gqPostOne(query, variables); } catch (e) {
       if (e?.message === "429") return groups.forEach((g) => g.forEach((it) => it.rej(e)));
@@ -10824,21 +10917,22 @@
       || ((r.addedNodes.length || r.removedNodes.length) && [...r.addedNodes, ...r.removedNodes].every(ours)))) return;
     if (pending) return;
     pending = true;
-    setTimeout(() => { pending = false; if (alive()) refresh(false); }, 250);
+    setTimeout(() => { pending = false; if (alive()) refresh(false); }, perfOn ? 1000 : 250); // Performance mode: once a second
   });
   watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
 
   chrome.storage.local.get({ [SB_KEY]: {}, [LB_KEY]: {}, [LB_SORT]: false, [LB_SORT_FC]: false }, (v) => { saved = v[SB_KEY] || {}; lbCache = v[LB_KEY] || {}; lbSort = !!v[LB_SORT]; lbSortFc = !lbSort && !!v[LB_SORT_FC]; booting--; refresh(true); });
   // featMatches (v4.0.5) is on until it is set (v4.3.8; before that it started as the last-5 switch was).
   // featNemeses (v4.0.8) starts as the opposite of v4.0.6's "Hide nemeses" (featHideNemeses).
-  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, featLegacy: false, queueRoles: true, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null }, (v) => {
+  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, featLegacy: false, queueRoles: true, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null, perfMode: false }, (v) => {
     if (typeof v.featMatches !== "boolean") v.featMatches = true;
     if (typeof v.featNemeses !== "boolean") v.featNemeses = v.featHideNemeses !== true;
-    settings = v; booting--; refresh(true);
+    settings = v; setPerf(v.perfMode === true); booting--; refresh(true);
   });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "sync") return;
     for (const k of Object.keys(c)) settings[k] = c[k].newValue;
+    if (c.perfMode) setPerf(c.perfMode.newValue === true);
     refresh(true);
   });
 })();

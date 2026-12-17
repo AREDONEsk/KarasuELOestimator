@@ -1,6 +1,6 @@
 # Karasu ELO Estimator – Privacy Policy
 
-Last updated: 15 December 2026
+Last updated: 17 December 2026
 
 Karasu ELO Estimator is an unofficial browser extension for karasu.live. It is not affiliated with, endorsed by, or made by Karasu.
 
@@ -63,13 +63,14 @@ The map tiles also show karasu.live's own map pictures, loaded from karasu.live 
 
 The extension saves a small amount of data using Chrome's built-in extension storage:
 
-- settings: which features are switched on in the Settings tab, which popup tab you last opened, whether auto-accept is turned on and the delay before accepting, whether the match room panel shows Elo or form, and whether the leaderboard is sorted by form or by FACEIT Elo
+- settings: which features are switched on in the Settings tab, whether Performance mode is on (Tools tab), which popup tab you last opened, whether auto-accept is turned on and the delay before accepting, whether the match room panel shows Elo or form, and whether the leaderboard is sorted by form or by FACEIT Elo
 - your own current Elo, your public Steam ID, your usual HLTV rating and HLTV range, used for the estimates, and when they were last updated
 - a copy of your recent games (time, result, Elo before and after, Elo change, HLTV rating, kills and deaths per round, ADR and map), for the session tracker, and whether its bar is pinned open
 - the match you are playing right now, once you have opened its match room (match ID, map, win chance and your estimated Elo for a win or a loss), so the session card in your other karasu.live tabs can show it; it is replaced by the next match and cleared when the game ends
 - your last game's result for the "Last match" card (your Elo and form before and after it, when it was noticed, and whether the card was already shown or hidden), and whether your account has reached Ultimate before, and your last seen global and country leaderboard place (with your Elo and country at that time)
 - for up to the 50 most recent finished matches you opened, the scoreboard rows shown there (player names and each player's Elo before that match), so the estimate stays correct when you return to the match overview
 - a short-lived lookup cache of the answers to the requests above about other players and matches (not your own session or last-game result), so other karasu.live tabs and reloads can reuse them: kept 30 minutes for players' recent-game stats (3 minutes for live data and the leaderboard), 10 minutes for line-ups and map records, 30 minutes for sanctions and up to 6 hours for things that no longer change (badges, a finished match's Elo changes). When an entry has expired, the page shows it at once while it asks karasu.live again, and swaps in the new answer when it arrives; entries about recent games are marked expired as soon as you finish a game. Entries older than a day are deleted.
+- diagnostics counters for the Tools tab, one set per open karasu.live tab: how many requests the extension sent to karasu.live and how many failed or were rate limited, how long they took, how often the lookup cache had the answer, how many times and how long the page was redrawn, the extension version, the kind of page (for example "matches") and the last error message. No player names, Steam IDs or match data. Deleted after a day without updates, or with "Reset counters". "Test now" sends one empty query to karasu.live's public stats API to check that it answers; "Copy report" copies these counters, your feature switches, browser version and number of CPU threads and memory to your clipboard, never your Steam ID or Elo, and nothing is sent anywhere
 - a short-lived cache of other players' public form on the leaderboard (their Steam ID and average HLTV rating over their last 30 and 10 games), their cheating-type sanctions and, with "FACEIT Elo" on, their FACEIT Elo, level and nickname, deleted after a day
 
 The extension also keeps a few small notes in the karasu.live tab's own session storage, so a page reload doesn't undo them: for example that you closed the session card or the tilt warning for now, or how far the play page's animations got during the current queue. They hold no data about other players, are never sent anywhere, and are deleted by the browser when you close the tab.
