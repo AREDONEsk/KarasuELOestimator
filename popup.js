@@ -153,8 +153,7 @@ const LEGEND = [
     [["nb", "1.18", "#ffffff"], "1.10–1.24 · ADR 75–84"],
     [["nb", "1.40", "#4ade80"], "1.25–1.59 · ADR 85–104"],
     [["nb", "1.70", "gd"], "1.60–1.84 · ADR 105+"],
-    [["nb", "1.90", "cy"], "1.85+, Ultimate cyan"],
-    [["nb", "58%", "#4ade80"], "Win % 55+ (red ≤45)"]]],
+    [["nb", "1.90", "cy"], "1.85+, Ultimate cyan"]]],
   ["Form", [
     [["pl", "› Strong form", "#fdba74"], "Top ~15% at their Elo"],
     [["pl", "›› Overperf.", "#fde68a"], "Overperforming: top ~3%"],
