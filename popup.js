@@ -188,9 +188,9 @@ const LEGEND = [
     [["nb", "1.70", "gd"], "1.60–1.84 · ADR 105+"],
     [["nb", "1.90", "cy"], "1.85+, Ultimate cyan"]]],
   ["Form", [
-    [["pl", "› Strong form", "#fdba74"], "Top ~15% at their Elo"],
-    [["pl", "›› Overperforming", "#fde68a"], "Top ~3% at their Elo"],
-    [["pl", "››› Unstoppable", "#67e8f9"], "Top ~1%, with lightning"],
+    [["pl", "Strong form", "#fdba74", "warm"], "Top ~15% at their Elo"],
+    [["pl", "Overperforming", "#fde68a", "hot"], "Top ~3% at their Elo"],
+    [["pl", "Unstoppable", "#67e8f9", "ultra"], "Top ~1%, with lightning"],
     [["hx", "1,809", "rgb(99,102,241)", "5"], "Form Elo, last 30"]]],
   ["Match rows", [
     [["pl", "💀 Archenemy", "#fca5a5"], "Beat you 5 in a row"],
@@ -243,6 +243,21 @@ function tierIcon(score, word, cc) {
     : `<rect x="3" y="3" width="38" height="38" rx="11" fill="${cc}22" stroke="${cc}" stroke-width="2.6"/>`;
   return `<svg viewBox="0 0 44 44" aria-hidden="true">${frame}<g transform="translate(10 10)" fill="none" stroke="${cc}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="color:${cc}">${TIER_ICO[word] || ""}</g></svg>`;
 }
+// v6.3.4 (Miroslav): form tier pills carry the site's up chevrons (content.js CHEVRONS), not "›" marks.
+const CHEV = {
+  warm: ["0 1 9 7", ["M1 6.5 4.5 3 8 6.5"], "url(#bgWarm)"],
+  hot: ["0 0 9 11", ["M1 9.5 4.5 6 8 9.5", "M1 5 4.5 1.5 8 5"], "#fbbf24"],
+  ultra: ["0 0 9 14", ["M1 12.5 4.5 9 8 12.5", "M1 8.5 4.5 5 8 8.5", "M1 4.5 4.5 1 8 4.5"], "#22d3ee"],
+};
+function chevSvg(tier) {
+  const [vb, paths, stroke] = CHEV[tier];
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", "ch"); svg.setAttribute("viewBox", vb);
+  svg.innerHTML = (tier === "warm" ? '<defs><linearGradient id="bgWarm" gradientUnits="userSpaceOnUse" x1="0" y1="6.5" x2="0" y2="3">'
+    + '<stop offset="0" stop-color="#ef4444"/><stop offset="1" stop-color="#fde047"/></linearGradient></defs>' : "")
+    + paths.map((d) => `<path d="${d}" stroke="${stroke}"/>`).join("");
+  return svg;
+}
 function buildLegend() {
   const box = $("bgList");
   if (box.childElementCount) return;
@@ -277,6 +292,7 @@ function buildLegend() {
         look.style.color = b;
         look.style.borderColor = `color-mix(in srgb, ${b} 45%, transparent)`;
         look.style.background = `color-mix(in srgb, ${b} 12%, transparent)`;
+        if (list) look.prepend(chevSvg(list));
       } else {
         look = el("span", `nb${b === "gd" || b === "cy" ? ` ${b}` : ""}`, a);
         if (b !== "gd" && b !== "cy") look.style.color = b;
@@ -326,7 +342,7 @@ function showLegend(open) {
   $("bgList").classList.toggle("open", open);
   $("bgBtn").setAttribute("aria-expanded", String(open));
   document.body.classList.toggle("leg", open);
-  document.body.classList.toggle("wide", open || $("tabMain").hidden);
+  document.body.classList.toggle("wide", true);
 }
 $("bgBtn").addEventListener("click", () => showLegend(!$("bgList").classList.contains("open")));
 
@@ -453,8 +469,9 @@ function openTab(name) {
     $(id).tabIndex = on ? 0 : -1;
     $(panel).hidden = !on;
   }
-  // Settings and Tools lay their cards out side by side, so the popup is wider there; the presets are Settings only.
-  document.body.classList.toggle("wide", name !== "tabMain");
+  // Every tab is wide (Overview too since v6.3.4, Miroslav: same size as Settings / Tools); presets are Settings only.
+  document.body.classList.toggle("wide", true);
+  document.body.classList.toggle("main", name === "tabMain");
   document.body.classList.toggle("set", name === "tabSettings");
   if (name === "tabTools") toolsOpen();
   if ($("bgList")?.classList.contains("open")) showLegend(false);

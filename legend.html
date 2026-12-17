@@ -20,7 +20,7 @@
   section { background: linear-gradient(180deg, #16181f, #111319); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
   h2 { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: #8a8b96; margin: 0 0 10px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px 18px; }
-  .it { display: grid; grid-template-columns: 146px 1fr; gap: 10px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); }
+  .it { display: grid; grid-template-columns: 146px 1fr; gap: 10px; align-items: center; padding: 6px 0; min-height: 34px; border-bottom: 1px solid var(--line); }
   .it:last-child { border-bottom: 0; }
   .it p { margin: 0; color: #b4b4bc; font-size: 12px; }
   .it p b { color: #e7e7ea; }
@@ -36,14 +36,33 @@
   .lv div { display: flex; align-items: center; gap: 8px; font-size: 12px; }
   .lv small { color: #7a7b86; font-variant-numeric: tabular-nums; }
   .note { color: #7a7b86; font-size: 11.5px; margin: 10px 0 0; }
-  .chev { color: currentColor; font-weight: 900; letter-spacing: -2px; }
+  /* v6.3.4: the popup legend's look. Up chevrons as on the site's form pills, level marks with their digit,
+     Roles in their own row, the profile scores as three cards with each tier's symbol. */
+  .it > .pill { justify-self: start; }
+  .pill svg.ch { display: block; width: 8px; height: auto; margin: -3px 1px -3px 0; overflow: visible; }
+  .pill svg.ch path { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .ic { display: inline-flex; align-items: center; gap: 6px; }
+  .ic svg.mk { flex: none; display: block; font-variant-numeric: normal; letter-spacing: 0; }
+  .ic small { color: #8a8b96; font-size: 10px; letter-spacing: .08em; font-weight: 700; }
+  .lv svg.mk { flex: none; }
+  .roles { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .roles b { font-size: 12.5px; margin-right: 4px; }
+  .roles .r { padding: 2px 7px; border: 1px solid; border-radius: 4px; font-size: 11px; font-weight: 700; }
+  .roles p { flex-basis: 100%; margin: 4px 0 0; color: #b4b4bc; font-size: 12px; }
+  .scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+  .sc { padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.025); border: 1px solid var(--line); }
+  .sc > b { font-size: 13px; }
+  .sc > p { margin: 2px 0 8px; color: #8a8b96; font-size: 11.5px; line-height: 1.35; min-height: 31px; }
+  .sc .t { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 9px; padding: 3px 0; font-size: 12.5px; font-weight: 700; }
+  .sc .t i.ti { display: block; width: 18px; height: 18px; } .sc .t i.ti svg { display: block; width: 100%; height: 100%; }
+  .sc .t em { font-style: normal; font-size: 11.5px; font-weight: 600; color: #7a7b86; font-variant-numeric: tabular-nums; }
 </style>
 </head><body><main>
 <header><img src="icons/48.png" alt=""><h1>Badge legend</h1></header>
 <p class="intro">What every pill, icon and colour that Karasu ELO Estimator adds to karasu.live means. On the site, hover any of them for the exact numbers.</p>
 <nav>
   <a href="#colours">Colours</a><a href="#form">Form tiers</a><a href="#rows">Match rows</a><a href="#room">Match room</a>
-  <a href="#queue">Queue page</a><a href="#profile">Profiles</a><a href="#session">Session</a>
+  <a href="#queue">Queue page</a><a href="#scores-sec">Profile scores</a><a href="#profile">Profiles</a><a href="#session">Session</a>
 </nav>
 
 <section id="colours">
@@ -69,10 +88,10 @@
 <section id="form">
   <h2>Form tiers</h2>
   <div class="grid">
-    <div class="it"><span class="pill" style="color:#fdba74;border-color:rgba(251,146,60,.5);background:rgba(251,146,60,.12)"><span class="chev">›</span>Strong form</span><p>Top ~15% of form at the player's Elo</p></div>
-    <div class="it"><span class="pill" style="color:#fde68a;border-color:rgba(251,191,36,.55);background:rgba(251,191,36,.14)"><span class="chev">››</span>Overperforming</span><p>Top ~3% of form at their Elo</p></div>
-    <div class="it"><span class="pill" style="color:#a5f3fc;border-color:rgba(34,211,238,.6);background:rgba(34,211,238,.14)"><span class="chev">›››</span>Unstoppable</span><p>Top ~1%, in Ultimate cyan with lightning</p></div>
-    <div class="it"><span class="num" style="color:#6366f1">1,809</span><p><b>Form Elo</b> (Plays like): the Elo their last-30 HLTV plays like. 1.10 HLTV plays like their own Elo</p></div>
+    <div class="it"><span class="pill" style="color:#fdba74;border-color:rgba(251,146,60,.5);background:rgba(251,146,60,.12)"><svg class="ch" viewBox="0 1 9 7"><defs><linearGradient id="lgWarm" gradientUnits="userSpaceOnUse" x1="0" y1="6.5" x2="0" y2="3"><stop offset="0" stop-color="#ef4444"/><stop offset="1" stop-color="#fde047"/></linearGradient></defs><path d="M1 6.5 4.5 3 8 6.5" stroke="url(#lgWarm)"/></svg>Strong form</span><p>Top ~15% of form at the player's Elo</p></div>
+    <div class="it"><span class="pill" style="color:#fde68a;border-color:rgba(251,191,36,.55);background:rgba(251,191,36,.14)"><svg class="ch" viewBox="0 0 9 11"><path d="M1 9.5 4.5 6 8 9.5" stroke="#fbbf24"/><path d="M1 5 4.5 1.5 8 5" stroke="#fbbf24"/></svg>Overperforming</span><p>Top ~3% of form at their Elo</p></div>
+    <div class="it"><span class="pill" style="color:#a5f3fc;border-color:rgba(34,211,238,.6);background:rgba(34,211,238,.14)"><svg class="ch" viewBox="0 0 9 14"><path d="M1 12.5 4.5 9 8 12.5" stroke="#22d3ee"/><path d="M1 8.5 4.5 5 8 8.5" stroke="#22d3ee"/><path d="M1 4.5 4.5 1 8 4.5" stroke="#22d3ee"/></svg>Unstoppable</span><p>Top ~1%, in Ultimate cyan with lightning</p></div>
+    <div class="it"><span class="num ic" style="color:#6366f1" data-mk="hx" data-n="5" data-c="rgb(99,102,241)">1,809</span><p><b>Form Elo</b> (Plays like): the Elo their last-30 HLTV plays like. 1.10 HLTV plays like their own Elo</p></div>
   </div>
 </section>
 
@@ -83,10 +102,11 @@
     <div class="it"><span class="pill" style="color:#a1a1aa;border-color:rgba(255,255,255,.18);background:rgba(255,255,255,.04)">Broke streak</span><p>This match ended their win-streak bonus (+ "×1.15 bonus lost")</p></div>
     <div class="it"><span class="sw"><svg width="14" height="13" viewBox="0 0 24 22"><path d="M12 2 23 21H1Z" fill="#ef4444"/></svg></span><p><b>Misbehavior</b>: Karasu has sanctioned this player. Hover it for the list</p></div>
     <div class="it"><span class="pill" style="color:#86efac;border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.12)">✓ Verified</span><p>Verified account · <b>PC checked</b>: verified by Karasu staff</p></div>
-    <div class="it"><span class="sw"><i class="dot" style="background:rgb(167,139,250)"></i><i class="dot" style="background:rgb(248,113,113)"></i><i class="dot" style="background:#38bdf8"></i><i class="dot" style="background:rgb(74,222,128)"></i></span><p><b>Role</b> tile: <b style="color:rgb(167,139,250)">Sniper</b>, <b style="color:rgb(248,113,113)">Entry</b>, <b style="color:#38bdf8">Support</b>, <b style="color:rgb(74,222,128)">Rifler</b> (none of the others). The big emblem is the main role, the small corner one the second role, from their last 30 maps as on the Combat tab of their profile. A grey "?" means too few games. Hover for the names and map counts</p></div>
-    <div class="it"><span class="num" style="color:#fb923c;font-size:12px">2,140 <small style="color:#8a8b96">FACEIT</small></span><p>FACEIT Elo and level of the linked account</p></div>
+    <div class="it"><span class="num ic" style="font-size:13px" data-mk="fc" data-n="10" data-c="#fe1f00">2,140 <small>FACEIT</small></span><p>FACEIT Elo and level of the linked account</p></div>
     <div class="it"><span class="num" style="font-size:12px;color:#d4d4d8"><small style="color:#71717a;letter-spacing:.1em">MATCHES</small> 147</span><p>Matches played on Karasu</p></div>
   </div>
+  <div class="roles"><b>Roles</b><span class="r" style="color:rgb(167,139,250);border-color:rgba(167,139,250,.4)">● Sniper</span><span class="r" style="color:rgb(248,113,113);border-color:rgba(248,113,113,.4)">● Entry</span><span class="r" style="color:#38bdf8;border-color:rgba(56,189,248,.4)">● Support</span><span class="r" style="color:rgb(74,222,128);border-color:rgba(74,222,128,.4)">● Rifler</span><span class="r" style="color:rgb(113,113,122);border-color:rgba(113,113,122,.4)">? Unknown</span>
+    <p>The role tile on a match row: the big emblem is the main role, the small corner one the second role, from their last 30 maps as on the Combat tab of their profile. A grey "?" means too few games. Hover for the names and map counts.</p></div>
 </section>
 
 <section id="room">
@@ -112,19 +132,17 @@
   </div>
 </section>
 
+<section id="scores-sec">
+  <h2>Profile scores</h2>
+  <div class="scores" id="scores"></div>
+</section>
+
 <section id="profile">
   <h2>Profiles</h2>
   <div class="grid">
-    <div>
-      <div class="it" style="grid-template-columns:1fr"><p><b>Consistency</b> · how steady the last 30 games are (KAST, ADR and K/D swings + bad games; 50 = a typical player)<br><b style="color:#22d3ee">Locked in 80+</b> · <b style="color:#34d399">Reliable 60–79</b> · <b style="color:#e4e4e7">Average 40–59</b> · <b style="color:#fb7a3c">Shaky 20–39</b> · <b style="color:#f05252">Coinflip under 20</b></p></div>
-      <div class="it" style="grid-template-columns:1fr"><p><b>Impact</b> · clutch, entry, trade and carry compared with all players<br><b style="color:#22d3ee">Playmaker 80+</b> · <b style="color:#fbbf24">Impactful 60–79</b> · <b style="color:#86efac">Solid 40–59</b> · <b style="color:#f3d4d4">Low 20–39</b> · <b style="color:#f05252">Bot under 20</b></p></div>
-      <div class="it" style="grid-template-columns:1fr"><p><b>Behavior</b> · starts at 100, sanctions in the last 30 days take points<br><b style="color:#34d399">Trusted 90+</b> · <b style="color:#e4e4e7">Good 75–89</b> · <b style="color:#fb7a3c">Warned 50–74</b> · <b style="color:#f05252">Risky 25–49</b> · <b style="color:#dc2626">Toxic under 25</b></p></div>
-    </div>
-    <div>
       <div class="it"><span class="pill" style="color:#86efac;border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.13)">● In match</span><p>That nemesis is playing right now (yellow while the match is being set up)</p></div>
       <div class="it"><span class="num" style="color:#f87171;font-size:12px">Nemeses</span><p>Opponents this player loses to most. Hover the card for all 5</p></div>
       <div class="it"><span class="sw"><i style="display:block;width:70px;height:10px;border-radius:4px;background:rgba(255,255,255,.09)"></i></span><p>Grey bars: that card is still loading</p></div>
-    </div>
   </div>
 </section>
 

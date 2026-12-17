@@ -194,6 +194,8 @@
   .bg > span:last-child { font-size: 10.5px; line-height: 1.3; color: #a1a1aa; }
   .bg .pl { justify-self: start; display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 2px 5px; border-radius: 4px;
     border: 1px solid; font-size: 8px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; line-height: 1.1; white-space: nowrap; overflow: hidden; }
+  .bg .pl svg.ch { flex: none; display: block; width: 7px; height: auto; margin: -3px 0; overflow: visible; }
+  .bg .pl svg.ch path { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   .bg .nb { font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
   .bg .gd { background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .bg .cy { background: linear-gradient(90deg, #22d3ee, #e0fbff, #22d3ee); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -208,7 +210,7 @@
   .bgt .tx { margin-top: 2px; font-size: 10px; line-height: 1.25; color: #8a8b96; }
   /* v6.2.2 (Miroslav: the list was too long): while the legend is open the popup goes wide like Settings and
      the legend fills it in 3 columns; the other Overview cards step aside until it is closed. */
-  body.leg #tabMain > :not(#bgBtn):not(#bgList) { display: none; }
+  body.leg #tabMain > :not(.ocol):not(#bgList) { display: none; }
   body.leg #bgBtn { margin-bottom: 8px; }
   body.leg #bgList.open { columns: 3; column-gap: 18px; column-rule: 1px solid var(--line); padding: 10px 12px 12px; margin-bottom: 6px; }
   body.leg .bg-h { break-after: avoid; }
@@ -290,6 +292,20 @@
   /* Chrome caps a popup at 600 px tall: in Settings the disclaimer moves under Extra features */
   body.wide > p { display: none; }
   .credit p { margin: 4px 0 0; font-size: 10px; font-weight: 500; text-align: center; }
+  /* v6.3.4 (Miroslav: Overview was much narrower than Settings / Tools): Overview is wide too, in two columns:
+     level card, Levels preview and Badge legend on the left, the HLTV card and Stream overlay on the right.
+     An open Badge legend still takes the whole width (body.leg). */
+  #tabMain:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; align-items: start; }
+  /* Left: level card, Levels preview, Badge legend; right: HLTV card, Stream overlay. Opened lists take the
+     whole width under them; the level ladder runs in two columns. */
+  #tabMain .ocol { display: flex; flex-direction: column; min-width: 0; }
+  #tabMain > #lvList, #tabMain > #bgList { grid-column: 1 / -1; }
+  body.leg #tabMain > .ocol.r, body.leg #tabMain .ocol > :not(#bgBtn) { display: none; }
+  body.leg #tabMain > .ocol.l { grid-column: 1 / -1; }
+  #tabMain > #lvList.open { display: grid; grid-template-rows: repeat(6, auto); grid-auto-flow: column; gap: 2px 18px; }
+  #tabMain > #lvList .lv + .lv { margin-top: 0; }
+  body.wide.main > p { display: block; grid-column: 1 / -1; }
+  body.wide.main.leg > p { display: none; }
   #tabSettings:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; align-items: start; }
   #tabSettings .col { display: flex; flex-direction: column; }
   #tabSettings .card { padding: 10px 12px; margin-bottom: 8px; }
@@ -398,6 +414,7 @@
 
   <section id="tabMain" role="tabpanel" aria-labelledby="tabBtnMain" hidden>
 
+  <div class="ocol l">
   <div class="card rank" id="rankCard">
     <div class="badge"><svg viewBox="0 0 42 46" aria-hidden="true">
       <path d="M21 2 39 12.5v21L21 44 3 33.5v-21Z"/></svg>
@@ -423,7 +440,6 @@
     <span class="hint" aria-hidden="true"></span>
     <span class="chev" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg></span>
   </button>
-  <div class="card" id="lvList"></div>
 
   <button class="lvbtn" id="bgBtn" type="button" aria-expanded="false" aria-controls="bgList">
     <span class="ic" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.5h5M2.5 10.5h5"/><rect x="9.5" y="3.5" width="4" height="4" rx="1"/><rect x="9.5" y="8.5" width="4" height="4" rx="2"/></svg></span>
@@ -431,11 +447,12 @@
     <span class="hint" aria-hidden="true"></span>
     <span class="chev" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg></span>
   </button>
-  <div class="card" id="bgList"></div>
+  </div>
+  <div class="ocol r">
 
 
 
-  <div class="card">
+  <div class="card" id="rateCard">
     <div class="row"><div class="lbl" id="ratingLbl">Your average HLTV rating</div><div class="val" id="val">1.00</div></div>
     <input type="range" id="rating" min="0.3" max="2.5" step="0.05">
     <div class="hbar" id="hbar" hidden><i id="hband"></i><b id="hdot"></b></div>
@@ -450,6 +467,9 @@
       <div class="opt" id="obsOpt"><span class="tx">Stream overlay<small id="obsHint" title="Your level, Elo, today, leaderboard place, last 3 matches and stats. In OBS: add a Browser source, tick Local file, pick the saved file, size 420 × 170">For OBS: Browser source → Local file</small></span>
         <button type="button" class="obs" id="obsSave">Save file</button></div>
     </div>
+  </div>
+  <div class="card" id="lvList"></div>
+  <div class="card" id="bgList"></div>
   </section>
 
   <section id="tabSettings" role="tabpanel" aria-labelledby="tabBtnSettings">
