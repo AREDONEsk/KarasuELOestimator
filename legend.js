@@ -1,28 +1,108 @@
-// Badge legend (v6.2.1): draws the level rows from model.js's level table, so the colours always match
-// what the extension shows on karasu.live. Everything else on legend.html is static.
+// Badge legend page (v6.2.1; v6.3.4 brought over the popup legend's look). Draws the level rows from model.js's
+// level table, so the colours always match what the extension shows on karasu.live, the level marks
+// ([data-mk] spans) and the three profile score cards. Everything else on legend.html is static.
 (() => {
+  const NS = "http://www.w3.org/2000/svg";
+
+  // Level hexagon / FACEIT circle with its digit placed by the measured ink box (canvas measureText), not
+  // centred as HTML text, so it sits in the middle in any font. Same as popup.js markSvg (v6.3.0).
+  function markSvg(kind, text, col, size = 1) {
+    const hex = kind === "hx", W = 18, H = hex ? 20 : 18, fs = hex ? 9.5 : 8;
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "mk");
+    svg.setAttribute("width", W * size); svg.setAttribute("height", H * size); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const shape = document.createElementNS(NS, hex ? "path" : "circle");
+    if (hex) shape.setAttribute("d", "M9 .9 17.1 5.6v8.8L9 19.1.9 14.4V5.6Z");
+    else { shape.setAttribute("cx", 9); shape.setAttribute("cy", 9); shape.setAttribute("r", 8.25); }
+    shape.setAttribute("fill", hex ? `color-mix(in srgb, ${col} 18%, #111319)` : "none");
+    shape.setAttribute("stroke", col); shape.setAttribute("stroke-width", 1.5);
+    const t = document.createElementNS(NS, "text");
+    t.textContent = text; t.setAttribute("fill", col);
+    t.setAttribute("font-size", fs); t.setAttribute("font-weight", 800);
+    svg.append(shape, t);
+    const place = () => {
+      const fam = getComputedStyle(document.body).fontFamily;
+      const ctx = document.createElement("canvas").getContext("2d");
+      ctx.font = `800 ${fs * 8}px ${fam}`;
+      const m = ctx.measureText(text), k = 1 / 8;
+      const L = m.actualBoundingBoxLeft * k, R = m.actualBoundingBoxRight * k;
+      const A = m.actualBoundingBoxAscent * k, D = m.actualBoundingBoxDescent * k;
+      t.setAttribute("font-family", fam);
+      t.setAttribute("x", (W / 2 - (R - L) / 2).toFixed(3));
+      t.setAttribute("y", (H / 2 + (A - D) / 2).toFixed(3));
+    };
+    place();
+    if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(place);
+    return svg;
+  }
+
+  // Levels, Ultimate first, each with its digit (★ for Ultimate).
   const M = globalThis.KarasuEloModel;
   const box = document.getElementById("levels");
-  if (!M || !box) return;
-  const NS = "http://www.w3.org/2000/svg";
-  for (const [min, label, rgb] of [...M.levels].reverse()) {
-    const col = `rgb(${rgb.replace(/ /g, ",")})`;
-    const row = document.createElement("div");
-    const svg = document.createElementNS(NS, "svg");
-    svg.setAttribute("viewBox", "0 0 20 22");
-    svg.setAttribute("class", "hex");
-    const p = document.createElementNS(NS, "path");
-    p.setAttribute("d", "M10 1.5 18.5 6.25v9.5L10 20.5 1.5 15.75v-9.5Z");
-    p.setAttribute("fill", `color-mix(in srgb, ${col} 20%, #111319)`);
-    p.setAttribute("stroke", col);
-    p.setAttribute("stroke-width", "1.6");
-    svg.append(p);
-    const name = document.createElement("span");
-    name.textContent = label;
-    name.style.color = col;
-    const at = document.createElement("small");
-    at.textContent = `${min.toLocaleString()}+ Elo`;
-    row.append(svg, name, at);
-    box.append(row);
+  if (M && box) {
+    for (const [min, label, rgb] of [...M.levels].reverse()) {
+      const col = `rgb(${rgb.replace(/ /g, ",")})`;
+      const row = document.createElement("div");
+      const name = document.createElement("span");
+      name.textContent = label;
+      name.style.color = col;
+      const at = document.createElement("small");
+      at.textContent = `${min.toLocaleString()}+ Elo`;
+      row.append(markSvg("hx", label === "Ultimate" ? "★" : label.replace("Level ", ""), col, 1.15), name, at);
+      box.append(row);
+    }
+  }
+
+  // <span data-mk="hx|fc" data-n="5" data-c="colour">: a level mark in front of the number.
+  for (const s of document.querySelectorAll("[data-mk]")) s.prepend(markSvg(s.dataset.mk, s.dataset.n, s.dataset.c));
+
+  // Profile scores: every tier with the symbol the profile and Compare panel use (content.js CMP_ICO /
+  // CMP_IICO / cmpShield; same copy as popup.js TIER_ICO / tierIcon).
+  const TIER_ICO = {
+    "Locked in": `<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>`,
+    "Reliable": `<path d="M7 10v10H4V10zM7 10l4-6c1.5 0 2.5 1 2 3l-.6 3H19a1.6 1.6 0 0 1 1.5 2l-1.6 6.3a2 2 0 0 1-2 1.7H7"/>`,
+    "Average": `<path d="M6 9.5h12M6 14.5h12"/>`,
+    "Shaky": `<path d="M4 14l3.5-6 3.5 10 3.5-10 3.5 6 2-2"/>`,
+    "Coinflip": `<circle cx="12" cy="12" r="7.5"/><path d="M10 10a2 2 0 1 1 2.8 1.8c-.6.3-.8.7-.8 1.4"/><circle cx="12" cy="16" r=".5" fill="currentColor"/>`,
+    "Playmaker": `<path d="M4 17l1.5-9 4.5 4 2-6 2 6 4.5-4 1.5 9z"/><path d="M5 20h14"/>`,
+    "Impactful": `<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>`,
+    "Solid": `<circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>`,
+    "Low": `<path d="M12 5v13M6.5 12.5L12 18l5.5-5.5"/>`,
+    "Bot": `<rect x="5" y="8" width="14" height="11" rx="2.5"/><path d="M12 8V5M9.5 13h.01M14.5 13h.01M9.5 16.5h5"/><circle cx="12" cy="4.5" r="1"/>`,
+  };
+  function tierIcon(score, word, cc) {
+    if (score === "Behavior") {
+      const ok = word === "Trusted" || word === "Good";
+      return `<svg viewBox="0 0 38 44" aria-hidden="true"><path d="M19 2 L35 8 V21 C35 32 27 39 19 42 C11 39 3 32 3 21 V8 Z" fill="${cc}22" stroke="${cc}" stroke-width="2.6"/>`
+        + (ok ? `<path d="M12 22 l5 5 l9 -11" fill="none" stroke="${cc}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`
+          : `<path d="M19 13 V24" stroke="${cc}" stroke-width="3.4" stroke-linecap="round"/><circle cx="19" cy="30" r="2.2" fill="${cc}"/>`) + `</svg>`;
+    }
+    const frame = score === "Consistency" ? `<circle cx="22" cy="22" r="19" fill="${cc}22" stroke="${cc}" stroke-width="2.6"/>`
+      : `<rect x="3" y="3" width="38" height="38" rx="11" fill="${cc}22" stroke="${cc}" stroke-width="2.6"/>`;
+    return `<svg viewBox="0 0 44 44" aria-hidden="true">${frame}<g transform="translate(10 10)" fill="none" stroke="${cc}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="color:${cc}">${TIER_ICO[word] || ""}</g></svg>`;
+  }
+  const SCORES = [
+    ["Consistency", "How steady the last 30 games are: KAST, ADR and K/D swings plus bad games. 50 = a typical player",
+      [["Locked in", "80+", "#22d3ee"], ["Reliable", "60–79", "#34d399"], ["Average", "40–59", "#e4e4e7"], ["Shaky", "20–39", "#fb7a3c"], ["Coinflip", "under 20", "#f05252"]]],
+    ["Impact", "Clutch, entry, trade and carry, compared with all players",
+      [["Playmaker", "80+", "#22d3ee"], ["Impactful", "60–79", "#fbbf24"], ["Solid", "40–59", "#86efac"], ["Low", "20–39", "#f3d4d4"], ["Bot", "under 20", "#f05252"]]],
+    ["Behavior", "Starts at 100; sanctions in the last 30 days take points",
+      [["Trusted", "90+", "#34d399"], ["Good", "75–89", "#e4e4e7"], ["Warned", "50–74", "#fb7a3c"], ["Risky", "25–49", "#f05252"], ["Toxic", "under 25", "#dc2626"]]],
+  ];
+  const band = document.getElementById("scores");
+  if (band) {
+    const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+    for (const [name, what, tiers] of SCORES) {
+      const c = el("div", "sc");
+      c.append(el("b", "", name), el("p", "", what));
+      for (const [w, at, col] of tiers) {
+        const t = el("div", "t");
+        const ic = el("i", "ti"); ic.innerHTML = tierIcon(name, w, col);
+        const nm = el("span", "", w); nm.style.color = col;
+        t.append(ic, nm, el("em", "", at));
+        c.append(t);
+      }
+      band.append(c);
+    }
   }
 })();
