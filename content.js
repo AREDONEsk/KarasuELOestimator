@@ -1494,6 +1494,7 @@
     decoratePartyFrames();
     hideRecentResults();
     hideSidebarPromos();
+    decorateLauncher();
     rowLayoutCss();
     decorateLeaderboard();
     decorateOverviewDrawer();
@@ -4089,6 +4090,165 @@
       const solo = p && p.children.length === 1 && p.textContent.trim() === e.textContent.trim() && p.getBoundingClientRect().width <= 340;
       (solo ? p : e).setAttribute(PROMO, "");
     }
+  }
+
+  // ---------- Launcher mode (v6.4.6, the popup's Tools tab; sync featLauncher, off unless turned on) ----------
+  // For karasu.live in its own app window (Chrome's "Install page as app" / "Open as window", or the Tools
+  // tab's "Open app window"): Karasu's left sidebar keeps only My stats, Queue and Leaderboard, and every
+  // other entry (Skins etc.) moves into a ☰ More menu at the end of the list, so nothing is lost. The
+  // entries are only hidden, never moved, so Karasu's own pages keep working: a pick in the menu clicks
+  // the hidden original. With "Only in the app window" (launcherApp, on unless turned off) a normal tab
+  // keeps the full sidebar. Entries are told apart by their text or address, like the sidebar promos.
+  const LAUNCH = "data-kee-launch";
+  const LAUNCH_KEEP = new Set(["my stats", "stats", "my profile", "profile", "queue", "play", "leaderboard", "leaderboards"]);
+  const LAUNCH_CSS = `
+    :host { display: block; list-style: none; }
+    button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 8px;
+      border-radius: 6px; font: 500 14px/1 inherit; color: inherit; cursor: pointer; opacity: .85; white-space: nowrap; overflow: hidden; }
+    button:hover, button:focus-visible, button[aria-expanded="true"] { background: rgba(255,255,255,.07); opacity: 1; }
+    svg { flex: none; width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; fill: none; }
+    :host([data-c]) .lbl { display: none; }
+  `;
+  const LAUNCH_POP_CSS = `
+    :host { position: fixed; z-index: 2147483000; }
+    .pop { min-width: 200px; max-width: 280px; max-height: calc(100vh - 24px); overflow: auto; padding: 6px; box-sizing: border-box;
+      background: #111318; border: 1px solid rgba(255,255,255,.1); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.55);
+      font: 500 13px/1.2 Inter, "Segoe UI", system-ui, sans-serif; color: #e4e4e7; }
+    .gl { padding: 8px 8px 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #71717a; }
+    .it { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px; border-radius: 6px; cursor: pointer; }
+    .it:hover, .it:focus-visible { background: rgba(255,255,255,.07); }
+    .it svg { flex: none; width: 16px; height: 16px; }
+    .it .ic { flex: none; width: 16px; height: 16px; display: grid; place-items: center; }
+  `;
+  const MENU_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>`;
+  let launchPop = null; // the open ☰ menu's host, or null
+  const launchText = (e) => e.textContent.replace(/\s+/g, " ").trim();
+  // True in an app window: an installed Karasu app, "Open as window", or a popup window (no address bar).
+  // The Tools tab's "Open app window" adds ?kee-app=1; the window remembers it for its lifetime (sessionStorage)
+  // and the address is put back without it.
+  try {
+    const u = new URL(location.href);
+    if (u.searchParams.has("kee-app")) {
+      sessionStorage.setItem("kee-app", "1");
+      u.searchParams.delete("kee-app");
+      history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+    }
+  } catch { /* no storage: the other checks still work */ }
+  const launchAppWin = () => matchMedia("(display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay)").matches
+    || window.locationbar?.visible === false || (() => { try { return sessionStorage.getItem("kee-app") === "1"; } catch { return false; } })();
+  function launchKeep(btn) {
+    const t = launchText(btn).toLowerCase();
+    if (LAUNCH_KEEP.has(t)) return true;
+    const a = btn.closest("a[href]") || btn.querySelector("a[href]");
+    let p = "";
+    try { p = a ? new URL(a.href, location.href).pathname.replace(/\/+$/, "") : ""; } catch { /* not a link */ }
+    return /^\/(play|queue|leaderboard)$/.test(p) || (!!settings.mySteam && p === `/players/${settings.mySteam}`);
+  }
+  // The sidebar's menu entries: shadcn-vue menu buttons, or (if Karasu drops those) the links and buttons
+  // of the left sidebar's content part. The header (logo) and footer (Install App, your profile) stay.
+  function launchEntries() {
+    const side = document.querySelector('[data-side="left"] [data-sidebar="sidebar"]') || document.querySelector('[data-sidebar="sidebar"]');
+    const content = side?.querySelector('[data-sidebar="content"]') || side;
+    if (!content) return [];
+    let btns = [...content.querySelectorAll('[data-sidebar="menu-button"], [data-sidebar="menu-sub-button"]')];
+    if (!btns.length) btns = [...content.querySelectorAll("a[href], button")].filter((b) => !b.parentElement.closest("a[href], button"));
+    return btns.filter((b) => !b.closest(`[${BOX}], [${LAUNCH}="more"], [data-sidebar="footer"], [data-sidebar="header"]`) && launchText(b))
+      .map((b) => ({ btn: b, item: b.closest('[data-sidebar="menu-item"], [data-sidebar="menu-sub-item"]') || b }));
+  }
+  function launchClear() {
+    document.getElementById("kee-launch-css")?.remove();
+    document.querySelectorAll(`[${LAUNCH}]`).forEach((e) => (e.getAttribute(LAUNCH) !== "hide" ? e.remove() : e.removeAttribute(LAUNCH)));
+    launchClose();
+  }
+  function launchClose() {
+    if (!launchPop) return;
+    launchPop.remove(); launchPop = null;
+    document.querySelector(`[${LAUNCH}="more"] > div`)?.shadowRoot?.querySelector("button")?.setAttribute("aria-expanded", "false");
+    removeEventListener("pointerdown", launchOutside, true);
+    removeEventListener("keydown", launchKey, true);
+  }
+  function launchOutside(ev) { if (!ev.composedPath().some((n) => n === launchPop || n?.getAttribute?.(LAUNCH) === "more")) launchClose(); }
+  function launchKey(ev) { if (ev.key === "Escape") launchClose(); }
+  function decorateLauncher() {
+    if (settings.featLauncher !== true || (settings.launcherApp !== false && !launchAppWin())) { if (document.querySelector(`[${LAUNCH}], #kee-launch-css`)) launchClear(); return; }
+    const all = launchEntries();
+    const keep = all.filter((x) => launchKeep(x.btn));
+    // Not the sidebar we know (nothing to keep, or nothing to hide): leave it as it is.
+    if (!keep.length || keep.length === all.length) { if (document.querySelector(`[${LAUNCH}]`)) launchClear(); return; }
+    if (!document.getElementById("kee-launch-css")) {
+      const st = document.createElement("style");
+      st.id = "kee-launch-css";
+      st.textContent = `[${LAUNCH}="hide"] { display: none !important; }`;
+      document.head.append(st);
+    }
+    const hidden = [];
+    for (const x of all) {
+      const k = keep.includes(x);
+      if (k) { if (x.item.getAttribute(LAUNCH) === "hide") x.item.removeAttribute(LAUNCH); continue; }
+      if (x.item.getAttribute(LAUNCH) !== "hide") x.item.setAttribute(LAUNCH, "hide");
+      hidden.push(x);
+    }
+    // A group whose entries are all hidden loses its label too.
+    for (const g of document.querySelectorAll('[data-side="left"] [data-sidebar="group"], [data-sidebar="sidebar"] [data-sidebar="group"]')) {
+      const items = all.filter((x) => g.contains(x.item));
+      const empty = items.length && items.every((x) => !keep.includes(x));
+      if (empty && g.getAttribute(LAUNCH) !== "hide") g.setAttribute(LAUNCH, "hide");
+      else if (!empty && g.getAttribute(LAUNCH) === "hide") g.removeAttribute(LAUNCH);
+    }
+    // The ☰ More entry, right after the last kept one.
+    const last = keep[keep.length - 1].item;
+    let more = document.querySelector(`[${LAUNCH}="more"]`);
+    if (!more || more.previousElementSibling !== last) {
+      more?.remove();
+      more = document.createElement(last.tagName === "LI" ? "li" : "div");
+      more.setAttribute(LAUNCH, "more");
+      more.style.listStyle = "none";
+      const host = document.createElement("div"); // an <li> can't hold a shadow root itself
+      more.append(host);
+      const root = host.attachShadow({ mode: "open" });
+      root.innerHTML = `<style>${LAUNCH_CSS}</style><button type="button" aria-haspopup="menu" aria-expanded="false" title="More: everything else from Karasu's menu">${MENU_SVG}<span class="lbl">More</span></button>`;
+      root.querySelector("button").addEventListener("click", (ev) => { ev.stopPropagation(); launchPop ? launchClose() : launchOpen(more); });
+      last.after(more);
+    }
+    const side = more.closest('[data-sidebar="sidebar"]')?.getBoundingClientRect();
+    more.firstElementChild.toggleAttribute("data-c", !!side && side.width < 100); // sidebar collapsed to its icon rail
+    more._kee = hidden;
+  }
+  function launchOpen(more) {
+    const hidden = (more._kee || []).filter((x) => x.btn.isConnected);
+    if (!hidden.length) return;
+    const host = document.createElement("div");
+    host.setAttribute(LAUNCH, "pop");
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = `<style>${LAUNCH_POP_CSS}</style><div class="pop" role="menu"></div>`;
+    const pop = root.querySelector(".pop");
+    let group = null;
+    for (const x of hidden) {
+      const g = x.item.closest('[data-sidebar="group"]');
+      const gl = g?.querySelector('[data-sidebar="group-label"]');
+      if (g !== group) {
+        group = g;
+        if (gl && launchText(gl)) { const h = document.createElement("div"); h.className = "gl"; h.textContent = launchText(gl); pop.append(h); }
+      }
+      const it = document.createElement("button");
+      it.type = "button"; it.className = "it"; it.setAttribute("role", "menuitem");
+      const ic = document.createElement("span"); ic.className = "ic";
+      const svg = x.btn.querySelector("svg");
+      if (svg) ic.append(svg.cloneNode(true));
+      const tx = document.createElement("span"); tx.textContent = launchText(x.btn);
+      it.append(ic, tx);
+      it.addEventListener("click", () => { launchClose(); x.btn.click(); });
+      pop.append(it);
+    }
+    document.body.append(host);
+    launchPop = host;
+    const b = more.getBoundingClientRect();
+    const h = host.getBoundingClientRect().height;
+    host.style.left = `${Math.round(b.right + 8)}px`;
+    host.style.top = `${Math.round(Math.max(12, Math.min(b.top, innerHeight - h - 12)))}px`;
+    more.firstElementChild.shadowRoot.querySelector("button").setAttribute("aria-expanded", "true");
+    addEventListener("pointerdown", launchOutside, true);
+    addEventListener("keydown", launchKey, true);
   }
 
   // ---------- premade frames on Karasu's own player rows ----------
@@ -11015,7 +11175,7 @@
     booting--; refresh(true); });
   // featMatches (v4.0.5) is on until it is set (v4.3.8; before that it started as the last-5 switch was).
   // featNemeses (v4.0.8) starts as the opposite of v4.0.6's "Hide nemeses" (featHideNemeses).
-  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, featLegacy: false, queueRoles: true, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null, perfMode: false, featMuteAnim: false }, (v) => {
+  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, featLegacy: false, queueRoles: true, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null, perfMode: false, featMuteAnim: false, featLauncher: false, launcherApp: true }, (v) => {
     if (typeof v.featMatches !== "boolean") v.featMatches = true;
     if (typeof v.featNemeses !== "boolean") v.featNemeses = v.featHideNemeses !== true;
     settings = v; muteOn = v.featMuteAnim === true; setPerf(v.perfMode === true); booting--; refresh(true);

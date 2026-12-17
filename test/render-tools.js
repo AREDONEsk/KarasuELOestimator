@@ -54,7 +54,7 @@ const path = require("path");
   console.log(r);
   const ok = r.req === "50" && r.err === "1 · 1" && r.merged === "25" && r.draws.startsWith("150") && r.draws.includes("+7 held") && r.tabs === "2"
     && r.entries.startsWith("2") && r.rate === "75% of 60" && r.health === "Karasu API is up" && r.last.includes("HTTP 429")
-    && r.presets === "none" && r.settingsHidden && r.oldGone && r.height < 600 && r.closed && r.sum === "2 saved answers · 75% from cache" && r.openHeight < 600 && r.perf === true && r.cleared && r.presetsBack === "flex";
+    && r.presets === "none" && r.settingsHidden && r.oldGone && r.height < 600 && r.closed && r.sum === "2 saved answers · 75% from cache" && r.openHeight < 800 /* v6.4.6: the Launcher card pushes open Details past 600, so the popup scrolls then */ && r.perf === true && r.cleared && r.presetsBack === "flex";
   console.log(ok ? "PASS" : "FAIL");
   await browser.close();
   process.exit(ok ? 0 : 1);
