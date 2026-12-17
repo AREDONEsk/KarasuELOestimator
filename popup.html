@@ -319,6 +319,7 @@
   .ma .vol b { width: 30px; text-align: right; color: #c4c4cc; font-weight: 600; font-variant-numeric: tabular-nums; }
   .ma .obs:hover { border-color: #fb7185; color: #fda4af; }
   .ma .subs.off { opacity: .4; pointer-events: none; }
+  .ma .subs.soff .snd select, .ma .subs.soff .vol { opacity: .45; }
   /* v6.4.6 Launcher mode card (Tools tab), sky blue. */
   .card.ln { border-color: rgba(56,189,248,.42); box-shadow: 0 0 14px rgba(56,189,248,.08); }
   .card.ln .lbl { color: #7dd3fc; }
@@ -499,9 +500,11 @@
     <div class="col" id="toolsLeft">
     <div class="card ma">
       <div class="lbl"><span>Match found alert</span></div>
-      <label class="opt"><span class="tx">Sound when a match pops<small>Plays even in a background or minimised Karasu tab, until you accept</small></span>
+      <label class="opt"><span class="tx">Alert when a match pops<small>Works in a background or minimised Karasu tab: the tab title flashes MATCH FOUND</small></span>
         <span class="sw"><input type="checkbox" id="featMatchAlert"><span></span></span></label>
       <div class="subs" id="alertSubs">
+      <label class="opt"><span class="tx">Play a sound<small>Our own sound, louder and more reliable than Karasu's</small></span>
+        <span class="sw"><input type="checkbox" id="alertSoundOn"><span></span></span></label>
       <div class="snd"><select id="alertSound" aria-label="Alert sound"></select>
         <button type="button" class="obs" id="alertTest">▶ Test</button></div>
       <div class="vol"><span>Volume</span><input type="range" id="alertVolume" min="0" max="100" step="5" aria-label="Alert volume"><b id="alertVolVal">80%</b></div>

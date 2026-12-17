@@ -72,5 +72,5 @@
     return len;
   }
 
-  globalThis.keeSound = { SOUNDS, play, DEFAULTS: { featMatchAlert: true, alertSound: "chime", alertVolume: 0.8, alertRepeat: true, alertFront: true } };
+  globalThis.keeSound = { SOUNDS, play, DEFAULTS: { featMatchAlert: true, alertSoundOn: false, alertSound: "chime", alertVolume: 0.8, alertRepeat: true, alertFront: true } };
 })();

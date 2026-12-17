@@ -22,7 +22,7 @@
     if (ctx.state === "suspended") ctx.resume().catch(() => {});
     return ctx;
   }
-  const unlock = () => { if (cfg.featMatchAlert) audio(); };
+  const unlock = () => { if (cfg.featMatchAlert && cfg.alertSoundOn) audio(); };
   for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, unlock, { capture: true, passive: true });
 
   // Looser than auto-accept's check on purpose: in a hidden tab Karasu's pop-in animation may not have run,
@@ -53,9 +53,10 @@
   function round() {
     if (!ring || !alive()) return stop();
     if (!live(ring.btn) || Date.now() > ring.until) return stop();
-    const a = audio();
+    const a = cfg.alertSoundOn ? audio() : null;
     let len = 1.5;
-    if (a && a.state === "running") len = keeSound.play(a, cfg.alertSound, cfg.alertVolume);
+    // v6.4.7: the sound has its own switch (off by default); without it the alert is the title and taskbar flash.
+    if (cfg.alertSoundOn && a && a.state === "running") len = keeSound.play(a, cfg.alertSound, cfg.alertVolume);
     if (!cfg.alertRepeat) { ring.once = true; return; } // scan() ends the title flash once the match is accepted
     ring.timer = setTimeout(round, (len + 1.4) * 1000);
   }
@@ -65,7 +66,7 @@
     const now = Date.now();
     if (now - lastPop < 8000) return; // same pop seen again after a re-render
     lastPop = now;
-    const a = audio();
+    const a = cfg.alertSoundOn ? audio() : null;
     // background.js picks one tab to ring when several karasu.live tabs are open, and brings it to the front.
     try {
       chrome.runtime.sendMessage({ type: "kee-match-found", canPlay: !!a && a.state === "running", front: cfg.alertFront }, (res) => {
