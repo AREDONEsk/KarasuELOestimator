@@ -63,7 +63,7 @@ The map tiles also show karasu.live's own map pictures, loaded from karasu.live 
 
 The extension saves a small amount of data using Chrome's built-in extension storage:
 
-- settings: which features are switched on in the Settings tab, whether Performance mode is on (Tools tab), which popup tab you last opened, whether auto-accept is turned on and the delay before accepting, whether the match room panel shows Elo or form, and whether the leaderboard is sorted by form or by FACEIT Elo
+- settings: which features are switched on in the Settings tab, whether Performance mode is on and the Match found alert settings (on or off, sound, volume, repeat, bring to front) (Tools tab), which popup tab you last opened, whether auto-accept is turned on and the delay before accepting, whether the match room panel shows Elo or form, and whether the leaderboard is sorted by form or by FACEIT Elo
 - your own current Elo, your public Steam ID, your usual HLTV rating and HLTV range, used for the estimates, and when they were last updated
 - a copy of your recent games (time, result, Elo before and after, Elo change, HLTV rating, kills and deaths per round, ADR and map), for the session tracker, and whether its bar is pinned open
 - the match you are playing right now, once you have opened its match room (match ID, map, win chance and your estimated Elo for a win or a loss), so the session card in your other karasu.live tabs can show it; it is replaced by the next match and cleared when the game ends
@@ -89,6 +89,10 @@ This data stays in your Chrome profile. If you are signed in to Chrome with sync
 ## Auto-accept
 
 Auto-accept is on when you install the extension, and you can turn it off in the popup's Settings (it is the first switch there). While it is on, the extension clicks karasu.live's own accept button when a match is found, after the delay you set (2 seconds unless you change it), and shows a short "Auto-accepted" note. It clicks nothing else. It does not record this or send it anywhere.
+
+## Match found alert
+
+The Match found alert (popup Tools tab, on by default) watches karasu.live pages for karasu.live's own accept button. When it appears, the extension plays a sound made in your browser (no audio files, nothing downloaded), flashes the tab title and, if "Bring Karasu to front" is on, switches to that karasu.live tab and flashes its Chrome window in the taskbar. It reads nothing else, records nothing and sends nothing anywhere. It only runs while a karasu.live tab is open.
 
 ## Changes to karasu.live pages
 

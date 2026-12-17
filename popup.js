@@ -327,6 +327,36 @@ $("featMuteAnim").addEventListener("change", () => chrome.storage.sync.set({ fea
   $("devRec").hidden = !((cores && cores <= 4) || (mem && mem <= 4));
 }
 
+// Match found alert (v6.4.5): alert.js plays it in karasu.live tabs; background.js brings the tab to front.
+{
+  const D = keeSound.DEFAULTS;
+  const sel = $("alertSound");
+  for (const [k, name] of Object.entries(keeSound.SOUNDS)) sel.append(new Option(name, k));
+  const vol = $("alertVolume");
+  const showVol = () => { $("alertVolVal").textContent = `${vol.value}%`; };
+  const subs = () => $("alertSubs").classList.toggle("off", !$("featMatchAlert").checked);
+  chrome.storage.sync.get(D, (v) => {
+    $("featMatchAlert").checked = v.featMatchAlert !== false;
+    sel.value = v.alertSound in keeSound.SOUNDS ? v.alertSound : D.alertSound;
+    vol.value = Math.round((Number(v.alertVolume) >= 0 ? Number(v.alertVolume) : D.alertVolume) * 100);
+    $("alertRepeat").checked = v.alertRepeat !== false;
+    $("alertFront").checked = v.alertFront !== false;
+    showVol();
+    subs();
+  });
+  for (const id of ["featMatchAlert", "alertRepeat", "alertFront"])
+    $(id).addEventListener("change", () => { chrome.storage.sync.set({ [id]: $(id).checked }); subs(); });
+  let ctx = null;
+  const test = () => {
+    ctx = ctx || new AudioContext();
+    ctx.resume().then(() => keeSound.play(ctx, sel.value, vol.value / 100));
+  };
+  sel.addEventListener("change", () => { chrome.storage.sync.set({ alertSound: sel.value }); test(); });
+  vol.addEventListener("input", showVol);
+  vol.addEventListener("change", () => { chrome.storage.sync.set({ alertVolume: vol.value / 100 }); test(); });
+  $("alertTest").addEventListener("click", test);
+}
+
 // Diagnostics: each open karasu.live tab keeps its counters in storage.local "diag:<id>" (content.js);
 // here they are added up. Tabs that haven't reported for a day are dropped.
 const DIAG_DAY = 24 * 3600e3;

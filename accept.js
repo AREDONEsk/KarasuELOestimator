@@ -41,6 +41,7 @@
 
     if (!usable(btn)) return;
     btn.click();
+    document.dispatchEvent(new CustomEvent("kee-accepted")); // alert.js stops its repeats (v6.4.5)
     toast("Match accepted. Get ready to join the server!", true);
   }
 

@@ -307,6 +307,18 @@
   .card.ds { border-color: rgba(251,191,36,.35); box-shadow: 0 0 14px rgba(251,191,36,.07); }
   .card.ds .lbl { color: #fcd34d; }
   .card.ds .sw input:checked + span { background: #fbbf24; box-shadow: 0 0 10px rgba(251,191,36,.5); }
+  /* v6.4.5 Match found alert card (Tools tab), rose. */
+  .card.ma { border-color: rgba(251,113,133,.45); box-shadow: 0 0 14px rgba(251,113,133,.09); }
+  .card.ma .lbl { color: #fda4af; }
+  .card.ma .sw input:checked + span { background: #fb7185; box-shadow: 0 0 10px rgba(251,113,133,.5); }
+  .ma .snd { display: flex; align-items: center; gap: 6px; margin: 2px 0 4px; }
+  .ma select { flex: 1; min-width: 0; padding: 4px 6px; border-radius: 6px; border: 1px solid #2d323d; background: #0f1116;
+    color: #e7e7ea; font: inherit; font-size: 11.5px; }
+  .ma .vol { display: flex; align-items: center; gap: 8px; font-size: 10.5px; color: #80818c; }
+  .ma .vol input { flex: 1; margin: 4px 0; accent-color: #fb7185; }
+  .ma .vol b { width: 30px; text-align: right; color: #c4c4cc; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ma .obs:hover { border-color: #fb7185; color: #fda4af; }
+  .ma .subs.off { opacity: .4; pointer-events: none; }
   .pfl { margin: 2px 0 0; padding: 0 0 0 14px; font-size: 10.5px; line-height: 1.45; color: #9a9ba6; }
   .pfl li::marker { color: #a78bfa; }
   .dev { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; padding-top: 7px;
@@ -476,6 +488,20 @@
   <!-- Tools tab (v6.1.8): add new tool cards to either .col below; nothing new goes on Settings. -->
   <section id="tabTools" role="tabpanel" aria-labelledby="tabBtnTools" hidden>
     <div class="col" id="toolsLeft">
+    <div class="card ma">
+      <div class="lbl"><span>Match found alert</span></div>
+      <label class="opt"><span class="tx">Sound when a match pops<small>Plays even in a background or minimised Karasu tab, until you accept</small></span>
+        <span class="sw"><input type="checkbox" id="featMatchAlert"><span></span></span></label>
+      <div class="subs" id="alertSubs">
+      <div class="snd"><select id="alertSound" aria-label="Alert sound"></select>
+        <button type="button" class="obs" id="alertTest">▶ Test</button></div>
+      <div class="vol"><span>Volume</span><input type="range" id="alertVolume" min="0" max="100" step="5" aria-label="Alert volume"><b id="alertVolVal">80%</b></div>
+      <label class="opt"><span class="tx">Repeat until accepted<small>Up to 30 s; stops when you or auto-accept accept</small></span>
+        <span class="sw"><input type="checkbox" id="alertRepeat"><span></span></span></label>
+      <label class="opt"><span class="tx">Bring Karasu to front<small>Switches to the Karasu tab and flashes Chrome in the taskbar</small></span>
+        <span class="sw"><input type="checkbox" id="alertFront"><span></span></span></label>
+      </div>
+    </div>
     <div class="card pf">
       <div class="lbl"><span>Performance</span></div>
       <label class="opt"><span class="tx">Performance mode<small>For slow PCs: lighter on the CPU while Karasu is open</small></span>
@@ -486,11 +512,6 @@
         <li>Tabs in the background don't redraw until you come back</li>
       </ul>
       <div class="dev"><span id="devInfo">This PC: …</span><span class="rec" id="devRec" hidden>Recommended</span></div>
-    </div>
-    <div class="card ds">
-      <div class="lbl"><span>Display</span></div>
-      <label class="opt"><span class="tx">Mute animations<small>Stops our glows, pulses and shimmers; every colour and tier stays</small></span>
-        <span class="sw"><input type="checkbox" id="featMuteAnim"><span></span></span></label>
     </div>
     </div>
     <div class="col" id="toolsRight">
@@ -521,10 +542,16 @@
         <button type="button" class="obs" id="cClear" title="Forgets every saved Karasu answer, so pages ask Karasu again (open tabs keep their own copy until reloaded)">Clear cache</button></div>
       </div>
     </div>
+    <div class="card ds">
+      <div class="lbl"><span>Display</span></div>
+      <label class="opt"><span class="tx">Mute animations<small>Stops our glows, pulses and shimmers; every colour and tier stays</small></span>
+        <span class="sw"><input type="checkbox" id="featMuteAnim"><span></span></span></label>
+    </div>
     </div>
   </section>
   <p>Unofficial. Estimates are based on real Karasu matches and are usually within 1–2 Elo. Not affiliated with Karasu.</p>
 
   <script src="model.js"></script>
+  <script src="sound.js"></script>
   <script src="popup.js"></script>
 </body></html>
