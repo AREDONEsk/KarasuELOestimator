@@ -357,6 +357,25 @@ $("featMuteAnim").addEventListener("change", () => chrome.storage.sync.set({ fea
   $("alertTest").addEventListener("click", test);
 }
 
+// Launcher mode (v6.4.6): content.js trims Karasu's sidebar to My stats / Queue / Leaderboard (+ a ☰ More menu).
+// "Open app window" opens karasu.live in a popup window: no tabs or address bar, and no new permission needed.
+{
+  const subs = () => $("launchSubs").classList.toggle("off", !$("featLauncher").checked);
+  chrome.storage.sync.get({ featLauncher: false, launcherApp: true }, (v) => {
+    $("featLauncher").checked = v.featLauncher === true;
+    $("launcherApp").checked = v.launcherApp !== false;
+    subs();
+  });
+  for (const id of ["featLauncher", "launcherApp"])
+    $(id).addEventListener("change", () => { chrome.storage.sync.set({ [id]: $(id).checked }); subs(); });
+  $("launchOpen").addEventListener("click", () => {
+    const url = "https://karasu.live/play?kee-app=1";
+    if (chrome.windows?.create) chrome.windows.create({ url, type: "popup", width: 1280, height: 820, focused: true });
+    else window.open(url, "_blank", "popup,width=1280,height=820");
+    window.close();
+  });
+}
+
 // Diagnostics: each open karasu.live tab keeps its counters in storage.local "diag:<id>" (content.js);
 // here they are added up. Tabs that haven't reported for a day are dropped.
 const DIAG_DAY = 24 * 3600e3;
