@@ -283,8 +283,7 @@
   .card.pf .lbl { color: #c4b5fd; }
   .card.pf .sw input:checked + span { background: #a78bfa; box-shadow: 0 0 10px rgba(167,139,250,.5); }
   .card.dg { border-color: rgba(45,212,191,.38); box-shadow: 0 0 14px rgba(45,212,191,.07); }
-  .card.dg .lbl, .card.ch .lbl { color: #5eead4; }
-  .card.ch { border-color: rgba(45,212,191,.22); }
+  .card.dg .lbl { color: #5eead4; }
   .pfl { margin: 2px 0 0; padding: 0 0 0 14px; font-size: 10.5px; line-height: 1.45; color: #9a9ba6; }
   .pfl li::marker { color: #a78bfa; }
   .dev { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; padding-top: 7px;
@@ -318,8 +317,9 @@
   .more:hover { color: #e7e7ea; border-color: #4b5160; }
   .more:focus-visible { outline: 2px solid #5eead4; outline-offset: 1px; }
   .sum { font-size: 11px; color: #9a9ba6; }
-  #dMore .kv { margin-top: 1px; }
-  #cMore .kv { margin-top: 6px; }
+  #dMore .kv { margin-top: 7px; }
+  /* v6.2.0: the lookup cache lives inside Diagnostics (summary line under the API row) */
+  .sum .sk { color: #5eead4; font-weight: 700; }
 </style></head>
 <body class="wide set">
   <header>
@@ -453,24 +453,13 @@
       </ul>
       <div class="dev"><span id="devInfo">This PC: …</span><span class="rec" id="devRec" hidden>Recommended</span></div>
     </div>
-    <div class="card ch">
-      <div class="lbl"><span>Lookup cache</span><button type="button" class="more" aria-expanded="false" aria-controls="cMore">Details</button></div>
-      <div class="sum" id="cSum">…</div>
-      <div class="moreBox" id="cMore" hidden>
-      <dl class="kv">
-        <dt>Saved answers</dt><dd id="cEntries">…</dd>
-        <dt>Hit rate</dt><dd id="cRate">…</dd>
-        <dt>Extension storage used</dt><dd id="cStore">…</dd>
-      </dl>
-      <div class="btns"><button type="button" class="obs" id="cClear" title="Forgets every saved Karasu answer, so pages ask Karasu again (open tabs keep their own copy until reloaded)">Clear cache</button></div>
-      </div>
-    </div>
     </div>
     <div class="col" id="toolsRight">
     <div class="card dg">
       <div class="lbl"><span>Diagnostics</span><button type="button" class="more" aria-expanded="false" aria-controls="dMore">Details</button></div>
       <div class="health"><span class="dot" id="hDot"></span><span><span id="hText">Karasu API</span><small id="hSub">No requests yet</small></span>
         <button type="button" class="obs" id="hTest">Test now</button></div>
+      <div class="sum"><span class="sk">Lookup cache:</span> <span id="cSum">…</span></div>
       <div class="moreBox" id="dMore" hidden>
       <dl class="kv">
         <dt>Counting since</dt><dd id="dSince">…</dd>
@@ -482,10 +471,15 @@
         <dt>Redraws</dt><dd id="dDraws">…</dd>
         <dt>Average · slowest redraw</dt><dd id="dDrawMs">…</dd>
         <dt>Karasu tabs reporting</dt><dd id="dTabs">…</dd>
+        <i class="sep"></i>
+        <dt>Lookup cache: saved answers</dt><dd id="cEntries">…</dd>
+        <dt>Cache hit rate</dt><dd id="cRate">…</dd>
+        <dt>Extension storage used</dt><dd id="cStore">…</dd>
       </dl>
       <div class="lerr none" id="dLast">No errors</div>
       <div class="btns"><button type="button" class="obs" id="dReset">Reset counters</button>
-        <button type="button" class="obs" id="dCopy" title="Copies a short report (no Steam ID) to paste when something looks wrong">Copy report</button></div>
+        <button type="button" class="obs" id="dCopy" title="Copies a short report (no Steam ID) to paste when something looks wrong">Copy report</button>
+        <button type="button" class="obs" id="cClear" title="Forgets every saved Karasu answer, so pages ask Karasu again (open tabs keep their own copy until reloaded)">Clear cache</button></div>
       </div>
     </div>
     </div>
