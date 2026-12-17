@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>Extension legend · Karasu ELO Estimator</title>
 <link rel="icon" href="icons/32.png">
-<!-- Badge legend (v6.2.1): every pill, icon and colour tier the extension draws, in one page. Opened from the
+<!-- Extension legend (v6.2.1; details on click v6.4.1): every pill, icon and colour tier the extension draws, in one page. Opened from the
      popup's Tools tab (Display card). Static apart from legend.js, which draws the level hexes from model.js. -->
 <style>
   :root { --line: rgba(255,255,255,.07); }
@@ -19,7 +19,7 @@
   nav a:hover { border-color: #4ade80; color: #4ade80; }
   section { background: linear-gradient(180deg, #16181f, #111319); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
   h2 { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: #8a8b96; margin: 0 0 10px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px 18px; align-items: start; }
   .it { display: grid; grid-template-columns: 146px 1fr; gap: 10px; align-items: center; padding: 6px 0; min-height: 34px; border-bottom: 1px solid var(--line); }
   .it:last-child { border-bottom: 0; }
   .it p { margin: 0; color: #b4b4bc; font-size: 12px; }
@@ -56,105 +56,184 @@
   .sc .t { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 9px; padding: 3px 0; font-size: 12.5px; font-weight: 700; }
   .sc .t i.ti { display: block; width: 18px; height: 18px; } .sc .t i.ti svg { display: block; width: 100%; height: 100%; }
   .sc .t em { font-style: normal; font-size: 11.5px; font-weight: 600; color: #7a7b86; font-variant-numeric: tabular-nums; }
+  /* v6.4.1 (Miroslav: explain everything, details on click): entries with .more open on click. */
+  .it.x { cursor: pointer; border-radius: 6px; }
+  .it.x:hover { background: rgba(255,255,255,.025); }
+  .it.x > p::after { content: "+"; margin-left: 6px; color: #4ade80; font-weight: 800; }
+  .it.x.open > p::after { content: "−"; }
+  .it .more { grid-column: 1 / -1; display: none; margin: 2px 0 4px; padding: 7px 10px; border-left: 2px solid rgba(74,222,128,.4);
+    background: rgba(74,222,128,.04); border-radius: 0 6px 6px 0; color: #c4c4cc; font-size: 12px; line-height: 1.5; }
+  .it.open .more { display: block; }
+  .sc.x { cursor: pointer; } .sc.x:hover { border-color: rgba(74,222,128,.3); }
+  .sc .more { display: none; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: #c4c4cc; font-size: 11.5px; line-height: 1.5; }
+  .sc.open .more { display: block; }
+  .sc > b::after { content: " +"; color: #4ade80; } .sc.open > b::after { content: " −"; }
+  nav button { margin-left: auto; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(74,222,128,.45); background: rgba(74,222,128,.08);
+    color: #86efac; font: 600 12px inherit; cursor: pointer; }
+  nav button:hover { background: rgba(74,222,128,.16); }
+  .tip { margin: -8px 0 14px; color: #7a7b86; font-size: 11.5px; }
+  .tip .plus { color: #4ade80; font-weight: 800; }
 </style>
 </head><body><main>
 <header><img src="icons/48.png" alt=""><h1>Extension legend</h1></header>
 <p class="intro">What every pill, icon and colour that Karasu ELO Estimator adds to karasu.live means. On the site, hover any of them for the exact numbers.</p>
 <nav>
-  <a href="#colours">Colours</a><a href="#form">Form tiers</a><a href="#rows">Match rows</a><a href="#room">Match room</a>
-  <a href="#queue">Queue page</a><a href="#scores-sec">Profile scores</a><a href="#profile">Profiles</a><a href="#session">Session</a>
+  <a href="#colours">Levels</a><a href="#hltv">HLTV colours</a><a href="#form">Form tiers</a><a href="#rows">Match rows</a><a href="#room">Match room</a>
+  <a href="#queue">Queue page</a><a href="#lb">Leaderboard</a><a href="#scores-sec">Profile scores</a><a href="#profile">Profiles</a><a href="#session">Session</a>
+  <button type="button" id="allMore">Show all details</button>
 </nav>
+<p class="tip">Entries with a <span class="plus">+</span> open more detail when you click them.</p>
 
 <section id="colours">
   <h2>Levels</h2>
   <div class="lv" id="levels"></div>
-  <p class="note">The level hex and Elo colours are Karasu's own. A dim hex means a level you haven't reached yet.</p>
+  <p class="note">The level hex and Elo colours are Karasu's own. A dim hex means a level you haven't reached yet. The popup's Levels preview shows every Elo range, with your level marked YOU. Friend lists get the same hex next to each friend.</p>
 </section>
 
-<section>
+<section id="hltv">
   <h2>HLTV rating and ADR colours</h2>
   <div class="grid">
     <div>
-      <div class="it"><span class="num" style="color:#f87171">0.92</span><p><b>Below 1.00</b> HLTV · ADR under 65</p></div>
-      <div class="it"><span class="num" style="color:#fb7a3c">1.05</span><p><b>1.00–1.09</b> HLTV · ADR 65–74</p></div>
-      <div class="it"><span class="num" style="color:#fff">1.18</span><p><b>1.10–1.24</b> HLTV, about average · ADR 75–84</p></div>
-      <div class="it"><span class="num" style="color:#4ade80">1.40</span><p><b>1.25–1.59</b> HLTV · ADR 85–104</p></div>
-      <div class="it"><span class="num gold">1.70</span><p><b>1.60–1.84</b> HLTV, shiny gold · ADR 105+</p></div>
-      <div class="it"><span class="num ult">1.90</span><p><b>1.85+</b> HLTV, Ultimate cyan</p></div>
+    <div class="it"><span class="num" style="color:#f87171">0.92</span><p><b>Below 1.00</b> HLTV · ADR under 65</p></div>
+    <div class="it"><span class="num" style="color:#fb7a3c">1.05</span><p><b>1.00–1.09</b> HLTV · ADR 65–74</p></div>
+    <div class="it"><span class="num" style="color:#fff">1.18</span><p><b>1.10–1.24</b> HLTV, about average · ADR 75–84</p></div>
+    <div class="it"><span class="num" style="color:#4ade80">1.40</span><p><b>1.25–1.59</b> HLTV · ADR 85–104</p></div>
+    <div class="it"><span class="num gold">1.70</span><p><b>1.60–1.84</b> HLTV, shiny gold · ADR 105+</p></div>
+    <div class="it"><span class="num ult">1.90</span><p><b>1.85+</b> HLTV, exceptional performance</p></div>
     </div>
   </div>
+  <p class="note">Used everywhere the extension shows a rating or ADR, and on Karasu's own rating numbers too. K/D on the Compare panel uses the same colours at 0.90 / 1.15 / 1.50 / 1.80.</p>
 </section>
 
 <section id="form">
   <h2>Form tiers</h2>
   <div class="grid">
-    <div class="it"><span class="pill" style="color:#fdba74;border-color:rgba(251,146,60,.5);background:rgba(251,146,60,.12)"><svg class="ch" viewBox="0 1 9 7"><defs><linearGradient id="lgWarm" gradientUnits="userSpaceOnUse" x1="0" y1="6.5" x2="0" y2="3"><stop offset="0" stop-color="#ef4444"/><stop offset="1" stop-color="#fde047"/></linearGradient></defs><path d="M1 6.5 4.5 3 8 6.5" stroke="url(#lgWarm)"/></svg>Strong form</span><p>Top ~15% of form at the player's Elo</p></div>
-    <div class="it"><span class="pill" style="color:#fde68a;border-color:rgba(251,191,36,.55);background:rgba(251,191,36,.14)"><svg class="ch" viewBox="0 0 9 11"><path d="M1 9.5 4.5 6 8 9.5" stroke="#fbbf24"/><path d="M1 5 4.5 1.5 8 5" stroke="#fbbf24"/></svg>Overperforming</span><p>Top ~3% of form at their Elo</p></div>
-    <div class="it"><span class="pill" style="color:#a5f3fc;border-color:rgba(34,211,238,.6);background:rgba(34,211,238,.14)"><svg class="ch" viewBox="0 0 9 14"><path d="M1 12.5 4.5 9 8 12.5" stroke="#22d3ee"/><path d="M1 8.5 4.5 5 8 8.5" stroke="#22d3ee"/><path d="M1 4.5 4.5 1 8 4.5" stroke="#22d3ee"/></svg>Unstoppable</span><p>Top ~1%, in Ultimate cyan with lightning</p></div>
-    <div class="it"><span class="num ic" style="color:#6366f1" data-mk="hx" data-n="5" data-c="rgb(99,102,241)">1,809</span><p><b>Form Elo</b> (Plays like): the Elo their last-30 HLTV plays like. 1.10 HLTV plays like their own Elo</p></div>
+    <div class="it"><span class="pill" style="color:#fdba74;border-color:rgba(251,146,60,.5);background:rgba(251,146,60,.12)"><svg class="ch" viewBox="0 1 9 7"><defs><linearGradient id="lgWarm" gradientUnits="userSpaceOnUse" x1="0" y1="6.5" x2="0" y2="3"><stop offset="0" stop-color="#ef4444"/><stop offset="1" stop-color="#fde047"/></linearGradient></defs><path d="M1 6.5 4.5 3 8 6.5" stroke="url(#lgWarm)"/></svg>Strong form</span><p>Top ~15% of form at the player's Elo</p>
+      <div class="more">Form is the average HLTV over the last 30 games, compared with players of the same Elo. Strong form starts at about 1.16 HLTV near 150 Elo and 1.32 near 700, and never asks for more than 1.40. Shown on the Plays like card, queue cards, the leaderboard, match rows and hover cards. Hover the pill on the site for the player's numbers.</div></div>
+    <div class="it"><span class="pill" style="color:#fde68a;border-color:rgba(251,191,36,.55);background:rgba(251,191,36,.14)"><svg class="ch" viewBox="0 0 9 11"><path d="M1 9.5 4.5 6 8 9.5" stroke="#fbbf24"/><path d="M1 5 4.5 1.5 8 5" stroke="#fbbf24"/></svg>Overperforming</span><p>Top ~3% of form at their Elo</p>
+      <div class="more">About 1.30 HLTV near 150 Elo, 1.43 near 700, never more than 1.55. Gold double chevron with faint sparks.</div></div>
+    <div class="it"><span class="pill" style="color:#a5f3fc;border-color:rgba(34,211,238,.6);background:rgba(34,211,238,.14)"><svg class="ch" viewBox="0 0 9 14"><path d="M1 12.5 4.5 9 8 12.5" stroke="#22d3ee"/><path d="M1 8.5 4.5 5 8 8.5" stroke="#22d3ee"/><path d="M1 4.5 4.5 1 8 4.5" stroke="#22d3ee"/></svg>Unstoppable</span><p>Top ~1%, cyan with lightning</p>
+      <div class="more">About 1.40 HLTV near 150 Elo, 1.51 near 700, never more than 1.65. Cyan triple chevron and small lightning strikes round the card. With Mute animations or reduced motion the lightning stays still instead of flashing.</div></div>
+    <div class="it"><span class="num ic" style="color:#6366f1" data-mk="hx" data-n="5" data-c="rgb(99,102,241)">1,809</span><p><b>Form Elo</b> (Plays like): the Elo their last-30 HLTV plays like</p>
+      <div class="more">A 1.10 HLTV plays like the player's own Elo; better games push it up, worse ones down. Shown with its level hexagon and colour. In the match room the ELO | FORM toggle switches every badge and team average to it.</div></div>
+    <div class="it"><span class="pill" style="color:#c7d2fe;border-color:rgba(99,102,241,.5);background:rgba(99,102,241,.12)">Plays like ↗</span><p><b>Plays like card</b> on profiles</p>
+      <div class="more">Under the Elo and level: the form Elo as the level they're playing at, a trend arrow (up, down or flat) and a small form graph of the last 30 games. The card glows in the form tier's colour.</div></div>
   </div>
 </section>
 
 <section id="rows">
   <h2>Match rows (match room)</h2>
   <div class="grid">
-    <div class="it"><span class="pill" style="color:#fca5a5;border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.13)">💀 Archenemy</span><p>An enemy you lost your last 5 games against</p></div>
-    <div class="it"><span class="pill" style="color:#a1a1aa;border-color:rgba(255,255,255,.18);background:rgba(255,255,255,.04)">Broke streak</span><p>This match ended their win-streak bonus (+ "×1.15 bonus lost")</p></div>
-    <div class="it"><span class="sw"><svg width="14" height="13" viewBox="0 0 24 22"><path d="M12 2 23 21H1Z" fill="#ef4444"/></svg></span><p><b>Misbehavior</b>: Karasu has sanctioned this player. Hover it for the list</p></div>
+    <div class="it"><span class="pill" style="color:#fca5a5;border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.13)">💀 Archenemy</span><p>An enemy you lost your last 5 games against</p>
+      <div class="more">Only on the enemy team, never on teammates, and only at 5 losses out of 5. Needs your Steam ID, which the extension learns once you're signed in to karasu.live. The same pill shows on the profile Nemeses card.</div></div>
+    <div class="it"><span class="pill" style="color:#a1a1aa;border-color:rgba(255,255,255,.18);background:rgba(255,255,255,.04)">Broke streak</span><p>This match ended their win-streak bonus</p>
+      <div class="more">They came in with 2+ wins in a row above their team's average, then lost or won below the team average. Finished match rows get a faint red / gold wash, a gold line along the bottom and "×1.15 BONUS LOST" (×1.2 after 3+ wins). On profiles it's a faint tilted stamp.</div></div>
+    <div class="it"><span class="sw"><svg width="14" height="13" viewBox="0 0 24 22"><path d="M12 2 23 21H1Z" fill="#ef4444"/></svg></span><p><b>Misbehavior</b>: Karasu has sanctioned this player</p>
+      <div class="more">For toxicity, unsportsmanlike behavior, griefing, ghosting, hate speech or leaving a match. Hover it on the site for "Misbehavior ×N" and each sanction with its date and length. Never shown on you or your party. Sanctioned teammates outside your party also get faint red stripes on their row. Missed accepts are ignored. Switch: Settings → Show players' sanctions.</div></div>
     <div class="it"><span class="pill" style="color:#86efac;border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.12)">✓ Verified</span><p>Verified account · <b>PC checked</b>: verified by Karasu staff</p></div>
-    <div class="it"><span class="num ic" style="font-size:13px" data-mk="fc" data-n="10" data-c="#fe1f00">2,140 <small>FACEIT</small></span><p>FACEIT Elo and level of the linked account</p></div>
-    <div class="it"><span class="num" style="font-size:12px;color:#d4d4d8"><small style="color:#71717a;letter-spacing:.1em">MATCHES</small> 147</span><p>Matches played on Karasu</p></div>
+    <div class="it"><span class="num ic" style="font-size:13px" data-mk="fc" data-n="10" data-c="#fe1f00">2,140 <small>FACEIT</small></span><p>FACEIT Elo and level of the linked account</p>
+      <div class="more">Right-aligned between Form and Rating; a dash when Karasu has no FACEIT account linked. The same switch (Settings → FACEIT Elo) adds a sortable FACEIT column to the leaderboard.</div></div>
+    <div class="it"><span class="num" style="font-size:12px;color:#d4d4d8"><small style="color:#71717a;letter-spacing:.1em">MATCHES</small> 147</span><p>Matches played on Karasu</p>
+      <div class="more">Part of Compact player stats: Matches, Rating, ADR (in HLTV colours) and Win rate on one line. Switched off in Settings, you get Karasu's full stat grid instead. Karasu's last-5 W/L strip is hidden by default (Settings → Hide last-5 results).</div></div>
   </div>
   <div class="roles"><b>Roles</b><span class="r" style="color:rgb(167,139,250);border-color:rgba(167,139,250,.4)">● Sniper</span><span class="r" style="color:rgb(248,113,113);border-color:rgba(248,113,113,.4)">● Entry</span><span class="r" style="color:#38bdf8;border-color:rgba(56,189,248,.4)">● Support</span><span class="r" style="color:rgb(74,222,128);border-color:rgba(74,222,128,.4)">● Rifler</span><span class="r" style="color:rgb(113,113,122);border-color:rgba(113,113,122,.4)">? Unknown</span>
-    <p>The role tile on a match row: the big emblem is the main role, the small corner one the second role, from their last 30 maps as on the Combat tab of their profile. A grey "?" means too few games. Hover for the names and map counts.</p></div>
+    <p>The role tile on a match row: the big emblem is the main role, the small corner one the second role, from their last 30 maps as on the Combat tab of their profile. A grey "?" means too few games. Hover for the names and map counts. On the queue page the party cards show the same roles (tinted lower half, split bar, emblems on the avatar). Switch: Settings → Display Roles.</p></div>
 </section>
 
 <section id="room">
   <h2>Match room panel</h2>
   <div class="grid">
-    <div class="it"><span class="pill" style="color:#e7e7ea;border-color:#2d323d;background:#161a22">ELO | FORM</span><p>Show badges and team averages by Elo or by form Elo</p></div>
-    <div class="it"><span class="pill" style="color:#c4b5fd;border-color:rgba(167,139,250,.5);background:rgba(167,139,250,.12)">Duo</span><p>Premade party (Duo, Trio, 4-stack, Full stack): its players are joined in one coloured block</p></div>
+    <div class="it"><span class="pill" style="color:#e7e7ea;border-color:#2d323d;background:#161a22">ELO | FORM</span><p>Show badges and team averages by Elo or by form Elo</p>
+      <div class="more">Remembered between matches. Each badge shows name, level, Elo and HLTV; click a badge for that player's win / loss Elo, click again for yours; middle-click opens their profile in a new tab.</div></div>
+    <div class="it"><span class="pill" style="color:#c4b5fd;border-color:rgba(167,139,250,.5);background:rgba(167,139,250,.12)">Duo</span><p>Premade party, joined in one coloured block</p>
+      <div class="more">Duo, Trio, 4-stack or Full stack. Karasu's own player rows get the same coloured frame round each party. Across 2,000 matches premades didn't change who wins, so they don't move the win chance.</div></div>
     <div class="it"><span class="pill" style="color:#a1a1aa;border-color:rgba(255,255,255,.18);background:rgba(255,255,255,.04)">Solo</span><p>Queued alone</p></div>
-    <div class="it"><span class="sw"><i style="display:block;width:60px;height:6px;border-radius:3px;background:linear-gradient(90deg,#4ade80 60%,#f87171 60%)"></i></span><p><b>Win chance</b> bar: green = the favourite</p></div>
-    <div class="it"><span class="num" style="font-size:12px"><span style="color:#4ade80">+18</span> / <span style="color:#f87171">−22</span></span><p>Your Elo for a win / loss at your usual HLTV (tiles show bad to great game)</p></div>
-    <div class="it"><span class="pill" style="color:#fecaca;border-color:rgba(239,68,68,.6);background:rgba(239,68,68,.16)">Ban</span><p>Veto: the map we suggest banning (YOU / THEM show each team's win rate there)</p></div>
+    <div class="it"><span class="sw"><i style="display:block;width:60px;height:6px;border-radius:3px;background:linear-gradient(90deg,#4ade80 60%,#f87171 60%)"></i></span><p><b>Win chance</b> bar: green = the favourite</p>
+      <div class="more">From the two teams' average Elo. Recent HLTV form can move it by at most 5%, and the picked map by another 5%; when the teams are very uneven (10% or less) only Elo counts.</div></div>
+    <div class="it"><span class="num" style="font-size:12px"><span style="color:#4ade80">+18</span> / <span style="color:#f87171">−22</span></span><p>Your Elo for a win / loss at your usual HLTV</p>
+      <div class="more">Karasu's own formula refitted on 9,846 real results, right within 1 Elo for about 86%. The tiles go from a bad game (0.6 HLTV) to a great one (1.69). Set your usual HLTV in the popup if it isn't read from your stats.</div></div>
+    <div class="it"><span class="pill" style="color:#fecaca;border-color:rgba(239,68,68,.6);background:rgba(239,68,68,.16)">Ban</span><p>Veto: the map we suggest banning</p>
+      <div class="more">Each map still in the veto shows your team's win chance there and both teams' map win rates, labelled YOU and THEM; the best map left gets a green frame, the worst a red one. Map records only weakly predict results, so treat it as a rough guide. Switch: Settings → Map estimates.</div></div>
+    <div class="it"><span class="num" style="font-size:12px;color:#4ade80">HLTV 1.31 <small style="color:#8a8b96">on Mirage</small></span><p><b>Map form</b> after the pick</p>
+      <div class="more">Once the map is picked, each chip shows the player's HLTV on that map (blended with their last-30 form), and the win chance and win / loss tiles use it.</div></div>
   </div>
-  <p class="note">Click a player's chip to see their win / loss Elo; middle-click it to open their profile in a new tab.</p>
 </section>
 
 <section id="queue">
   <h2>Queue page</h2>
   <div class="grid">
     <div class="it"><span class="pill" style="color:#86efac;border-color:rgba(74,222,128,.4);background:rgba(74,222,128,.1)">With you 62%</span><p><b>Teammate synergy</b>: your win rate with that player</p></div>
-    <div class="it"><span class="pill" style="color:#e7e7ea;border-color:#3f3f46;background:#18181b">#12 name +3 to pass</span><p><b>Ladder chase</b>: leaderboard players just ahead of you and the one behind</p></div>
-    <div class="it"><span class="pill" style="color:#fca5a5;border-color:rgba(248,113,113,.5);background:rgba(248,113,113,.12)">⚠ Tilt warning</span><p>3+ losses in a row or a falling HLTV: maybe take a break</p></div>
-    <div class="it"><span class="pill" style="color:#c4b5fd;border-color:rgba(167,139,250,.45);background:rgba(167,139,250,.1)">Primary · Secondary</span><p>Player roles on party cards (Roles switch above the cards)</p></div>
+    <div class="it"><span class="pill" style="color:#e7e7ea;border-color:#3f3f46;background:#18181b">#12 name +3 to pass</span><p><b>Ladder chase</b>: leaderboard players just ahead of you and the one behind</p>
+      <div class="more">Under the party cards: the players just above you with how many Elo you need to pass them, and the one right behind you. Switch: Settings → Level Bar.</div></div>
+    <div class="it"><span class="pill" style="color:#fca5a5;border-color:rgba(248,113,113,.5);background:rgba(248,113,113,.12)">⚠ Tilt warning</span><p>3+ losses in a row or a falling HLTV: maybe take a break</p>
+      <div class="more">Shows only while your session is still going: 3+ losses in a row, or your last 3 games' HLTV clearly below your earlier ones with the last under 1.00. Also on the session card. Switch: Settings → Tilt warning.</div></div>
+    <div class="it"><span class="num" style="font-size:12px;color:#d4d4d8">Your form · Party form</span><p>Form stats next to Karasu's queue stats</p>
+      <div class="more">Your form Elo and your party's average, in level colours, with the form tier pill when someone is in form.</div></div>
+    <div class="it"><span class="num" style="font-size:12px"><span style="color:#4ade80">58%</span> <span style="color:#86efac">1.24</span></span><p><b>Map preference cards</b>: your win % and HLTV there</p>
+      <div class="more">"No games" on maps you haven't played. Switch: Settings → Map estimates.</div></div>
+    <div class="it"><span class="pill" style="color:#fde68a;border-color:rgba(251,191,36,.55);background:rgba(251,191,36,.14)">Top 10</span><p>You reached the global top 10</p>
+      <div class="more">After the game that takes you into the top 10, the page dims and counts your place down in gold with confetti, then the Last match card keeps a gold TOP 10 pill. The top 3 does the same in cyan with a TOP 3 pill. Skipped with reduced motion.</div></div>
+    <div class="it"><span class="num" style="font-size:12px"><span style="color:#4ade80">▲ 4</span> <small style="color:#8a8b96">Global | Country</small></span><p><b>Leaderboard change</b> in the Last match strip</p>
+      <div class="more">How many places your last match moved you, globally and in your country.</div></div>
+  </div>
+</section>
+
+<section id="lb">
+  <h2>Leaderboard</h2>
+  <div class="grid">
+    <div class="it"><span class="num" style="font-size:12px;color:#fde68a">Form ⌃</span><p><b>Form column</b>, with the tier chevrons</p>
+      <div class="more">Click the Form header to sort the page by form; Karasu's top-3 podium is then replaced by a podium of the page's best form. Click again to go back.</div></div>
+    <div class="it"><span class="num" style="font-size:12px;color:#d4d4d8">ELO ⇅</span><p>Sort by Elo again</p></div>
+    <div class="it"><span class="num ic" style="font-size:12px" data-mk="fc" data-n="10" data-c="#fe1f00">FACEIT</span><p>FACEIT column, sortable</p>
+      <div class="more">With the FACEIT Elo switch on. Sorting by it gives a FACEIT podium too.</div></div>
   </div>
 </section>
 
 <section id="scores-sec">
   <h2>Profile scores</h2>
   <div class="scores" id="scores"></div>
+  <p class="note">Click a card for how it's worked out. All three also show on the hover cards and the Compare panel.</p>
 </section>
 
 <section id="profile">
   <h2>Profiles</h2>
   <div class="grid">
-      <div class="it"><span class="pill" style="color:#86efac;border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.13)">● In match</span><p>That nemesis is playing right now (yellow while the match is being set up)</p></div>
-      <div class="it"><span class="num" style="color:#f87171;font-size:12px">Nemeses</span><p>Opponents this player loses to most. Hover the card for all 5</p></div>
-      <div class="it"><span class="sw"><i style="display:block;width:70px;height:10px;border-radius:4px;background:rgba(255,255,255,.09)"></i></span><p>Grey bars: that card is still loading</p></div>
+    <div class="it"><span class="num" style="color:#f87171;font-size:12px">Nemeses</span><p>Opponents this player loses to most</p>
+      <div class="more">Longest current losing run first, then worst record, over the latest 300 matches. The top one shows in full, the next two fade; hover the card to bring up all 5. An Archenemy pill at 5 losses in a row. Switch: Settings → Show nemeses.</div></div>
+    <div class="it"><span class="pill" style="color:#86efac;border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.13)">● In match</span><p>That nemesis is playing right now</p>
+      <div class="more">Yellow while the match is still being set up.</div></div>
+    <div class="it"><span class="pill" style="color:#67e8f9;border-color:rgba(34,211,238,.5);background:rgba(34,211,238,.1)">Compare with me</span><p>Side-by-side panel on another player's profile</p>
+      <div class="more">You on the left, them on the right: Elo and form Elo, last-30 HLTV / ADR / K/D / KAST in five colour tiers, Consistency and Impact, the four Impact parts, Behavior and best maps.</div></div>
+    <div class="it"><span class="num" style="font-size:12px;color:#4ade80">Best map</span><p>Best map over the last 100, and the worst</p>
+      <div class="more">Win rate and map HLTV together, with few-game maps pulled toward the player's usual numbers (3 games needed). "All maps" opens every map with a win-rate bar, W–L and HLTV.</div></div>
+    <div class="it"><span class="num" style="font-size:12px;color:#d4d4d8">1,204 <small style="color:#8a8b96">matches</small></span><p><b>Total matches</b>: all-time count, W–L, win rate</p>
+      <div class="more">Plus the month they joined, and a per-mode count when they also play Wingman or Duel.</div></div>
+    <div class="it"><span class="sw"><i style="display:block;width:70px;height:4px;border-radius:2px;background:linear-gradient(90deg,#3b82f6,#a855f7 50%,#ec4899)"></i></span><p><b>Elo graph</b> in level colours</p>
+      <div class="more">Karasu's Elo chart on the profile's Elo tab changes colour exactly where the line crosses a level. Win / loss dots stay green / red.</div></div>
+    <div class="it"><span class="num" style="font-size:12px;color:#e7e7ea;text-decoration:underline dotted">name</span><p><b>Hover cards</b> on player names</p>
+      <div class="more">Rest the pointer on any player name on Karasu for a mini profile: Elo and level, Plays like with its tier, Consistency, Behavior, Best map and Impact, plus Karasu profile, Steam profile and copy Steam ID buttons.</div></div>
+    <div class="it"><span class="sw"><i style="display:block;width:70px;height:10px;border-radius:4px;background:rgba(255,255,255,.09)"></i></span><p>Grey bars: that card is still loading</p></div>
   </div>
 </section>
 
 <section id="session">
   <h2>Session card</h2>
   <div class="grid">
-    <div class="it"><span class="sw"><i class="dot" style="background:#22c55e;box-shadow:0 0 6px rgba(34,197,94,.8)"></i></span><p><b>Live</b>: the session is still going</p></div>
-    <div class="it"><span class="sw"><i style="display:block;width:70px;height:12px;border-radius:4px;background:linear-gradient(90deg,rgba(74,222,128,.35),rgba(74,222,128,.05))"></i></span><p>Band: green when you're up on Elo today, red when you're down</p></div>
+    <div class="it"><span class="sw"><i class="dot" style="background:#22c55e;box-shadow:0 0 6px rgba(34,197,94,.8)"></i></span><p><b>Live</b>: the session is still going</p>
+      <div class="more">A session is games started less than 3 hours apart. Not playing? The card shows your last session.</div></div>
+    <div class="it"><span class="sw"><i style="display:block;width:70px;height:12px;border-radius:4px;background:linear-gradient(90deg,rgba(74,222,128,.35),rgba(74,222,128,.05))"></i></span><p>Band: green when you're up on Elo, red when you're down</p>
+      <div class="more">With a small Elo line, wins and losses, average HLTV, your last results and a bar to your next level.</div></div>
+    <div class="it"><span class="pill" style="color:#67e8f9;border-color:rgba(34,211,238,.5);background:rgba(34,211,238,.08)">Details</span><p>Hover for the full session panel</p>
+      <div class="more">Every stat (K/D, ADR, kills, form Elo change, streaks), Elo and form Elo graphs in level colours, your best and worst game and every game with map, Elo change and HLTV.</div></div>
+    <div class="it"><span class="pill" style="color:#86efac;border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.12)">In match</span><p>You're in a live match</p>
+      <div class="more">After you've opened its match room: the map, your Elo for a win and a loss at your usual HLTV, and the win chance. The × hides the card in that tab until your next game.</div></div>
+    <div class="it"><span class="num" style="font-size:12px;color:#e7e7ea">OBS</span><p><b>Stream overlay</b>: saved from the popup's Overview tab</p>
+      <div class="more">Your level hexagon, Elo, today's change, leaderboard place, last 4 matches and last-20 K/D, ADR, HLTV and win %, in the same colours. In OBS: Browser source → Local file, 420 × 170. HLTV there is estimated from kills, deaths and ADR (within 0.05 for 94% of players).</div></div>
   </div>
-  <p class="note">Too much movement? Turn on <b>Mute animations</b> in the popup's Tools tab: glows and shimmers stop, every colour stays.</p>
+  <p class="note">Too much movement? Turn on <b>Mute animations</b> in the popup's Tools tab: glows and shimmers stop, every colour stays. <b>Performance mode</b> there goes further for slow PCs.</p>
 </section>
 </main>
+
 <script src="model.js"></script>
 <script src="legend.js"></script>
 </body></html>
