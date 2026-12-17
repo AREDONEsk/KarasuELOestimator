@@ -1,4 +1,4 @@
-// Badge legend (v6.2.0): draws the level rows from model.js's level table, so the colours always match
+// Badge legend (v6.2.1): draws the level rows from model.js's level table, so the colours always match
 // what the extension shows on karasu.live. Everything else on legend.html is static.
 (() => {
   const M = globalThis.KarasuEloModel;

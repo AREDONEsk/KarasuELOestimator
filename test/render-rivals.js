@@ -55,7 +55,7 @@ for (const w of [false, true, true, false, false]) add(P("9", "Sixer", 1050), w,
   await page.waitForTimeout(600);
   const txt = await page.evaluate(() => document.querySelector("[data-kee-rivals]").shadowRoot.querySelector(".rv").innerText.replace(/\n/g, " | "));
   console.log(txt);
-  if (!/TOP 5 NEMESES.*\+4 more.*1.*Nemo.*ARCHENEMY.*0–6.*lost last 6.*2.*A very long.*1–3.*lost last 3.*3.*Sixer.*2–3.*4.*Fifa.*1–2.*5.*Quad.*1–3.*3 of 4 lost/s.test(txt) || /Penta/.test(txt) || /Victo|victim/i.test(txt)) console.error("FAIL: unexpected rivals");
+  if (!/NEMESES.*1.*Nemo.*ARCHENEMY.*0–6.*lost last 6.*2.*A very long.*1–3.*lost last 3.*3.*Sixer.*2–3.*4.*Fifa.*1–2.*5.*Quad.*1–3.*3 of 4 lost.*HOVER FOR 2 MORE/s.test(txt) || /Penta/.test(txt) || /Victo|victim/i.test(txt)) console.error("FAIL: unexpected rivals");
   const pills = await page.evaluate(() => [...document.querySelector("[data-kee-rivals]").shadowRoot.querySelectorAll(".live")].map((x) => `${x.closest("a").querySelector("b").textContent}=${x.textContent}|${x.title}`));
   console.log(pills.join("\n"));
   if (pills.length !== 2 || !/^Nemo=In match9:12\|.*Mirage 9:12\), against/.test(pills[0]) || !/^Quad=In match\|.*picking maps/.test(pills[1])) console.error("FAIL: in-match pills");
@@ -67,6 +67,10 @@ for (const w of [false, true, true, false, false]) add(P("9", "Sixer", 1050), w,
   if (await page.evaluate(() => !!document.querySelector("[data-kee-profile]")?.shadowRoot.querySelector(".track, .pace"))) console.error("FAIL: Level outlook still shown");
   const shown = () => page.evaluate(() => [...document.querySelector("[data-kee-rivals]").shadowRoot.querySelectorAll("a.row")].filter((a) => a.getBoundingClientRect().height > 0 && getComputedStyle(a).opacity > 0.5 && a.getBoundingClientRect().bottom <= a.closest(".rv").getBoundingClientRect().bottom).length);
   const closed = await shown();
+  // v6.2.1: the 2nd and 3rd peek through, fading (about .45 and .14 opacity), the 4th and 5th are folded away.
+  const fades = await page.evaluate(() => [...document.querySelector("[data-kee-rivals]").shadowRoot.querySelectorAll(".list > a.row")].map((a) => Number(getComputedStyle(a).opacity).toFixed(2)).join(","));
+  console.log("fades:", fades);
+  if (fades !== "1.00,0.45,0.14") console.error("FAIL: expected rows at 1 / .45 / .14 opacity");
   await page.locator(".profile-identity-standing").screenshot({ path: path.join(__dirname, "rivals.png") });
   await page.locator("[data-kee-rivals] .top").hover();
   await page.waitForTimeout(600);

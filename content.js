@@ -53,7 +53,7 @@
     if (!alive()) return;
     try { chrome.storage[area].set(data); } catch { /* extension reloaded meanwhile */ }
   };
-  // Compact counts on narrow windows (v6.2.0): 1,234 → 1.2k, 12,345 → 12k when the window is under
+  // Compact counts on narrow windows (v6.2.1): 1,234 → 1.2k, 12,345 → 12k when the window is under
   // NARROW_W wide. Only counts (matches played, wins, losses), never Elo; the full number stays in the tooltip.
   const NARROW_W = 1100;
   const narrow = () => window.innerWidth < NARROW_W;
@@ -62,7 +62,7 @@
     const k = n / 1000;
     return `${Math.abs(k) >= 10 ? Math.round(k) : (Math.floor(k * 10) / 10).toFixed(1).replace(/\.0$/, "")}k`;
   };
-  // Panels you opened or closed (v6.2.0): stay that way after a reload and in other tabs.
+  // Panels you opened or closed (v6.2.1): stay that way after a reload and in other tabs.
   const FOLD_KEY = "uiFold";
   const saveFold = () => save("local", { [FOLD_KEY]: { conGraph, bmOpen } });
 
@@ -87,7 +87,7 @@
   // Our marks on Karasu's own elements (HLTV tiers, gold Elo, Ultimate names, row tints, podium...) animate
   // through page-level styles; these selectors reach them.
   const PERF_ATTRS = ["hl", "ult", "gold", "tint", "row", "podium", "fc-cy", "sc-row", "lbsc", "qrole", "pbrow", "pframe", "left", "box"];
-  // Mute animations (sync key featMuteAnim, v6.2.0, the Tools tab; off unless turned on): glows, pulses and
+  // Mute animations (sync key featMuteAnim, v6.2.1, the Tools tab; off unless turned on): glows, pulses and
   // shimmers stop and text glows go, but every colour, gradient and tier stays. Unlike Performance mode it
   // keeps transitions, count-ups and the normal redraw speed. Both share the sheets below.
   let muteOn = false;
@@ -664,7 +664,7 @@
     return e;
   };
 
-  // Skeleton (v6.2.0): grey placeholder bars where a profile card will be while its stats load, so the
+  // Skeleton (v6.2.1): grey placeholder bars where a profile card will be while its stats load, so the
   // page doesn't jump when it arrives. It carries the card's own box attribute, so the card's decorator
   // keeps it in place and swaps it for the real card (or removes it) once the data is in. `widths` are
   // the bars' widths in %, the first one drawn as the card's small title.
@@ -5193,7 +5193,7 @@
     a.row.inm { border-color: rgba(34,197,94,.4); }
     .rec { font-size: 10.5px; color: #8a8b96; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
     .rec b { font-weight: 800; } .rec .w { color: #4ade80; } .rec .l { color: #f87171; }
-    /* v6.2.0 (Miroslav): the top nemesis in full, the 2nd fading, the 3rd almost gone, "Hover for more" under them;
+    /* v6.2.1 (Miroslav): the top nemesis in full, the 2nd fading, the 3rd almost gone, "Hover for more" under them;
        hovering (or keyboard focus) brings them all up and slides the 4th and 5th open. */
     .list > a.row.pk { transition: opacity .25s, background .15s, border-color .15s; }
     .list > a.row.pk2 { opacity: .45; }
@@ -5230,14 +5230,14 @@
     if (key === rivalKey && old.length === 1 && host0.parentElement === standing && (!est || host0.previousElementSibling === est)) return;
     old.forEach((x) => x.remove());
     rivalKey = key;
-    if (r == null) { const sk = skeleton(RIVAL_BOX, [26, 100]); if (est) est.after(sk); else standing.append(sk); return; } // still loading (v6.2.0)
+    if (r == null) { const sk = skeleton(RIVAL_BOX, [26, 100]); if (est) est.after(sk); else standing.append(sk); return; } // still loading (v6.2.1)
     if (!r?.nems?.length) return; // nothing to say yet, no nemesis, or the request failed
     const host = document.createElement("div");
     host.setAttribute(RIVAL_BOX, "");
     const root = host.attachShadow({ mode: "open" });
     const st = document.createElement("style");
     st.textContent = RIVAL_CSS;
-    // v6.0.9 (Miroslav): only the top nemesis at a glance; v6.2.0: the 2nd and 3rd peek through, fading,
+    // v6.0.9 (Miroslav): only the top nemesis at a glance; v6.2.1: the 2nd and 3rd peek through, fading,
     // with "Hover for more" under them; hover (or keyboard focus) shows them all.
     const more = r.nems.length - 1;
     const box = h("div", `rv${more ? " fold" : ""}`);
@@ -5411,7 +5411,7 @@
     }
     return out.reverse();
   }
-  let conGraph = false; // Graph toggle; v6.2.0 remembered across reloads (local uiFold.conGraph)
+  let conGraph = false; // Graph toggle; v6.2.1 remembered across reloads (local uiFold.conGraph)
   async function loadConsistency(steam, re) {
     if (!re) consistencies.set(steam, null);
     try {
@@ -5501,7 +5501,7 @@
     if (key === conKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
     old.forEach((x) => x.remove());
     conKey = key;
-    if (c == null) { const sk = skeleton(CON_BOX, [38, 100, 80]); if (after) after.after(sk); else card.append(sk); return; } // still loading (v6.2.0)
+    if (c == null) { const sk = skeleton(CON_BOX, [38, 100, 80]); if (after) after.after(sk); else card.append(sk); return; } // still loading (v6.2.1)
     if (!c || c.failed || !c.games) return;
     const host = document.createElement("div");
     host.setAttribute(CON_BOX, "");
@@ -5724,7 +5724,7 @@
     if (key === behKey && old.length === 1 && host0.parentElement === card && (after ? host0.previousElementSibling === after : !rv || host0.nextElementSibling === rv)) return;
     old.forEach((x) => x.remove());
     behKey = key;
-    if (b == null) { const sk = skeleton(BEH_BOX, [34, 90]); if (after) after.after(sk); else if (rv) rv.before(sk); else card.append(sk); return; } // still loading (v6.2.0)
+    if (b == null) { const sk = skeleton(BEH_BOX, [34, 90]); if (after) after.after(sk); else if (rv) rv.before(sk); else card.append(sk); return; } // still loading (v6.2.1)
     if (!b || b.failed) return;
     const [, word, col] = BEH_TIERS.find((t) => b.score >= t[0]);
     const you = onMyProfile();
@@ -6014,7 +6014,7 @@
     if (key === impKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
     old.forEach((n) => n.remove());
     impKey = key;
-    if (x == null) { const sk = skeleton(IMP_BOX, [30, 100, 70]); if (after) after.after(sk); else card.append(sk); return; } // still loading (v6.2.0)
+    if (x == null) { const sk = skeleton(IMP_BOX, [30, 100, 70]); if (after) after.after(sk); else card.append(sk); return; } // still loading (v6.2.1)
     if (!x || x.failed || !x.games) return;
     const you = onMyProfile();
     const host = document.createElement("div");
@@ -6084,7 +6084,7 @@
     l: v_player_map_losses(where: { steam_id: { _eq: $s } }, order_by: { started_at: desc }, limit: ${BM_MAPS}) { match_id started_at map { name label } }
     h: v_player_match_map_hltv(where: { steam_id: { _eq: $s } }, order_by: { match: { started_at: desc_nulls_last } }, limit: ${BM_MAPS}) { match_id hltv_rating adr } }`;
   const bestMaps = new Map(); // steam -> result, null while loading, { failed }
-  let bmOpen = false; // "All N maps" open; v6.2.0 remembered across reloads (local uiFold.bmOpen)
+  let bmOpen = false; // "All N maps" open; v6.2.1 remembered across reloads (local uiFold.bmOpen)
   function bestMapOf(data) {
     const games = [...(data.w || []).map((x) => ({ ...x, win: 1 })), ...(data.l || []).map((x) => ({ ...x, win: 0 }))]
       .filter((x) => x.map?.name).sort((a, b) => String(b.started_at).localeCompare(String(a.started_at))).slice(0, BM_MAPS);
@@ -6180,7 +6180,7 @@
     if (key === bmKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
     old.forEach((x) => x.remove());
     bmKey = key;
-    if (r == null) { const sk = skeleton(BM_BOX, [30, 100, 60]); if (after) after.after(sk); else card.append(sk); return; } // still loading (v6.2.0)
+    if (r == null) { const sk = skeleton(BM_BOX, [30, 100, 60]); if (after) after.after(sk); else card.append(sk); return; } // still loading (v6.2.1)
     if (!r || r.failed || !r.best) return; // nothing to show until one map has BM_MIN games
     const host = document.createElement("div");
     host.setAttribute(BM_BOX, "");
@@ -6307,7 +6307,7 @@
     if (key === tmKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
     old.forEach((x) => x.remove());
     tmKey = key;
-    if (p == null) { const sk = skeleton(TM_BOX, [42, 60, 100]); if (after) after.after(sk); else card.append(sk); return; } // still loading (v6.2.0)
+    if (p == null) { const sk = skeleton(TM_BOX, [42, 60, 100]); if (after) after.after(sk); else card.append(sk); return; } // still loading (v6.2.1)
     if (!p || p.failed) return;
     const n = p.total_matches, w = Number(p.wins) || 0, l = Number(p.losses) || 0, dec = w + l;
     const host = document.createElement("div");
@@ -7796,7 +7796,7 @@
     if (b) more.append(h("span", "kee-r2", `+ ${ROLE_LOOK[b.role][0]}`));
     t.append(col);
     if (!got.none) t.append(more); // no sliding name for the "?" (v5.7.0): the tooltip says it
-    t.title = roleTip(name, got); // v6.2.0: every role tile explains itself on hover
+    t.title = roleTip(name, got); // v6.2.1: every role tile explains itself on hover
     t.setAttribute("aria-label", got.none ? "Role unknown" : a.rifler ? "Role: Rifler" : `Role: ${ROLE_LOOK[a.role][0]}${b ? `, secondary ${ROLE_LOOK[b.role][0]}` : ""}`);
     return t;
   }
@@ -10924,7 +10924,7 @@
     setTimeout(ask, waits.shift());
   }
 
-  // ---------- middle-click a player chip for their profile (v6.2.0) ----------
+  // ---------- middle-click a player chip for their profile (v6.2.1) ----------
   // Our match room chips and badges are buttons (a click picks the player), not links, so a middle-click
   // did nothing. midProfile() marks one with the player's Steam ID; a middle-click on it opens their
   // Karasu profile in a new tab, as it would on a link. Works through our shadow roots (composedPath).
@@ -10960,7 +10960,7 @@
     .t .h { color: #fafafa; font-weight: 700; }
   `;
   let tipHost = null, tipBox = null, tipEl = null, tipTimer = 0;
-  // <html> carries page-wide switches (data-kee-rows-on...), so it doesn't make everything under it ours (v6.2.0 fix).
+  // <html> carries page-wide switches (data-kee-rows-on...), so it doesn't make everything under it ours (v6.2.1 fix).
   const isOurs = (n) => n?.nodeType === 1 && n !== document.documentElement && n !== document.body && [...n.attributes].some((a) => a.name.startsWith("data-kee"));
   function tipShow(el, text) {
     if (!tipHost || !tipHost.isConnected) {
