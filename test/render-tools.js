@@ -37,7 +37,7 @@ const path = require("path");
     oldGone: await page.evaluate(() => !("diag:old" in window.__store.local)),
     height: await page.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height)),
   };
-  r.closed = await page.evaluate(() => document.getElementById("dMore").hidden && document.getElementById("cMore").hidden);
+  r.closed = await page.evaluate(() => document.getElementById("dMore").hidden && !document.querySelector(".card.ch"));
   r.sum = await txt("cSum");
   await page.screenshot({ path: path.join(__dirname, "tools.png"), clip: { x: 0, y: 0, width: 780, height: r.height } });
   // v6.1.9: the numbers open with "Details"
