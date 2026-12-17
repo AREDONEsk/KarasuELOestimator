@@ -313,6 +313,18 @@
   .btns .obs { flex: 1; }
   .lerr { margin-top: 6px; font-size: 10px; color: #fca5a5; overflow-wrap: anywhere; }
   .lerr.none { color: #6f707b; }
+  /* v6.1.9: Diagnostics and Lookup cache show only a summary; the numbers open with "Details" */
+  .more { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border: 1px solid #2d323d; border-radius: 5px;
+    background: none; color: #8a8b96; cursor: pointer; font: 700 9.5px/1.3 "Segoe UI", Inter, system-ui, sans-serif;
+    letter-spacing: .04em; text-transform: none; }
+  .more::after { content: ""; width: 5px; height: 5px; margin-top: -2px; border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg); transition: transform .15s; }
+  .more[aria-expanded=true]::after { margin-top: 2px; transform: rotate(-135deg); }
+  .more:hover { color: #e7e7ea; border-color: #4b5160; }
+  .more:focus-visible { outline: 2px solid #5eead4; outline-offset: 1px; }
+  .sum { font-size: 11px; color: #9a9ba6; }
+  #dMore .kv { margin-top: 1px; }
+  #cMore .kv { margin-top: 6px; }
 </style></head>
 <body class="wide set">
   <header>
@@ -447,21 +459,26 @@
       <div class="dev"><span id="devInfo">This PC: …</span><span class="rec" id="devRec" hidden>Recommended</span></div>
     </div>
     <div class="card ch">
-      <div class="lbl"><span>Lookup cache</span></div>
+      <div class="lbl"><span>Lookup cache</span><button type="button" class="more" aria-expanded="false" aria-controls="cMore">Details</button></div>
+      <div class="sum" id="cSum">…</div>
+      <div class="moreBox" id="cMore" hidden>
       <dl class="kv">
         <dt>Saved answers</dt><dd id="cEntries">…</dd>
         <dt>Hit rate</dt><dd id="cRate">…</dd>
         <dt>Extension storage used</dt><dd id="cStore">…</dd>
       </dl>
       <div class="btns"><button type="button" class="obs" id="cClear" title="Forgets every saved Karasu answer, so pages ask Karasu again (open tabs keep their own copy until reloaded)">Clear cache</button></div>
+      </div>
     </div>
     </div>
     <div class="col" id="toolsRight">
     <div class="card dg">
-      <div class="lbl"><span>Diagnostics</span><span class="cnt" id="dSince"></span></div>
+      <div class="lbl"><span>Diagnostics</span><button type="button" class="more" aria-expanded="false" aria-controls="dMore">Details</button></div>
       <div class="health"><span class="dot" id="hDot"></span><span><span id="hText">Karasu API</span><small id="hSub">No requests yet</small></span>
         <button type="button" class="obs" id="hTest">Test now</button></div>
+      <div class="moreBox" id="dMore" hidden>
       <dl class="kv">
+        <dt>Counting since</dt><dd id="dSince">…</dd>
         <dt>API requests</dt><dd id="dReq">…</dd>
         <dt>Errors · rate limited</dt><dd id="dErr">…</dd>
         <dt>Average · slowest answer</dt><dd id="dMs">…</dd>
@@ -474,6 +491,7 @@
       <div class="lerr none" id="dLast">No errors</div>
       <div class="btns"><button type="button" class="obs" id="dReset">Reset counters</button>
         <button type="button" class="obs" id="dCopy" title="Copies a short report (no Steam ID) to paste when something looks wrong">Copy report</button></div>
+      </div>
     </div>
     <div class="card ds">
       <div class="lbl"><span>Display</span></div>
