@@ -27,17 +27,19 @@
     background: rgba(8, 10, 14, .68); filter: blur(8px); } /* v6.3.4: darker (was .42) for readability */
   .ov[hidden] { display: none; }
   .r1 { display: flex; align-items: center; gap: 8px; }
+  /* v6.3.7 (Miroslav): tall dividers between Elo | today | rank */
+  .vs { flex: none; width: 2px; height: 30px; margin: 0 4px; border-radius: 1px; background: rgba(255,255,255,.28); box-shadow: 0 0 4px rgba(0,0,0,.6); }
   /* The extension's level hexagon: tinted fill, level-colour rim and digit (★ for Ultimate). */
-  .hx { width: 30px; height: 33px; flex: none; filter: drop-shadow(0 0 6px rgba(0,0,0,.7)); }
+  .hx { width: 33px; height: 36px; flex: none; filter: drop-shadow(0 0 6px rgba(0,0,0,.7)); }
   .hx svg { display: block; width: 100%; height: 100%; }
   .hx path { fill: color-mix(in srgb, var(--lc) 18%, #0d0d10); stroke: var(--lc); stroke-width: 2.5; }
   .hx text { fill: var(--lc); font-weight: 800; font-family: inherit; }
-  .elo { color: var(--lc); font-size: 27px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
-  .eu { margin: 0 6px 0 -3px; align-self: flex-end; padding-bottom: 4px; }
-  .day { font-size: 19px; font-weight: 900; line-height: 1; white-space: nowrap; }
-  .day small { margin-left: 4px; font-size: 10px; font-weight: 800; letter-spacing: .14em; color: #d1d5db; }
+  .elo { color: var(--lc); font-size: 30px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  .eu { margin: 0 0 0 -3px; align-self: flex-end; padding-bottom: 4px; }
+  .day { font-size: 22px; font-weight: 900; line-height: 1; white-space: nowrap; }
+  .day small { margin-left: 4px; font-size: 11px; font-weight: 800; letter-spacing: .14em; color: #d1d5db; }
   .cap { font-size: 10px; font-weight: 800; letter-spacing: .14em; color: #d1d5db; white-space: nowrap; }
-  .rk { margin-left: auto; font-size: 15px; font-weight: 900; color: #fbbf24; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0,0,0,.8), 0 0 10px rgba(251,191,36,.35); }
+  .rk { margin-left: auto; font-size: 20px; font-weight: 900; color: #fbbf24; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0,0,0,.8), 0 0 10px rgba(251,191,36,.35); }
   .up { color: #4ade80; } .dn { color: #f87171; } .eq { color: #d1d5db; }
   .r2 { display: flex; gap: 8px; margin-top: 7px; }
   .t { width: 72px; font-size: 13px; font-weight: 800; color: #e5e7eb; border-left: 4px solid #71717a; padding-left: 6px;
@@ -63,7 +65,7 @@
 <body>
 <div class="ov" id="ov" hidden>
   <div class="r1"><span class="hx" id="lvl"></span><span class="elo" id="elo"></span>
-    <span class="cap eu">ELO</span><span class="day" id="day"></span><span class="rk" id="rk"></span></div>
+    <span class="cap eu">ELO</span><i class="vs"></i><span class="day" id="day"></span><i class="vs" style="margin-left:auto"></i><span class="rk" id="rk"></span></div>
   <div class="r2" id="last"></div>
   <div class="st" id="st"></div>
 </div>
