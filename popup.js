@@ -148,13 +148,13 @@ $("lvBtn").addEventListener("click", () => {
 // Each row: [look, text]. Look: ["pl", label, colour] pill · ["nb", text, colour or "gd"/"cy"] number · ["dots", colours].
 const LEGEND = [
   ["HLTV rating (ADR same colours)", [
-    [["nb", "0.92", "#f87171"], "Below 1.00 · ADR under 65"],
+    [["nb", "0.92", "#f87171"], "Under 1.00 · ADR <65"],
     [["nb", "1.05", "#fb7a3c"], "1.00–1.09 · ADR 65–74"],
     [["nb", "1.18", "#ffffff"], "1.10–1.24 · ADR 75–84"],
     [["nb", "1.40", "#4ade80"], "1.25–1.59 · ADR 85–104"],
     [["nb", "1.70", "gd"], "1.60–1.84 · ADR 105+"],
     [["nb", "1.90", "cy"], "1.85+, Ultimate cyan"],
-    [["nb", "58%", "#4ade80"], "Win % 55+ (red: 45 or less)"]]],
+    [["nb", "58%", "#4ade80"], "Win % 55+ (red ≤45)"]]],
   ["Form", [
     [["pl", "› Strong form", "#fdba74"], "Top ~15% at their Elo"],
     [["pl", "›› Overperf.", "#fde68a"], "Overperforming: top ~3%"],
@@ -167,12 +167,12 @@ const LEGEND = [
     [["pl", "✓ Verified", "#86efac"], "Verified · PC checked"],
     [["tiers", "Role", "#e7e7ea", [["● Sniper", "rgb(167,139,250)"], ["● Entry", "rgb(248,113,113)"], ["● Support", "#38bdf8"], ["● Rifler", "rgb(74,222,128)"], ["? Unknown", "rgb(113,113,122)"]]],
       "Corner emblem = second role (last 30 maps)"],
-    [["nb", "2,140", "#fb923c"], "FACEIT Elo (linked account)"],
-    [["nb", "147", "#d4d4d8"], "Matches played on Karasu"]]],
+    [["nb", "2,140", "#fb923c"], "FACEIT Elo"],
+    [["nb", "147", "#d4d4d8"], "Matches played"]]],
   ["Match room panel", [
-    [["pl", "Duo", "#c4b5fd"], "Premade (Duo … Full stack)"],
+    [["pl", "Duo", "#c4b5fd"], "Premade party"],
     [["pl", "Solo", "#a1a1aa"], "Queued alone"],
-    [["pl", "ELO | FORM", "#e7e7ea"], "Badges by Elo or by form Elo"],
+    [["pl", "ELO | FORM", "#e7e7ea"], "Show Elo or form Elo"],
     [["pl", "Ban", "#fca5a5"], "Suggested map ban"]]],
   ["Queue page & session", [
     [["pl", "With you 62%", "#86efac"], "Your win rate together"],
