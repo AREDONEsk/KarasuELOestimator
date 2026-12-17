@@ -1,5 +1,5 @@
 // Match found alert (v6.4.5): loads sound.js + alert.js into a blank page with a chrome.* shim, pops a fake
-// Karasu accept button and checks: the sound plays (and repeats), the title flashes, background.js is asked
+// Karasu accept button and checks: the sound plays (with its switch on; v6.4.7 default is off: title flash only) (and repeats), the title flashes, background.js is asked
 // once, the alert stops when the button is accepted (disabled) and the title comes back; with the switch off
 // nothing plays. Also renders each sound to a buffer to check none is silent or clips.
 // Usage: node test/match-alert.js
@@ -35,9 +35,11 @@ const src = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
     await page.close();
     return r;
   };
-  const on = await run({});
+  const on = await run({ alertSoundOn: true });
   const off = await run({ featMatchAlert: false });
-  const once = await run({ alertRepeat: false });
+  const once = await run({ alertSoundOn: true, alertRepeat: false });
+  const silent = await run({}); // v6.4.7 default: alert on, sound off
+
   // Offline render of each sound: peak level and length.
   const page = await browser.newPage();
   await page.addScriptTag({ content: src("sound.js") });
@@ -53,9 +55,10 @@ const src = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
     }
     return out;
   });
-  console.log({ on, off, once, levels });
+  console.log({ on, off, once, silent, levels });
   const ok = on.plays1 === 1 && on.title.includes("MATCH FOUND") && on.msgs === 1 && on.plays2 >= 2 && on.titleAfter === "Karasu | Play" && on.plays3 === on.plays2
     && off.plays1 === 0 && off.msgs === 0 && off.title === "Karasu | Play"
+    && silent.plays2 === 0 && silent.title.includes("MATCH FOUND") && silent.msgs === 1 && silent.titleAfter === "Karasu | Play"
     && once.plays1 === 1 && once.plays2 === 1 && once.titleAfter === "Karasu | Play"
     && Object.values(levels).every((p) => p > 0.3 && p <= 1);
   console.log(ok ? "PASS" : "FAIL");

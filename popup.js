@@ -334,17 +334,21 @@ $("featMuteAnim").addEventListener("change", () => chrome.storage.sync.set({ fea
   for (const [k, name] of Object.entries(keeSound.SOUNDS)) sel.append(new Option(name, k));
   const vol = $("alertVolume");
   const showVol = () => { $("alertVolVal").textContent = `${vol.value}%`; };
-  const subs = () => $("alertSubs").classList.toggle("off", !$("featMatchAlert").checked);
+  const subs = () => {
+    $("alertSubs").classList.toggle("off", !$("featMatchAlert").checked);
+    $("alertSubs").classList.toggle("soff", !$("alertSoundOn").checked); // dimmed, but Test still previews
+  };
   chrome.storage.sync.get(D, (v) => {
     $("featMatchAlert").checked = v.featMatchAlert !== false;
     sel.value = v.alertSound in keeSound.SOUNDS ? v.alertSound : D.alertSound;
     vol.value = Math.round((Number(v.alertVolume) >= 0 ? Number(v.alertVolume) : D.alertVolume) * 100);
+    $("alertSoundOn").checked = v.alertSoundOn === true;
     $("alertRepeat").checked = v.alertRepeat !== false;
     $("alertFront").checked = v.alertFront !== false;
     showVol();
     subs();
   });
-  for (const id of ["featMatchAlert", "alertRepeat", "alertFront"])
+  for (const id of ["featMatchAlert", "alertSoundOn", "alertRepeat", "alertFront"])
     $(id).addEventListener("change", () => { chrome.storage.sync.set({ [id]: $(id).checked }); subs(); });
   let ctx = null;
   const test = () => {
