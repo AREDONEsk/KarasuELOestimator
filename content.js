@@ -5838,7 +5838,7 @@
   // "Last 30 games" card; since v6.0.9 its own card in the profile's left column, where the Level outlook was
   // (under Plays like, above the nemeses). Starts at 100; each sanction in the last BEH_DAYS days takes points, fading from full
   // (today) to half (30 days ago). Cheating / anti-cheat / smurf / account sharing caps the score at 10.
-  // On 1,338 active players (Dec 2026): 85% Clean, 11% Good, ~4% lower; 55% had at least one sanction,
+  // (Penalties raised in v6.5.3, Miroslav: dodge 15, abandon 20, team damage 20, toxic 30.) On 1,338 active players (Dec 2026, old points): 85% Clean, 11% Good, ~4% lower; 55% had at least one sanction,
   // nearly all missed accepts, so those cost little. One request per profile, cached like the others.
   const BEH_BOX = "data-kee-behaviour";
   const BEH_DAYS = 30;
@@ -5847,11 +5847,11 @@
   // [match, chip label, points, kind]; the first match wins. kind: min (grey), mid (orange), bad (red), cap.
   const BEH_RULES = [
     [/cheat|aim assist|mercurial|smurf|account shar|multiple acc/, null, 0, "cap"],
-    [/toxic|hate|grief|ghost|unsports|harass|discrim/, null, 25, "bad"],
-    [/team damage/, "Team damage", 10, "mid"],
-    [/left a match/, "Abandoned", 8, "mid"],
-    [/did not join/, "Didn't join", 4, "min"],
-    [/did not accept/, "Missed accept", 2, "min"],
+    [/toxic|hate|grief|ghost|unsports|harass|discrim/, null, 30, "bad"],
+    [/team damage/, "Team damage", 20, "bad"],
+    [/left a match/, "Abandoned", 20, "bad"],
+    [/did not join/, "Didn't join", 15, "mid"],
+    [/did not accept/, "Missed accept", 3, "min"],
   ];
   const BEH_TIERS = [[90, "Trusted", "#34d399"], [75, "Good", "#e4e4e7"], [50, "Warned", "#fb7a3c"], [25, "Risky", "#f05252"], [0, "Toxic", "#dc2626"]];
   const behaviours = new Map(); // steam -> result, null while loading, { failed }
@@ -5865,14 +5865,14 @@
       const reason = (x.reason || "").toLowerCase(), at = new Date(x.created_at).getTime();
       if (!Number.isFinite(at)) continue;
       const age = Math.max(0, (now - at) / 86400000);
-      const rule = BEH_RULES.find((r) => r[0].test(reason)) || [null, null, x.type === "warn" ? 10 : 5, x.type === "warn" ? "mid" : "min"];
+      const rule = BEH_RULES.find((r) => r[0].test(reason)) || [null, null, x.type === "warn" ? 15 : 8, x.type === "warn" ? "mid" : "min"];
       let [, label, p, kind] = rule;
       if (!label) label = x.type === "warn" && kind !== "cap" ? "Warning" : behTitle(x.reason || x.type || "Sanction");
-      if (x.type === "warn" && kind !== "cap") p = Math.max(p, 10);
+      if (x.type === "warn" && kind !== "cap") p = Math.max(p, 15);
       if (kind === "cap") cap = true;
       // Cheating bans and anti-cheat flags (Mercurial, AI aim assist) read "Cheating" instead of Toxic (v6.5.1).
       if (/cheat|aim assist|mercurial/.test(reason)) cheat = true;
-      else pts += p * (1 - 0.5 * Math.min(1, age / BEH_DAYS));
+      else pts += p * (1 - 0.25 * Math.min(1, age / BEH_DAYS)); // harsher since v6.5.3: down to ¾, not ½
       const c = chips.get(label) || { n: 0, kind: kind === "cap" ? "bad" : kind, dates: [] };
       c.n++; c.dates.push(at);
       chips.set(label, c);
@@ -5974,8 +5974,8 @@
     const line = h("div", "line");
     const info = h("span", "info", "i");
     info.title = `How well ${you ? "you have" : "this player has"} behaved in the last ${BEH_DAYS} days, from Karasu's sanctions. Everyone starts at 100.`
-      + " A missed accept costs 2, not joining 4, leaving a match 8, team damage or a warning 10, and toxicity, griefing, ghosting or hate speech 25."
-      + " Older sanctions count less, down to half at 30 days. A cheating or smurf sanction caps the score at 10; cheating or an anti-cheat flag makes it 0 and shows as Cheating.";
+      + " A missed accept costs 3, not joining (a dodge) 15, abandoning a match 20, team damage 20, a warning 15, and toxicity, griefing, ghosting or hate speech 30."
+      + " Older sanctions count less, down to three quarters at 30 days. A cheating or smurf sanction caps the score at 10; cheating or an anti-cheat flag makes it 0 and shows as Cheating.";
     const ttl = h("span", "ttl");
     ttl.append("Behavior", info);
     const sc = h("span", "sc");
