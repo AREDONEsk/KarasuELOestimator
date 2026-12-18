@@ -183,12 +183,15 @@
     } else {
       ui.st.textContent = !on ? "Off" : inGame(a) && d === "j" ? "Joined" : d === "c" ? "Cancelled for this match" : d === "j" ? "Opening Steam…" : `Join at ${mmss(at)}`;
     }
-    ui.check.innerHTML = primedNow
+    // Only touch the HTML when it changes: draw() runs 4× a second during the countdown, and rebuilding the
+    // "Test Steam link" button under the mouse ate clicks on it (mousedown and mouseup on different nodes).
+    const html = (el, v) => { if (el.dataset.h !== v) { el.dataset.h = v; el.innerHTML = v; } };
+    html(ui.check, primedNow
       ? `<b>Steam check:</b> if Chrome asks to open Steam, tick <b>Always allow karasu.live</b> and press Open, so Auto-Join can open Steam while you're away. <button class="lk" data-a="test">Test again</button>`
-      : on ? `Make sure Chrome never stops it with an "Open Steam?" prompt: <button class="lk" data-a="test">Test Steam link</button>` : "";
-    ui.note.innerHTML = risk
+      : on ? `Make sure Chrome never stops it with an "Open Steam?" prompt: <button class="lk" data-a="test">Test Steam link</button>` : "");
+    html(ui.note, risk
       ? `<b>Ban risk:</b> joins ${when}. Karasu cancels the match at 5:00 and gives a queue cooldown to anyone not in yet, and CS2 needs time to load.`
-      : on ? `Joins ${when}. Karasu gives you 5:00 to connect.` : `Off. Turn it on, or drag the slider, to join ${when} in every match.`;
+      : on ? `Joins ${when}. Karasu gives you 5:00 to connect.` : `Off. Turn it on, or drag the slider, to join ${when} in every match.`);
   }
 
   function onClick(e) {
@@ -240,7 +243,7 @@
     const a = joinLink();
     if (!a) { if (host || armed) draw(); return; }
     const key = matchKey(a);
-    if (armed && (armed.id !== key || inGame(a) || !on)) { if (inGame(a)) markDone(armed.id, "c"); disarm(); }
+    if (armed && (armed.id !== key || inGame(a) || !on)) { if (inGame(a)) markDone(armed.id, "j"); disarm(); } // joined by hand during the countdown: "Joined", not "Cancelled"
     if (!armed && on && inLineup(a) && !inGame(a) && !doneAs(key)) {
       armed = { id: key, t0: Date.now() };
       armed.timer = setInterval(() => {

@@ -8,10 +8,13 @@
 
   const usable = (b) => {
     if (!b.isConnected || b.disabled || b.getAttribute("aria-disabled") === "true") return false;
-    const r = b.getBoundingClientRect();
-    if (!r.width || !r.height) return false;
     const s = getComputedStyle(b);
-    return s.display !== "none" && s.visibility !== "hidden" && Number(s.opacity) > 0;
+    if (s.display === "none" || s.visibility === "hidden") return false;
+    // In a hidden tab (Chrome minimised, another tab in front) Karasu's pop-in animation may not have run, so the
+    // button can still be at size 0 or opacity 0 there (alert.js has the same rule). It still takes a click.
+    if (document.hidden) return true;
+    const r = b.getBoundingClientRect();
+    return !!(r.width && r.height) && Number(s.opacity) > 0;
   };
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -38,8 +41,6 @@
     handled.add(btn);
     await sleep(Math.max(0, Math.min(10, Number(cfg.acceptDelay) || 0)) * 1000);
     if (!cfg.autoAccept || !usable(btn)) return; // turned off, or already accepted/cancelled meanwhile
-
-    if (!usable(btn)) return;
     btn.click();
     document.dispatchEvent(new CustomEvent("kee-accepted")); // alert.js stops its repeats (v6.4.5)
     toast("Match accepted. Get ready to join the server!", true);
