@@ -5858,7 +5858,7 @@
   const behTitle = (s) => s.trim().replace(/\s+/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
   function behaviourOf(rows) {
     const now = Date.now();
-    let pts = 0, cap = false;
+    let pts = 0, cap = false, cheat = false;
     const chips = new Map(); // label -> { n, kind, dates }
     let active = null;
     for (const x of rows) {
@@ -5870,6 +5870,8 @@
       if (!label) label = x.type === "warn" && kind !== "cap" ? "Warning" : behTitle(x.reason || x.type || "Sanction");
       if (x.type === "warn" && kind !== "cap") p = Math.max(p, 10);
       if (kind === "cap") cap = true;
+      // Cheating bans and anti-cheat flags (Mercurial, AI aim assist) read "Cheating" instead of Toxic (v6.5.1).
+      if (/cheat|aim assist|mercurial/.test(reason)) cheat = true;
       else pts += p * (1 - 0.5 * Math.min(1, age / BEH_DAYS));
       const c = chips.get(label) || { n: 0, kind: kind === "cap" ? "bad" : kind, dates: [] };
       c.n++; c.dates.push(at);
@@ -5880,7 +5882,7 @@
     let score = Math.max(0, Math.round(100 - pts));
     if (cap) score = Math.min(10, score);
     const order = { bad: 0, mid: 1, min: 2 };
-    return { score, n: rows.length, active, chips: [...chips].map(([label, c]) => ({ label, ...c })).sort((a, b) => order[a.kind] - order[b.kind] || b.n - a.n) };
+    return { score, n: rows.length, active, cheat, chips: [...chips].map(([label, c]) => ({ label, ...c })).sort((a, b) => order[a.kind] - order[b.kind] || b.n - a.n) };
   }
   async function loadBehaviour(steam, re) {
     if (!re) behaviours.set(steam, null);
@@ -5938,7 +5940,7 @@
     const b = behaviours.get(steam);
     // Under Plays like, where the Level outlook was (v6.0.9); above the nemeses card.
     const after = card.querySelector(`:scope > [${PBOX}]`);
-    const key = `${steam}|${b ? `${b.score}|${b.n}|${b.active?.until}` : "…"}`;
+    const key = `${steam}|${b ? `${b.score}|${b.n}|${b.active?.until}|${b.cheat}` : "…"}`;
     const host0 = old[0];
     const rv = card.querySelector(`:scope > [${RIVAL_BOX}]`);
     if (key === behKey && old.length === 1 && host0.parentElement === card && (after ? host0.previousElementSibling === after : !rv || host0.nextElementSibling === rv)) return;
@@ -5946,7 +5948,8 @@
     behKey = key;
     if (b == null) { const sk = skeleton(BEH_BOX, [34, 90]); if (after) after.after(sk); else if (rv) rv.before(sk); else card.append(sk); return; } // still loading (v6.2.1)
     if (!b || b.failed) return;
-    const [, word, col] = BEH_TIERS.find((t) => b.score >= t[0]);
+    let [, word, col] = BEH_TIERS.find((t) => b.score >= t[0]);
+    if (b.cheat) word = "Cheating";
     const you = onMyProfile();
     const host = document.createElement("div");
     host.setAttribute(BEH_BOX, "");
@@ -5963,7 +5966,7 @@
     const info = h("span", "info", "i");
     info.title = `How well ${you ? "you have" : "this player has"} behaved in the last ${BEH_DAYS} days, from Karasu's sanctions. Everyone starts at 100.`
       + " A missed accept costs 2, not joining 4, leaving a match 8, team damage or a warning 10, and toxicity, griefing, ghosting or hate speech 25."
-      + " Older sanctions count less, down to half at 30 days. A cheating or smurf sanction caps the score at 10.";
+      + " Older sanctions count less, down to half at 30 days. A cheating or smurf sanction caps the score at 10; cheating or an anti-cheat flag shows as Cheating.";
     const ttl = h("span", "ttl");
     ttl.append("Behavior", info);
     const sc = h("span", "sc");
