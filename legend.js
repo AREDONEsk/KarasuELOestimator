@@ -90,7 +90,7 @@
       "Last 30 games: clutches won (1v2 or harder), opening duels won and taken, deaths traded and trade kills, top frag in wins and staying off the bottom in losses. Each part is 25%; hover a row on the profile for its numbers. Needs 15 games. Playmaker gets an occasional cyan flash behind it.",
       [["Playmaker", "80+", "#22d3ee"], ["Impactful", "60–79", "#fbbf24"], ["Solid", "40–59", "#86efac"], ["Low", "20–39", "#f3d4d4"], ["Bot", "under 20", "#f05252"]]],
     ["Behavior", "Starts at 100; sanctions in the last 30 days take points",
-      "Missed accept −2, not joining −4, leaving a match −8, team damage or a warning −10, toxicity, griefing, ghosting or hate speech −25. Older sanctions count less (half at 30 days); cheating or smurf sanctions cap it at 10, and a cheating ban or anti-cheat flag makes it 0 and shows Cheating instead of Toxic. A chip per kind of sanction (hover for dates), plus one while they're restricted right now.",
+      "Missed accept −3, not joining (dodge) −15, abandoning a match −20, team damage −20, a warning −15, toxicity, griefing, ghosting or hate speech −30. Older sanctions count a bit less (¾ at 30 days); cheating or smurf sanctions cap it at 10, and a cheating ban or anti-cheat flag makes it 0 and shows Cheating instead of Toxic. A chip per kind of sanction (hover for dates), plus one while they're restricted right now.",
       [["Trusted", "90+", "#34d399"], ["Good", "75–89", "#e4e4e7"], ["Warned", "50–74", "#fb7a3c"], ["Risky", "25–49", "#f05252"], ["Toxic", "under 25", "#dc2626"], ["Cheating", "0", "#ff2d2d"]]],
   ];
   const band = document.getElementById("scores");
