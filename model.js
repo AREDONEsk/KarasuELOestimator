@@ -85,7 +85,9 @@ globalThis.KarasuEloModel = (() => {
 
   // Level for a whole-number Elo, plus how far it is to the next one (null at Ultimate).
   function level(elo) {
-    const e = Math.max(0, Math.round(elo));
+    // Number(...) || 0: a missing or unreadable Elo counts as 0 instead of throwing (findIndex -1) and
+    // taking the whole redraw down with it.
+    const e = Math.max(0, Math.round(Number(elo) || 0));
     const i = LEVELS.findIndex(([min]) => e >= min);
     const [min, label, rgb] = LEVELS[i];
     const up = i > 0 ? LEVELS[i - 1] : null;
