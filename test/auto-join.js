@@ -112,7 +112,7 @@ const DOT = (c) => `<div class="dot"><span class="animate-ping ${c}"></span><spa
     && out.cancelJoins === 0 && /Cancelled for this match/.test(out.cancelText)
     && out.inGameJoins === 0 && out.specJoins === 0 && out.nowJoins === 1
     && /Joining in 0:05/.test(out.timerText) && out.timerJoins === 1
-    && /Joining in 0:10/.test(out.migrated) && /Ban risk/.test(out.riskText) && /risk/.test(out.riskCls);
+    && /Joining in 0:10/.test(out.migrated) && /Ban risk/.test(out.riskText) && /smoking break/.test(out.riskText) && !/smoking/.test(out.onText) && /risk/.test(out.riskCls);
   console.log(ok ? "PASS" : "FAIL");
   process.exit(ok ? 0 : 1);
 })();
