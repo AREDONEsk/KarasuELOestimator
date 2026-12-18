@@ -28,7 +28,8 @@ const DOT = (c) => `<div class="dot"><span class="animate-ping ${c}"></span><spa
     await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: `<meta charset="utf-8"><body>${extra}${ROW(dot)}</body>` }));
     await page.goto("https://karasu.live/matches/0b516974-aaaa-bbbb-cccc-000000000001");
     await page.evaluate((sync) => {
-      window.__joins = 0;
+      window.__joins = 0; window.__primes = 0;
+      document.addEventListener("click", (e) => { const a = e.target.closest?.("a"); if (a && a.href.startsWith("steam://open/")) { e.preventDefault(); window.__primes++; } }, true);
       document.getElementById("join").addEventListener("click", (e) => { e.preventDefault(); window.__joins++; });
       const store = { ...sync }; window.__store = store;
       window.chrome = { runtime: { id: "x" }, storage: {
@@ -51,6 +52,15 @@ const DOT = (c) => `<div class="dot"><span class="animate-ping ${c}"></span><spa
   await p.waitForTimeout(200);
   out.savedOn = await p.evaluate(() => window.__store.autoJoinOn);
   out.onText = await txt(p);
+  out.primes = await p.evaluate(() => window.__primes);
+  out.primedSaved = await p.evaluate(() => window.__store.autoJoinPrimed);
+  await p.locator("kee-autojoin >> .cancel").click();
+  await p.locator("kee-autojoin >> .sw").click(); await p.locator("kee-autojoin >> .sw").click();
+  await p.waitForTimeout(200);
+  out.primes2 = await p.evaluate(() => window.__primes);
+  await p.locator("kee-autojoin >> .lk").click();
+  await p.waitForTimeout(200);
+  out.primes3 = await p.evaluate(() => window.__primes);
   await p.close();
 
   p = await open({ autoJoinOn: true, autoJoinAt: 5 }, DOT("bg-red-500"));
@@ -107,7 +117,7 @@ const DOT = (c) => `<div class="dot"><span class="animate-ping ${c}"></span><spa
   await browser.close();
   console.log(out);
   const ok = out.placed === "KEE-AUTOJOIN" && /NEW IN KARASU ELO ESTIMATOR/.test(out.offText) && /Auto-Join ?Off/.test(out.offText) && out.offJoins === 0
-    && out.savedOn === true && /Joining in 0:30/.test(out.onText)
+    && out.savedOn === true && out.primes === 1 && out.primedSaved === true && out.primes2 === 1 && out.primes3 === 2 && /Steam check/.test(out.onText) && /Joining in 0:30/.test(out.onText)
     && /Joining in 0:0[345]/.test(out.runText) && out.joinsAfter === 1 && out.joinsLater === 1 && /Opening Steam/.test(out.afterText)
     && out.cancelJoins === 0 && /Cancelled for this match/.test(out.cancelText)
     && out.inGameJoins === 0 && out.specJoins === 0 && out.nowJoins === 1

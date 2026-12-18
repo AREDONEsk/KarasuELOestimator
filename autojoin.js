@@ -7,13 +7,15 @@
 // When the time comes it clicks Karasu's Join Server link (steam://connect). Once per match; Cancel stops it for
 // that match. Never for spectators (no dot on Karasu's button) or when Karasu already shows you in the game.
 // Not a popup setting on purpose: the card is the setting.
+// v6.7.1: the first time it's turned on, a harmless steam:// link is opened right then (see prime()), so Chrome's
+// one-time "Open Steam?" prompt shows while you're at the PC instead of blocking the real join later.
 (() => {
   const WINDOW = 300; // Karasu: 5 minutes to connect from server ready
   const RISK = 30; // last 30 s striped red
   const STEP = 5;
   const EGG = 240; // little joke line once the slider reaches 4:00 (not in the README on purpose)
   const DONE_KEY = "kee-aj-done"; // sessionStorage: [[matchKey, "j" | "c"], …]
-  let on = false, at = 30, mute = false;
+  let on = false, at = 30, mute = false, primed = false, primedNow = false;
   let host = null, root = null, ui = null;
   let armed = null; // { id, t0, timer }
   const alive = () => { try { return !!chrome.runtime?.id; } catch { return false; } };
@@ -115,6 +117,11 @@
     .note b { color: hsl(var(--foreground, 0 0% 98%)); font-weight: 700; }
     .risk .note { color: #fca5a5; }
     .risk .note b { color: #f87171; }
+    .check { margin-top: 5px; font-size: 11.5px; color: #8b8f98; }
+    .check:empty { display: none; }
+    .check b { color: #e4e4e7; font-weight: 700; }
+    .lk { color: #fbbf24; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+    .lk:hover { color: #fde68a; }
     .egg { display: none; margin-top: 5px; font-size: 11.5px; font-style: italic; color: #a1a1aa; }
     .card.egg-on .egg { display: block; animation: egg .35s ease-out; }
     .card.mute.egg-on .egg { animation: none; }
@@ -137,16 +144,16 @@
         <input type="range" min="0" max="${WINDOW}" step="${STEP}" aria-label="Join this long after the server is ready"
           title="When to join, counted from the server being ready. Red = ban risk: Karasu cancels the match at 5:00 and gives a queue cooldown to anyone not connected"></div>
       <div class="ticks">${ticks}</div>
-      <div class="note"></div><div class="egg">Perfect for a quick smoking break before the match and to tilt your enemies early 🚬</div></div>`;
+      <div class="note"></div><div class="check"></div><div class="egg">Perfect for a quick smoking break before the match and to tilt your enemies early 🚬</div></div>`;
     ui = { card: root.querySelector(".card"), st: root.querySelector(".st"), sw: root.querySelector(".sw"), fill: root.querySelector(".fill"),
-      prog: root.querySelector(".prog"), input: root.querySelector("input"), note: root.querySelector(".note") };
+      prog: root.querySelector(".prog"), input: root.querySelector("input"), note: root.querySelector(".note"), check: root.querySelector(".check") };
     ui.input.value = at;
     root.addEventListener("click", onClick);
     ui.input.addEventListener("input", () => { at = clampAt(ui.input.value); draw(); });
     ui.input.addEventListener("change", () => {
       at = clampAt(ui.input.value);
       const set = { autoJoinAt: at };
-      if (!on) { on = true; set.autoJoinOn = true; } // moving the slider turns it on
+      if (!on) { on = true; set.autoJoinOn = true; if (!primed) prime(); } // moving the slider turns it on
       chrome.storage.sync.set(set);
       const a = joinLink();
       if (a && doneAs(matchKey(a)) === "c") unmark(matchKey(a));
@@ -176,6 +183,9 @@
     } else {
       ui.st.textContent = !on ? "Off" : inGame(a) && d === "j" ? "Joined" : d === "c" ? "Cancelled for this match" : d === "j" ? "Opening Steam…" : `Join at ${mmss(at)}`;
     }
+    ui.check.innerHTML = primedNow
+      ? `<b>Steam check:</b> if Chrome asks to open Steam, tick <b>Always allow karasu.live</b> and press Open, so Auto-Join can open Steam while you're away. <button class="lk" data-a="test">Test again</button>`
+      : on ? `Make sure Chrome never stops it with an "Open Steam?" prompt: <button class="lk" data-a="test">Test Steam link</button>` : "";
     ui.note.innerHTML = risk
       ? `<b>Ban risk:</b> joins ${when}. Karasu cancels the match at 5:00 and gives a queue cooldown to anyone not in yet, and CS2 needs time to load.`
       : on ? `Joins ${when}. Karasu gives you 5:00 to connect.` : `Off. Turn it on, or drag the slider, to join ${when} in every match.`;
@@ -189,12 +199,29 @@
     if (act === "toggle") {
       on = !on;
       chrome.storage.sync.set({ autoJoinOn: on });
+      if (on && !primed) prime();
       const a = joinLink();
       if (on && a && doneAs(matchKey(a)) === "c") unmark(matchKey(a));
       if (!on) disarm();
       scan();
-    } else if (act === "now") join();
+    } else if (act === "test") { prime(); draw(); }
+    else if (act === "now") join();
     else if (act === "cancel") { if (armed) markDone(armed.id, "c"); disarm(); draw(); }
+  }
+
+  // Chrome asks "Open Steam?" the first time karasu.live opens a steam:// link, and that prompt would sit there
+  // unanswered if it first popped while you're away (the join never happens). So the first time Auto-Join is
+  // turned on, while you're clicking it, open a harmless steam:// link (Steam's main window) so the prompt shows
+  // now and "Always allow karasu.live" can be ticked. Must run inside the click (Chrome needs a user gesture).
+  function prime() {
+    const a = document.createElement("a");
+    a.href = "steam://open/main";
+    a.style.display = "none";
+    document.body.append(a);
+    a.click();
+    a.remove();
+    primed = primedNow = true;
+    chrome.storage.sync.set({ autoJoinPrimed: true });
   }
 
   function disarm() { if (armed) clearInterval(armed.timer); armed = null; }
@@ -234,7 +261,8 @@
   const safety = setInterval(scan, 2000);
 
   // v6.6.7 stored autoJoinDelay (0 = off): carried over once.
-  chrome.storage.sync.get({ autoJoinOn: null, autoJoinAt: null, autoJoinDelay: 0, featMuteAnim: false }, (v) => {
+  chrome.storage.sync.get({ autoJoinOn: null, autoJoinAt: null, autoJoinDelay: 0, autoJoinPrimed: false, featMuteAnim: false }, (v) => {
+    primed = v.autoJoinPrimed === true;
     const old = Number(v.autoJoinDelay) || 0;
     on = typeof v.autoJoinOn === "boolean" ? v.autoJoinOn : old > 0;
     at = v.autoJoinAt != null ? clampAt(v.autoJoinAt) : old > 0 ? clampAt(old) : 30;
