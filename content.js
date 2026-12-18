@@ -5853,7 +5853,7 @@
     [/did not join/, "Didn't join", 15, "mid"],
     [/did not accept/, "Missed accept", 3, "min"],
   ];
-  const BEH_TIERS = [[90, "Trusted", "#34d399"], [75, "Good", "#e4e4e7"], [50, "Warned", "#fb7a3c"], [25, "Risky", "#f05252"], [0, "Toxic", "#dc2626"]];
+  const BEH_TIERS = [[90, "Trusted", "#34d399"], [75, "Good", "#e4e4e7"], [50, "Warned", "#fb7a3c"], [25, "Risky", "#f05252"], [0, "Toxic", "#c026d3"]]; // Toxic: purple→red combo (v6.5.7, .bh.tox)
   const behaviours = new Map(); // steam -> result, null while loading, { failed }
   const behTitle = (s) => s.trim().replace(/\s+/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
   function behaviourOf(rows) {
@@ -5938,9 +5938,19 @@
     .bh.cheat .bar { background: rgba(255,45,45,.18); }
     .bh.cheat .sc span { text-shadow: 0 0 10px rgba(255,45,45,.6); }
     .bh.cheat .foot { color: #b46a6a; }
+    /* Toxic (v6.5.7, Miroslav): purple→red combo on the word, accent bar, score bar and card glow. */
+    .bh.tox { background: radial-gradient(120% 160% at 0% 0%, rgba(168,85,247,.2), transparent 55%), radial-gradient(120% 160% at 100% 100%, rgba(239,68,68,.14), transparent 60%), linear-gradient(180deg, #1a1520, #120f16);
+      border-color: rgba(192,38,211,.35); }
+    .bh.tox::before { background: linear-gradient(180deg, #a855f7, #ef4444); box-shadow: 0 0 12px rgba(192,38,211,.7); }
+    .bh.tox .sc span { background: linear-gradient(90deg, #c084fc, #ef4444); -webkit-background-clip: text; background-clip: text; color: transparent !important; }
+    .bh.tox .bar i { background: linear-gradient(90deg, #a855f7, #ef4444) !important; }
   `;
-  const behShield = (col, ok) => `<svg width="32" height="37" viewBox="0 0 38 44" aria-hidden="true"><path d="M19 2 L35 8 V21 C35 32 27 39 19 42 C11 39 3 32 3 21 V8 Z" fill="${col}22" stroke="${col}" stroke-width="2.2"/>`
+  // tox (v6.5.7): purple→red gradient stroke for the Toxic tier.
+  const behShield = (col, ok, tox) => `<svg width="32" height="37" viewBox="0 0 38 44" aria-hidden="true">`
+    + (tox ? `<defs><linearGradient id="kbtx" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c084fc"/><stop offset="1" stop-color="#ef4444"/></linearGradient></defs>` : "")
+    + `<path d="M19 2 L35 8 V21 C35 32 27 39 19 42 C11 39 3 32 3 21 V8 Z" fill="${col}22" stroke="${tox ? "url(#kbtx)" : col}" stroke-width="2.2"/>`
     + (ok ? `<path d="M12 22 l5 5 l9 -11" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
+      : tox ? `<path d="M19 11.5c-5.2 0-8.4 3.4-8.4 7.9 0 2.7 1.2 4.5 3.1 5.5v2.7c0 .8.6 1.4 1.4 1.4h7.8c.8 0 1.4-.6 1.4-1.4v-2.7c1.9-1 3.1-2.8 3.1-5.5 0-4.5-3.2-7.9-8.4-7.9z" fill="url(#kbtx)"/><circle cx="15.6" cy="20" r="2.1" fill="#140f18"/><circle cx="22.4" cy="20" r="2.1" fill="#140f18"/><path d="M19 22.6l-1.2 2.1h2.4z" fill="#140f18"/><path d="M16.8 26.6v2.4M19 26.6v2.4M21.2 26.6v2.4" stroke="#140f18" stroke-width="0.9"/>` // skull instead of "!" for Toxic (v6.5.7, Miroslav)
       : `<path d="M19 13 V24" stroke="${col}" stroke-width="3" stroke-linecap="round"/><circle cx="19" cy="30" r="1.9" fill="${col}"/>`) + "</svg>";
   let behKey = "";
   function decorateBehaviour() {
@@ -5972,8 +5982,9 @@
     const box = h("div", "bh");
     box.style.setProperty("--c", col);
     if (b.cheat) box.classList.add("cheat");
+    else if (word === "Toxic") box.classList.add("tox");
     const top = h("div", "top");
-    top.innerHTML = behShield(col, b.score >= 75);
+    top.innerHTML = behShield(col, b.score >= 75, box.classList.contains("tox"));
     top.title = `Behavior ${b.score} / 100: ${word}`;
     const mid = h("div", "mid");
     const line = h("div", "line");

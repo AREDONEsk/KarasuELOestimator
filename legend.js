@@ -72,9 +72,12 @@
   };
   function tierIcon(score, word, cc) {
     if (score === "Behavior") {
-      const ok = word === "Trusted" || word === "Good";
-      return `<svg viewBox="0 0 38 44" aria-hidden="true"><path d="M19 2 L35 8 V21 C35 32 27 39 19 42 C11 39 3 32 3 21 V8 Z" fill="${cc}22" stroke="${cc}" stroke-width="2.6"/>`
+      const ok = word === "Trusted" || word === "Good", tox = word === "Toxic"; // Toxic: purple→red (v6.5.7)
+      const sk = tox ? "url(#lgtx)" : cc;
+      return `<svg viewBox="0 0 38 44" aria-hidden="true">` + (tox ? `<defs><linearGradient id="lgtx" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c084fc"/><stop offset="1" stop-color="#ef4444"/></linearGradient></defs>` : "")
+        + `<path d="M19 2 L35 8 V21 C35 32 27 39 19 42 C11 39 3 32 3 21 V8 Z" fill="${cc}22" stroke="${sk}" stroke-width="2.6"/>`
         + (ok ? `<path d="M12 22 l5 5 l9 -11" fill="none" stroke="${cc}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`
+          : tox ? `<path d="M19 11.5c-5.2 0-8.4 3.4-8.4 7.9 0 2.7 1.2 4.5 3.1 5.5v2.7c0 .8.6 1.4 1.4 1.4h7.8c.8 0 1.4-.6 1.4-1.4v-2.7c1.9-1 3.1-2.8 3.1-5.5 0-4.5-3.2-7.9-8.4-7.9z" fill="url(#lgtx)"/><circle cx="15.6" cy="20" r="2.1" fill="#0d0d10"/><circle cx="22.4" cy="20" r="2.1" fill="#0d0d10"/><path d="M19 22.6l-1.2 2.1h2.4z" fill="#0d0d10"/><path d="M16.8 26.6v2.4M19 26.6v2.4M21.2 26.6v2.4" stroke="#0d0d10" stroke-width="0.9"/>` // skull for Toxic (v6.5.7)
           : `<path d="M19 13 V24" stroke="${cc}" stroke-width="3.4" stroke-linecap="round"/><circle cx="19" cy="30" r="2.2" fill="${cc}"/>`) + `</svg>`;
     }
     const frame = score === "Consistency" ? `<circle cx="22" cy="22" r="19" fill="${cc}22" stroke="${cc}" stroke-width="2.6"/>`
@@ -91,7 +94,7 @@
       [["Playmaker", "80+", "#22d3ee"], ["Impactful", "60–79", "#fbbf24"], ["Solid", "40–59", "#86efac"], ["Low", "20–39", "#f3d4d4"], ["Bot", "under 20", "#f05252"]]],
     ["Behavior", "Starts at 100; sanctions in the last 30 days take points",
       "Missed accept −3, not joining (dodge) −15, abandoning a match −20, team damage −20, a warning −15, toxicity, griefing, ghosting or hate speech −30. Older sanctions count a bit less (¾ at 30 days); smurf or account sharing sanctions cap it at 10 (0 if permanent) and show Unsportsmanlike (Banned if permanent), and a cheating ban or anti-cheat flag makes it 0 and shows Cheating instead of Toxic. A chip per kind of sanction (hover for dates), plus one while they're restricted right now.",
-      [["Trusted", "90+", "#34d399"], ["Good", "75–89", "#e4e4e7"], ["Warned", "50–74", "#fb7a3c"], ["Risky", "25–49", "#f05252"], ["Toxic", "under 25", "#dc2626"], ["Cheating", "0", "#ff2d2d"], ["Unsportsmanlike", "smurf / account", "#dc2626"], ["Banned", "permanent", "#dc2626"]]],
+      [["Trusted", "90+", "#34d399"], ["Good", "75–89", "#e4e4e7"], ["Warned", "50–74", "#fb7a3c"], ["Risky", "25–49", "#f05252"], ["Toxic", "under 25", "#c026d3"], ["Cheating", "0", "#ff2d2d"], ["Unsportsmanlike", "smurf / account", "#dc2626"], ["Banned", "permanent", "#dc2626"]]],
   ];
   const band = document.getElementById("scores");
   if (band) {
@@ -103,6 +106,7 @@
         const t = el("div", "t");
         const ic = el("i", "ti"); ic.innerHTML = tierIcon(name, w, col);
         const nm = el("span", "", w); nm.style.color = col;
+        if (w === "Toxic") nm.style.cssText = "background:linear-gradient(90deg,#c084fc,#ef4444);-webkit-background-clip:text;background-clip:text;color:transparent";
         t.append(ic, nm, el("em", "", at));
         c.append(t);
       }
