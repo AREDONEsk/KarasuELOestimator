@@ -5853,7 +5853,7 @@
     [/did not join/, "Didn't join", 15, "mid"],
     [/did not accept/, "Missed accept", 3, "min"],
   ];
-  const BEH_TIERS = [[90, "Trusted", "#34d399"], [75, "Good", "#e4e4e7"], [50, "Warned", "#fb7a3c"], [25, "Risky", "#f05252"], [0, "Toxic", "#c026d3"]]; // Toxic: purple→red combo (v6.5.7, .bh.tox)
+  const BEH_TIERS = [[90, "Trusted", "#34d399"], [75, "Good", "#e4e4e7"], [50, "Sketchy", "#fb7a3c"], [25, "Risky", "#f05252"], [0, "Toxic", "#c026d3"]]; // Toxic: purple→red combo (v6.5.7, .bh.tox)
   const behaviours = new Map(); // steam -> result, null while loading, { failed }
   const behTitle = (s) => s.trim().replace(/\s+/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
   function behaviourOf(rows) {
