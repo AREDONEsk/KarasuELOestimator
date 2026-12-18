@@ -2,7 +2,7 @@
 // Checks: the card sits right above the Join Server row; Off by default (nothing clicked); the switch turns it on and is
 // saved; with 0:05 it counts down and clicks Karasu's link once, never twice; Cancel stops it; in game (green dot) and
 // spectators (no dot) never join; Join now; Karasu's own "Connect within" timer is used when present; the old
-// v6.6.7 autoJoinDelay is carried over; slider past 4:30 shows the ban-risk note.
+// v6.6.7 autoJoinDelay is carried over; slider past 4:30 shows the ban-risk note; joining by hand reads Joined (v6.7.3).
 // Usage: node test/auto-join.js
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -105,6 +105,16 @@ const DOT = (c) => `<div class="dot"><span class="animate-ping ${c}"></span><spa
   out.timerJoins = await joins(p);
   await p.close();
 
+  // v6.7.3: joining by hand during the countdown reads "Joined"; the Steam link button isn't rebuilt every tick.
+  p = await open({ autoJoinOn: true, autoJoinAt: 60, autoJoinPrimed: true }, DOT("bg-red-500"));
+  out.lkSame = await p.evaluate(async () => { const r = document.querySelector("kee-autojoin").shadowRoot; const a = r.querySelector(".lk");
+    await new Promise((res) => setTimeout(res, 800)); return a === r.querySelector(".lk"); });
+  await p.evaluate(() => { document.querySelector(".connect-action .dot").outerHTML = '<div class="dot"><span class="bg-green-500"></span></div>'; });
+  await p.waitForTimeout(500);
+  out.manualText = await txt(p);
+  out.manualJoins = await joins(p);
+  await p.close();
+
   p = await open({ autoJoinDelay: 10 }, DOT("bg-red-500"));
   out.migrated = await txt(p);
   await p.close();
@@ -122,7 +132,8 @@ const DOT = (c) => `<div class="dot"><span class="animate-ping ${c}"></span><spa
     && out.cancelJoins === 0 && /Cancelled for this match/.test(out.cancelText)
     && out.inGameJoins === 0 && out.specJoins === 0 && out.nowJoins === 1
     && /Joining in 0:05/.test(out.timerText) && out.timerJoins === 1
-    && /Joining in 0:10/.test(out.migrated) && /Ban risk/.test(out.riskText) && /smoking break/.test(out.riskText) && !/smoking/.test(out.onText) && /risk/.test(out.riskCls);
+    && /Joining in 0:10/.test(out.migrated) && /Ban risk/.test(out.riskText) && /smoking break/.test(out.riskText) && !/smoking/.test(out.onText) && /risk/.test(out.riskCls)
+    && out.lkSame === true && /Joined/.test(out.manualText) && !/Cancelled/.test(out.manualText) && out.manualJoins === 0;
   console.log(ok ? "PASS" : "FAIL");
   process.exit(ok ? 0 : 1);
 })();
