@@ -5887,7 +5887,7 @@
     if (cap) score = Math.min(10, score);
     if (cheat || perm) score = 0; // a cheating ban or anti-cheat flag is 0 / 100 (v6.5.2, Miroslav)
     const order = { bad: 0, mid: 1, min: 2 };
-    return { score, n: rows.length, active, cheat, acct, chips: [...chips].map(([label, c]) => ({ label, ...c })).sort((a, b) => order[a.kind] - order[b.kind] || b.n - a.n) };
+    return { score, n: rows.length, active, cheat, acct, perm, chips: [...chips].map(([label, c]) => ({ label, ...c })).sort((a, b) => order[a.kind] - order[b.kind] || b.n - a.n) };
   }
   async function loadBehaviour(steam, re) {
     if (!re) behaviours.set(steam, null);
@@ -5952,7 +5952,7 @@
     const b = behaviours.get(steam);
     // Under Plays like, where the Level outlook was (v6.0.9); above the nemeses card.
     const after = card.querySelector(`:scope > [${PBOX}]`);
-    const key = `${steam}|${b ? `${b.score}|${b.n}|${b.active?.until}|${b.cheat}|${b.acct}` : "…"}`;
+    const key = `${steam}|${b ? `${b.score}|${b.n}|${b.active?.until}|${b.cheat}|${b.acct}|${b.perm}` : "…"}`;
     const host0 = old[0];
     const rv = card.querySelector(`:scope > [${RIVAL_BOX}]`);
     if (key === behKey && old.length === 1 && host0.parentElement === card && (after ? host0.previousElementSibling === after : !rv || host0.nextElementSibling === rv)) return;
@@ -5962,7 +5962,7 @@
     if (!b || b.failed) return;
     let [, word, col] = BEH_TIERS.find((t) => b.score >= t[0]);
     if (b.cheat) { word = "Cheating"; col = "#ff2d2d"; }
-    else if (b.acct) word = "Unsportsmanlike";
+    else if (b.acct) word = b.perm ? "Banned" : "Unsportsmanlike"; // permanent account ban reads Banned (v6.5.6, Miroslav)
     const you = onMyProfile();
     const host = document.createElement("div");
     host.setAttribute(BEH_BOX, "");
@@ -5980,7 +5980,7 @@
     const info = h("span", "info", "i");
     info.title = `How well ${you ? "you have" : "this player has"} behaved in the last ${BEH_DAYS} days, from Karasu's sanctions. Everyone starts at 100.`
       + " A missed accept costs 3, not joining (a dodge) 15, abandoning a match 20, team damage 20, a warning 15, and toxicity, griefing, ghosting or hate speech 30."
-      + " Older sanctions count less, down to three quarters at 30 days. A cheating or smurf sanction caps the score at 10, or makes it 0 if permanent, and shows as Unsportsmanlike; cheating or an anti-cheat flag makes it 0 and shows as Cheating.";
+      + " Older sanctions count less, down to three quarters at 30 days. A cheating or smurf sanction caps the score at 10, or makes it 0 if permanent, and shows as Unsportsmanlike (Banned if permanent); cheating or an anti-cheat flag makes it 0 and shows as Cheating.";
     const ttl = h("span", "ttl");
     ttl.append("Behavior", info);
     const sc = h("span", "sc");
@@ -5998,7 +5998,7 @@
     top.append(mid);
     const chips = h("div", "chips");
     const day = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-    if (b.active) {
+    if (b.active && !(word === "Banned" && b.active.until === null)) { // no second "Banned" next to the word
       const c = h("span", "chip now", b.active.until === null ? "Banned" : `Restricted until ${new Date(b.active.until).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`);
       c.title = `${you ? "You are" : "This player is"} restricted right now (${b.active.label.toLowerCase()}).`;
       chips.append(c);
