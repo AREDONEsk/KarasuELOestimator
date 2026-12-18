@@ -4454,8 +4454,323 @@
     th.append(b);
   }
 
+  // ---------- leaderboard: Friends board + any country's board (v6.6.6, Miroslav's QoL picks 48 + 49) ----------
+  // Two extra boards next to Karasu's Global / Weekly / Country tabs:
+  //  - "Friends": you and your Karasu friends ranked by Elo. The friend list is the one Karasu's own page
+  //    already holds (its matchmaking store, read by page-bridge.js in the page's world, Steam IDs only);
+  //    names, Elo and W-L come from the public players table in one request.
+  //  - a country picker: any country's board (/api/leaderboard?board=country&country=XX), 50 a page,
+  //    with your place shown when it's your country. Picking your own country opens Karasu's Country tab.
+  // Our board is our own table with Karasu's classes, in place of Karasu's results (hidden, never edited),
+  // so the Form / FACEIT columns, sorting and sanctions marks work on it too. Any Karasu tab goes back.
+  let lbx = null; // null | { kind: "friends" } | { kind: "country", cc: "SK" }
+  try { lbx = JSON.parse(sessionStorage.getItem("kee-lbx") || "null"); } catch { lbx = null; }
+  let lbxPage = 0, lbxQuery = "", lbxData = null, lbxErr = "", lbxRun = 0, lbxBusy = false, lbxSearchT = 0;
+  let lbxCountries = null, lbxCcAsked = false;
+  let lbxHead = ["#", "Player", "ELO", "Lvl", "W–L", "W/L%", "Country"];
+  let lbxFlagAttr = null; // Karasu's scoped style attribute of its flag (data-v-...), so our flags use its flag font
+  const LBX_TH = "px-4 py-2.5 text-left font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground";
+  const LBX_BTN = "inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 hover:bg-accent hover:text-accent-foreground h-8 rounded-md px-3 text-xs relative";
+  const lbxFlagEmoji = (cc) => String(cc || "").toUpperCase().replace(/[A-Z]/g, (c) => String.fromCodePoint(127397 + c.charCodeAt(0)));
+  const lbxCcName = (cc) => {
+    try { return new Intl.DisplayNames([document.documentElement.lang || "en", "en"], { type: "region" }).of(cc) || cc; } catch { return cc; }
+  };
+  const lbxMyCountry = () => { try { return JSON.parse(localStorage.getItem("karasu:me") || "null")?.country || null; } catch { return null; } };
+  const lbxMe = () => karasuMe() || (settings.mySteam ? String(settings.mySteam) : null);
+  function lbxSet(v) {
+    lbx = v;
+    lbxPage = 0; lbxData = null; lbxErr = ""; lbxRun++; lbxBusy = false;
+    lbxQuery = (document.querySelector(".leaderboard-search input")?.value || "").trim();
+    try { if (v) sessionStorage.setItem("kee-lbx", JSON.stringify(v)); else sessionStorage.removeItem("kee-lbx"); } catch { /* private mode */ }
+    if (!v) { document.documentElement.removeAttribute("data-kee-lbx"); document.querySelector("[data-kee-lbx-panel]")?.remove(); }
+    else lbxLoad();
+    decorateLeaderboard();
+  }
+  // The friend list from Karasu's page (page-bridge.js). null if the bridge didn't answer.
+  const lbxAskFriends = () => new Promise((res) => {
+    const on = (e) => {
+      if (e.source !== window || !e.data || e.data.keeFriends !== true) return;
+      window.removeEventListener("message", on); clearTimeout(t); res(e.data);
+    };
+    const t = setTimeout(() => { window.removeEventListener("message", on); res(null); }, 1500);
+    window.addEventListener("message", on);
+    window.postMessage({ keeAsk: "friends" }, location.origin);
+  });
+  async function lbxFriends() {
+    let a = null;
+    for (let i = 0; i < 8; i++) { // Karasu fills its friend list a moment after the page loads
+      a = await lbxAskFriends();
+      if (!a || !a.ok || a.loaded) break;
+      await new Promise((r) => setTimeout(r, 700));
+    }
+    const me = a?.me || lbxMe();
+    if (!me) throw new Error("login");
+    if (!a?.ok) throw new Error("bridge");
+    const ids = [...new Set([...(a.ids || []).filter((s) => /^\d{5,20}$/.test(s)), me])].slice(0, 500);
+    const d = await lq(`query ($s: [bigint!]) { players(where: { steam_id: { _in: $s } }) { steam_id name avatar_url custom_avatar_url country elo wins losses } }`,
+      { s: ids }, TTL.player);
+    const rows = (d?.players || []).map((p) => ({ steam_id: String(p.steam_id), name: p.name || "", avatar_url: p.custom_avatar_url || p.avatar_url || "",
+      country: p.country || null, elo: Number(p.elo?.competitive ?? p.elo) || 0, wins: Number(p.wins) || 0, losses: Number(p.losses) || 0 }))
+      .sort((x, y) => y.elo - x.elo || x.name.localeCompare(y.name)).map((r, i) => ({ ...r, rank: i + 1 }));
+    return { rows, me, friends: a.ids.length };
+  }
+  async function lbxLoad() {
+    const v = lbx;
+    if (!v) return;
+    const run = ++lbxRun;
+    lbxBusy = true;
+    try {
+      let data;
+      if (v.kind === "friends") data = await lbxFriends();
+      else {
+        const p = new URLSearchParams({ board: "country", country: v.cc, page: String(lbxPage) });
+        if (lbxQuery) p.set("q", lbxQuery);
+        const me = lbxMe();
+        if (me) p.set("me", me);
+        const d = await getCached(new URL(`/api/leaderboard?${p}`, location.origin).href, TTL.player, { credentials: "omit" });
+        data = { rows: d?.rows || [], total: Number(d?.total) || 0, matches: Number(d?.matches ?? d?.total) || 0, page: Number(d?.page) || 0, mine: d?.mine || null, me };
+      }
+      if (run !== lbxRun) return;
+      lbxData = data; lbxErr = "";
+    } catch (e) {
+      if (run !== lbxRun) return;
+      lbxData = null; lbxErr = e?.message === "login" ? "login" : "error";
+    }
+    lbxBusy = false;
+    if (alive()) decorateLeaderboard();
+  }
+  async function lbxLoadCountries() {
+    if (lbxCcAsked) return;
+    lbxCcAsked = true;
+    try {
+      const d = await lq(`query { players(distinct_on: country, where: { country: { _is_null: false } }) { country } }`, null, TTL.badges);
+      lbxCountries = [...new Set((d?.players || []).map((p) => String(p.country || "").toUpperCase()).filter((c) => /^[A-Z]{2}$/.test(c)))]
+        .map((cc) => ({ cc, name: lbxCcName(cc) })).sort((a, b) => a.name.localeCompare(b.name));
+    } catch { lbxCcAsked = false; return; }
+    if (alive()) decorateLeaderboard();
+  }
+  function lbxCss() {
+    if (document.getElementById("kee-lbx-css")) return;
+    const st = document.createElement("style");
+    st.id = "kee-lbx-css";
+    st.textContent = `
+      html[data-kee-lbx] .leaderboard-results:not([data-kee-lbx-panel]), html[data-kee-lbx] .leaderboard-podium { display: none !important; }
+      html[data-kee-lbx] .leaderboard-board.is-active:not([data-kee-lbt]) { color: rgb(143,140,132) !important; background: rgba(244,243,239,.035) !important; }
+      select.leaderboard-board[data-kee-lbt="cc"] { appearance: none; -webkit-appearance: none; cursor: pointer; max-width: 190px; padding-right: 30px;
+        text-overflow: ellipsis; outline: none; border: 0;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238f8c84' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+        background-repeat: no-repeat; background-position: right 12px center; }
+      select.leaderboard-board[data-kee-lbt="cc"] option { background: #141416; color: #e7e5e4; }
+      [data-kee-lbx-panel] .kee-lbx-info { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid hsl(var(--border));
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
+      [data-kee-lbx-panel] .kee-lbx-info b { color: hsl(var(--foreground)); font-weight: 700; letter-spacing: .06em; }
+      [data-kee-lbx-panel] .kee-lbx-info .you { color: #67e8f9; }
+      [data-kee-lbx-panel] .kee-lbx-msg { padding: 40px 16px; text-align: center; font-size: 13px; color: hsl(var(--muted-foreground)); }
+      [data-kee-lbx-panel] .kee-lbx-msg b { display: block; margin-bottom: 4px; font-size: 14px; color: hsl(var(--foreground)); }`;
+    document.head.append(st);
+  }
+  function lbxToolbar() {
+    const boards = document.querySelector(".leaderboard-boards");
+    const on = /^\/leaderboard/.test(location.pathname) && !!boards && feat("featLeaderboard");
+    if (!on) {
+      document.documentElement.removeAttribute("data-kee-lbx");
+      document.querySelectorAll("[data-kee-lbt], [data-kee-lbx-panel]").forEach((x) => x.remove());
+      return false;
+    }
+    lbxCss();
+    lbxLoadCountries();
+    const kb = [...boards.querySelectorAll(".leaderboard-board:not([data-kee-lbt])")];
+    if (kb.length < 3) return false;
+    if (!boards.dataset.keeLbx) {
+      boards.dataset.keeLbx = "1";
+      // Any of Karasu's own tabs takes you back to Karasu's board.
+      boards.addEventListener("click", (e) => { const b = e.target.closest(".leaderboard-board"); if (b && !b.hasAttribute("data-kee-lbt") && lbx) lbxSet(null); }, true);
+    }
+    const input = document.querySelector(".leaderboard-search input");
+    if (input && !input.dataset.keeLbx) {
+      input.dataset.keeLbx = "1";
+      input.addEventListener("input", () => {
+        if (!lbx) return;
+        clearTimeout(lbxSearchT);
+        lbxSearchT = setTimeout(() => {
+          lbxQuery = input.value.trim(); lbxPage = 0;
+          if (lbx?.kind === "country") lbxLoad(); else decorateLeaderboard();
+        }, 300);
+      });
+    }
+    let sel = boards.querySelector('[data-kee-lbt="cc"]');
+    if (!sel) {
+      sel = h("select");
+      sel.setAttribute("data-kee-lbt", "cc");
+      sel.title = "Any country's leaderboard (Karasu ELO Estimator)";
+      sel.addEventListener("change", () => {
+        const cc = sel.value;
+        if (!cc) { if (lbx?.kind === "country") lbxSet(null); return; }
+        if (cc === lbxMyCountry()) { sel.value = ""; lbxSet(null); boards.querySelectorAll(".leaderboard-board:not([data-kee-lbt])")[2]?.click(); return; }
+        lbxSet({ kind: "country", cc });
+      });
+    }
+    let fb = boards.querySelector('[data-kee-lbt="friends"]');
+    if (!fb) {
+      fb = h("button", "", "Friends");
+      fb.type = "button";
+      fb.setAttribute("data-kee-lbt", "friends");
+      fb.title = "You and your Karasu friends, ranked by Elo (Karasu ELO Estimator)";
+      fb.addEventListener("click", () => { if (lbx?.kind !== "friends") lbxSet({ kind: "friends" }); });
+    }
+    // After Karasu's own buttons (outside its list), in this order: Global Weekly Country | country picker | Friends.
+    if (sel.parentElement !== boards || fb.previousElementSibling !== sel || boards.lastElementChild !== fb) boards.append(sel, fb);
+    const cls = (act) => "leaderboard-board " + (act ? "is-active" : "text-muted-foreground hover:text-foreground");
+    const isF = lbx?.kind === "friends", isC = lbx?.kind === "country";
+    if (fb.className !== cls(isF)) fb.className = cls(isF);
+    fb.setAttribute("aria-pressed", String(isF));
+    if (sel.className !== cls(isC)) sel.className = cls(isC);
+    const list = lbxCountries || (isC ? [{ cc: lbx.cc, name: lbxCcName(lbx.cc) }] : []);
+    const optKey = list.map((c) => c.cc).join(",");
+    if (sel.dataset.opts !== optKey) {
+      sel.dataset.opts = optKey;
+      sel.textContent = "";
+      sel.append(new Option("Other country", ""));
+      for (const c of list) sel.append(new Option(c.name, c.cc));
+    }
+    const want = isC ? lbx.cc : "";
+    if (sel.value !== want) sel.value = want;
+    if (lbx) document.documentElement.setAttribute("data-kee-lbx", lbx.kind); else document.documentElement.removeAttribute("data-kee-lbx");
+    return true;
+  }
+  function lbxFlag(cc) {
+    const d = h("div", "timezone-flag inline-block");
+    if (lbxFlagAttr) d.setAttribute(lbxFlagAttr, "");
+    d.setAttribute("role", "img");
+    const name = lbxCcName(cc);
+    d.title = name; d.setAttribute("aria-label", name);
+    d.textContent = lbxFlagEmoji(cc);
+    return d;
+  }
+  // Our board's results box (built after Karasu's, which our CSS hides). Returns its table, or null.
+  function lbxPanel(onPage) {
+    const orig = document.querySelector(".leaderboard-results:not([data-kee-lbx-panel])");
+    let panel = document.querySelector("[data-kee-lbx-panel]");
+    if (!lbx || !onPage || !orig) { panel?.remove(); return null; }
+    // Header words and the flag style from Karasu's own table (its language, its flag font).
+    const kt = orig.querySelector("table.leaderboard-table");
+    if (kt?.tHead?.rows[0]) {
+      const t = [...kt.tHead.rows[0].cells].filter((c) => !c.hasAttribute(RBOX)).map((c) => c.textContent.trim());
+      if (t.length === 7) lbxHead = t;
+    }
+    const fl = document.querySelector(".timezone-flag");
+    if (fl) lbxFlagAttr = [...fl.attributes].find((a) => /^data-v-/.test(a.name))?.name || lbxFlagAttr;
+    if (!lbxData && !lbxBusy && !lbxErr) lbxLoad();
+    const me = lbxMe();
+    let rows = lbxData?.rows || [];
+    const q = lbxQuery.toLowerCase();
+    if (lbx.kind === "friends" && q) rows = rows.filter((r) => String(r.name).toLowerCase().includes(q));
+    const key = JSON.stringify([lbx, lbxPage, q, lbxErr, !!lbxData, lbxHead, me, lbxFlagAttr,
+      rows.map((r) => [r.rank, r.steam_id, r.name, r.elo, r.wins, r.losses, r.country, r.avatar_url])]);
+    if (panel && panel.dataset.key === key && panel.previousElementSibling === orig) return panel.querySelector("table");
+    panel?.remove();
+    panel = h("div", "leaderboard-results mt-6");
+    panel.setAttribute("data-kee-lbx-panel", "");
+    panel.dataset.key = key;
+    // Info line: which board, how many players, your place.
+    const info = h("div", "kee-lbx-info");
+    if (lbx.kind === "friends") {
+      info.append(h("b", "", "Friends"), `·  ${lbxData ? `${lbxData.rows.length} player${lbxData.rows.length === 1 ? "" : "s"}` : "…"}`);
+      const mine = lbxData?.rows.find((r) => r.steam_id === lbxData.me);
+      if (mine) info.append(h("span", "you", `·  You #${mine.rank}`));
+    } else {
+      info.append(lbxFlag(lbx.cc), h("b", "", lbxCcName(lbx.cc)), `·  ${lbxData ? `${lbxData.total.toLocaleString()} ranked` : "…"}`);
+      if (lbxData?.mine?.rank && lbx.cc === lbxMyCountry()) info.append(h("span", "you", `·  You #${lbxData.mine.rank}`));
+    }
+    panel.append(info);
+    const msg = (title, text) => { const m = h("div", "kee-lbx-msg"); m.append(h("b", "", title), text || ""); panel.append(m); };
+    let table = null;
+    if (lbxErr === "login") msg("Log in to see your friends", "Your friend list comes from your Karasu account.");
+    else if (lbxErr) msg("Couldn't load this board", "Karasu didn't answer. Try again in a moment.");
+    else if (!lbxData) msg("Loading…");
+    else if (!rows.length) {
+      if (q) msg("No players found");
+      else if (lbx.kind === "friends") msg("No friends yet", "Add friends on Karasu and they'll show up here.");
+      else msg("No ranked players", "Nobody from this country has a ranked game yet.");
+    } else {
+      const wrap = h("div", "overflow-x-auto");
+      table = h("table", "leaderboard-table w-full border-collapse");
+      const htr = h("tr", "border-b border-border");
+      const thx = ["w-14 text-center", "", "text-right", "text-center", "text-center", "text-center", "text-center"];
+      lbxHead.forEach((t, i) => htr.append(h("th", `${LBX_TH} ${thx[i]}`.trim(), t)));
+      table.createTHead().append(htr);
+      const body = table.createTBody();
+      for (const r of rows) {
+        const steam = String(r.steam_id || "");
+        const elo = Number(r.elo) || 0, w = Number(r.wins) || 0, l = Number(r.losses) || 0;
+        const tr = h("tr", "leaderboard-row relative cursor-pointer transition-colors " + (steam === me ? "bg-primary/10" : "hover:bg-muted/40"));
+        tr.tabIndex = 0;
+        const go = () => { if (/^\d+$/.test(steam)) location.assign(`/players/${steam}`); };
+        tr.addEventListener("click", (e) => { if (!e.target.closest("a")) go(); });
+        tr.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === tr) go(); });
+        const rk = h("span", "font-mono text-[13px] font-bold [font-variant-numeric:tabular-nums]", String(r.rank));
+        rk.style.color = r.rank === 1 ? "hsl(45 95% 60%)" : r.rank <= 3 ? "hsl(var(--primary))" : "hsl(var(--muted-foreground))";
+        const c0 = h("td", "relative px-4 py-3 text-center"); c0.append(rk);
+        const a = h("a", "grid min-h-12 cursor-pointer group/playerlink gap-2 grid-cols-[52px_1fr] leaderboard-player");
+        a.href = `/players/${steam}`;
+        const av = h("div", "flex flex-col relative items-center justify-center");
+        const box = h("span", "inline-flex items-center justify-center font-normal text-foreground select-none shrink-0 bg-secondary overflow-hidden h-10 w-10 text-xs rounded-md outline-2 outline-offset-2 outline-transparent transition-[transform,outline-color] duration-150 group-hover/playerlink:scale-[1.06] group-hover/playerlink:outline-[hsl(var(--tac-amber))]");
+        if (/^https:\/\//.test(r.avatar_url || "")) {
+          const img = h("img", "h-full w-full object-cover select-none");
+          img.setAttribute("role", "img"); img.src = r.avatar_url; img.alt = r.name; img.draggable = false;
+          box.append(img);
+        } else box.textContent = String(r.name || "?").slice(0, 2).toUpperCase();
+        av.append(box);
+        const nm = h("div", "flex items-center");
+        const nm2 = h("div", "text-left text-sm");
+        nm2.append(h("div", "transition-colors group-hover/playerlink:text-[hsl(var(--tac-amber))]", r.name));
+        nm.append(nm2);
+        a.append(av, nm);
+        const c1 = h("td", "px-4 py-2.5"); c1.append(a);
+        const c2 = h("td", "px-4 py-3 text-right font-mono text-sm font-bold text-foreground [font-variant-numeric:tabular-nums]", elo.toLocaleString());
+        const lv = M.level(elo);
+        const ls = h("span", "leaderboard-level font-mono text-xs font-bold", lv.label);
+        ls.style.color = lv.color;
+        const c3 = h("td", "px-4 py-3 text-center"); c3.append(ls);
+        const c4 = h("td", "px-4 py-3 text-center font-mono text-xs text-muted-foreground [font-variant-numeric:tabular-nums]", `${w}–${l}`);
+        const wr = w + l > 0 ? Math.round((w / (w + l)) * 100) : null;
+        const ws = h("span", "font-mono text-xs font-semibold [font-variant-numeric:tabular-nums]", wr === null ? "—" : `${wr}%`);
+        ws.style.color = wr === null ? "hsl(var(--muted-foreground))" : wr >= 55 ? "hsl(142 70% 45%)" : wr < 45 ? "hsl(var(--destructive))" : "hsl(var(--foreground))";
+        const c5 = h("td", "px-4 py-3 text-center"); c5.append(ws);
+        const c6 = h("td", "px-4 py-3 text-center");
+        if (r.country && /^[A-Za-z]{2}$/.test(r.country)) c6.append(lbxFlag(r.country)); else c6.append(h("span", "text-xs text-muted-foreground", "—"));
+        tr.append(c0, c1, c2, c3, c4, c5, c6);
+        body.append(tr);
+      }
+      wrap.append(table);
+      panel.append(wrap);
+      // Pages (country boards are 50 a page, like Karasu's).
+      const pages = lbx.kind === "country" ? Math.max(1, Math.ceil((lbxData.matches || 0) / 50)) : 1;
+      if (pages > 1) {
+        const foot = h("div", "flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3");
+        const from = lbxPage * 50 + 1;
+        foot.append(h("span", "font-mono text-[11px] text-muted-foreground [font-variant-numeric:tabular-nums]", `${from}–${from + rows.length - 1} of ${lbxData.matches.toLocaleString()}`));
+        const nav = h("div", "flex items-center gap-2");
+        const btn = (txt, to, off) => {
+          const b = h("button", LBX_BTN, txt);
+          b.type = "button"; b.disabled = off;
+          b.addEventListener("click", () => { lbxPage = to; lbxLoad(); });
+          return b;
+        };
+        nav.append(btn("Prev", lbxPage - 1, lbxPage === 0), h("span", "font-mono text-[11px] text-muted-foreground [font-variant-numeric:tabular-nums]", `${lbxPage + 1} / ${pages}`),
+          btn("Next", lbxPage + 1, lbxPage >= pages - 1));
+        foot.append(nav);
+        panel.append(foot);
+      }
+    }
+    orig.after(panel);
+    return table;
+  }
+
   function decorateLeaderboard() {
-    const table = document.querySelector("table.leaderboard-table");
+    const lbxOn = lbxToolbar();
+    const lbxT = lbxPanel(lbxOn);
+    const table = lbx && lbxOn ? lbxT : document.querySelector("table.leaderboard-table");
     const ours = table ? table.querySelectorAll(`[${RBOX}="lbh"], [${RBOX}="lb"], [${RBOX}="lbfh"], [${RBOX}="lbfc"], [${RBOX}="lbeh"]`) : [];
     const unhideElo = () => table?.querySelectorAll("th[data-kee-elo-hidden]").forEach((x) => { x.style.display = ""; x.removeAttribute("data-kee-elo-hidden"); });
     if (!table || !feat("featLeaderboard") || !/^\/leaderboard/.test(location.pathname)) { ours.forEach((x) => x.remove()); unhideElo(); formPodium(null); table?.querySelectorAll("tr[data-kee-lbsc]").forEach((tr) => { tr.removeAttribute("data-kee-lbsc"); tr.keeLbs = null; }); return; }
