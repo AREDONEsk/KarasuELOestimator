@@ -5858,7 +5858,7 @@
   const behTitle = (s) => s.trim().replace(/\s+/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
   function behaviourOf(rows) {
     const now = Date.now();
-    let pts = 0, cap = false, cheat = false;
+    let pts = 0, cap = false, cheat = false, perm = false;
     const chips = new Map(); // label -> { n, kind, dates }
     let active = null;
     for (const x of rows) {
@@ -5872,6 +5872,8 @@
       if (kind === "cap") cap = true;
       // Cheating bans and anti-cheat flags (Mercurial, AI aim assist) read "Cheating" instead of Toxic (v6.5.1).
       if (/cheat|aim assist|mercurial/.test(reason)) cheat = true;
+      // A permanent smurf / multiple accounts / account sharing sanction is 0 too (v6.5.4, Miroslav); a timed one caps at 10.
+      else if (kind === "cap" && x.type !== "warn" && !x.remove_sanction_date) perm = true;
       else pts += p * (1 - 0.25 * Math.min(1, age / BEH_DAYS)); // harsher since v6.5.3: down to ¾, not ½
       const c = chips.get(label) || { n: 0, kind: kind === "cap" ? "bad" : kind, dates: [] };
       c.n++; c.dates.push(at);
@@ -5881,7 +5883,7 @@
     }
     let score = Math.max(0, Math.round(100 - pts));
     if (cap) score = Math.min(10, score);
-    if (cheat) score = 0; // a cheating ban or anti-cheat flag is 0 / 100 (v6.5.2, Miroslav)
+    if (cheat || perm) score = 0; // a cheating ban or anti-cheat flag is 0 / 100 (v6.5.2, Miroslav)
     const order = { bad: 0, mid: 1, min: 2 };
     return { score, n: rows.length, active, cheat, chips: [...chips].map(([label, c]) => ({ label, ...c })).sort((a, b) => order[a.kind] - order[b.kind] || b.n - a.n) };
   }
@@ -5975,7 +5977,7 @@
     const info = h("span", "info", "i");
     info.title = `How well ${you ? "you have" : "this player has"} behaved in the last ${BEH_DAYS} days, from Karasu's sanctions. Everyone starts at 100.`
       + " A missed accept costs 3, not joining (a dodge) 15, abandoning a match 20, team damage 20, a warning 15, and toxicity, griefing, ghosting or hate speech 30."
-      + " Older sanctions count less, down to three quarters at 30 days. A cheating or smurf sanction caps the score at 10; cheating or an anti-cheat flag makes it 0 and shows as Cheating.";
+      + " Older sanctions count less, down to three quarters at 30 days. A cheating or smurf sanction caps the score at 10, or makes it 0 if permanent; cheating or an anti-cheat flag makes it 0 and shows as Cheating.";
     const ttl = h("span", "ttl");
     ttl.append("Behavior", info);
     const sc = h("span", "sc");
