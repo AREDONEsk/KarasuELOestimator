@@ -133,7 +133,7 @@
       `<div class="ft">Joins the server for you once it's ready. Remembered for every match.</div>`;
     menu.classList.toggle("mute", mute);
     root.append(menu);
-    const mw = 180, top = r.bottom + 6 + 260 > innerHeight ? Math.max(6, r.top - 6 - menu.offsetHeight) : r.bottom + 6;
+    const mw = menu.offsetWidth || 180, top = r.bottom + 6 + 260 > innerHeight ? Math.max(6, r.top - 6 - menu.offsetHeight) : r.bottom + 6;
     menu.style.top = `${top}px`;
     menu.style.left = `${Math.max(6, Math.min(r.right - mw, innerWidth - mw - 6))}px`;
   }
