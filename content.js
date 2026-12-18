@@ -5881,6 +5881,7 @@
     }
     let score = Math.max(0, Math.round(100 - pts));
     if (cap) score = Math.min(10, score);
+    if (cheat) score = 0; // a cheating ban or anti-cheat flag is 0 / 100 (v6.5.2, Miroslav)
     const order = { bad: 0, mid: 1, min: 2 };
     return { score, n: rows.length, active, cheat, chips: [...chips].map(([label, c]) => ({ label, ...c })).sort((a, b) => order[a.kind] - order[b.kind] || b.n - a.n) };
   }
@@ -5926,6 +5927,13 @@
     .chip.ok { border-color: rgba(52,211,153,.3); color: #6ee7b7; background: rgba(52,211,153,.06); }
     .chip.now { border-color: rgba(240,82,82,.6); color: #fff; background: rgba(240,82,82,.18); }
     .foot { font-size: 11px; color: #6f6f78; margin-top: 6px; }
+    /* Cheating (v6.5.2): the whole card goes red, not just the accent bar. */
+    .bh.cheat { background: radial-gradient(130% 170% at 0% 0%, rgba(255,45,45,.34), transparent 60%), linear-gradient(180deg, #2a1013, #180a0c);
+      border-color: rgba(255,45,45,.55); box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 18px rgba(255,45,45,.28), inset 0 1px 0 rgba(255,120,120,.12); color: #e9a3a3; }
+    .bh.cheat::before { width: 4px; box-shadow: 0 0 16px var(--c), 0 0 4px var(--c); }
+    .bh.cheat .bar { background: rgba(255,45,45,.18); }
+    .bh.cheat .sc span { text-shadow: 0 0 10px rgba(255,45,45,.6); }
+    .bh.cheat .foot { color: #b46a6a; }
   `;
   const behShield = (col, ok) => `<svg width="32" height="37" viewBox="0 0 38 44" aria-hidden="true"><path d="M19 2 L35 8 V21 C35 32 27 39 19 42 C11 39 3 32 3 21 V8 Z" fill="${col}22" stroke="${col}" stroke-width="2.2"/>`
     + (ok ? `<path d="M12 22 l5 5 l9 -11" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
@@ -5949,7 +5957,7 @@
     if (b == null) { const sk = skeleton(BEH_BOX, [34, 90]); if (after) after.after(sk); else if (rv) rv.before(sk); else card.append(sk); return; } // still loading (v6.2.1)
     if (!b || b.failed) return;
     let [, word, col] = BEH_TIERS.find((t) => b.score >= t[0]);
-    if (b.cheat) word = "Cheating";
+    if (b.cheat) { word = "Cheating"; col = "#ff2d2d"; }
     const you = onMyProfile();
     const host = document.createElement("div");
     host.setAttribute(BEH_BOX, "");
@@ -5958,6 +5966,7 @@
     st.textContent = BEH_CSS;
     const box = h("div", "bh");
     box.style.setProperty("--c", col);
+    if (b.cheat) box.classList.add("cheat");
     const top = h("div", "top");
     top.innerHTML = behShield(col, b.score >= 75);
     top.title = `Behavior ${b.score} / 100: ${word}`;
@@ -5966,7 +5975,7 @@
     const info = h("span", "info", "i");
     info.title = `How well ${you ? "you have" : "this player has"} behaved in the last ${BEH_DAYS} days, from Karasu's sanctions. Everyone starts at 100.`
       + " A missed accept costs 2, not joining 4, leaving a match 8, team damage or a warning 10, and toxicity, griefing, ghosting or hate speech 25."
-      + " Older sanctions count less, down to half at 30 days. A cheating or smurf sanction caps the score at 10; cheating or an anti-cheat flag shows as Cheating.";
+      + " Older sanctions count less, down to half at 30 days. A cheating or smurf sanction caps the score at 10; cheating or an anti-cheat flag makes it 0 and shows as Cheating.";
     const ttl = h("span", "ttl");
     ttl.append("Behavior", info);
     const sc = h("span", "sc");
