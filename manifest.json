@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Karasu ELO Estimator",
-  "version": "6.6.5",
+  "version": "6.6.6",
   "description": "Unofficial. Win chance and estimated Elo gain/loss for both teams on karasu.live, plus auto-accept you can switch off.",
   "icons": {
     "16": "icons/16.png",
@@ -38,7 +38,8 @@
         "https://karasu.live/*"
       ],
       "js": [
-        "profile-chart.js"
+        "profile-chart.js",
+        "page-bridge.js"
       ],
       "run_at": "document_start",
       "world": "MAIN"
