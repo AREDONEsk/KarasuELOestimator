@@ -5851,7 +5851,7 @@
     [/team damage/, "Team damage", 20, "bad"],
     [/left a match/, "Abandoned", 20, "bad"],
     [/did not join/, "Dodged", 15, "mid"],
-    [/did not accept/, "Missed accept", 3, "min"],
+    [/did not accept/, "Missed accept", 1, "min"], // 1 since v6.6.5 (Miroslav: not that harsh)
   ];
   const BEH_TIERS = [[90, "Trusted", "#34d399"], [75, "Good", "#e4e4e7"], [50, "Sketchy", "#fb7a3c"], [25, "Problematic", "#f05252"], [0, "Toxic", "#c026d3"]]; // Toxic: purple→red combo (v6.5.7, .bh.tox)
   const behaviours = new Map(); // steam -> result, null while loading, { failed }
@@ -5990,7 +5990,7 @@
     const line = h("div", "line");
     const info = h("span", "info", "i");
     info.title = `How well ${you ? "you have" : "this player has"} behaved in the last ${BEH_DAYS} days, from Karasu's sanctions. Everyone starts at 100.`
-      + " A missed accept costs 3, a dodge (not joining) 15, abandoning a match 20, team damage 20, a warning 15, and toxicity, griefing, ghosting or hate speech 30."
+      + " A missed accept costs 1, a dodge (not joining) 15, abandoning a match 20, team damage 20, a warning 15, and toxicity, griefing, ghosting or hate speech 30."
       + " Older sanctions count less, down to three quarters at 30 days, and half from day 31 to 45. A cheating or smurf sanction caps the score at 10, or makes it 0 if permanent, and shows as Unsportsmanlike (Banned if permanent); cheating or an anti-cheat flag makes it 0 and shows as Cheating.";
     const ttl = h("span", "ttl");
     ttl.append("Behavior", info);
