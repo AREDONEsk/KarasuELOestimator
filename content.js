@@ -5858,7 +5858,7 @@
   const behTitle = (s) => s.trim().replace(/\s+/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
   function behaviourOf(rows) {
     const now = Date.now();
-    let pts = 0, cap = false, cheat = false, perm = false;
+    let pts = 0, cap = false, cheat = false, perm = false, acct = false;
     const chips = new Map(); // label -> { n, kind, dates }
     let active = null;
     for (const x of rows) {
@@ -5874,6 +5874,8 @@
       if (/cheat|aim assist|mercurial/.test(reason)) cheat = true;
       // A permanent smurf / multiple accounts / account sharing sanction is 0 too (v6.5.4, Miroslav); a timed one caps at 10.
       else if (kind === "cap" && x.type !== "warn" && !x.remove_sanction_date) perm = true;
+      // Smurf / multiple accounts / account sharing reads "Unsportsmanlike" instead of the tier word (v6.5.5, Miroslav).
+      if (kind === "cap" && !/cheat|aim assist|mercurial/.test(reason)) acct = true;
       else pts += p * (1 - 0.25 * Math.min(1, age / BEH_DAYS)); // harsher since v6.5.3: down to ¾, not ½
       const c = chips.get(label) || { n: 0, kind: kind === "cap" ? "bad" : kind, dates: [] };
       c.n++; c.dates.push(at);
@@ -5885,7 +5887,7 @@
     if (cap) score = Math.min(10, score);
     if (cheat || perm) score = 0; // a cheating ban or anti-cheat flag is 0 / 100 (v6.5.2, Miroslav)
     const order = { bad: 0, mid: 1, min: 2 };
-    return { score, n: rows.length, active, cheat, chips: [...chips].map(([label, c]) => ({ label, ...c })).sort((a, b) => order[a.kind] - order[b.kind] || b.n - a.n) };
+    return { score, n: rows.length, active, cheat, acct, chips: [...chips].map(([label, c]) => ({ label, ...c })).sort((a, b) => order[a.kind] - order[b.kind] || b.n - a.n) };
   }
   async function loadBehaviour(steam, re) {
     if (!re) behaviours.set(steam, null);
@@ -5950,7 +5952,7 @@
     const b = behaviours.get(steam);
     // Under Plays like, where the Level outlook was (v6.0.9); above the nemeses card.
     const after = card.querySelector(`:scope > [${PBOX}]`);
-    const key = `${steam}|${b ? `${b.score}|${b.n}|${b.active?.until}|${b.cheat}` : "…"}`;
+    const key = `${steam}|${b ? `${b.score}|${b.n}|${b.active?.until}|${b.cheat}|${b.acct}` : "…"}`;
     const host0 = old[0];
     const rv = card.querySelector(`:scope > [${RIVAL_BOX}]`);
     if (key === behKey && old.length === 1 && host0.parentElement === card && (after ? host0.previousElementSibling === after : !rv || host0.nextElementSibling === rv)) return;
@@ -5960,6 +5962,7 @@
     if (!b || b.failed) return;
     let [, word, col] = BEH_TIERS.find((t) => b.score >= t[0]);
     if (b.cheat) { word = "Cheating"; col = "#ff2d2d"; }
+    else if (b.acct) word = "Unsportsmanlike";
     const you = onMyProfile();
     const host = document.createElement("div");
     host.setAttribute(BEH_BOX, "");
@@ -5977,7 +5980,7 @@
     const info = h("span", "info", "i");
     info.title = `How well ${you ? "you have" : "this player has"} behaved in the last ${BEH_DAYS} days, from Karasu's sanctions. Everyone starts at 100.`
       + " A missed accept costs 3, not joining (a dodge) 15, abandoning a match 20, team damage 20, a warning 15, and toxicity, griefing, ghosting or hate speech 30."
-      + " Older sanctions count less, down to three quarters at 30 days. A cheating or smurf sanction caps the score at 10, or makes it 0 if permanent; cheating or an anti-cheat flag makes it 0 and shows as Cheating.";
+      + " Older sanctions count less, down to three quarters at 30 days. A cheating or smurf sanction caps the score at 10, or makes it 0 if permanent, and shows as Unsportsmanlike; cheating or an anti-cheat flag makes it 0 and shows as Cheating.";
     const ttl = h("span", "ttl");
     ttl.append("Behavior", info);
     const sc = h("span", "sc");
