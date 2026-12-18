@@ -1,31 +1,37 @@
-// Auto-Join (v6.6.7): a small "Auto-Join" button next to Karasu's own "Join Server" button in the match room.
-// Pick a delay once (Off, 5 s, 10 s, 30 s, 60 s, 2 min); it is remembered (chrome.storage.sync autoJoinDelay, seconds, 0 = off).
-// When the server is ready and you are in the lineup but not in the game yet, it counts down and then clicks
-// Karasu's Join Server link for you (the same steam:// link the button opens). Once per match; × cancels it
-// for that match. Not a popup setting on purpose: it lives only in the match room.
+// Auto-Join (v6.6.7; v6.6.9 full-width card with a time slider): a "NEW IN KARASU ELO ESTIMATOR" card right above
+// Karasu's own Join Server row in the match room. A switch turns it on, a slider (0:00–5:00, 5 s steps) picks how
+// long after the server is ready to join, and both are remembered (chrome.storage.sync autoJoinOn / autoJoinAt).
+// Karasu gives everyone 5:00 from "server ready" to connect, else the match is cancelled and no-shows get a queue
+// cooldown, so the last 30 s of the slider are striped red (ban risk). The time is read from Karasu's own
+// "Connect within" timer when the page shows it, else counted from when the Join Server button appeared.
+// When the time comes it clicks Karasu's Join Server link (steam://connect). Once per match; Cancel stops it for
+// that match. Never for spectators (no dot on Karasu's button) or when Karasu already shows you in the game.
+// Not a popup setting on purpose: the card is the setting.
 (() => {
-  const KEY = "autoJoinDelay";
-  const CHOICES = [0, 5, 10, 30, 60, 120];
-  const DONE_KEY = "kee-aj-done"; // sessionStorage: matches already joined or cancelled in this tab
-  let delay = 0, mute = false;
-  let host = null, root = null, menu = null;
-  let armed = null; // { id, end, timer }
+  const WINDOW = 300; // Karasu: 5 minutes to connect from server ready
+  const RISK = 30; // last 30 s striped red
+  const STEP = 5;
+  const DONE_KEY = "kee-aj-done"; // sessionStorage: [[matchKey, "j" | "c"], …]
+  let on = false, at = 30, mute = false;
+  let host = null, root = null, ui = null;
+  let armed = null; // { id, t0, timer }
   const alive = () => { try { return !!chrome.runtime?.id; } catch { return false; } };
-  const fmt = (s) => (s >= 120 && s % 60 === 0 ? `${s / 60} min` : `${s}s`);
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const clampAt = (v) => Math.max(0, Math.min(WINDOW, Math.round((Number(v) || 0) / STEP) * STEP));
 
-  // [[id, "j" (joined) | "c" (cancelled)], …], newest last
   const doneList = () => { try { const v = JSON.parse(sessionStorage.getItem(DONE_KEY) || "[]"); return Array.isArray(v) ? v.filter(Array.isArray) : []; } catch { return []; } };
   const doneAs = (id) => doneList().find((x) => x[0] === id)?.[1] || null;
   const saveDone = (l) => { try { sessionStorage.setItem(DONE_KEY, JSON.stringify(l.slice(-20))); } catch { /* private mode */ } };
   const markDone = (id, kind) => saveDone([...doneList().filter((x) => x[0] !== id), [id, kind]]);
   const unmark = (id) => saveDone(doneList().filter((x) => x[0] !== id));
 
-  // Karasu's Join Server button: <a href="steam://..."><button class="connect-action">… Join Server …</button></a>.
-  // While you are in the lineup it carries a dot: red = not in the game yet, green = already connected.
+  // Karasu's Join Server button: <a href="steam://..."><button class="connect-action">… Join Server …</button></a>,
+  // in a flex row with the copy-connect button. While you're in the lineup it carries a dot: red = not in the game yet,
+  // green = connected.
   function joinLink() {
     for (const b of document.querySelectorAll("a[href] > button.connect-action")) {
       const a = b.parentElement;
-      if (!a.isConnected || !a.getAttribute("href")) continue;
+      if (!a.getAttribute("href")) continue;
       const r = a.getBoundingClientRect();
       if (r.width && r.height) return a;
     }
@@ -34,130 +40,157 @@
   const inLineup = (a) => !!a.querySelector(".animate-ping");
   const inGame = (a) => !!a.querySelector(".bg-green-500");
   const matchKey = (a) => (location.pathname.match(/\/matches\/([0-9a-f-]{8,})/i)?.[1] || "") + "|" + a.getAttribute("href");
+  // Karasu's "Connect within 4:12" timer (role=timer), when the page shows it: seconds left.
+  function karasuLeft() {
+    for (const t of document.querySelectorAll('[role="timer"]')) {
+      const m = (t.textContent || "").match(/(\d+):(\d{2})/);
+      if (m) return Number(m[1]) * 60 + Number(m[2]);
+    }
+    return null;
+  }
+  const elapsed = () => {
+    const left = karasuLeft();
+    if (left != null) return Math.max(0, WINDOW - left);
+    return armed ? (Date.now() - armed.t0) / 1000 : 0;
+  };
 
   const CSS = `
-    :host { all: initial; display: block; flex: 0 0 auto; }
-    .w { position: relative; display: flex; height: 48px; font: 600 13px/1 "Segoe UI", system-ui, sans-serif; color: hsl(var(--foreground, 0 0% 96%)); }
-    button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 7px; height: 48px;
-      border: 1px solid hsl(var(--border, 240 4% 22%)); background: hsl(var(--background, 240 6% 8%) / .4); transition: background .15s, border-color .15s; }
-    button:hover { background: hsl(var(--accent, 240 4% 18%)); }
-    button:focus-visible { outline: 2px solid hsl(var(--ring, 38 92% 55%)); outline-offset: 1px; }
-    .main { padding: 0 12px 0 13px; border-radius: 6px 0 0 6px; border-right: 0; white-space: nowrap; }
-    .pick { padding: 0 9px; border-radius: 0 6px 6px 0; color: hsl(var(--muted-foreground, 240 5% 65%)); }
-    .main.solo { border-radius: 6px 0 0 6px; }
-    .lbl { display: flex; flex-direction: column; gap: 3px; }
-    .sub { font-weight: 500; font-size: 11px; color: hsl(var(--muted-foreground, 240 5% 65%)); }
-    svg { width: 16px; height: 16px; flex: 0 0 auto; }
-    .off .ico { opacity: .55; }
-    .on { border-color: rgba(251, 191, 36, .45); }
-    .on .ico { color: #fbbf24; }
-    .run { border-color: rgba(74, 222, 128, .55); background: rgba(74, 222, 128, .08); }
+    :host { all: initial; display: block; margin: 0 0 10px; }
+    * { box-sizing: border-box; }
+    .card { position: relative; padding: 12px 14px 12px; border-radius: 8px; border: 1px solid hsl(var(--border, 240 4% 18%));
+      background: linear-gradient(180deg, rgba(251,191,36,.06), rgba(255,255,255,.02)); color: hsl(var(--foreground, 0 0% 98%));
+      font: 500 13px/1.3 "Segoe UI", system-ui, sans-serif; transition: border-color .2s, background .2s; }
+    .card.mute { transition: none; }
+    .card.on { border-color: rgba(251,191,36,.35); }
+    .card.run { border-color: rgba(74,222,128,.5); background: linear-gradient(180deg, rgba(74,222,128,.08), rgba(255,255,255,.02)); }
+    .card.risk.on, .card.risk.run { border-color: rgba(239,68,68,.55); }
+    .new { display: inline-flex; align-items: center; gap: 5px; height: 18px; padding: 0 7px; border-radius: 4px; margin-bottom: 9px;
+      font: 800 9.5px/1 "Segoe UI", system-ui, sans-serif; letter-spacing: .12em; color: #111; background: linear-gradient(90deg, #fbbf24, #fde68a); }
+    .new i { font-style: normal; font-weight: 700; letter-spacing: .06em; opacity: .7; }
+    .head { display: flex; align-items: center; gap: 10px; }
+    .ico { width: 20px; height: 20px; flex: 0 0 auto; color: #fbbf24; }
+    .off .ico { color: hsl(var(--muted-foreground, 240 5% 65%)); }
     .run .ico { color: #4ade80; }
-    .run .n { color: #4ade80; font-variant-numeric: tabular-nums; }
-    .ring { position: relative; width: 18px; height: 18px; }
-    .ring svg { width: 18px; height: 18px; transform: rotate(-90deg); }
-    .ring circle { fill: none; stroke-width: 2.4; }
-    .ring .bg { stroke: rgba(255,255,255,.12); }
-    .ring .fg { stroke: #4ade80; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
-    .mute .ring .fg { transition: none; }
-    .x { padding: 0 11px; border-radius: 0 6px 6px 0; color: hsl(var(--muted-foreground, 240 5% 65%)); font-size: 15px; }
-    .menu { position: fixed; z-index: 2147483000; min-width: 168px; padding: 5px; border-radius: 8px; background: #14161c;
-      border: 1px solid hsl(var(--border, 240 4% 22%)); box-shadow: 0 10px 28px rgba(0,0,0,.5); font: 500 13px/1 "Segoe UI", system-ui, sans-serif;
-      color: #e7e7ea; animation: pop .14s ease-out; }
-    .menu.mute { animation: none; }
-    @keyframes pop { from { opacity: 0; transform: translateY(-4px); } }
-    .menu .hd { padding: 7px 9px 8px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #9ca3af; }
-    .menu button { display: flex; width: 100%; height: 32px; padding: 0 9px; border: 0; border-radius: 5px; background: none; justify-content: space-between; }
-    .menu button:hover { background: rgba(255,255,255,.07); }
-    .menu button.sel { color: #fbbf24; }
-    .menu button.sel::after { content: "✓"; }
-    .menu .ft { padding: 7px 9px 5px; font-size: 11px; line-height: 1.35; color: #8b8f98; border-top: 1px solid rgba(255,255,255,.07); margin-top: 4px; }`;
+    .ttl { font-weight: 700; font-size: 15px; }
+    .st { margin-left: 8px; font-weight: 600; font-size: 13px; color: hsl(var(--muted-foreground, 240 5% 65%)); }
+    .run .st { color: #4ade80; font-variant-numeric: tabular-nums; }
+    .risk .st { color: #f87171; }
+    .sp { flex: 1; }
+    button { all: unset; cursor: pointer; }
+    button:focus-visible, input:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; }
+    .btn { display: none; height: 30px; padding: 0 12px; border-radius: 6px; font-weight: 600; font-size: 12.5px; align-items: center;
+      border: 1px solid hsl(var(--border, 240 4% 18%)); }
+    .btn:hover { background: rgba(255,255,255,.07); }
+    .btn.now { background: #16a34a; border-color: #16a34a; color: #fff; }
+    .btn.now:hover { background: #15803d; }
+    .run .btn { display: inline-flex; }
+    .sw { position: relative; width: 38px; height: 22px; border-radius: 11px; background: rgba(255,255,255,.14); transition: background .15s; flex: 0 0 auto; }
+    .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #e4e4e7; transition: transform .15s; }
+    .mute .sw, .mute .sw::after { transition: none; }
+    .sw[aria-checked="true"] { background: #f59e0b; }
+    .sw[aria-checked="true"]::after { transform: translateX(16px); background: #fff; }
+    .run .sw { display: none; }
+    .sl { position: relative; margin: 14px 2px 0; height: 22px; }
+    .off .sl, .off .ticks { opacity: .45; }
+    .tr { position: absolute; left: 0; right: 0; top: 8px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
+    .zone { position: absolute; top: 0; bottom: 0; right: 0; width: ${(RISK / WINDOW) * 100}%;
+      background: repeating-linear-gradient(-45deg, #ef4444 0 4px, #7f1d1d 4px 8px); }
+    .fill { position: absolute; top: 0; bottom: 0; left: 0; background: #f59e0b; }
+    .risk .fill { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+    .run .fill { background: rgba(74,222,128,.3); }
+    .prog { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: #4ade80; display: none; }
+    .run .prog { display: block; }
+    input { position: absolute; inset: 0; width: 100%; height: 22px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
+    input::-webkit-slider-runnable-track { height: 22px; background: none; }
+    input::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: 2px; border-radius: 50%; background: #fff;
+      border: 3px solid #f59e0b; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+    .risk input::-webkit-slider-thumb { border-color: #ef4444; }
+    .run input::-webkit-slider-thumb { border-color: #4ade80; }
+    .ticks { position: relative; height: 14px; margin: 4px 2px 0; font: 600 10.5px/1 "Segoe UI", system-ui, sans-serif; color: hsl(var(--muted-foreground, 240 5% 65%)); }
+    .ticks span { position: absolute; transform: translateX(-50%); }
+    .ticks span:first-child { transform: none; }
+    .ticks span:last-child { transform: translateX(-100%); color: #f87171; }
+    .note { margin-top: 8px; font-size: 12px; color: hsl(var(--muted-foreground, 240 5% 65%)); }
+    .note b { color: hsl(var(--foreground, 0 0% 98%)); font-weight: 700; }
+    .risk .note { color: #fca5a5; }
+    .risk .note b { color: #f87171; }`;
   const ICON = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2h5M12 2v3"/></svg>`;
-  const CHEV = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`;
 
-  function ensureHost(a) {
-    if (host && host.isConnected && host.previousElementSibling === a) return;
+  function build(row) {
     host?.remove();
-    sig = "";
-    closeMenu();
     host = document.createElement("kee-autojoin");
     host.setAttribute("data-kee-aj", "");
     root = host.attachShadow({ mode: "open" });
-    root.innerHTML = `<style>${CSS}</style><div class="w"></div>`;
-    a.after(host);
+    const ticks = [0, 60, 120, 180, 240, 300].map((s) => `<span style="left:${(s / WINDOW) * 100}%">${mmss(s)}</span>`).join("");
+    root.innerHTML = `<style>${CSS}</style><div class="card">
+      <div class="new">NEW <i>IN KARASU ELO ESTIMATOR</i></div>
+      <div class="head">${ICON}<div class="ttl">Auto-Join<span class="st"></span></div><div class="sp"></div>
+        <button class="btn cancel" data-a="cancel" title="Don't auto-join this match">Cancel</button>
+        <button class="btn now" data-a="now" title="Join the server right now">Join now</button>
+        <button class="sw" role="switch" aria-checked="false" aria-label="Auto-Join" data-a="toggle" title="Turn Auto-Join on or off (remembered)"></button></div>
+      <div class="sl"><div class="tr"><div class="fill"></div><div class="prog"></div><div class="zone"></div></div>
+        <input type="range" min="0" max="${WINDOW}" step="${STEP}" aria-label="Join this long after the server is ready"
+          title="When to join, counted from the server being ready. Red = ban risk: Karasu cancels the match at 5:00 and gives a queue cooldown to anyone not connected"></div>
+      <div class="ticks">${ticks}</div>
+      <div class="note"></div></div>`;
+    ui = { card: root.querySelector(".card"), st: root.querySelector(".st"), sw: root.querySelector(".sw"), fill: root.querySelector(".fill"),
+      prog: root.querySelector(".prog"), input: root.querySelector("input"), note: root.querySelector(".note") };
+    ui.input.value = at;
     root.addEventListener("click", onClick);
+    ui.input.addEventListener("input", () => { at = clampAt(ui.input.value); draw(); });
+    ui.input.addEventListener("change", () => {
+      at = clampAt(ui.input.value);
+      const set = { autoJoinAt: at };
+      if (!on) { on = true; set.autoJoinOn = true; } // moving the slider turns it on
+      chrome.storage.sync.set(set);
+      const a = joinLink();
+      if (a && doneAs(matchKey(a)) === "c") unmark(matchKey(a));
+      scan();
+    });
+    row.before(host);
   }
 
-  let sig = "";
   function draw() {
     const a = joinLink();
-    if (!a) { host?.remove(); host = null; sig = ""; closeMenu(); if (armed) disarm(); return; }
-    ensureHost(a);
-    const w = root.querySelector(".w");
-    w.classList.toggle("mute", mute);
-    root.querySelector(".menu")?.classList.toggle("mute", mute);
+    if (!a) { host?.remove(); host = null; ui = null; if (armed) disarm(); return; }
+    const row = a.parentElement;
+    if (!host || !host.isConnected || host.nextElementSibling !== row) build(row);
     const key = matchKey(a);
-    if (armed && armed.id === key) {
-      const left = Math.max(0, Math.ceil((armed.end - Date.now()) / 1000));
-      const C = 2 * Math.PI * 7, frac = armed.total ? left / armed.total : 0;
-      if (sig !== "run") {
-        sig = "run";
-        w.innerHTML = `<button class="main run" data-a="now" title="Click to join right now">
-            <span class="ring"><svg viewBox="0 0 18 18"><circle class="bg" cx="9" cy="9" r="7"/><circle class="fg" cx="9" cy="9" r="7" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="0"/></svg></span>
-            <span class="lbl"><span>Joining in <span class="n"></span></span><span class="sub">Click to join now</span></span></button>
-          <button class="x run" data-a="cancel" title="Cancel Auto-Join for this match">×</button>`;
-      }
-      // Only the number and the ring change while counting, so a click is never lost to a redraw.
-      w.querySelector(".n").textContent = `${left}s`;
-      w.querySelector(".fg").setAttribute("stroke-dashoffset", (C * (1 - frac)).toFixed(2));
-      return;
-    }
-    const cls = delay ? "on" : "off";
+    const run = !!(armed && armed.id === key);
+    const risk = at > WINDOW - RISK;
     const d = doneAs(key);
-    const sub = inGame(a) && d === "j" ? "Joined" : !delay ? "Off" : d === "c" ? "Cancelled for this match" : d === "j" ? "Opening Steam…" : `Joins after ${fmt(delay)}`;
-    if (sig === cls + sub) return;
-    sig = cls + sub;
-    w.innerHTML = `<button class="main ${cls}" data-a="menu" title="Auto-Join: when the server is ready, joins it for you after the delay you pick (remembered)">
-        ${ICON}<span class="lbl"><span>Auto-Join</span><span class="sub"></span></span></button>
-      <button class="pick ${cls}" data-a="menu" title="Pick the Auto-Join delay">${CHEV}</button>`;
-    w.querySelector(".sub").textContent = sub;
+    ui.card.className = `card ${run ? "run" : on ? "on" : "off"}${risk ? " risk" : ""}${mute ? " mute" : ""}`;
+    ui.sw.setAttribute("aria-checked", String(on));
+    if (root.activeElement !== ui.input) ui.input.value = at;
+    ui.fill.style.width = `${(at / WINDOW) * 100}%`;
+    const when = at ? `<b>${mmss(at)}</b> after the server is ready` : `<b>as soon as</b> the server is ready`;
+    if (run) {
+      const e = elapsed(), left = Math.max(0, Math.ceil(at - e));
+      ui.st.textContent = left ? `Joining in ${mmss(left)}` : "Joining…";
+      ui.prog.style.width = `${Math.min(100, (e / WINDOW) * 100)}%`;
+    } else {
+      ui.st.textContent = !on ? "Off" : inGame(a) && d === "j" ? "Joined" : d === "c" ? "Cancelled for this match" : d === "j" ? "Opening Steam…" : `Join at ${mmss(at)}`;
+    }
+    ui.note.innerHTML = risk
+      ? `<b>Ban risk:</b> joins ${when}. Karasu cancels the match at 5:00 and gives a queue cooldown to anyone not in yet, and CS2 needs time to load.`
+      : on ? `Joins ${when}. Karasu gives you 5:00 to connect.` : `Off. Turn it on, or drag the slider, to join ${when} in every match.`;
   }
-
-  function openMenu() {
-    if (menu) { closeMenu(); return; }
-    const r = host.getBoundingClientRect();
-    menu = document.createElement("div");
-    menu.className = "menu";
-    menu.innerHTML = `<div class="hd">Auto-Join after</div>` +
-      CHOICES.map((s) => `<button data-a="set" data-s="${s}" class="${s === delay ? "sel" : ""}">${s ? fmt(s) : "Off"}</button>`).join("") +
-      `<div class="ft">Joins the server for you once it's ready. Remembered for every match.</div>`;
-    menu.classList.toggle("mute", mute);
-    root.append(menu);
-    const mw = menu.offsetWidth || 180, top = r.bottom + 6 + 260 > innerHeight ? Math.max(6, r.top - 6 - menu.offsetHeight) : r.bottom + 6;
-    menu.style.top = `${top}px`;
-    menu.style.left = `${Math.max(6, Math.min(r.right - mw, innerWidth - mw - 6))}px`;
-  }
-  function closeMenu() { menu?.remove(); menu = null; }
 
   function onClick(e) {
     const b = e.composedPath().find((n) => n.dataset?.a);
     if (!b) return;
     e.preventDefault(); e.stopPropagation();
     const act = b.dataset.a;
-    if (act === "menu") openMenu();
-    else if (act === "set") {
-      delay = Number(b.dataset.s) || 0;
-      chrome.storage.sync.set({ [KEY]: delay });
-      // Picking a delay again after cancelling turns it back on for this match.
+    if (act === "toggle") {
+      on = !on;
+      chrome.storage.sync.set({ autoJoinOn: on });
       const a = joinLink();
-      if (delay && a && doneAs(matchKey(a)) === "c") unmark(matchKey(a));
-      closeMenu(); disarm(); scan();
-    } else if (act === "now") { join(); }
+      if (on && a && doneAs(matchKey(a)) === "c") unmark(matchKey(a));
+      if (!on) disarm();
+      scan();
+    } else if (act === "now") join();
     else if (act === "cancel") { if (armed) markDone(armed.id, "c"); disarm(); draw(); }
   }
-  document.addEventListener("mousedown", (e) => { if (menu && !e.composedPath().includes(host)) closeMenu(); }, true);
-  window.addEventListener("scroll", closeMenu, true);
-  window.addEventListener("resize", closeMenu);
 
   function disarm() { if (armed) clearInterval(armed.timer); armed = null; }
   function join() {
@@ -166,7 +199,7 @@
     disarm();
     if (!a || !id || matchKey(a) !== id) { draw(); return; }
     markDone(id, "j");
-    a.click(); // Karasu's own link: Chrome hands steam://connect/... to Steam (ask "Open Steam?" unless always allowed)
+    a.click(); // Karasu's own link: Chrome hands steam://connect/... to Steam (asks "Open Steam?" unless always allowed)
     draw();
   }
 
@@ -175,12 +208,12 @@
     const a = joinLink();
     if (!a) { if (host || armed) draw(); return; }
     const key = matchKey(a);
-    if (armed && (armed.id !== key || inGame(a))) { if (inGame(a)) markDone(armed.id, "c"); disarm(); }
-    if (!armed && delay && inLineup(a) && !inGame(a) && !doneAs(key)) {
-      armed = { id: key, total: delay, end: Date.now() + delay * 1000 };
+    if (armed && (armed.id !== key || inGame(a) || !on)) { if (inGame(a)) markDone(armed.id, "c"); disarm(); }
+    if (!armed && on && inLineup(a) && !inGame(a) && !doneAs(key)) {
+      armed = { id: key, t0: Date.now() };
       armed.timer = setInterval(() => {
         if (!alive()) { disarm(); return; }
-        if (Date.now() >= armed.end) join(); else draw();
+        if (elapsed() >= at) join(); else draw();
       }, 250);
     }
     draw();
@@ -193,17 +226,21 @@
     queueScan();
   });
   observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "href"] });
-  const safety = setInterval(scan, 2000); // background tabs: observers still fire, this is just a net
+  const safety = setInterval(scan, 2000);
 
-  chrome.storage.sync.get({ [KEY]: 0, featMuteAnim: false }, (v) => {
-    delay = CHOICES.includes(Number(v[KEY])) ? Number(v[KEY]) : 0;
+  // v6.6.7 stored autoJoinDelay (0 = off): carried over once.
+  chrome.storage.sync.get({ autoJoinOn: null, autoJoinAt: null, autoJoinDelay: 0, featMuteAnim: false }, (v) => {
+    const old = Number(v.autoJoinDelay) || 0;
+    on = typeof v.autoJoinOn === "boolean" ? v.autoJoinOn : old > 0;
+    at = v.autoJoinAt != null ? clampAt(v.autoJoinAt) : old > 0 ? clampAt(old) : 30;
     mute = v.featMuteAnim === true;
     scan();
   });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "sync" || !alive()) return;
-    if (c[KEY]) { delay = Number(c[KEY].newValue) || 0; disarm(); }
+    if (c.autoJoinOn) on = c.autoJoinOn.newValue === true;
+    if (c.autoJoinAt) at = clampAt(c.autoJoinAt.newValue);
     if (c.featMuteAnim) mute = c.featMuteAnim.newValue === true;
-    if (c[KEY] || c.featMuteAnim) scan();
+    if (c.autoJoinOn || c.autoJoinAt || c.featMuteAnim) scan();
   });
 })();
