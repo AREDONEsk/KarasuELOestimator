@@ -5833,7 +5833,7 @@
     g.append(cap);
     return g;
   }
-  // ---------- Behaviour index: sanctions in the last 30 days (v5.3.3) ----------
+  // ---------- Behaviour index: sanctions in the last 45 days (30 until v6.6.2) (v5.3.3) ----------
   // Miroslav picked mockup 2 (shield, score bar, count chips). Until v6.0.8 a section under Consistency in the
   // "Last 30 games" card; since v6.0.9 its own card in the profile's left column, where the Level outlook was
   // (under Plays like, above the nemeses). Starts at 100; each sanction in the last BEH_DAYS days takes points, fading from full
@@ -5841,7 +5841,7 @@
   // (Penalties raised in v6.5.3, Miroslav: dodge 15, abandon 20, team damage 20, toxic 30.) On 1,338 active players (Dec 2026, old points): 85% Clean, 11% Good, ~4% lower; 55% had at least one sanction,
   // nearly all missed accepts, so those cost little. One request per profile, cached like the others.
   const BEH_BOX = "data-kee-behaviour";
-  const BEH_DAYS = 30;
+  const BEH_DAYS = 45; // 45-day window since v6.6.2 (Miroslav): days 31–45 count half
   const BEH_QUERY = `query ($s: bigint!, $d: timestamptz!) { player_sanctions(where: { player_steam_id: { _eq: $s }, created_at: { _gte: $d } },
     order_by: { created_at: desc }) { type reason created_at remove_sanction_date } }`;
   // [match, chip label, points, kind]; the first match wins. kind: min (grey), mid (orange), bad (red), cap.
@@ -5876,7 +5876,7 @@
       else if (kind === "cap" && x.type !== "warn" && !x.remove_sanction_date) perm = true;
       // Smurf / multiple accounts / account sharing reads "Unsportsmanlike" instead of the tier word (v6.5.5, Miroslav).
       if (kind === "cap" && !/cheat|aim assist|mercurial/.test(reason)) acct = true;
-      else pts += p * (1 - 0.25 * Math.min(1, age / BEH_DAYS)); // harsher since v6.5.3: down to ¾, not ½
+      else pts += p * (age <= 30 ? 1 - 0.25 * age / 30 : 0.5); // full → ¾ over 30 days (v6.5.3), then half for days 31–45 (v6.6.2)
       const c = chips.get(label) || { n: 0, kind: kind === "cap" ? "bad" : kind, dates: [] };
       c.n++; c.dates.push(at);
       chips.set(label, c);
@@ -5896,7 +5896,7 @@
       const d = new Date(Date.now() - BEH_DAYS * 86400000); d.setUTCHours(0, 0, 0, 0);
       const data = await lq(BEH_QUERY, { s: steam, d: d.toISOString() }, TTL.sanctions, null, null, () => loadBehaviour(steam, true));
       if (!data?.player_sanctions) throw new Error("no data");
-      // The query starts at midnight; keep only the real last 30 days.
+      // The query starts at midnight; keep only the real last BEH_DAYS days.
       const from = Date.now() - BEH_DAYS * 86400000;
       behaviours.set(steam, behaviourOf(data.player_sanctions.filter((x) => new Date(x.created_at).getTime() >= from)));
     } catch { if (!re) behaviours.set(steam, { failed: true }); }
@@ -5991,7 +5991,7 @@
     const info = h("span", "info", "i");
     info.title = `How well ${you ? "you have" : "this player has"} behaved in the last ${BEH_DAYS} days, from Karasu's sanctions. Everyone starts at 100.`
       + " A missed accept costs 3, not joining (a dodge) 15, abandoning a match 20, team damage 20, a warning 15, and toxicity, griefing, ghosting or hate speech 30."
-      + " Older sanctions count less, down to three quarters at 30 days. A cheating or smurf sanction caps the score at 10, or makes it 0 if permanent, and shows as Unsportsmanlike (Banned if permanent); cheating or an anti-cheat flag makes it 0 and shows as Cheating.";
+      + " Older sanctions count less, down to three quarters at 30 days, and half from day 31 to 45. A cheating or smurf sanction caps the score at 10, or makes it 0 if permanent, and shows as Unsportsmanlike (Banned if permanent); cheating or an anti-cheat flag makes it 0 and shows as Cheating.";
     const ttl = h("span", "ttl");
     ttl.append("Behavior", info);
     const sc = h("span", "sc");
