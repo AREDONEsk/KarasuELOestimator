@@ -94,7 +94,7 @@
       [["Playmaker", "80+", "#22d3ee"], ["Impactful", "60–79", "#fbbf24"], ["Solid", "40–59", "#86efac"], ["Low", "20–39", "#f3d4d4"], ["Bot", "under 20", "#f05252"]]],
     ["Behavior", "Starts at 100; sanctions in the last 30 days take points",
       "Missed accept −3, not joining (dodge) −15, abandoning a match −20, team damage −20, a warning −15, toxicity, griefing, ghosting or hate speech −30. Older sanctions count a bit less (¾ at 30 days); smurf or account sharing sanctions cap it at 10 (0 if permanent) and show Unsportsmanlike (Banned if permanent), and a cheating ban or anti-cheat flag makes it 0 and shows Cheating instead of Toxic. A chip per kind of sanction (hover for dates), plus one while they're restricted right now.",
-      [["Trusted", "90+", "#34d399"], ["Good", "75–89", "#e4e4e7"], ["Warned", "50–74", "#fb7a3c"], ["Risky", "25–49", "#f05252"], ["Toxic", "under 25", "#c026d3"], ["Cheating", "cheating ban", "#ff2d2d"], ["Unsportsmanlike", "smurf / account", "#dc2626"], ["Banned", "permanent", "#dc2626"]]],
+      [["Trusted", "90+", "#34d399"], ["Good", "75–89", "#e4e4e7"], ["Warned", "50–74", "#fb7a3c"], ["Risky", "25–49", "#f05252"], ["Toxic", "under 25", "#c026d3"], ["Cheating", "cheating ban", "#ff2d2d"], ["Unsportsmanlike", "smurf / account", "#dc2626"]]],
   ];
   const band = document.getElementById("scores");
   if (band) {
