@@ -1,7 +1,8 @@
-// Auto-Join (v6.6.7): loads autojoin.js into a page with a fake Karasu match room connect row and a chrome.* shim.
-// Checks: the button sits after Join Server; Off by default (nothing clicked); picking 5s is saved and counts down,
-// then clicks Karasu's link once; no second join on the same match; × cancels; already in game (green dot) never joins;
-// spectators (no dot) never join. Also saves a screenshot of the idle, menu and counting states.
+// Auto-Join (v6.6.9 card + slider): loads autojoin.js into a page with a fake Karasu match room connect row and a chrome.* shim.
+// Checks: the card sits right above the Join Server row; Off by default (nothing clicked); the switch turns it on and is
+// saved; with 0:05 it counts down and clicks Karasu's link once, never twice; Cancel stops it; in game (green dot) and
+// spectators (no dot) never join; Join now; Karasu's own "Connect within" timer is used when present; the old
+// v6.6.7 autoJoinDelay is carried over; slider past 4:30 shows the ban-risk note.
 // Usage: node test/auto-join.js
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -22,84 +23,96 @@ const DOT = (c) => `<div class="dot"><span class="animate-ping ${c}"></span><spa
 (async () => {
   const browser = await chromium.launch();
   const out = {};
-  const open = async (sync, dot, url = "https://karasu.live/matches/0b516974-aaaa-bbbb-cccc-000000000001") => {
+  const open = async (sync, dot, extra = "") => {
     const page = await browser.newPage({ viewport: { width: 700, height: 420 } });
-    await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: `<body>${ROW(dot)}</body>` }));
-    await page.goto(url);
+    await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: `<meta charset="utf-8"><body>${extra}${ROW(dot)}</body>` }));
+    await page.goto("https://karasu.live/matches/0b516974-aaaa-bbbb-cccc-000000000001");
     await page.evaluate((sync) => {
       window.__joins = 0;
       document.getElementById("join").addEventListener("click", (e) => { e.preventDefault(); window.__joins++; });
-      const store = { ...sync }; window.__store = store; const ls = [];
+      const store = { ...sync }; window.__store = store;
       window.chrome = { runtime: { id: "x" }, storage: {
         sync: { get: (d, cb) => setTimeout(() => cb({ ...d, ...store }), 0), set: (o) => { Object.assign(store, o); } },
-        onChanged: { addListener: (f) => ls.push(f) } } };
+        onChanged: { addListener() {} } } };
     }, sync);
     await page.addScriptTag({ content: src });
     await page.waitForTimeout(300);
     return page;
   };
-  const sub = (p) => p.evaluate(() => document.querySelector("kee-autojoin")?.shadowRoot.querySelector(".w")?.innerText.replace(/\s+/g, " ").trim());
+  const txt = (p) => p.evaluate(() => document.querySelector("kee-autojoin")?.shadowRoot.querySelector(".card")?.innerText.replace(/\s+/g, " ").trim());
   const joins = (p) => p.evaluate(() => window.__joins);
 
-  // 1. Off by default: shows, after the link, never joins.
   let p = await open({}, DOT("bg-red-500"));
-  out.placed = await p.evaluate(() => document.getElementById("join").nextElementSibling?.tagName);
-  out.offText = await sub(p);
-  await p.screenshot({ path: "/tmp/aj-idle.png" });
-  await p.waitForTimeout(1500);
+  out.placed = await p.evaluate(() => document.querySelector(".row").previousElementSibling?.tagName);
+  out.offText = await txt(p);
+  await p.waitForTimeout(1200);
   out.offJoins = await joins(p);
-  // open the menu, pick 5s
-  await p.locator("kee-autojoin >> .pick").click();
+  await p.locator("kee-autojoin >> .sw").click();
   await p.waitForTimeout(200);
-  out.menu = await p.evaluate(() => [...document.querySelector("kee-autojoin").shadowRoot.querySelectorAll(".menu button")].map((b) => b.textContent));
-  await p.screenshot({ path: "/tmp/aj-menu.png" });
-  await p.locator("kee-autojoin >> .menu button[data-s='5']").click();
+  out.savedOn = await p.evaluate(() => window.__store.autoJoinOn);
+  out.onText = await txt(p);
+  await p.close();
+
+  p = await open({ autoJoinOn: true, autoJoinAt: 5 }, DOT("bg-red-500"));
   await p.waitForTimeout(1300);
-  out.saved = await p.evaluate(() => window.__store.autoJoinDelay);
-  out.runText = await sub(p);
-  await p.screenshot({ path: "/tmp/aj-run.png" });
+  out.runText = await txt(p);
   await p.waitForTimeout(4500);
   out.joinsAfter = await joins(p);
-  out.afterText = await sub(p);
+  out.afterText = await txt(p);
   await p.waitForTimeout(2500);
   out.joinsLater = await joins(p);
   await p.close();
 
-  // 2. Remembered delay, same match in a new page load of this tab would be sessionStorage; new page = new tab here.
-  p = await open({ autoJoinDelay: 5 }, DOT("bg-red-500"));
-  out.armedOnLoad = await sub(p);
-  await p.locator("kee-autojoin >> .x").click();
+  p = await open({ autoJoinOn: true, autoJoinAt: 5 }, DOT("bg-red-500"));
+  await p.locator("kee-autojoin >> .cancel").click();
   await p.waitForTimeout(6000);
   out.cancelJoins = await joins(p);
-  out.cancelText = await sub(p);
+  out.cancelText = await txt(p);
   await p.close();
 
-  // 3. Already in the game: never joins.
-  p = await open({ autoJoinDelay: 5 }, DOT("bg-green-500"));
+  p = await open({ autoJoinOn: true, autoJoinAt: 5 }, DOT("bg-green-500"));
   await p.waitForTimeout(6000);
   out.inGameJoins = await joins(p);
   await p.close();
 
-  // 4. Spectator (no dot): never joins.
-  p = await open({ autoJoinDelay: 5 }, "");
+  p = await open({ autoJoinOn: true, autoJoinAt: 5 }, "");
   await p.waitForTimeout(6000);
   out.specJoins = await joins(p);
   await p.close();
 
-  // 5. Click to join now.
-  p = await open({ autoJoinDelay: 60 }, DOT("bg-red-500"));
-  await p.locator("kee-autojoin >> .main").click();
+  p = await open({ autoJoinOn: true, autoJoinAt: 120 }, DOT("bg-red-500"));
+  await p.locator("kee-autojoin >> .now").click();
   await p.waitForTimeout(300);
   out.nowJoins = await joins(p);
   await p.close();
 
+  // Karasu's timer says 3:10 left = 1:50 gone; at 1:55 it joins within ~5 s, at 3:00 it waits.
+  p = await open({ autoJoinOn: true, autoJoinAt: 115 }, DOT("bg-red-500"), `<span role="timer">3:10</span>`);
+  await p.waitForTimeout(400);
+  out.timerText = await txt(p);
+  await p.evaluate(() => { document.querySelector('[role="timer"]').textContent = "3:04"; });
+  await p.waitForTimeout(600);
+  out.timerJoins = await joins(p);
+  await p.close();
+
+  p = await open({ autoJoinDelay: 10 }, DOT("bg-red-500"));
+  out.migrated = await txt(p);
+  await p.close();
+
+  p = await open({ autoJoinOn: true, autoJoinAt: 285 }, "");
+  out.riskText = await txt(p);
+  out.riskCls = await p.evaluate(() => document.querySelector("kee-autojoin").shadowRoot.querySelector(".card").className);
+  await p.close();
+
   await browser.close();
   console.log(out);
-  const ok = out.placed === "KEE-AUTOJOIN" && /Auto-Join Off/.test(out.offText) && out.offJoins === 0
-    && out.menu.join(",") === "Off,5s,10s,30s,60s,2 min" && out.saved === 5 && /Joining in [345]s/.test(out.runText)
-    && out.joinsAfter === 1 && out.joinsLater === 1 && /Opening Steam/.test(out.afterText)
-    && /Joining in/.test(out.armedOnLoad) && out.cancelJoins === 0 && /Cancelled for this match/.test(out.cancelText)
-    && out.inGameJoins === 0 && out.specJoins === 0 && out.nowJoins === 1;
+  const ok = out.placed === "KEE-AUTOJOIN" && /NEW IN KARASU ELO ESTIMATOR/.test(out.offText) && /Auto-Join ?Off/.test(out.offText) && out.offJoins === 0
+    && out.savedOn === true && /Joining in 0:30/.test(out.onText)
+    && /Joining in 0:0[345]/.test(out.runText) && out.joinsAfter === 1 && out.joinsLater === 1 && /Opening Steam/.test(out.afterText)
+    && out.cancelJoins === 0 && /Cancelled for this match/.test(out.cancelText)
+    && out.inGameJoins === 0 && out.specJoins === 0 && out.nowJoins === 1
+    && /Joining in 0:05/.test(out.timerText) && out.timerJoins === 1
+    && /Joining in 0:10/.test(out.migrated) && /Ban risk/.test(out.riskText) && /risk/.test(out.riskCls);
   console.log(ok ? "PASS" : "FAIL");
   process.exit(ok ? 0 : 1);
 })();
