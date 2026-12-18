@@ -11,6 +11,7 @@
   const WINDOW = 300; // Karasu: 5 minutes to connect from server ready
   const RISK = 30; // last 30 s striped red
   const STEP = 5;
+  const EGG = 240; // little joke line once the slider reaches 4:00 (not in the README on purpose)
   const DONE_KEY = "kee-aj-done"; // sessionStorage: [[matchKey, "j" | "c"], …]
   let on = false, at = 30, mute = false;
   let host = null, root = null, ui = null;
@@ -113,7 +114,11 @@
     .note { margin-top: 8px; font-size: 12px; color: hsl(var(--muted-foreground, 240 5% 65%)); }
     .note b { color: hsl(var(--foreground, 0 0% 98%)); font-weight: 700; }
     .risk .note { color: #fca5a5; }
-    .risk .note b { color: #f87171; }`;
+    .risk .note b { color: #f87171; }
+    .egg { display: none; margin-top: 5px; font-size: 11.5px; font-style: italic; color: #a1a1aa; }
+    .card.egg-on .egg { display: block; animation: egg .35s ease-out; }
+    .card.mute.egg-on .egg { animation: none; }
+    @keyframes egg { from { opacity: 0; transform: translateY(-3px); } }`;
   const ICON = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2h5M12 2v3"/></svg>`;
 
   function build(row) {
@@ -132,7 +137,7 @@
         <input type="range" min="0" max="${WINDOW}" step="${STEP}" aria-label="Join this long after the server is ready"
           title="When to join, counted from the server being ready. Red = ban risk: Karasu cancels the match at 5:00 and gives a queue cooldown to anyone not connected"></div>
       <div class="ticks">${ticks}</div>
-      <div class="note"></div></div>`;
+      <div class="note"></div><div class="egg">Perfect for a quick smoking break before the match and to tilt your enemies early 🚬</div></div>`;
     ui = { card: root.querySelector(".card"), st: root.querySelector(".st"), sw: root.querySelector(".sw"), fill: root.querySelector(".fill"),
       prog: root.querySelector(".prog"), input: root.querySelector("input"), note: root.querySelector(".note") };
     ui.input.value = at;
@@ -159,7 +164,7 @@
     const run = !!(armed && armed.id === key);
     const risk = at > WINDOW - RISK;
     const d = doneAs(key);
-    ui.card.className = `card ${run ? "run" : on ? "on" : "off"}${risk ? " risk" : ""}${mute ? " mute" : ""}`;
+    ui.card.className = `card ${run ? "run" : on ? "on" : "off"}${risk ? " risk" : ""}${at >= EGG ? " egg-on" : ""}${mute ? " mute" : ""}`;
     ui.sw.setAttribute("aria-checked", String(on));
     if (root.activeElement !== ui.input) ui.input.value = at;
     ui.fill.style.width = `${(at / WINDOW) * 100}%`;
