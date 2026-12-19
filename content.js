@@ -6185,11 +6185,11 @@
       let [, label, p, kind] = rule;
       if (!label) label = x.type === "warn" && kind !== "cap" ? "Warning" : behTitle(x.reason || x.type || "Sanction");
       // An anti-cheat flag (Mercurial / AI aim assist, not a staff cheating ban) that Karasu has already lifted
-      // costs a flat BEH_LIFTED points instead of zeroing the score (v6.7.6, Miroslav).
+      // costs a flat BEH_LIFTED points instead of zeroing the score (v6.7.6, Miroslav); its chip stays red (v6.7.8).
       const liftedAt = x.remove_sanction_date ? new Date(x.remove_sanction_date).getTime() : NaN;
       if (kind === "cap" && /aim assist|mercurial|anti-?cheat/.test(reason) && liftedAt <= now) {
         lifted += BEH_LIFTED;
-        const c = chips.get(label) || { n: 0, kind: "min", dates: [], lifted: true };
+        const c = chips.get(label) || { n: 0, kind: "bad", dates: [], lifted: true };
         c.n++; c.dates.push(at);
         chips.set(label, c);
         continue;
