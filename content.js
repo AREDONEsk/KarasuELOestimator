@@ -6173,7 +6173,7 @@
   const behTitle = (s) => s.trim().replace(/\s+/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
   function behaviourOf(rows) {
     const now = Date.now();
-    let pts = 0, cap = false, cheat = false, perm = false, acct = false;
+    let pts = 0, cap = false, cheat = false, perm = false, acct = false, flag = true;
     const chips = new Map(); // label -> { n, kind, dates }
     let active = null;
     for (const x of rows) {
@@ -6186,7 +6186,9 @@
       if (x.type === "warn" && kind !== "cap") p = Math.max(p, 15);
       if (kind === "cap") cap = true;
       // Cheating bans and anti-cheat flags (Mercurial, AI aim assist) read "Cheating" instead of Toxic (v6.5.1).
-      if (/cheat|aim assist|mercurial/.test(reason)) cheat = true;
+      // Anti-cheat flags alone (Mercurial high/extreme suspicion, AI aim assist) read "Flagged" (v6.7.5, Miroslav);
+      // a staff cheating ban still reads "Cheating".
+      if (/cheat|aim assist|mercurial/.test(reason)) { cheat = true; if (!/aim assist|mercurial|anti-?cheat/.test(reason)) flag = false; }
       // A permanent smurf / multiple accounts / account sharing sanction is 0 too (v6.5.4, Miroslav); a timed one caps at 10.
       else if (kind === "cap" && x.type !== "warn" && !x.remove_sanction_date) perm = true;
       // Smurf / multiple accounts / account sharing reads "Unsportsmanlike" instead of the tier word (v6.5.5, Miroslav).
@@ -6202,7 +6204,7 @@
     if (cap) score = Math.min(10, score);
     if (cheat || perm) score = 0; // a cheating ban or anti-cheat flag is 0 / 100 (v6.5.2, Miroslav)
     const order = { bad: 0, mid: 1, min: 2 };
-    return { score, n: rows.length, active, cheat, acct, perm, chips: [...chips].map(([label, c]) => ({ label, ...c })).sort((a, b) => order[a.kind] - order[b.kind] || b.n - a.n) };
+    return { score, n: rows.length, active, cheat, flag: cheat && flag, acct, perm, chips: [...chips].map(([label, c]) => ({ label, ...c })).sort((a, b) => order[a.kind] - order[b.kind] || b.n - a.n) };
   }
   async function loadBehaviour(steam, re) {
     if (!re) behaviours.set(steam, null);
@@ -6277,7 +6279,7 @@
     const b = behaviours.get(steam);
     // Under Plays like, where the Level outlook was (v6.0.9); above the nemeses card.
     const after = card.querySelector(`:scope > [${PBOX}]`);
-    const key = `${steam}|${b ? `${b.score}|${b.n}|${b.active?.until}|${b.cheat}|${b.acct}|${b.perm}` : "…"}`;
+    const key = `${steam}|${b ? `${b.score}|${b.n}|${b.active?.until}|${b.cheat}|${b.flag}|${b.acct}|${b.perm}` : "…"}`;
     const host0 = old[0];
     const rv = card.querySelector(`:scope > [${RIVAL_BOX}]`);
     if (key === behKey && old.length === 1 && host0.parentElement === card && (after ? host0.previousElementSibling === after : !rv || host0.nextElementSibling === rv)) return;
@@ -6286,7 +6288,7 @@
     if (b == null) { const sk = skeleton(BEH_BOX, [34, 90]); if (after) after.after(sk); else if (rv) rv.before(sk); else card.append(sk); return; } // still loading (v6.2.1)
     if (!b || b.failed) return;
     let [, word, col] = BEH_TIERS.find((t) => b.score >= t[0]);
-    if (b.cheat) { word = "Cheating"; col = "#ff2d2d"; }
+    if (b.cheat) { word = b.flag ? "Flagged" : "Cheating"; col = "#ff2d2d"; }
     else if (b.acct) word = b.perm ? "Banned" : "Unsportsmanlike"; // permanent account ban reads Banned (v6.5.6, Miroslav)
     const you = onMyProfile();
     const host = document.createElement("div");
@@ -6306,7 +6308,7 @@
     const info = h("span", "info", "i");
     info.title = `How well ${you ? "you have" : "this player has"} behaved in the last ${BEH_DAYS} days, from Karasu's sanctions. Everyone starts at 100.`
       + " A missed accept costs 1, a dodge (not joining) 15, abandoning a match 20, team damage 20, a warning 15, and toxicity, griefing, ghosting or hate speech 30."
-      + " Older sanctions count less, down to three quarters at 30 days, and half from day 31 to 45. A cheating or smurf sanction caps the score at 10, or makes it 0 if permanent, and shows as Unsportsmanlike (Banned if permanent); cheating or an anti-cheat flag makes it 0 and shows as Cheating.";
+      + " Older sanctions count less, down to three quarters at 30 days, and half from day 31 to 45. A cheating or smurf sanction caps the score at 10, or makes it 0 if permanent, and shows as Unsportsmanlike (Banned if permanent); a cheating ban makes it 0 and shows as Cheating, and an anti-cheat flag makes it 0 and shows as Flagged.";
     const ttl = h("span", "ttl");
     ttl.append("Behavior", info);
     const sc = h("span", "sc");
