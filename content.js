@@ -4957,6 +4957,7 @@
   // ID), cached 30 min in local storage like the form cache. Under the "Show players' sanctions" switch.
   const LBS_KEY = "lbSanc";
   const LBS_RE = /mercurial|aim\s*assist|anti-?cheat|cheat|multiple\s*accounts|multi-?account|account\s*shar|smurf/i;
+  const LBS_FLAG_RE = /mercurial|aim\s*assist|anti-?cheat/i; // automatic anti-cheat flags (not a staff ban)
   let lbsCache = null; // steam ID -> { l: [{ reason, type, at, until }], t: fetched at }
   const lbsAsking = new Set();
   let lbsFailedAt = 0;
@@ -5002,7 +5003,11 @@
       // Whole history again since v4.3.4 (the 30-day limit of v4.3.3 was dropped once "Proven innocent" marks lifted cheating sanctions).
       const list = on && steam ? lbsCache?.[steam]?.l : null;
       if (on && steam && lbsCache && !lbsFresh(steam)) missing.push(steam);
-      const key = list && list.length ? `${steam}|${list.map((e) => e.at).join(",")}` : "";
+      // v6.8.1 (Miroslav): a row whose only marks are anti-cheat flags Karasu has already lifted (Mercurial /
+      // AI aim assist, "Proven innocent") isn't marked at all; staff cheating / smurf / account sanctions still are.
+      const now = Date.now();
+      const counts = list?.some((e) => !(LBS_FLAG_RE.test(e.reason || "") && e.until != null && e.until <= now));
+      const key = counts ? `${steam}|${list.map((e) => e.at).join(",")}` : "";
       if ((tr.getAttribute("data-kee-lbsc") || "") === key) continue;
       if (!key) { tr.removeAttribute("data-kee-lbsc"); tr.keeLbs = null; continue; }
       if (!document.getElementById("kee-lbsc-css")) {
