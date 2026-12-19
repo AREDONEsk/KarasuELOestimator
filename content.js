@@ -6189,9 +6189,9 @@
       const liftedAt = x.remove_sanction_date ? new Date(x.remove_sanction_date).getTime() : NaN;
       if (kind === "cap" && /aim assist|mercurial|anti-?cheat/.test(reason) && liftedAt <= now) {
         lifted += BEH_LIFTED;
-        const c = chips.get(label) || { n: 0, kind: "bad", dates: [], lifted: true };
+        const c = chips.get(label + "\u0000lifted") || { n: 0, kind: "bad", dates: [], lifted: true, name: label };
         c.n++; c.dates.push(at);
-        chips.set(label, c);
+        chips.set(label + "\u0000lifted", c); // its own chip, struck through (v6.7.9), apart from a flag still active
         continue;
       }
       if (x.type === "warn" && kind !== "cap") p = Math.max(p, 15);
@@ -6215,7 +6215,7 @@
     if (cap) score = Math.min(10, score);
     if (cheat || perm) score = 0; // a cheating ban or anti-cheat flag is 0 / 100 (v6.5.2, Miroslav)
     const order = { bad: 0, mid: 1, min: 2 };
-    return { score, n: rows.length, active, cheat, flag: cheat && flag, acct, perm, chips: [...chips].map(([label, c]) => ({ label, ...c })).sort((a, b) => order[a.kind] - order[b.kind] || b.n - a.n) };
+    return { score, n: rows.length, active, cheat, flag: cheat && flag, acct, perm, chips: [...chips].map(([label, c]) => ({ ...c, label: c.name || label })).sort((a, b) => order[a.kind] - order[b.kind] || b.n - a.n) };
   }
   async function loadBehaviour(steam, re) {
     if (!re) behaviours.set(steam, null);
@@ -6256,6 +6256,7 @@
     .chip b { color: #fff; margin-left: 2px; }
     .chip.mid { border-color: rgba(251,122,60,.4); color: #fdba74; background: rgba(251,122,60,.07); }
     .chip.bad { border-color: rgba(240,82,82,.45); color: #fca5a5; background: rgba(240,82,82,.08); }
+    .chip.lifted s { text-decoration: line-through; text-decoration-thickness: 1.5px; }
     .chip.ok { border-color: rgba(52,211,153,.3); color: #6ee7b7; background: rgba(52,211,153,.06); }
     .chip.now { border-color: rgba(240,82,82,.6); color: #fff; background: rgba(240,82,82,.18); }
     .foot { font-size: 11px; color: #6f6f78; margin-top: 6px; }
@@ -6344,9 +6345,10 @@
     }
     if (!b.chips.length) chips.append(h("span", "chip ok", `No sanctions in the last ${BEH_DAYS} days`));
     for (const c of b.chips) {
-      const x = h("span", `chip ${c.kind}`, c.label);
-      x.append(h("b", "", `×${c.n}`));
-      x.title = `${c.label}: ${c.dates.map(day).join(", ")}`;
+      const x = h("span", `chip ${c.kind}${c.lifted ? " lifted" : ""}`);
+      x.append(h("s", "", c.label), h("b", "", `×${c.n}`)); // the label element is <s> only on a lifted anti-cheat flag (below)
+      if (!c.lifted) x.firstChild.replaceWith(c.label);
+      x.title = `${c.label}${c.lifted ? ` (lifted by Karasu, costs ${BEH_LIFTED})` : ""}: ${c.dates.map(day).join(", ")}`;
       chips.append(x);
     }
     box.append(top, chips);
