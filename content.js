@@ -6168,12 +6168,13 @@
     [/did not join/, "Dodged", 15, "mid"],
     [/did not accept/, "Missed accept", 1, "min"], // 1 since v6.6.5 (Miroslav: not that harsh)
   ];
+  const BEH_LIFTED = 10; // an anti-cheat flag Karasu already lifted: a flat 10, no fade (v6.7.6)
   const BEH_TIERS = [[90, "Trusted", "#34d399"], [75, "Good", "#e4e4e7"], [50, "Sketchy", "#fb7a3c"], [25, "Problematic", "#f05252"], [0, "Toxic", "#c026d3"]]; // Toxic: purple→red combo (v6.5.7, .bh.tox)
   const behaviours = new Map(); // steam -> result, null while loading, { failed }
   const behTitle = (s) => s.trim().replace(/\s+/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
   function behaviourOf(rows) {
     const now = Date.now();
-    let pts = 0, cap = false, cheat = false, perm = false, acct = false, flag = true;
+    let pts = 0, cap = false, cheat = false, perm = false, acct = false, flag = true, lifted = 0;
     const chips = new Map(); // label -> { n, kind, dates }
     let active = null;
     for (const x of rows) {
@@ -6183,6 +6184,16 @@
       const rule = BEH_RULES.find((r) => r[0].test(reason)) || [null, null, x.type === "warn" ? 15 : 8, x.type === "warn" ? "mid" : "min"];
       let [, label, p, kind] = rule;
       if (!label) label = x.type === "warn" && kind !== "cap" ? "Warning" : behTitle(x.reason || x.type || "Sanction");
+      // An anti-cheat flag (Mercurial / AI aim assist, not a staff cheating ban) that Karasu has already lifted
+      // costs a flat 10 points instead of zeroing the score (v6.7.6, Miroslav).
+      const liftedAt = x.remove_sanction_date ? new Date(x.remove_sanction_date).getTime() : NaN;
+      if (kind === "cap" && /aim assist|mercurial|anti-?cheat/.test(reason) && liftedAt <= now) {
+        lifted += BEH_LIFTED;
+        const c = chips.get(label) || { n: 0, kind: "mid", dates: [], lifted: true };
+        c.n++; c.dates.push(at);
+        chips.set(label, c);
+        continue;
+      }
       if (x.type === "warn" && kind !== "cap") p = Math.max(p, 15);
       if (kind === "cap") cap = true;
       // Cheating bans and anti-cheat flags (Mercurial, AI aim assist) read "Cheating" instead of Toxic (v6.5.1).
@@ -6200,7 +6211,7 @@
       const until = x.remove_sanction_date ? new Date(x.remove_sanction_date).getTime() : null;
       if (x.type !== "warn" && (until === null ? kind === "cap" : until > now) && (!active || until === null || (active.until !== null && until > active.until))) active = { until, label };
     }
-    let score = Math.max(0, Math.round(100 - pts));
+    let score = Math.max(0, Math.round(100 - pts - lifted));
     if (cap) score = Math.min(10, score);
     if (cheat || perm) score = 0; // a cheating ban or anti-cheat flag is 0 / 100 (v6.5.2, Miroslav)
     const order = { bad: 0, mid: 1, min: 2 };
@@ -6308,7 +6319,7 @@
     const info = h("span", "info", "i");
     info.title = `How well ${you ? "you have" : "this player has"} behaved in the last ${BEH_DAYS} days, from Karasu's sanctions. Everyone starts at 100.`
       + " A missed accept costs 1, a dodge (not joining) 15, abandoning a match 20, team damage 20, a warning 15, and toxicity, griefing, ghosting or hate speech 30."
-      + " Older sanctions count less, down to three quarters at 30 days, and half from day 31 to 45. A cheating or smurf sanction caps the score at 10, or makes it 0 if permanent, and shows as Unsportsmanlike (Banned if permanent); a cheating ban makes it 0 and shows as Cheating, and an anti-cheat flag makes it 0 and shows as Flagged.";
+      + " Older sanctions count less, down to three quarters at 30 days, and half from day 31 to 45. A cheating or smurf sanction caps the score at 10, or makes it 0 if permanent, and shows as Unsportsmanlike (Banned if permanent); a cheating ban makes it 0 and shows as Cheating, and an anti-cheat flag makes it 0 and shows as Flagged. An anti-cheat flag Karasu has already lifted costs only 10.";
     const ttl = h("span", "ttl");
     ttl.append("Behavior", info);
     const sc = h("span", "sc");
