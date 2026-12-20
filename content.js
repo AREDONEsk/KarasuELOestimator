@@ -7319,7 +7319,7 @@
   const CLASH_CSS = `
     :host { position: relative; display: block; margin-top: 10px; z-index: 30;
       font-family: inherit; color: #e4e4e7; }
-    .btn { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px;
+    .btn { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 10px;
       border-radius: 6px; border: 1px solid rgba(34,211,238,.65); background: #15171b; box-shadow: 0 0 8px rgba(34,211,238,.12); color: #d4d4d8; cursor: pointer;
       font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .04em; white-space: nowrap; transition: color .15s, border-color .15s, background .15s; }
     .btn:hover, .btn.open { color: #f4f4f5; border-color: rgba(34,211,238,.8); background: #172027; }
@@ -7338,7 +7338,7 @@
     @keyframes kee-clash-b { 0%, 26%, 100% { transform: rotate(0); } 9% { transform: rotate(10deg); } 15% { transform: rotate(-5deg); } 20% { transform: rotate(2deg); } }
     @keyframes kee-clash-flash { 0%, 13%, 32%, 100% { filter: none; } 15% { filter: drop-shadow(0 0 3px rgba(103,232,249,.9)); } }
     @media (prefers-reduced-motion: reduce) { .btn svg, .btn svg g { animation: none !important; } }
-    .btn .n { margin-left: auto; min-width: 16px; padding: 2px 4px; border-radius: 4px; background: rgba(34,211,238,.16); color: #67e8f9; font-size: 10px; text-align: center;
+    .btn .n { margin-left: 2px; min-width: 16px; padding: 2px 4px; border-radius: 4px; background: rgba(34,211,238,.16); color: #67e8f9; font-size: 10px; text-align: center;
       font-variant-numeric: tabular-nums; }
     .btn.none .n { background: rgba(255,255,255,.07); color: #71717a; }
     .pop { box-sizing: border-box; width: 100%; padding: 12px;
