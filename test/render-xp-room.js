@@ -1,4 +1,5 @@
 // v6.8.7 XP level colours in the match room: avatar ring (not on Karasu+ avatars) + soft glow behind the name.
+// v6.9.2: Karasu+ players get their name in the XP colour with a 1px outline. KPLUS_MAX=1 puts Killua at 1000.
 // Serves test/match-finished.html with avatars added (two of them Karasu+ cosmetics), mocks the XP endpoint
 // and saves test/xp-room.png. Usage: node test/render-xp-room.js
 const { chromium } = require("playwright");
@@ -6,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const ID = "ae894e7f-0000-4000-8000-000000000001";
 const NAMES = ["rdo1337", "AREDONE", "Hrdina", "Killua", "Vlasticekk", "hidan", "Sannis Livisa enjoyer", "xBUGx", "Sevollta", "Torturak"];
-const XP = [1000, 12, 620, 340, 130, 0, 455, 900, 51, 777];
+const XP = [1000, 12, 620, process.env.KPLUS_MAX ? 1000 : 340, 130, 0, 455, 900, 51, 777];
 const PLUS = new Set(["Killua", "xBUGx"]);
 let i = 0;
 const html = fs.readFileSync(path.join(__dirname, "match-finished.html"), "utf8")
@@ -50,10 +51,13 @@ const lineup = { matches_by_pk: { lineup_1: team(NAMES.slice(0, 5), 0), lineup_2
   await page.waitForTimeout(500);
   const rows = await page.evaluate(() => [...document.querySelectorAll(".match-overview__player")].map((li) => ({
     n: li.querySelector(".match-overview__player-name").textContent.trim(), xp: li.getAttribute("data-kee-xp"),
-    c: li.style.getPropertyValue("--kee-xc"), ring: li.querySelector(".match-overview__avatar")?.getAttribute("data-kee-xpring") || null })));
+    c: li.style.getPropertyValue("--kee-xc"), ring: li.querySelector(".match-overview__avatar")?.getAttribute("data-kee-xpring") || null,
+    name: li.querySelector(".match-overview__player-name").getAttribute("data-kee-xpname"), o: li.querySelector(".match-overview__player-name").style.getPropertyValue("--kee-xo") })));
   console.table(rows);
-  const bad = rows.filter((r, k) => (XP[k] > 0) !== !!r.xp || (r.ring !== null) !== (XP[k] > 0 && !["Killua", "xBUGx"].includes(r.n)) || (XP[k] >= 1000) !== (r.ring === "max"));
-  console.log(bad.length ? "FAIL " + JSON.stringify(bad) : "ok   rings, Karasu+ skipped, level 0 plain, 1000 turning", "| XP requests:", xpGets);
+  const bad = rows.filter((r, k) => (XP[k] > 0) !== !!r.xp || (r.ring !== null) !== (XP[k] > 0 && !["Killua", "xBUGx"].includes(r.n)) || (XP[k] >= 1000 && r.ring !== null) !== (r.ring === "max")
+    // v6.9.2: Karasu+ players get the coloured, outlined name instead of the ring.
+    || !!r.name !== (XP[k] > 0 && ["Killua", "xBUGx"].includes(r.n)));
+  console.log(bad.length ? "FAIL " + JSON.stringify(bad) : "ok   rings, Karasu+ skipped (coloured name instead), level 0 plain, 1000 turning", "| XP requests:", xpGets);
   const sec = await page.locator(".match-overview").boundingBox();
   await page.screenshot({ path: path.join(__dirname, "xp-room.png"), clip: { x: sec.x - 10, y: sec.y - 10, width: sec.width + 20, height: sec.height + 20 } });
   await browser.close();
