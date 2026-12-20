@@ -6,14 +6,15 @@ const { chromium } = require("playwright");
 const path = require("path");
 const ic = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>';
 const item = (t, href) => `<li data-sidebar="menu-item"><a data-sidebar="menu-button" href="${href}" onclick="event.preventDefault();window.clicked=(window.clicked||[]).concat('${t}')" style="display:flex;gap:8px;align-items:center;height:32px;padding:0 8px;color:#ddd;text-decoration:none">${ic}<span>${t}</span></a></li>`;
+const PG = process.env.PG || "far"; // far: Progress sits in another group (a copy goes below Leaderboard); next: right after it
 const html = `<!doctype html><html><head></head><body style="margin:0;background:#0b0b0b;color:#ddd;font:14px sans-serif">
 <div data-side="left" style="position:fixed;left:0;top:0;bottom:0;width:256px"><div data-sidebar="sidebar" style="display:flex;flex-direction:column;height:100%;background:#0f1013">
   <div data-sidebar="header" style="padding:16px"><a href="/">Karasu</a></div>
   <div data-sidebar="content" style="flex:1;padding:0 8px">
     <div data-sidebar="group"><div data-sidebar="group-label" style="font-size:11px;color:#777;padding:8px">PLAY</div>
-      <ul data-sidebar="menu" style="list-style:none;margin:0;padding:0">${item("Play", "/play")}${item("Moje statistiky", "/me")}${item("Matches", "/matches")}${item("Leaderboard", "/leaderboard")}</ul></div>
+      <ul data-sidebar="menu" style="list-style:none;margin:0;padding:0">${item("Play", "/play")}${item("Moje statistiky", "/me")}${item("Matches", "/matches")}${item("Leaderboard", "/leaderboard")}${PG === "next" ? item("Progress", "/progress") : ""}</ul></div>
     <div data-sidebar="group"><div data-sidebar="group-label" style="font-size:11px;color:#777;padding:8px">STORE</div>
-      <ul data-sidebar="menu" style="list-style:none;margin:0;padding:0">${item("Skins", "/skins")}${item("Customization", "/customization")}${item("Karasu+", "/plus")}</ul></div>
+      <ul data-sidebar="menu" style="list-style:none;margin:0;padding:0">${item("Skins", "/skins")}${item("Customization", "/customization")}${item("Karasu+", "/plus")}${PG === "far" ? item("Progress", "/progress") : ""}</ul></div>
   </div>
   <div data-sidebar="footer" style="padding:16px"><button>Install App</button><div class="truncate min-w-0"><span>AREDONE</span></div></div>
 </div></div>
@@ -42,6 +43,11 @@ const html = `<!doctype html><html><head></head><body style="margin:0;background
       if (shot) await page.screenshot({ path: path.join(__dirname, shot) });
       await page.evaluate(() => { const p = [...document.querySelectorAll('[data-kee-launch="pop"]')].map((h) => h.shadowRoot?.querySelector(".pop")).find(Boolean); [...p.querySelectorAll(".it")].find((b) => b.textContent.includes("Skins")).click(); });
       r.clicked = await page.evaluate(() => window.clicked);
+      if (PG === "far") {
+        await page.locator('[data-kee-launch="prog"] a').click();
+        r.progClicked = await page.evaluate(() => window.clicked);
+        r.progAfterLb = await page.evaluate(() => document.querySelector('[data-kee-launch="prog"]').previousElementSibling.textContent.trim());
+      }
       r.closed = await page.evaluate(() => ![...document.querySelectorAll('[data-kee-launch="pop"]')].some((h) => h.shadowRoot?.querySelector(".pop")));
     } else if (shot) await page.screenshot({ path: path.join(__dirname, shot) });
     await page.close();
@@ -54,12 +60,12 @@ const html = `<!doctype html><html><head></head><body style="margin:0;background
   const app = await run({ ...base, featLauncher: true }, "https://karasu.live/play?kee-app=1", null);
   await browser.close();
   console.log(JSON.stringify({ off, on, tab, app }, null, 1));
-  const keep = ["Play", "Moje statistiky", "Leaderboard"];
-  const ok = off.shown.length === 7 && !off.more
+  const keep = ["Play", "Moje statistiky", "Leaderboard", "Progress"];
+  const ok = off.shown.length === 8 && !off.more
     && JSON.stringify(on.shown) === JSON.stringify(keep) && on.more === 1
     && JSON.stringify(on.menu) === JSON.stringify(["PLAY", "Matches", "STORE", "Skins", "Customization", "Karasu+"])
-    && JSON.stringify(on.clicked) === '["Skins"]' && on.closed && JSON.stringify(on.labels) === '["PLAY"]'
-    && tab.shown.length === 7 && !tab.more
+    && JSON.stringify(on.clicked) === '["Skins"]' && (PG !== "far" || (on.progClicked.join() === "Skins,Progress" && on.progAfterLb === "Leaderboard")) && on.closed && JSON.stringify(on.labels) === '["PLAY"]'
+    && tab.shown.length === 8 && !tab.more
     && JSON.stringify(app.shown) === JSON.stringify(keep) && app.url === "https://karasu.live/play";
   console.log(ok ? "OK" : "FAIL");
   process.exit(ok ? 0 : 1);
