@@ -3246,7 +3246,7 @@
       const d = await getCached(XP_API + encodeURIComponent(steam), TTL.player, { credentials: "omit" }, () => loadXp(steam, true));
       const lv = Number(d?.level);
       xpCache.set(steam, Number.isFinite(lv) ? lv : 0);
-      if (alive()) { decorateXp(); decorateXpProfile(); }
+      if (alive()) { decorateXp(); decorateXpProfile(); decorateQueueXp(); }
     } catch { if (!re) setTimeout(() => xpCache.delete(steam), 60000); }
   }
   // v6.8.7 (Miroslav picked A + glow): in the match room every player's avatar gets a ring in their XP
@@ -3298,6 +3298,39 @@
       const nw = `${Math.round(nameBtn.getBoundingClientRect().width)}px`;
       const nb = li.querySelector(".match-overview__name");
       if (nb && nb.style.getPropertyValue("--kee-nw") !== nw) nb.style.setProperty("--kee-nw", nw);
+    }
+  }
+
+  // v6.9.1 (Miroslav): the same XP ring on the queue page party card avatars (round, 64px), from the
+  // Steam IDs decorateQueue already worked out. Karasu+ avatars keep their cosmetic border; level 0: nothing.
+  // Level 1000: the rainbow turns in the avatar's own 2px border (the avatar clips anything outside it).
+  const QXP_CSS = `
+    @property --kee-xs { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+    .party-avatar[data-kee-xpring] { border-color: var(--kee-xc) !important; box-shadow: 0 0 12px color-mix(in srgb, var(--kee-xc) 50%, transparent); }
+    .party-avatar[data-kee-xpring="max"] { border-color: transparent !important; box-shadow: 0 0 14px #e4ae3966, 0 0 22px #8847ff55;
+      background: linear-gradient(#27272a, #27272a) padding-box, conic-gradient(from var(--kee-xs), #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39, #22d3ee) border-box; animation: kee-qxspin 6s linear infinite; }
+    @keyframes kee-qxspin { to { --kee-xs: 360deg; } }
+    @media (prefers-reduced-motion: reduce) { .party-avatar[data-kee-xpring="max"] { animation: none !important; } }`;
+  let qxpCards = []; // [{ card, steam }] from the last decorateQueue
+  function decorateQueueXp(list) {
+    if (list) qxpCards = list;
+    for (const { card, steam } of qxpCards) {
+      const av = card?.isConnected ? card.querySelector(".party-avatar") : null;
+      if (!av) continue;
+      const lv = steam ? xpCache.get(String(steam)) : undefined;
+      if (steam && lv === undefined) loadXp(String(steam));
+      const kp = !!card.querySelector(".kp-cosmetic, [class*='kp-avatar']");
+      const ring = !(lv > 0) || kp ? null : lv >= XP_MAX ? "max" : "on";
+      if ((av.getAttribute("data-kee-xpring") || null) === ring && (!ring || av.style.getPropertyValue("--kee-xc") === xpColour(lv))) continue;
+      if (!ring) { av.removeAttribute("data-kee-xpring"); av.style.removeProperty("--kee-xc"); continue; }
+      if (!document.getElementById("kee-qxp-css")) {
+        const st = document.createElement("style");
+        st.id = "kee-qxp-css";
+        st.textContent = QXP_CSS;
+        (document.head || document.documentElement).append(st);
+      }
+      av.setAttribute("data-kee-xpring", ring);
+      av.style.setProperty("--kee-xc", xpColour(lv));
     }
   }
 
@@ -8626,6 +8659,8 @@
       document.querySelectorAll("[data-kee-ult]").forEach((w) => w.removeAttribute("data-kee-ult"));
       document.querySelectorAll(`[${QELO}]`).forEach((x) => { x.removeAttribute(QELO); x.style.removeProperty("color"); });
       document.querySelectorAll("[data-kee-qrole]").forEach((x) => x.removeAttribute("data-kee-qrole"));
+      document.querySelectorAll(".party-avatar[data-kee-xpring]").forEach((x) => { x.removeAttribute("data-kee-xpring"); x.style.removeProperty("--kee-xc"); });
+      qxpCards = [];
       if (bar) { bar.style.removeProperty("grid-template-columns"); bar.style.removeProperty("max-width"); }
       queueCss(false);
       return;
@@ -8633,7 +8668,7 @@
     queueCss(true);
     const me = myName();
     const players = [];
-    const people = [], steams = [];
+    const people = [], steams = [], qxp = [];
     for (const w of slots) {
       const card = w.querySelector(":scope > .party-card");
       const info = card?.querySelector(".bottom-0.text-center");
@@ -8661,6 +8696,7 @@
       const cardElo = own && xmFaking() ? xm.shown : elo;
       w.toggleAttribute("data-kee-ult", Number.isFinite(cardElo) && !M.level(cardElo).next);
       players.push({ w, card, name, own, steam, invited: !!card?.classList.contains("is-invited"), f, fx });
+      qxp.push({ card, steam });
       // The card: glow behind it, border in the form level's colour, form label above the avatar.
       if (!f) {
         w.querySelectorAll(`:scope > [${QBOX}]:not([${QBOX}="syn"])`).forEach((x) => x.remove());
@@ -8719,6 +8755,7 @@
     }
     if (people.length) loadSteamIds(people);
     if (steams.length && lbCache) loadForms(steams);
+    decorateQueueXp(qxp);
     decorateSynergy(players);
     decorateRoles(players, slots);
 
