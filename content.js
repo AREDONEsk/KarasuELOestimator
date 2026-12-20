@@ -7341,8 +7341,9 @@
 
 
   // ---------- Clashes: have you played with or against this player? ----------
-  // On someone else's profile, a small "Clashes" button floats next to Karasu's ⋮ menu (its host is
-  // zero-width, so it never takes width from the name). It asks the
+  // On someone else's profile, a full-width "Clashes" button sits in the profile card's standing column,
+  // under the Elo progress bar and above Plays like (v6.8.2: Karasu moved the ⋮ menu next to the flag and
+  // Steam plates, where the old floating button covered them). It asks the
   // public API (one request per profile) for every match that had both you and them in a lineup,
   // and opens a list: with or against, the result for you, map and score, your Elo change and
   // both HLTV ratings. Your Steam ID comes from the sidebar's "My stats" link (rememberMySteam).
@@ -7393,9 +7394,9 @@
   }
 
   const CLASH_CSS = `
-    :host { position: relative; display: block; align-self: flex-start; flex: none; width: 0; height: 0; z-index: 30;
+    :host { position: relative; display: block; margin-top: 10px; z-index: 30;
       font-family: inherit; color: #e4e4e7; }
-    .btn { all: unset; box-sizing: border-box; position: absolute; top: 2px; right: 4px; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px;
+    .btn { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px;
       border-radius: 6px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); color: #a1a1aa; cursor: pointer;
       font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .04em; white-space: nowrap; transition: color .15s, border-color .15s, background .15s; }
     .btn:hover, .btn.open { color: #f4f4f5; border-color: rgba(34,211,238,.55); background: rgba(34,211,238,.08); }
@@ -7413,7 +7414,7 @@
     @keyframes kee-clash-b { 0%, 26%, 100% { transform: rotate(0); } 9% { transform: rotate(10deg); } 15% { transform: rotate(-5deg); } 20% { transform: rotate(2deg); } }
     @keyframes kee-clash-flash { 0%, 13%, 32%, 100% { filter: none; } 15% { filter: drop-shadow(0 0 3px rgba(103,232,249,.9)); } }
     @media (prefers-reduced-motion: reduce) { .btn svg, .btn svg g { animation: none !important; } }
-    .btn .n { min-width: 16px; padding: 2px 4px; border-radius: 4px; background: rgba(34,211,238,.16); color: #67e8f9; font-size: 10px; text-align: center;
+    .btn .n { margin-left: auto; min-width: 16px; padding: 2px 4px; border-radius: 4px; background: rgba(34,211,238,.16); color: #67e8f9; font-size: 10px; text-align: center;
       font-variant-numeric: tabular-nums; }
     .btn.none .n { background: rgba(255,255,255,.07); color: #71717a; }
     .pop { box-sizing: border-box; width: 100%; padding: 12px;
@@ -7450,9 +7451,11 @@
   function decorateClashes() {
     const old = document.querySelectorAll(`[${CBOX}]`);
     const them = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    const menu = document.querySelector(".profile-identity-top .profile-identity-menu");
+    // The button goes under the Elo progress bar, above Plays like / Behavior / the nemeses.
+    const standing = document.querySelector(".profile-identity-standing");
+    const after = standing?.querySelector(":scope > .profile-identity-progress") || standing?.querySelector(":scope > .profile-identity-rating-line");
     const me = settings.mySteam ? String(settings.mySteam) : null;
-    if (!feat("featClashes") || !them || !menu || !me || me === them) {
+    if (!feat("featClashes") || !them || !after || !me || me === them) {
       old.forEach((x) => x.remove()); clashKey = ""; clashOpen = false; return;
     }
     const k = `${me}|${them}`;
@@ -7461,7 +7464,7 @@
     const list = got?.list || null;
     const key = `${k}|${list ? list.map((m) => `${m.id}${m.win}${m.d}`).join(",") : "…"}|${clashOpen}`;
     const btnHost = [...old].find((x) => x.getAttribute(CBOX) === "btn");
-    if (key === clashKey && old.length === (clashOpen ? 2 : 1) && btnHost?.nextElementSibling === menu) return;
+    if (key === clashKey && old.length === (clashOpen ? 2 : 1) && btnHost?.previousElementSibling === after) return;
     old.forEach((x) => x.remove());
     clashKey = key;
 
@@ -7470,7 +7473,7 @@
     const root = host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent = CLASH_CSS;
-    const name = document.querySelector(".profile-identity-name")?.getAttribute("title") || "this player";
+    const name = document.querySelector(".profile-identity-name")?.getAttribute("title") || document.querySelector(".profile-identity-heading .profile-name")?.textContent.trim() || "this player";
     const btn = h("button", `btn${clashOpen ? " open" : ""}${list && !list.length ? " none" : ""}`);
     btn.type = "button";
     btn.innerHTML = SWORDS;
@@ -7528,7 +7531,7 @@
       // The list opens beside the profile card, over the "Last 30 games" stats on its right. The
       // card clips its overflow, so the list lives in the header around it (which doesn't), placed
       // from the card's edge. Without room on the right (narrow window), it drops below the button.
-      const card = menu.closest(".profile-identity-card") || menu.closest(".profile-identity");
+      const card = standing.closest(".profile-identity-card") || standing.closest(".profile-identity");
       const anchor = card?.parentElement;
       if (anchor) {
         const ph = document.createElement("div");
@@ -7538,7 +7541,7 @@
         ps.textContent = CLASH_CSS;
         pr.append(ps, pop);
         if (getComputedStyle(anchor).position === "static") anchor.style.position = "relative";
-        const a = anchor.getBoundingClientRect(), c = card.getBoundingClientRect(), b = menu.getBoundingClientRect();
+        const a = anchor.getBoundingClientRect(), c = card.getBoundingClientRect(), b = after.getBoundingClientRect();
         let scroller = anchor.parentElement;
         while (scroller && scroller !== document.body && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
         const edge = scroller && scroller !== document.body ? scroller.getBoundingClientRect().right : innerWidth;
@@ -7549,15 +7552,15 @@
           ph.style.top = `${c.top - a.top}px`;
           ph.style.width = `${Math.min(Math.max(c.width, 320), room)}px`; // about the width of the stats card
         } else {
-          const w = Math.min(340, c.width - 16);
-          ph.style.left = `${b.right - a.left - w}px`;
-          ph.style.top = `${b.bottom - a.top + 8}px`;
-          ph.style.width = `${w}px`;
+          // Under the button, as wide as it (the button is a row of the standing column).
+          ph.style.left = `${b.left - a.left}px`;
+          ph.style.top = `${b.bottom - a.top + 10 + 30 + 6}px`;
+          ph.style.width = `${b.width}px`;
         }
         anchor.append(ph);
       }
     }
-    menu.before(host);
+    after.after(host);
   }
   // Close the list on a click anywhere else or on Escape.
   const closeClashes = () => { if (!clashOpen) return; clashOpen = false; clashKey = ""; decorateClashes(); };
