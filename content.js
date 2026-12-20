@@ -7320,9 +7320,10 @@
     :host { position: relative; display: block; margin-top: 10px; z-index: 30;
       font-family: inherit; color: #e4e4e7; }
     .btn { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px;
-      border-radius: 6px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); color: #a1a1aa; cursor: pointer;
+      border-radius: 6px; border: 1px solid rgba(34,211,238,.45); background: #15171b; color: #d4d4d8; cursor: pointer;
       font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .04em; white-space: nowrap; transition: color .15s, border-color .15s, background .15s; }
-    .btn:hover, .btn.open { color: #f4f4f5; border-color: rgba(34,211,238,.55); background: rgba(34,211,238,.08); }
+    .btn:hover, .btn.open { color: #f4f4f5; border-color: rgba(34,211,238,.8); background: #172027; }
+    .btn.none { border-color: rgba(255,255,255,.14); color: #a1a1aa; }
     .btn:focus-visible { outline: 2px solid #22d3ee; outline-offset: 1px; }
     .btn svg { width: 13px; height: 13px; flex: none; overflow: visible; color: #67e8f9; }
     .btn.none svg { color: inherit; }
