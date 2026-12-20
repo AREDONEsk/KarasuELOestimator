@@ -6870,6 +6870,24 @@
   const HC_ELO_QUERY = `query ($s: bigint!) { v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 1) { updated_elo } }`;
   const HC_WHO_QUERY = `query ($s: bigint!) { players(where: { steam_id: { _eq: $s } }, limit: 1) { name } }`;
   const HC_NAME_QUERY = "query ($n: String!) { players(where: { name: { _eq: $n } }, limit: 8) { steam_id } }";
+  // v6.8.6: the card's frame is in the player's Karasu XP level colour (Progression update, 2026-12-21).
+  // Karasu's public REST endpoint gives anyone's level ({ level, equippedTitle, medals }); the colours are
+  // Karasu's own table (it changes every 50 levels) and level 1000 gets its turning rainbow ring.
+  // Level 0 (no XP yet this year) keeps the plain frame. Miroslav: colour only, no XP text on the card.
+  const XP_API = "https://api.karasu.live/identity/progress/players/";
+  const XP_MAX = 1000;
+  const XP_COLOURS = [[0, "#7d8590"], [50, "#b8c2cc"], [100, "#5fbf7a"], [150, "#2fbfa0"], [200, "#22b8c9"], [250, "#3fa9f0"],
+    [300, "#5e98d9"], [350, "#4b69ff"], [400, "#6c5cff"], [450, "#8847ff"], [500, "#b03cf0"], [550, "#d32ce6"], [600, "#e83aa8"],
+    [650, "#f0466e"], [700, "#eb4b4b"], [750, "#f0703a"], [800, "#f5992e"], [850, "#e4ae39"], [900, "#ffd75e"], [950, "#eef2ff"], [1000, "#ffd75e"]];
+  const xpColour = (lv) => { let c = XP_COLOURS[0][1]; for (const [at, col] of XP_COLOURS) if (lv >= at) c = col; return c; };
+  function hcFrame(c, xp) {
+    c.classList.remove("xp", "xmax");
+    c.style.removeProperty("--xc");
+    if (!(xp > 0)) return;
+    c.classList.add("xp");
+    c.style.setProperty("--xc", xpColour(xp));
+    if (xp >= XP_MAX) { c.classList.add("xmax"); const r = h("i", "ring"); r.append(h("b")); c.prepend(r); }
+  }
   const hcData = new Map(); // steam -> Promise of the card's numbers
   const hcNames = new Map(); // "name|elo" -> Promise of a Steam ID or null (friend lists, queue cards without one)
   async function hcLoad(steam) {
@@ -6879,7 +6897,7 @@
     // merged into the card's one request; skipped when the Display Roles switch is off.
     const roleQ = settings.queueRoles === false ? null : `query ($s: bigint!) { v_player_match_map_roles(where: { steam_id: { _eq: $s },`
       + ` match: { status: { _eq: Finished }, source: { _eq: "5stack" } } }, order_by: { match: { started_at: desc_nulls_last } }, limit: ${ROLE_LIMIT}) { role rounds } }`;
-    const [e, f, c, b, m, w, im, ro] = await Promise.all([
+    const [e, f, c, b, m, w, im, ro, xp] = await Promise.all([
       safe(lq(HC_ELO_QUERY, { s: steam }, TTL.profile)),
       safe(lq(PLAYER_QUERY, { s: steam }, TTL.profile)),
       safe(lq(CON_QUERY, { s: steam }, TTL.profile)),
@@ -6888,6 +6906,7 @@
       safe(lq(HC_WHO_QUERY, { s: steam }, TTL.names)),
       safe(impactLoad(steam, true)),
       roleQ ? safe(lq(roleQ, { s: steam }, TTL.match)) : null,
+      safe(getCached(XP_API + encodeURIComponent(steam), TTL.player, { credentials: "omit" })),
     ]);
     const elo = Number(e?.v_player_elo?.[0]?.updated_elo);
     const recent = (f?.v_player_match_map_hltv || []).map((r) => Number(r.hltv_rating)).filter(Number.isFinite);
@@ -6906,6 +6925,7 @@
     if (m?.w) out.bm = bestMapOf(m);
     if (im) out.imp = im;
     if (ro?.v_player_match_map_roles) { out.role = pickRoles(ro.v_player_match_map_roles); roleCache.set(steam, out.role); }
+    if (Number.isFinite(Number(xp?.level))) out.xp = Number(xp.level);
     if (!e && !f && !c && !b && !m) throw new Error("no data");
     return out;
   }
@@ -6998,6 +7018,17 @@
       animation: hcIn .14s ease-out both; }
     @keyframes hcIn { from { opacity: 0; transform: translateY(var(--dy, -4px)); } }
     @media (prefers-reduced-motion: reduce) { .c, .sk i { animation: none !important; } }
+    /* v6.8.6: frame in the player's XP level colour; level 1000 gets Karasu's turning rainbow ring. */
+    .c.xp { border-color: var(--xc); box-shadow: 0 18px 40px rgba(0,0,0,.7), 0 0 0 1px color-mix(in srgb, var(--xc) 45%, transparent),
+      0 0 16px color-mix(in srgb, var(--xc) 32%, transparent); }
+    .c.xmax { position: relative; border-color: transparent; box-shadow: 0 18px 40px rgba(0,0,0,.7), 0 0 22px #e4ae3966, 0 0 34px #8847ff44; }
+    .ring { position: absolute; inset: -1px; border-radius: 12px; padding: 2px; overflow: hidden; pointer-events: none;
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+    .ring b { position: absolute; left: 50%; top: 50%; width: 680px; height: 680px; margin: -340px 0 0 -340px;
+      background: conic-gradient(#22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39, #22d3ee); animation: hcSpin 6s linear infinite; }
+    @keyframes hcSpin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .ring b { animation: none !important; } }
     .hd { display: flex; align-items: center; gap: 10px; }
     .hx { --lc: #8a8b96; width: 30px; height: 33px; flex: none; }
     /* v5.9.7: role emblems on the header hex, round like the queue card's avatar emblems. */
@@ -7077,6 +7108,7 @@
   function hcHexEl(lv) { const x = h("span", "hx"); x.style.setProperty("--lc", lv.color); x.append(hexSvg(lv, 21)); return x; }
   function hcFill(c, tg, d) {
     c.textContent = "";
+    hcFrame(c, d?.xp);
     const name = tg.name || hcNameOf(tg.el);
     const hd = h("div", "hd");
     const who = h("div", "who");
