@@ -4249,7 +4249,7 @@
   // the hidden original. With "Only in the app window" (launcherApp, on unless turned off) a normal tab
   // keeps the full sidebar. Entries are told apart by their text or address, like the sidebar promos.
   const LAUNCH = "data-kee-launch";
-  const LAUNCH_KEEP = new Set(["my stats", "stats", "my profile", "profile", "queue", "play", "leaderboard", "leaderboards"]);
+  const LAUNCH_KEEP = new Set(["my stats", "stats", "my profile", "profile", "queue", "play", "leaderboard", "leaderboards", "progress", "progression"]);
   const LAUNCH_CSS = `
     :host { display: block; list-style: none; }
     button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 8px;
@@ -4293,8 +4293,14 @@
     try { p = a ? new URL(a.href, location.href).pathname.replace(/\/+$/, "") : ""; } catch { /* not a link */ }
     // Karasu's own entries (layouts.app_nav in its bundle, labels translated): My Stats = /me, Queue = /play,
     // Leaderboard = /leaderboard. The address decides in every language.
-    return /^\/(me|play|queue|leaderboard)$/.test(p) || (!!settings.mySteam && p === `/players/${settings.mySteam}`);
+    return /^\/(me|play|queue|leaderboard|progress)$/.test(p) || (!!settings.mySteam && p === `/players/${settings.mySteam}`);
   }
+  // v6.9.1 (Miroslav): Progress (Karasu's XP page, /progress) stays too, right below Leaderboard.
+  const launchPath = (btn) => {
+    const a = btn.closest("a[href]") || btn.querySelector("a[href]");
+    try { return a ? new URL(a.href, location.href).pathname.replace(/\/+$/, "") : ""; } catch { return ""; }
+  };
+  const launchIs = (x, word, path) => launchPath(x.btn) === path || launchText(x.btn).toLowerCase().startsWith(word);
   // The sidebar's menu entries: shadcn-vue menu buttons, or (if Karasu drops those) the links and buttons
   // of the left sidebar's content part. The header (logo) and footer (Install App, your profile) stay.
   function launchEntries() {
@@ -4303,7 +4309,7 @@
     if (!content) return [];
     let btns = [...content.querySelectorAll('[data-sidebar="menu-button"], [data-sidebar="menu-sub-button"]')];
     if (!btns.length) btns = [...content.querySelectorAll("a[href], button")].filter((b) => !b.parentElement.closest("a[href], button"));
-    return btns.filter((b) => !b.closest(`[${BOX}], [${LAUNCH}="more"], [data-sidebar="footer"], [data-sidebar="header"]`) && launchText(b))
+    return btns.filter((b) => !b.closest(`[${BOX}], [${LAUNCH}="more"], [${LAUNCH}="prog"], [data-sidebar="footer"], [data-sidebar="header"]`) && launchText(b))
       .map((b) => ({ btn: b, item: b.closest('[data-sidebar="menu-item"], [data-sidebar="menu-sub-item"]') || b }));
   }
   function launchClear() {
@@ -4325,7 +4331,17 @@
   function decorateLauncher() {
     if (!launchActive()) { if (document.querySelector(`[${LAUNCH}], #kee-launch-css`)) launchClear(); return; }
     const all = launchEntries();
-    const keep = all.filter((x) => launchKeep(x.btn));
+    let keep = all.filter((x) => launchKeep(x.btn));
+    // Progress goes right below Leaderboard. Where Karasu puts it elsewhere, the original is hidden and a copy
+    // (data-kee-launch="prog", clicks the original) stands after Leaderboard. Karasu's nodes are never moved.
+    const lb = keep.find((x) => launchIs(x, "leaderboard", "/leaderboard"));
+    const pg = keep.find((x) => launchIs(x, "progress", "/progress"));
+    let prog = null;
+    if (lb && pg && pg !== lb) {
+      let n = lb.item.nextElementSibling;
+      while (n && n !== pg.item && ["hide", "prog", "more"].includes(n.getAttribute(LAUNCH))) n = n.nextElementSibling;
+      if (n !== pg.item) { keep = keep.filter((x) => x !== pg); prog = pg; }
+    }
     // Not the sidebar we know (nothing to keep, or nothing to hide): leave it as it is.
     if (!keep.length || keep.length === all.length) { if (document.querySelector(`[${LAUNCH}]`)) launchClear(); return; }
     if (!document.getElementById("kee-launch-css")) {
@@ -4339,7 +4355,7 @@
       const k = keep.includes(x);
       if (k) { if (x.item.getAttribute(LAUNCH) === "hide") x.item.removeAttribute(LAUNCH); continue; }
       if (x.item.getAttribute(LAUNCH) !== "hide") x.item.setAttribute(LAUNCH, "hide");
-      hidden.push(x);
+      if (x !== prog) hidden.push(x);
     }
     // A group whose entries are all hidden loses its label too.
     for (const g of document.querySelectorAll('[data-side="left"] [data-sidebar="group"], [data-sidebar="sidebar"] [data-sidebar="group"]')) {
@@ -4348,8 +4364,24 @@
       if (empty && g.getAttribute(LAUNCH) !== "hide") g.setAttribute(LAUNCH, "hide");
       else if (!empty && g.getAttribute(LAUNCH) === "hide") g.removeAttribute(LAUNCH);
     }
-    // The ☰ More entry, right after the last kept one.
-    const last = keep[keep.length - 1].item;
+    let copy = document.querySelector(`[${LAUNCH}="prog"]`);
+    if (!prog) copy?.remove();
+    else {
+      const src = prog.item.outerHTML;
+      if (!copy || copy._keeSrc !== src || copy.previousElementSibling !== lb.item) {
+        copy?.remove();
+        copy = prog.item.cloneNode(true);
+        copy.removeAttribute("id"); copy.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
+        copy.setAttribute(LAUNCH, "prog");
+        copy._keeSrc = src;
+        const orig = prog.btn;
+        copy.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); orig.isConnected && orig.click(); }, true);
+        lb.item.after(copy);
+      }
+    }
+    // The ☰ More entry, right after the last kept one (after the Progress copy when that follows it).
+    let last = keep[keep.length - 1].item;
+    if (copy?.isConnected && last === lb?.item) last = copy;
     let more = document.querySelector(`[${LAUNCH}="more"]`);
     if (!more || more.previousElementSibling !== last) {
       more?.remove();
