@@ -3249,6 +3249,27 @@
       if (alive()) { decorateXp(); decorateXpProfile(); decorateQueueXp(); }
     } catch { if (!re) setTimeout(() => xpCache.delete(steam), 60000); }
   }
+  // v6.9.2 (Miroslav): Karasu+ players keep their own avatar border, so their NAME takes the XP colour
+  // instead, with a 1px outline so it can't blend in: white round dark colours, black round light ones.
+  // Level 1000: rainbow name. Used in the match room and on the queue page party cards.
+  const XP_NAME_CSS = `
+    [data-kee-xpname] { color: var(--kee-xc) !important; -webkit-text-fill-color: var(--kee-xc) !important;
+      filter: drop-shadow(1px 0 0 var(--kee-xo)) drop-shadow(-1px 0 0 var(--kee-xo)) drop-shadow(0 1px 0 var(--kee-xo)) drop-shadow(0 -1px 0 var(--kee-xo)); }
+    [data-kee-xpname="max"] { background: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39) !important; -webkit-background-clip: text !important;
+      background-clip: text !important; -webkit-text-fill-color: transparent !important; color: transparent !important; }`;
+  const xpOutline = (hex) => {
+    const n = parseInt(String(hex).slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 0.3 ? "#fff" : "#000";
+  };
+  function xpName(el, lv, on) {
+    if (!el) return;
+    const v = on ? (lv >= XP_MAX ? "max" : "on") : null;
+    if (!v) { if (el.hasAttribute("data-kee-xpname")) { el.removeAttribute("data-kee-xpname"); el.style.removeProperty("--kee-xo"); el.style.removeProperty("--kee-xc"); } return; }
+    const col = xpColour(lv), o = lv >= XP_MAX ? "#000" : xpOutline(col);
+    if (el.getAttribute("data-kee-xpname") !== v) el.setAttribute("data-kee-xpname", v);
+    if (el.style.getPropertyValue("--kee-xc") !== col) el.style.setProperty("--kee-xc", col);
+    if (el.style.getPropertyValue("--kee-xo") !== o) el.style.setProperty("--kee-xo", o);
+  }
   // v6.8.7 (Miroslav picked A + glow): in the match room every player's avatar gets a ring in their XP
   // level colour (level 1000: Karasu's turning rainbow ring), except Karasu+ avatars, which keep their own
   // cosmetic border; and every name gets a soft glow behind it in the same colour. Level 0: nothing.
@@ -3268,7 +3289,7 @@
     [data-kee-xp] .match-overview__name::before { content: ""; position: absolute; z-index: -1; pointer-events: none; left: -12px; top: -5px; bottom: -5px;
       width: calc(var(--kee-nw, 60px) + 24px); border-radius: 999px; filter: blur(4px);
       background: radial-gradient(ellipse at center, color-mix(in srgb, var(--kee-xc) 70%, transparent), transparent 70%); }
-    [data-kee-xp="1000"] .match-overview__name::before { background: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39); opacity: .55; filter: blur(6px); }`;
+    [data-kee-xp="1000"] .match-overview__name::before { background: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39); opacity: .55; filter: blur(6px); }${XP_NAME_CSS}`;
   // Karasu+ avatars carry Karasu's cosmetic classes (kp-cosmetic / kp-avatar-*).
   const kpAvatar = (av) => !!av && [av, ...av.querySelectorAll("*")].some((e) => e.classList?.contains("kp-cosmetic") || [...(e.classList || [])].some((c) => c.startsWith("kp-avatar")));
   function decorateXp(rows) {
@@ -3282,6 +3303,7 @@
       const av = li.querySelector(".match-overview__avatar");
       if (!(lv > 0)) {
         if (li.hasAttribute("data-kee-xp")) { li.removeAttribute("data-kee-xp"); li.style.removeProperty("--kee-xc"); av?.removeAttribute("data-kee-xpring"); }
+        xpName(nameBtn, 0, false);
         continue;
       }
       if (!document.getElementById("kee-xp-css")) {
@@ -3293,7 +3315,9 @@
       const col = xpColour(lv);
       if (li.getAttribute("data-kee-xp") !== String(lv)) li.setAttribute("data-kee-xp", String(lv));
       if (li.style.getPropertyValue("--kee-xc") !== col) li.style.setProperty("--kee-xc", col);
-      const ring = kpAvatar(av) ? null : lv >= XP_MAX ? "max" : "on";
+      const plus = kpAvatar(av);
+      const ring = plus ? null : lv >= XP_MAX ? "max" : "on";
+      xpName(nameBtn, lv, plus);
       if (av && (av.getAttribute("data-kee-xpring") || null) !== ring) { if (ring) av.setAttribute("data-kee-xpring", ring); else av.removeAttribute("data-kee-xpring"); }
       const nw = `${Math.round(nameBtn.getBoundingClientRect().width)}px`;
       const nb = li.querySelector(".match-overview__name");
@@ -3310,7 +3334,14 @@
     .party-avatar[data-kee-xpring="max"] { border-color: transparent !important; box-shadow: 0 0 14px #e4ae3966, 0 0 22px #8847ff55;
       background: linear-gradient(#27272a, #27272a) padding-box, conic-gradient(from var(--kee-xs), #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39, #22d3ee) border-box; animation: kee-qxspin 6s linear infinite; }
     @keyframes kee-qxspin { to { --kee-xs: 360deg; } }
-    @media (prefers-reduced-motion: reduce) { .party-avatar[data-kee-xpring="max"] { animation: none !important; } }`;
+    @media (prefers-reduced-motion: reduce) { .party-avatar[data-kee-xpring="max"] { animation: none !important; } }${XP_NAME_CSS}`;
+  const ensureCss = (id, css) => {
+    if (document.getElementById(id)) return;
+    const st = document.createElement("style");
+    st.id = id;
+    st.textContent = css;
+    (document.head || document.documentElement).append(st);
+  };
   let qxpCards = []; // [{ card, steam }] from the last decorateQueue
   function decorateQueueXp(list) {
     if (list) qxpCards = list;
@@ -3321,14 +3352,12 @@
       if (steam && lv === undefined) loadXp(String(steam));
       const kp = !!card.querySelector(".kp-cosmetic, [class*='kp-avatar']");
       const ring = !(lv > 0) || kp ? null : lv >= XP_MAX ? "max" : "on";
+      const nm = card.querySelector(".bottom-0.text-center")?.firstElementChild;
+      if (lv > 0 && kp) ensureCss("kee-qxp-css", QXP_CSS);
+      xpName(nm, lv, lv > 0 && kp);
       if ((av.getAttribute("data-kee-xpring") || null) === ring && (!ring || av.style.getPropertyValue("--kee-xc") === xpColour(lv))) continue;
       if (!ring) { av.removeAttribute("data-kee-xpring"); av.style.removeProperty("--kee-xc"); continue; }
-      if (!document.getElementById("kee-qxp-css")) {
-        const st = document.createElement("style");
-        st.id = "kee-qxp-css";
-        st.textContent = QXP_CSS;
-        (document.head || document.documentElement).append(st);
-      }
+      ensureCss("kee-qxp-css", QXP_CSS);
       av.setAttribute("data-kee-xpring", ring);
       av.style.setProperty("--kee-xc", xpColour(lv));
     }
@@ -8692,6 +8721,7 @@
       document.querySelectorAll(`[${QELO}]`).forEach((x) => { x.removeAttribute(QELO); x.style.removeProperty("color"); });
       document.querySelectorAll("[data-kee-qrole]").forEach((x) => x.removeAttribute("data-kee-qrole"));
       document.querySelectorAll(".party-avatar[data-kee-xpring]").forEach((x) => { x.removeAttribute("data-kee-xpring"); x.style.removeProperty("--kee-xc"); });
+      document.querySelectorAll(".party-card [data-kee-xpname]").forEach((x) => xpName(x, 0, false));
       qxpCards = [];
       if (bar) { bar.style.removeProperty("grid-template-columns"); bar.style.removeProperty("max-width"); }
       queueCss(false);
