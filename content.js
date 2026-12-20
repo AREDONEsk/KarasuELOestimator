@@ -3332,7 +3332,7 @@
     .bar { position: relative; height: 5px; border-radius: 9px; background: rgba(255,255,255,.08); margin-top: 8px; overflow: hidden; }
     .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 9px; background: var(--xc); box-shadow: 0 0 8px var(--xc); }
     .bar u { position: absolute; top: 0; bottom: 0; width: 1px; background: #0a0a0c; }
-    .kp { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 72px; }
+    .kp { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 84px; }
     .cr { position: relative; width: 56px; height: 56px; }
     .cr span { position: absolute; inset: 0; }
     .cr .ic { -webkit-mask: url("${XP_PLUS}") center / contain no-repeat; mask: url("${XP_PLUS}") center / contain no-repeat; }
@@ -3344,6 +3344,7 @@
     .cr .hf, .cr .fg { clip-path: inset(calc(100% - var(--f)) 0 0 0); }
     .kp small { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9.5px; font-weight: 700; letter-spacing: .06em; color: #7fdcf2;
       text-align: center; line-height: 1.25; text-transform: uppercase; }
+    .kp small span { display: block; white-space: nowrap; }
     .kp small b { display: block; color: #fff; }
     /* Level 1000 (Miroslav): rainbow, not gold. */
     .b.max { border-color: transparent; background: linear-gradient(100deg, rgba(34,211,238,.14), rgba(136,71,255,.11) 35%, rgba(211,44,230,.07) 60%, rgba(228,174,57,.05)) padding-box,
@@ -3393,7 +3394,7 @@
     const bg = h("span", "ic bg"), hf = h("span", max ? "hf full" : "hf"), fg = h("span", "ic fg");
     cr.append(hf, bg, fg);
     const sm = h("small");
-    if (next) sm.append("Karasu+ week", h("b", "", `at ${next}`)); else sm.append(h("b", "", "Max level"));
+    if (next) sm.append(h("span", "", "Free Karasu+"), h("span", "", "week"), h("b", "", `at ${next}`)); else sm.append(h("b", "", "Max level"));
     kp.append(cr, sm);
     kp.title = next ? `A free week of Karasu+ every 50 levels: the next one at level ${next} (${next - lv} to go)` : "Level 1000: the top of this year's progression";
     b.title = `Karasu XP level ${lv} of ${XP_MAX} this year (levels reset every January)`;
