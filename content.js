@@ -1527,6 +1527,7 @@
     decorateTotalMatches();
     decorateBestMap();
     decorateClashes();
+    decorateXpProfile();
     decorateCompareBtn();
     compactStats();
     decorateRows();
@@ -3245,7 +3246,7 @@
       const d = await getCached(XP_API + encodeURIComponent(steam), TTL.player, { credentials: "omit" }, () => loadXp(steam, true));
       const lv = Number(d?.level);
       xpCache.set(steam, Number.isFinite(lv) ? lv : 0);
-      if (alive()) decorateXp();
+      if (alive()) { decorateXp(); decorateXpProfile(); }
     } catch { if (!re) setTimeout(() => xpCache.delete(steam), 60000); }
   }
   // v6.8.7 (Miroslav picked A + glow): in the match room every player's avatar gets a ring in their XP
@@ -3266,7 +3267,8 @@
     [data-kee-xp] .match-overview__name { position: relative; isolation: isolate; }
     [data-kee-xp] .match-overview__name::before { content: ""; position: absolute; z-index: -1; pointer-events: none; left: -12px; top: -5px; bottom: -5px;
       width: calc(var(--kee-nw, 60px) + 24px); border-radius: 999px; filter: blur(4px);
-      background: radial-gradient(ellipse at center, color-mix(in srgb, var(--kee-xc) 70%, transparent), transparent 70%); }`;
+      background: radial-gradient(ellipse at center, color-mix(in srgb, var(--kee-xc) 70%, transparent), transparent 70%); }
+    [data-kee-xp="1000"] .match-overview__name::before { background: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39); opacity: .55; filter: blur(6px); }`;
   // Karasu+ avatars carry Karasu's cosmetic classes (kp-cosmetic / kp-avatar-*).
   const kpAvatar = (av) => !!av && [av, ...av.querySelectorAll("*")].some((e) => e.classList?.contains("kp-cosmetic") || [...(e.classList || [])].some((c) => c.startsWith("kp-avatar")));
   function decorateXp(rows) {
@@ -3297,6 +3299,107 @@
       const nb = li.querySelector(".match-overview__name");
       if (nb && nb.style.getPropertyValue("--kee-nw") !== nw) nb.style.setProperty("--kee-nw", nw);
     }
+  }
+
+  // v6.8.8 (Miroslav picked block A): a progression block on every profile, under the Rank / Member since
+  // chips: an "XP" circle and "<level> / 1000" in the XP level colour, a bar across the year with a tick
+  // every 50 levels, and Karasu's own Karasu+ badge filling from the bottom toward the next free week
+  // (every 50 levels). Level 1000: rainbow ring, full badge, "Max level". Levels reset every January.
+  const XPP = "data-kee-xpprof";
+  const XP_HEPT = "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20500%20500%22%3E%3Cpath%20transform%3D%22matrix%280.73657%200%200%200.73657%2065.8575%2060.7575%29%22%20d%3D%22M250%208.991%20L434.547%2097.864%20L480.127%20297.561%20L352.416%20457.705%20L147.584%20457.705%20L19.873%20297.561%20L65.453%2097.864%20Z%22/%3E%3C/svg%3E";
+  const XP_PLUS = "/badges/karasu-plus.svg?v=2"; // Karasu's Karasu+ badge (crow in a heptagon), read from the site
+  const XPP_CSS = `
+    :host { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
+    .b { position: relative; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 9px; color: #fafafa;
+      background: linear-gradient(100deg, color-mix(in srgb, var(--xc) 16%, transparent), color-mix(in srgb, var(--xc) 3%, transparent) 70%);
+      border: 1px solid color-mix(in srgb, var(--xc) 40%, transparent); box-shadow: 0 0 22px -8px color-mix(in srgb, var(--xc) 60%, transparent); }
+    .lc { position: relative; flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 16px;
+      letter-spacing: .04em; color: var(--xc); background: color-mix(in srgb, var(--xc) 8%, transparent);
+      box-shadow: inset 0 0 0 3px var(--xc), 0 0 16px color-mix(in srgb, var(--xc) 40%, transparent); }
+    .lc.max { color: #fff; background: transparent; box-shadow: 0 0 22px #e4ae3966, 0 0 34px #8847ff44; }
+    .lc.max i { position: absolute; inset: 0; border-radius: 50%; padding: 3px; overflow: hidden;
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+    .lc.max i::before { content: ""; position: absolute; inset: -20%; background: conic-gradient(#22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39, #22d3ee);
+      animation: xpSpin 6s linear infinite; }
+    @keyframes xpSpin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .lc.max i::before { animation: none; } }
+    .mid { flex: 1; min-width: 0; }
+    .yk { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: #a1a1aa; }
+    .big { font-size: 26px; font-weight: 700; line-height: 1.1; margin-top: 3px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .big b { color: var(--xc); text-shadow: 0 0 14px color-mix(in srgb, var(--xc) 50%, transparent); }
+    .big span { color: #71717a; font-size: 16px; font-weight: 600; }
+    .bar { position: relative; height: 5px; border-radius: 9px; background: rgba(255,255,255,.08); margin-top: 8px; overflow: hidden; }
+    .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 9px; background: var(--xc); box-shadow: 0 0 8px var(--xc); }
+    .bar u { position: absolute; top: 0; bottom: 0; width: 1px; background: #0a0a0c; }
+    .kp { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 72px; }
+    .cr { position: relative; width: 56px; height: 56px; }
+    .cr span { position: absolute; inset: 0; }
+    .cr .ic { -webkit-mask: url("${XP_PLUS}") center / contain no-repeat; mask: url("${XP_PLUS}") center / contain no-repeat; }
+    .cr .hf { -webkit-mask: url("${XP_HEPT}") center / contain no-repeat; mask: url("${XP_HEPT}") center / contain no-repeat;
+      background: linear-gradient(0deg, color-mix(in srgb, var(--xc) 70%, transparent), color-mix(in srgb, var(--xc) 35%, transparent)); }
+    .cr .hf.full { background: linear-gradient(180deg, #22d3ee99, #8847ff99, #e4ae3999); }
+    .cr .bg { background: rgba(255,255,255,.25); }
+    .cr .fg { background: #fff; filter: drop-shadow(0 0 4px var(--xc)); }
+    .cr .hf, .cr .fg { clip-path: inset(calc(100% - var(--f)) 0 0 0); }
+    .kp small { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9.5px; font-weight: 700; letter-spacing: .06em; color: #7fdcf2;
+      text-align: center; line-height: 1.25; text-transform: uppercase; }
+    .kp small b { display: block; color: #fff; }
+    /* Level 1000 (Miroslav): rainbow, not gold. */
+    .b.max { border-color: transparent; background: linear-gradient(100deg, rgba(34,211,238,.14), rgba(136,71,255,.11) 35%, rgba(211,44,230,.07) 60%, rgba(228,174,57,.05)) padding-box,
+      linear-gradient(#0c0c10, #0c0c10) padding-box, linear-gradient(100deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39) border-box; box-shadow: 0 0 22px -6px rgba(136,71,255,.6), 0 0 30px -10px rgba(34,211,238,.5); }
+    .b.max .big b { background: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39); -webkit-background-clip: text; background-clip: text;
+      color: transparent; text-shadow: none; filter: drop-shadow(0 0 8px rgba(136,71,255,.5)); }
+    .b.max .bar i { background: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39); box-shadow: 0 0 8px rgba(136,71,255,.7); }
+    .b.max .cr .fg { filter: drop-shadow(0 0 4px #8847ff); }
+    @container (max-width: 360px) { .lc { width: 42px; height: 42px; font-size: 13px; } .big { font-size: 22px; } .kp { width: 60px; } .cr { width: 46px; height: 46px; } }`;
+  let xppKey = "";
+  function decorateXpProfile() {
+    const old = document.querySelectorAll(`[${XPP}]`);
+    const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
+    const ranks = document.querySelector(".profile-identity-credentials > .profile-identity-ranks");
+    const after = ranks || document.querySelector(".profile-identity-standing");
+    const lv = steam ? xpCache.get(steam) : undefined;
+    if (steam && lv === undefined) loadXp(steam);
+    if (!steam || !after || !(lv >= 0)) { old.forEach((x) => x.remove()); xppKey = ""; return; }
+    const key = `${steam}|${lv}`;
+    if (key === xppKey && old.length === 1 && old[0].previousElementSibling === after) return;
+    old.forEach((x) => x.remove());
+    xppKey = key;
+    const max = lv >= XP_MAX, col = xpColour(lv);
+    const next = max ? null : (Math.floor(lv / 50) + 1) * 50;
+    const fill = max ? 100 : Math.round(((lv % 50) / 50) * 100);
+    const host = document.createElement("div");
+    host.setAttribute(XPP, "");
+    host.style.containerType = "inline-size";
+    const root = host.attachShadow({ mode: "open" });
+    const st = document.createElement("style");
+    st.textContent = XPP_CSS;
+    const b = h("div", max ? "b max" : "b");
+    b.style.setProperty("--xc", col);
+    const lc = h("div", max ? "lc max" : "lc", "XP");
+    if (max) lc.prepend(h("i"));
+    const mid = h("div", "mid");
+    const big = h("div", "big");
+    big.append(h("b", "", String(lv)), " ", h("span", "", `/ ${XP_MAX}`));
+    const bar = h("div", "bar");
+    const fl = h("i"); fl.style.width = `${Math.min(100, lv / 10)}%`;
+    bar.append(fl);
+    for (let i = 1; i < 20; i++) { const u = h("u"); u.style.left = `${i * 5}%`; bar.append(u); }
+    mid.append(h("div", "yk", `${new Date().getFullYear()} Progression`), big, bar);
+    const kp = h("div", "kp");
+    const cr = h("div", "cr");
+    cr.style.setProperty("--f", `${fill}%`);
+    const bg = h("span", "ic bg"), hf = h("span", max ? "hf full" : "hf"), fg = h("span", "ic fg");
+    cr.append(hf, bg, fg);
+    const sm = h("small");
+    if (next) sm.append("Karasu+ week", h("b", "", `at ${next}`)); else sm.append(h("b", "", "Max level"));
+    kp.append(cr, sm);
+    kp.title = next ? `A free week of Karasu+ every 50 levels: the next one at level ${next} (${next - lv} to go)` : "Level 1000: the top of this year's progression";
+    b.title = `Karasu XP level ${lv} of ${XP_MAX} this year (levels reset every January)`;
+    b.append(lc, mid, kp);
+    root.append(st, b);
+    after.after(host);
   }
 
   // ---------- Verified / PC-checked badges on each match row (v3.0.5) ----------
