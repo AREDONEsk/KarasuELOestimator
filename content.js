@@ -7473,7 +7473,7 @@
     const root = host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent = CLASH_CSS;
-    const name = document.querySelector(".profile-identity-name")?.getAttribute("title") || "this player";
+    const name = document.querySelector(".profile-identity-name")?.getAttribute("title") || document.querySelector(".profile-identity-heading .profile-name")?.textContent.trim() || "this player";
     const btn = h("button", `btn${clashOpen ? " open" : ""}${list && !list.length ? " none" : ""}`);
     btn.type = "button";
     btn.innerHTML = SWORDS;
