@@ -1,0 +1,60 @@
+// v6.8.7 XP level colours in the match room: avatar ring (not on Karasu+ avatars) + soft glow behind the name.
+// Serves test/match-finished.html with avatars added (two of them Karasu+ cosmetics), mocks the XP endpoint
+// and saves test/xp-room.png. Usage: node test/render-xp-room.js
+const { chromium } = require("playwright");
+const fs = require("fs");
+const path = require("path");
+const ID = "ae894e7f-0000-4000-8000-000000000001";
+const NAMES = ["rdo1337", "AREDONE", "Hrdina", "Killua", "Vlasticekk", "hidan", "Sannis Livisa enjoyer", "xBUGx", "Sevollta", "Torturak"];
+const XP = [1000, 12, 620, 340, 130, 0, 455, 900, 51, 777];
+const PLUS = new Set(["Killua", "xBUGx"]);
+let i = 0;
+const html = fs.readFileSync(path.join(__dirname, "match-finished.html"), "utf8")
+  .replace(/<table class="match-scoreboard[\s\S]*?<\/table>/, "")
+  .replace(/<li class="match-overview__player"><div class="match-overview__identity">/g, () => {
+    const n = NAMES[i++];
+    return `<li class="match-overview__player"><button class="match-overview__avatar" type="button"><span class="match-overview__avatar-effects${PLUS.has(n) ? " kp-cosmetic kp-avatar-KARASU_PLUS_EMBER_TRAIL" : ""}">${n[0].toUpperCase()}</span></button><div class="match-overview__identity">`;
+  })
+  .replace("</style>", `.match-overview{display:grid;grid-template-columns:1fr 1fr;gap:12px}.match-overview__team{border:1px solid #26262b;border-radius:10px}
+  .match-overview__player{display:flex;align-items:center;gap:10px;min-height:62px;padding:8px}.match-overview__player+.match-overview__player{border-top:1px solid #1d1d21}
+  .match-overview__avatar{width:36px;height:36px;border-radius:8px;border:1px solid #2a2a31;background:#26262e;color:#fff;font-weight:700;display:grid;place-items:center;flex:none}
+  .match-overview__avatar-effects{border-radius:inherit;display:grid;place-items:center;width:100%;height:100%}
+  .kp-cosmetic{box-shadow:0 0 0 2px #f59e0b,0 0 12px #f97316aa}
+  .match-overview__identity{flex:1;min-width:0}.match-overview__name{display:flex;gap:6px;align-items:center}
+  .match-overview__player-name{all:unset;color:#fff;font-weight:600;font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .match-overview__meta{display:flex;gap:10px;margin-top:5px;font-size:10px}.match-overview__history{display:flex;gap:10px;margin:0}dd{margin:0;color:#fff}dt{font-size:9px}
+  .match-overview__heading h2{margin:0;font-size:14px;color:#fff}.match-overview__heading{padding:10px 12px}ul{list-style:none;margin:0;padding:3px 6px}</style>`);
+const team = (names, off) => ({ lineup_players: names.map((name, k) => ({ party_id: null, player: { name, country: "SK", steam_id: String(7656119800000000 + off + k) } })) });
+const lineup = { matches_by_pk: { lineup_1: team(NAMES.slice(0, 5), 0), lineup_2: team(NAMES.slice(5), 5) } };
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1140, height: 1100 }, deviceScaleFactor: 2 });
+  require("./gq-split").install(page);
+  await page.addInitScript(() => {
+    const area = (data) => ({ get: (d, cb) => cb(typeof d === "string" ? {} : { ...d, ...Object.fromEntries(Object.keys(d || {}).filter((k) => k in data).map((k) => [k, data[k]])) }), set: (o) => Object.assign(data, o), remove() {} });
+    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, myElo: 830 }), local: area({}), onChanged: { addListener() {} } } };
+  });
+  let xpGets = 0;
+  page.on("pageerror", (e) => console.error("page error:", e.message));
+  await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: html }));
+  await page.route("https://api.karasu.live/**", (r) => {
+    const u = r.request().url();
+    if (u.includes("/identity/progress/players/")) { xpGets++; const k = Number(u.split("/").pop()) - 7656119800000000; return r.fulfill({ contentType: "application/json", body: JSON.stringify({ level: XP[k] ?? 0, equippedTitle: null, medals: [] }) }); }
+    if (r.request().method() === "GET") return r.fulfill({ contentType: "application/json", body: "[]" });
+    r.fulfill({ contentType: "application/json", body: JSON.stringify({ data: (r.request().postData() || "").includes("matches_by_pk") ? lineup : {} }) });
+  });
+  await page.goto(`https://karasu.live/matches/${ID}`);
+  await page.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
+  await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
+  await page.waitForFunction(() => document.querySelectorAll("[data-kee-xp]").length >= 9, null, { timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(500);
+  const rows = await page.evaluate(() => [...document.querySelectorAll(".match-overview__player")].map((li) => ({
+    n: li.querySelector(".match-overview__player-name").textContent.trim(), xp: li.getAttribute("data-kee-xp"),
+    c: li.style.getPropertyValue("--kee-xc"), ring: li.querySelector(".match-overview__avatar")?.getAttribute("data-kee-xpring") || null })));
+  console.table(rows);
+  const bad = rows.filter((r, k) => (XP[k] > 0) !== !!r.xp || (r.ring !== null) !== (XP[k] > 0 && !["Killua", "xBUGx"].includes(r.n)) || (XP[k] >= 1000) !== (r.ring === "max"));
+  console.log(bad.length ? "FAIL " + JSON.stringify(bad) : "ok   rings, Karasu+ skipped, level 0 plain, 1000 turning", "| XP requests:", xpGets);
+  const sec = await page.locator(".match-overview").boundingBox();
+  await page.screenshot({ path: path.join(__dirname, "xp-room.png"), clip: { x: sec.x - 10, y: sec.y - 10, width: sec.width + 20, height: sec.height + 20 } });
+  await browser.close();
+})();

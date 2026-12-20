@@ -114,7 +114,7 @@
   } catch { /* nothing to patch */ }
   // Our marks on Karasu's own elements (HLTV tiers, gold Elo, Ultimate names, row tints, podium...) animate
   // through page-level styles; these selectors reach them.
-  const PERF_ATTRS = ["hl", "ult", "gold", "tint", "row", "podium", "fc-cy", "sc-row", "lbsc", "qrole", "pbrow", "pframe", "left", "box"];
+  const PERF_ATTRS = ["hl", "ult", "gold", "tint", "row", "podium", "fc-cy", "sc-row", "lbsc", "qrole", "pbrow", "pframe", "left", "box", "xp"];
   // Mute animations (sync key featMuteAnim, v6.2.1, the Tools tab; off unless turned on): glows, pulses and
   // shimmers stop and text glows go, but every colour, gradient and tier stays. Unlike Performance mode it
   // keeps transitions, count-ups and the normal redraw speed. Both share the sheets below.
@@ -2969,6 +2969,7 @@
     decorateTotals(rows);
     decorateFaceit(rows);
     decorateVerified(rows);
+    decorateXp(rows);
     decorateSanctions(rows);
     decorateBroke(rows);
     decorateRowRoles(rows);
@@ -3222,6 +3223,79 @@
       root.append(st, m);
       const tierHost = nameRow.querySelector(`:scope > [${RBOX}="tier"]`);
       if (tierHost) tierHost.before(host); else nameRow.append(host);
+    }
+  }
+
+  // ---------- Karasu XP levels (v6.8.6 hover card frame, v6.8.7 match room) ----------
+  // v6.8.6: the hover card's frame is in the player's Karasu XP level colour (Progression update, 2026-12-21).
+  // Karasu's public REST endpoint gives anyone's level ({ level, equippedTitle, medals }); the colours are
+  // Karasu's own table (it changes every 50 levels) and level 1000 gets its turning rainbow ring.
+  // Level 0 (no XP yet this year) keeps the plain frame. Miroslav: colour only, no XP text on the card.
+  const XP_API = "https://api.karasu.live/identity/progress/players/";
+  const XP_MAX = 1000;
+  const XP_COLOURS = [[0, "#7d8590"], [50, "#b8c2cc"], [100, "#5fbf7a"], [150, "#2fbfa0"], [200, "#22b8c9"], [250, "#3fa9f0"],
+    [300, "#5e98d9"], [350, "#4b69ff"], [400, "#6c5cff"], [450, "#8847ff"], [500, "#b03cf0"], [550, "#d32ce6"], [600, "#e83aa8"],
+    [650, "#f0466e"], [700, "#eb4b4b"], [750, "#f0703a"], [800, "#f5992e"], [850, "#e4ae39"], [900, "#ffd75e"], [950, "#eef2ff"], [1000, "#ffd75e"]];
+  const xpColour = (lv) => { let c = XP_COLOURS[0][1]; for (const [at, col] of XP_COLOURS) if (lv >= at) c = col; return c; };
+  const xpCache = new Map(); // Steam ID -> level, or null while loading
+  async function loadXp(steam, re) {
+    if (!re && xpCache.has(steam)) return;
+    if (!re) xpCache.set(steam, null);
+    try {
+      const d = await getCached(XP_API + encodeURIComponent(steam), TTL.player, { credentials: "omit" }, () => loadXp(steam, true));
+      const lv = Number(d?.level);
+      xpCache.set(steam, Number.isFinite(lv) ? lv : 0);
+      if (alive()) decorateXp();
+    } catch { if (!re) setTimeout(() => xpCache.delete(steam), 60000); }
+  }
+  // v6.8.7 (Miroslav picked A + glow): in the match room every player's avatar gets a ring in their XP
+  // level colour (level 1000: Karasu's turning rainbow ring), except Karasu+ avatars, which keep their own
+  // cosmetic border; and every name gets a soft glow behind it in the same colour. Level 0: nothing.
+  const XP_ROW_CSS = `
+    @property --kee-xs { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+    [data-kee-xp] .match-overview__avatar[data-kee-xpring] { border-color: transparent !important;
+      box-shadow: 0 0 0 2px var(--kee-xc), 0 0 10px color-mix(in srgb, var(--kee-xc) 45%, transparent); }
+    [data-kee-xp] .match-overview__avatar[data-kee-xpring="max"] { position: relative; box-shadow: 0 0 12px #e4ae3966, 0 0 18px #8847ff44; }
+    [data-kee-xp] .match-overview__avatar[data-kee-xpring="max"]::before { content: ""; position: absolute; inset: -3px; z-index: 2; border-radius: 10px;
+      padding: 2px; pointer-events: none; animation: kee-xspin 6s linear infinite;
+      background: conic-gradient(from var(--kee-xs), #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39, #22d3ee);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+    @keyframes kee-xspin { to { --kee-xs: 360deg; } }
+    @media (prefers-reduced-motion: reduce) { [data-kee-xpring="max"]::before { animation: none !important; } }
+    [data-kee-xp] .match-overview__name { position: relative; isolation: isolate; }
+    [data-kee-xp] .match-overview__name::before { content: ""; position: absolute; z-index: -1; pointer-events: none; left: -12px; top: -5px; bottom: -5px;
+      width: calc(var(--kee-nw, 60px) + 24px); border-radius: 999px; filter: blur(4px);
+      background: radial-gradient(ellipse at center, color-mix(in srgb, var(--kee-xc) 70%, transparent), transparent 70%); }`;
+  // Karasu+ avatars carry Karasu's cosmetic classes (kp-cosmetic / kp-avatar-*).
+  const kpAvatar = (av) => !!av && [av, ...av.querySelectorAll("*")].some((e) => e.classList?.contains("kp-cosmetic") || [...(e.classList || [])].some((c) => c.startsWith("kp-avatar")));
+  function decorateXp(rows) {
+    rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
+    for (const li of new Set(rows)) {
+      const nameBtn = li.querySelector(".match-overview__player-name");
+      const name = nameBtn?.textContent.trim();
+      const steam = name ? lineupInfo(name)?.steam : null;
+      const lv = steam ? xpCache.get(String(steam)) : undefined;
+      if (steam && lv === undefined) loadXp(String(steam));
+      const av = li.querySelector(".match-overview__avatar");
+      if (!(lv > 0)) {
+        if (li.hasAttribute("data-kee-xp")) { li.removeAttribute("data-kee-xp"); li.style.removeProperty("--kee-xc"); av?.removeAttribute("data-kee-xpring"); }
+        continue;
+      }
+      if (!document.getElementById("kee-xp-css")) {
+        const st = document.createElement("style");
+        st.id = "kee-xp-css";
+        st.textContent = XP_ROW_CSS;
+        (document.head || document.documentElement).append(st);
+      }
+      const col = xpColour(lv);
+      if (li.getAttribute("data-kee-xp") !== String(lv)) li.setAttribute("data-kee-xp", String(lv));
+      if (li.style.getPropertyValue("--kee-xc") !== col) li.style.setProperty("--kee-xc", col);
+      const ring = kpAvatar(av) ? null : lv >= XP_MAX ? "max" : "on";
+      if (av && (av.getAttribute("data-kee-xpring") || null) !== ring) { if (ring) av.setAttribute("data-kee-xpring", ring); else av.removeAttribute("data-kee-xpring"); }
+      const nw = `${Math.round(nameBtn.getBoundingClientRect().width)}px`;
+      const nb = li.querySelector(".match-overview__name");
+      if (nb && nb.style.getPropertyValue("--kee-nw") !== nw) nb.style.setProperty("--kee-nw", nw);
     }
   }
 
@@ -6870,16 +6944,6 @@
   const HC_ELO_QUERY = `query ($s: bigint!) { v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 1) { updated_elo } }`;
   const HC_WHO_QUERY = `query ($s: bigint!) { players(where: { steam_id: { _eq: $s } }, limit: 1) { name } }`;
   const HC_NAME_QUERY = "query ($n: String!) { players(where: { name: { _eq: $n } }, limit: 8) { steam_id } }";
-  // v6.8.6: the card's frame is in the player's Karasu XP level colour (Progression update, 2026-12-21).
-  // Karasu's public REST endpoint gives anyone's level ({ level, equippedTitle, medals }); the colours are
-  // Karasu's own table (it changes every 50 levels) and level 1000 gets its turning rainbow ring.
-  // Level 0 (no XP yet this year) keeps the plain frame. Miroslav: colour only, no XP text on the card.
-  const XP_API = "https://api.karasu.live/identity/progress/players/";
-  const XP_MAX = 1000;
-  const XP_COLOURS = [[0, "#7d8590"], [50, "#b8c2cc"], [100, "#5fbf7a"], [150, "#2fbfa0"], [200, "#22b8c9"], [250, "#3fa9f0"],
-    [300, "#5e98d9"], [350, "#4b69ff"], [400, "#6c5cff"], [450, "#8847ff"], [500, "#b03cf0"], [550, "#d32ce6"], [600, "#e83aa8"],
-    [650, "#f0466e"], [700, "#eb4b4b"], [750, "#f0703a"], [800, "#f5992e"], [850, "#e4ae39"], [900, "#ffd75e"], [950, "#eef2ff"], [1000, "#ffd75e"]];
-  const xpColour = (lv) => { let c = XP_COLOURS[0][1]; for (const [at, col] of XP_COLOURS) if (lv >= at) c = col; return c; };
   function hcFrame(c, xp) {
     c.classList.remove("xp", "xmax");
     c.style.removeProperty("--xc");
