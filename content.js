@@ -3301,8 +3301,8 @@
     }
   }
 
-  // v6.8.8 (Miroslav picked block A): a progression block on every profile, under the Rank / Member since
-  // chips: an "XP" circle and "<level> / 1000" in the XP level colour, a bar across the year with a tick
+  // v6.8.8 (Miroslav picked block A): a progression block on every profile (v6.9.0: compact, one row,
+  // above Plays like in the Elo card): an "XP" circle and "<level> / 1000" in the XP level colour, a bar across the year with a tick
   // every 50 levels, and Karasu's own Karasu+ badge filling from the bottom toward the next free week
   // (every 50 levels). Level 1000: rainbow ring, full badge, "Max level". Levels reset every January.
   const XPP = "data-kee-xpprof";
@@ -3310,14 +3310,14 @@
   const XP_PLUS = "/badges/karasu-plus.svg?v=2"; // Karasu's Karasu+ badge (crow in a heptagon), read from the site
   const XPP_CSS = `
     :host { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
-    .b { position: relative; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 9px; color: #fafafa;
-      background: linear-gradient(100deg, color-mix(in srgb, var(--xc) 16%, transparent), color-mix(in srgb, var(--xc) 3%, transparent) 70%);
-      border: 1px solid color-mix(in srgb, var(--xc) 40%, transparent); box-shadow: 0 0 22px -8px color-mix(in srgb, var(--xc) 60%, transparent); }
-    .lc { position: relative; flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 16px;
+    .b { position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; color: #fafafa;
+      background: linear-gradient(100deg, color-mix(in srgb, var(--xc) 14%, transparent), color-mix(in srgb, var(--xc) 3%, transparent) 70%);
+      border: 1px solid color-mix(in srgb, var(--xc) 38%, transparent); box-shadow: 0 0 16px -8px color-mix(in srgb, var(--xc) 60%, transparent); }
+    .lc { position: relative; flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 10px;
       letter-spacing: .04em; color: var(--xc); background: color-mix(in srgb, var(--xc) 8%, transparent);
-      box-shadow: inset 0 0 0 3px var(--xc), 0 0 16px color-mix(in srgb, var(--xc) 40%, transparent); }
-    .lc.max { color: #fff; background: transparent; box-shadow: 0 0 22px #e4ae3966, 0 0 34px #8847ff44; }
-    .lc.max i { position: absolute; inset: 0; border-radius: 50%; padding: 3px; overflow: hidden;
+      box-shadow: inset 0 0 0 2px var(--xc), 0 0 10px color-mix(in srgb, var(--xc) 40%, transparent); }
+    .lc.max { color: #fff; background: transparent; box-shadow: 0 0 14px #e4ae3966, 0 0 22px #8847ff44; }
+    .lc.max i { position: absolute; inset: 0; border-radius: 50%; padding: 2px; overflow: hidden;
       -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
       mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
     .lc.max i::before { content: ""; position: absolute; inset: -20%; background: conic-gradient(#22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39, #22d3ee);
@@ -3325,46 +3325,49 @@
     @keyframes xpSpin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .lc.max i::before { animation: none; } }
     .mid { flex: 1; min-width: 0; }
-    .yk { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: #a1a1aa; }
-    .big { font-size: 26px; font-weight: 700; line-height: 1.1; margin-top: 3px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .big b { color: var(--xc); text-shadow: 0 0 14px color-mix(in srgb, var(--xc) 50%, transparent); }
-    .big span { color: #71717a; font-size: 16px; font-weight: 600; }
-    .bar { position: relative; height: 5px; border-radius: 9px; background: rgba(255,255,255,.08); margin-top: 8px; overflow: hidden; }
-    .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 9px; background: var(--xc); box-shadow: 0 0 8px var(--xc); }
+    .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .yk { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 8.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #a1a1aa; white-space: nowrap; }
+    .big { font-size: 15px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .big b { color: var(--xc); text-shadow: 0 0 10px color-mix(in srgb, var(--xc) 50%, transparent); }
+    .big span { color: #71717a; font-size: 11px; font-weight: 600; }
+    .bar { position: relative; height: 3px; border-radius: 9px; background: rgba(255,255,255,.08); margin-top: 4px; overflow: hidden; }
+    .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 9px; background: var(--xc); box-shadow: 0 0 6px var(--xc); }
     .bar u { position: absolute; top: 0; bottom: 0; width: 1px; background: #0a0a0c; }
-    .kp { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 84px; }
-    .cr { position: relative; width: 56px; height: 56px; }
+    .kp { flex: none; display: flex; align-items: center; gap: 6px; }
+    .cr { position: relative; flex: none; width: 28px; height: 28px; }
     .cr span { position: absolute; inset: 0; }
     .cr .ic { -webkit-mask: url("${XP_PLUS}") center / contain no-repeat; mask: url("${XP_PLUS}") center / contain no-repeat; }
     .cr .hf { -webkit-mask: url("${XP_HEPT}") center / contain no-repeat; mask: url("${XP_HEPT}") center / contain no-repeat;
       background: linear-gradient(0deg, color-mix(in srgb, var(--xc) 70%, transparent), color-mix(in srgb, var(--xc) 35%, transparent)); }
     .cr .hf.full { background: linear-gradient(180deg, #22d3ee99, #8847ff99, #e4ae3999); }
     .cr .bg { background: rgba(255,255,255,.25); }
-    .cr .fg { background: #fff; filter: drop-shadow(0 0 4px var(--xc)); }
+    .cr .fg { background: #fff; filter: drop-shadow(0 0 3px var(--xc)); }
     .cr .hf, .cr .fg { clip-path: inset(calc(100% - var(--f)) 0 0 0); }
-    .kp small { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9.5px; font-weight: 700; letter-spacing: .06em; color: #7fdcf2;
-      text-align: center; line-height: 1.25; text-transform: uppercase; }
+    .kp small { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 8px; font-weight: 700; letter-spacing: .05em; color: #7fdcf2;
+      line-height: 1.25; text-transform: uppercase; }
     .kp small span { display: block; white-space: nowrap; }
-    .kp small b { display: block; color: #fff; }
+    .kp small b { color: #fff; }
     /* Level 1000 (Miroslav): rainbow, not gold. */
     .b.max { border-color: transparent; background: linear-gradient(100deg, rgba(34,211,238,.14), rgba(136,71,255,.11) 35%, rgba(211,44,230,.07) 60%, rgba(228,174,57,.05)) padding-box,
-      linear-gradient(#0c0c10, #0c0c10) padding-box, linear-gradient(100deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39) border-box; box-shadow: 0 0 22px -6px rgba(136,71,255,.6), 0 0 30px -10px rgba(34,211,238,.5); }
+      linear-gradient(#0c0c10, #0c0c10) padding-box, linear-gradient(100deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39) border-box; box-shadow: 0 0 16px -6px rgba(136,71,255,.6), 0 0 22px -10px rgba(34,211,238,.5); }
     .b.max .big b { background: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39); -webkit-background-clip: text; background-clip: text;
-      color: transparent; text-shadow: none; filter: drop-shadow(0 0 8px rgba(136,71,255,.5)); }
-    .b.max .bar i { background: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39); box-shadow: 0 0 8px rgba(136,71,255,.7); }
-    .b.max .cr .fg { filter: drop-shadow(0 0 4px #8847ff); }
-    @container (max-width: 360px) { .lc { width: 42px; height: 42px; font-size: 13px; } .big { font-size: 22px; } .kp { width: 60px; } .cr { width: 46px; height: 46px; } }`;
+      color: transparent; text-shadow: none; filter: drop-shadow(0 0 6px rgba(136,71,255,.5)); }
+    .b.max .bar i { background: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39); box-shadow: 0 0 6px rgba(136,71,255,.7); }
+    .b.max .cr .fg { filter: drop-shadow(0 0 3px #8847ff); }
+    @container (max-width: 340px) { .yk { display: none; } }`;
   let xppKey = "";
   function decorateXpProfile() {
     const old = document.querySelectorAll(`[${XPP}]`);
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    const ranks = document.querySelector(".profile-identity-credentials > .profile-identity-ranks");
-    const after = ranks || document.querySelector(".profile-identity-standing");
+    // v6.9.0 (Miroslav): inside the Elo card, above Plays like (our form card), Behavior and the nemeses;
+    // at the end of the card when none of those is there yet.
+    const standing = document.querySelector(".profile-identity-standing");
+    const spot = standing?.querySelector(`:scope > [${PBOX}], :scope > [${BEH_BOX}], :scope > [${RIVAL_BOX}]`) || null;
     const lv = steam ? xpCache.get(steam) : undefined;
     if (steam && lv === undefined) loadXp(steam);
-    if (!steam || !after || !(lv >= 0)) { old.forEach((x) => x.remove()); xppKey = ""; return; }
+    if (!steam || !standing || !(lv >= 0)) { old.forEach((x) => x.remove()); xppKey = ""; return; }
     const key = `${steam}|${lv}`;
-    if (key === xppKey && old.length === 1 && old[0].previousElementSibling === after) return;
+    if (key === xppKey && old.length === 1 && old[0].parentElement === standing && old[0].nextElementSibling === spot) return;
     old.forEach((x) => x.remove());
     xppKey = key;
     const max = lv >= XP_MAX, col = xpColour(lv);
@@ -3387,20 +3390,22 @@
     const fl = h("i"); fl.style.width = `${Math.min(100, lv / 10)}%`;
     bar.append(fl);
     for (let i = 1; i < 20; i++) { const u = h("u"); u.style.left = `${i * 5}%`; bar.append(u); }
-    mid.append(h("div", "yk", `${new Date().getFullYear()} Progression`), big, bar);
+    const top = h("div", "top");
+    top.append(big, h("div", "yk", `${new Date().getFullYear()} Progression`));
+    mid.append(top, bar);
     const kp = h("div", "kp");
     const cr = h("div", "cr");
     cr.style.setProperty("--f", `${fill}%`);
     const bg = h("span", "ic bg"), hf = h("span", max ? "hf full" : "hf"), fg = h("span", "ic fg");
     cr.append(hf, bg, fg);
     const sm = h("small");
-    if (next) sm.append(h("span", "", "Free Karasu+"), h("span", "", "week"), h("b", "", `at ${next}`)); else sm.append(h("b", "", "Max level"));
+    if (next) sm.append(h("span", "", "Free Karasu+ week"), h("b", "", `at ${next}`)); else sm.append(h("b", "", "Max level"));
     kp.append(cr, sm);
     kp.title = next ? `A free week of Karasu+ every 50 levels: the next one at level ${next} (${next - lv} to go)` : "Level 1000: the top of this year's progression";
     b.title = `Karasu XP level ${lv} of ${XP_MAX} this year (levels reset every January)`;
     b.append(lc, mid, kp);
     root.append(st, b);
-    after.after(host);
+    if (spot) spot.before(host); else standing.append(host);
   }
 
   // ---------- Verified / PC-checked badges on each match row (v3.0.5) ----------

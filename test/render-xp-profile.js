@@ -1,5 +1,5 @@
-// v6.8.8 profile progression block (decorateXpProfile): Karasu's identity card with the Rank / Member since
-// chips, the XP endpoint mocked. Saves test/xp-profile-<level>.png for each level.
+// v6.8.8 profile progression block (decorateXpProfile): Karasu's identity card, the XP endpoint mocked.
+// v6.9.0: the block sits in the Elo card (.profile-identity-standing), above our Plays like / Behavior / nemeses. Saves test/xp-profile-<level>.png for each level.
 // Usage: node test/render-xp-profile.js [LEVELS=7,312,845,1000] [PLUS_SVG=/path/to/karasu-plus.svg]
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -38,7 +38,13 @@ const page = (steam) => `<!doctype html><html><head><meta charset="utf-8"><style
     await p.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
     const ok = await p.waitForFunction(() => document.querySelector("[data-kee-xpprof]")?.shadowRoot.querySelector(".b"), null, { timeout: 8000 }).then(() => true, () => false);
     const txt = ok ? await p.evaluate(() => document.querySelector("[data-kee-xpprof]").shadowRoot.querySelector(".b").innerText.replace(/\s+/g, " ")) : "";
-    const placed = ok && await p.evaluate(() => document.querySelector("[data-kee-xpprof]").previousElementSibling.classList.contains("profile-identity-ranks"));
+    await p.waitForTimeout(1500);
+    const placed = ok && await p.evaluate(() => {
+      const x = document.querySelector("[data-kee-xpprof]"), st = x.parentElement;
+      if (!st.classList.contains("profile-identity-standing")) return false;
+      const ours = [...st.querySelectorAll(":scope > [data-kee-profile], :scope > [data-kee-behaviour], :scope > [data-kee-rivals]")];
+      return ours.every((o) => x.compareDocumentPosition(o) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
     console.log(`${ok && placed ? "ok  " : "FAIL"} level ${lv}: ${txt}`);
     await p.waitForTimeout(300);
     const f = path.join(__dirname, `xp-profile-${lv}.png`);
