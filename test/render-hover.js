@@ -1,6 +1,6 @@
 // Hover cards on player names (v5.3.6): a mock page with match-room style player links and a friend row,
 // the API mocked. Hovers a name, waits for the card and saves test/hover.png (and hover-friend.png).
-// Usage: KIND=strong|ultra|new|clean [ROLE=entry|rifler|none] node test/render-hover.js
+// Usage: KIND=strong|ultra|new|clean [ROLE=entry|rifler|none] [XP=0..1000] node test/render-hover.js
 //        ROOM=1 node test/render-hover.js   (v5.4.1: Karasu's match room, where names are buttons; saves test/hover-room.png)
 const { chromium } = require("playwright");
 const path = require("path");
@@ -51,7 +51,7 @@ for (let i = 0; i < 30; i++) {
 }
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 600, height: 760 }, deviceScaleFactor: 2 });
+  const page = await browser.newPage({ viewport: { width: 600, height: 900 }, deviceScaleFactor: 2 });
   require("./gq-split").install(page);
   await page.addInitScript(() => {
     const area = (data) => ({ get: (d, cb) => cb(typeof d === "string" ? {} : { ...d, ...Object.fromEntries(Object.keys(d || {}).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {}, remove: () => {} });
@@ -61,6 +61,8 @@ for (let i = 0; i < 30; i++) {
   page.on("request", (q) => { if (q.url().startsWith("https://api.karasu.live")) posts++; });
   await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: ROOM ? roomHtml : html }));
   await page.route("https://api.karasu.live/**", (r) => {
+    // v6.8.6 XP level frame: XP=0..1000 (default 120)
+    if (r.request().url().includes("/identity/progress/players/")) return r.fulfill({ contentType: "application/json", body: JSON.stringify({ level: Number(process.env.XP ?? 120), equippedTitle: null, medals: [] }) });
     const body = r.request().postData() || "";
     // v5.9.7 role fixture: ROLE=entry (Entry + Support, default) | rifler | none (too few rounds)
     const RK = process.env.ROLE || "entry";
@@ -105,6 +107,10 @@ for (let i = 0; i < 30; i++) {
   await page.waitForTimeout(300);
   console.log("requests for one card:", posts - before);
   console.log(await page.evaluate(() => document.querySelector("[data-kee-hc]").shadowRoot.querySelector(".c").innerText.replace(/\s+/g, " ")));
+  if (process.env.CARD) { // v6.8.6: just the card, for frame previews
+    const r = await page.evaluate(() => { const a = document.querySelector("[data-kee-hc]").shadowRoot.querySelector(".c").getBoundingClientRect(); return [a.x, a.y, a.width, a.height]; });
+    await page.screenshot({ path: path.join(__dirname, "hover-card.png"), clip: { x: r[0] - 24, y: r[1] - 24, width: r[2] + 48, height: r[3] + 48 } });
+  }
   await page.screenshot({ path: path.join(__dirname, "hover.png"), clip: { x: 0, y: 0, width: 600, height: 470 } });
   // Moving into the card keeps it open; leaving closes it.
   const box = await page.evaluate(() => { const r = document.querySelector("[data-kee-hc]").shadowRoot.querySelector(".c").getBoundingClientRect(); return [r.x + 40, r.y + 40]; });
