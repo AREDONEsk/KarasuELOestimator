@@ -52,6 +52,9 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
     r.fulfill({ contentType: "text/html", body: html });
   });
   await page.route("https://api.karasu.live/**", (r) => {
+    // XP levels (v6.9.1 party card rings): Kowal is Karasu+ (keeps its own border), AREDONE is at 1000.
+    const xp = r.request().url().match(/identity\/progress\/players\/(\d+)/);
+    if (xp) return r.fulfill({ contentType: "application/json", body: JSON.stringify({ level: { [P.Kowal[0]]: 340, "76561198000000002": 620, [P.AREDONE[0]]: +(process.env.ME_XP || 1000), [P.mls[0]]: 130 }[xp[1]] ?? 0, equippedTitle: null, medals: [] }) });
     const body = JSON.parse(r.request().postData() || "{}");
     const data = {};
     // "mls" is a shared name: two players, told apart by their latest Elo (940 is on the card).
@@ -108,6 +111,7 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
     }
   } else if (RESULT) { await page.waitForTimeout(1000); await page.screenshot({ path: path.join(__dirname, "queue-result-counting.png") }); }
   await page.waitForTimeout(ULT ? 500 : RESULT ? 8000 : 9000);
+  console.log("XP rings:", await page.evaluate(() => [...document.querySelectorAll(".party-avatar")].map((a) => `${a.textContent}:${a.getAttribute("data-kee-xpring") || "-"}`).join(" ")));
   console.log(await page.evaluate(() => ({ stats: [...document.querySelectorAll("[data-kee-queue=me],[data-kee-queue=party]")].map((x) => x.innerText.replace(/\n/g, " / ")),
     cards: [...document.querySelectorAll("[data-kee-qform]")].map((w) => w.getAttribute("data-kee-qform")),
     mapPrefs: [...document.querySelectorAll("[data-kee-mappref]")].map((x) => x.shadowRoot.querySelector(".top").textContent),
