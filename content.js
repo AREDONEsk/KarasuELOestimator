@@ -3292,6 +3292,12 @@
       width: calc(var(--kee-nw, 60px) + 18px); background: var(--kee-xc); opacity: .6; transform: rotate(-1.5deg);
       -webkit-mask: url("${XP_BRUSH}") center / 100% 100% no-repeat; mask: url("${XP_BRUSH}") center / 100% 100% no-repeat; }
     [data-kee-xp="1000"] .match-overview__name::before { background: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39); }
+    /* v6.9.9 (Miroslav picked B): Karasu+ players' brush gets a thin gold edge (a gold brush 1.5px larger behind a solid one). */
+    [data-kee-xpplus] .match-overview__name::after { content: ""; position: absolute; z-index: -2; pointer-events: none; left: -7.5px; top: -5.5px; bottom: -5.5px;
+      width: calc(var(--kee-nw, 60px) + 21px); transform: rotate(-1.5deg); background: linear-gradient(90deg, #b45309, #fbbf24, #fff7d6, #fbbf24, #b45309);
+      -webkit-mask: url("${XP_BRUSH}") center / 100% 100% no-repeat; mask: url("${XP_BRUSH}") center / 100% 100% no-repeat; }
+    [data-kee-xpplus] .match-overview__name::before { opacity: 1; background: color-mix(in srgb, var(--kee-xc) 60%, #0e0e11); }
+    [data-kee-xpplus][data-kee-xp="1000"] .match-overview__name::before { opacity: .85; background: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39); }
     [data-kee-xp] .match-overview__player-name { filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }${XP_NAME_CSS}`;
   // Karasu+ avatars carry Karasu's cosmetic classes (kp-cosmetic / kp-avatar-*).
   const kpAvatar = (av) => !!av && [av, ...av.querySelectorAll("*")].some((e) => e.classList?.contains("kp-cosmetic") || [...(e.classList || [])].some((c) => c.startsWith("kp-avatar")));
@@ -3305,7 +3311,7 @@
       if (steam && lv === undefined) loadXp(String(steam));
       const av = li.querySelector(".match-overview__avatar");
       if (!(lv >= XP_MIN)) {
-        if (li.hasAttribute("data-kee-xp")) { li.removeAttribute("data-kee-xp"); li.style.removeProperty("--kee-xc"); av?.removeAttribute("data-kee-xpring"); }
+        if (li.hasAttribute("data-kee-xp")) { li.removeAttribute("data-kee-xp"); li.removeAttribute("data-kee-xpplus"); li.style.removeProperty("--kee-xc"); av?.removeAttribute("data-kee-xpring"); }
         xpName(nameBtn, 0, false);
         continue;
       }
@@ -3319,6 +3325,7 @@
       if (li.getAttribute("data-kee-xp") !== String(lv)) li.setAttribute("data-kee-xp", String(lv));
       if (li.style.getPropertyValue("--kee-xc") !== col) li.style.setProperty("--kee-xc", col);
       const plus = kpAvatar(av);
+      li.toggleAttribute("data-kee-xpplus", plus);
       const ring = plus ? null : lv >= XP_MAX ? "max" : "on";
       // The brush stroke carries the colour now, so Karasu+ names stay white here (queue cards still colour them).
       xpName(nameBtn, lv, false);
