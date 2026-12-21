@@ -3234,6 +3234,8 @@
   // Level 0 (no XP yet this year) keeps the plain frame. Miroslav: colour only, no XP text on the card.
   const XP_API = "https://api.karasu.live/identity/progress/players/";
   const XP_MAX = 1000;
+  const XP_MIN = 50; // v6.9.7 (Miroslav): levels 1–49 get no frame, ring, brush or coloured name, like level 0
+
   // 950–999: the Ultimate level cyan (rgb 14 165 201) instead of Karasu's near-white #eef2ff (v6.9.5, Miroslav).
   const XP_COLOURS = [[0, "#7d8590"], [50, "#b8c2cc"], [100, "#5fbf7a"], [150, "#2fbfa0"], [200, "#22b8c9"], [250, "#3fa9f0"],
     [300, "#5e98d9"], [350, "#4b69ff"], [400, "#6c5cff"], [450, "#8847ff"], [500, "#b03cf0"], [550, "#d32ce6"], [600, "#e83aa8"],
@@ -3302,7 +3304,7 @@
       const lv = steam ? xpCache.get(String(steam)) : undefined;
       if (steam && lv === undefined) loadXp(String(steam));
       const av = li.querySelector(".match-overview__avatar");
-      if (!(lv > 0)) {
+      if (!(lv >= XP_MIN)) {
         if (li.hasAttribute("data-kee-xp")) { li.removeAttribute("data-kee-xp"); li.style.removeProperty("--kee-xc"); av?.removeAttribute("data-kee-xpring"); }
         xpName(nameBtn, 0, false);
         continue;
@@ -3353,10 +3355,10 @@
       const lv = steam ? xpCache.get(String(steam)) : undefined;
       if (steam && lv === undefined) loadXp(String(steam));
       const kp = !!card.querySelector(".kp-cosmetic, [class*='kp-avatar']");
-      const ring = !(lv > 0) || kp ? null : lv >= XP_MAX ? "max" : "on";
+      const ring = !(lv >= XP_MIN) || kp ? null : lv >= XP_MAX ? "max" : "on";
       const nm = card.querySelector(".bottom-0.text-center")?.firstElementChild;
-      if (lv > 0 && kp) ensureCss("kee-qxp-css", QXP_CSS);
-      xpName(nm, lv, lv > 0 && kp);
+      if (lv >= XP_MIN && kp) ensureCss("kee-qxp-css", QXP_CSS);
+      xpName(nm, lv, lv >= XP_MIN && kp);
       if ((av.getAttribute("data-kee-xpring") || null) === ring && (!ring || av.style.getPropertyValue("--kee-xc") === xpColour(lv))) continue;
       if (!ring) { av.removeAttribute("data-kee-xpring"); av.style.removeProperty("--kee-xc"); continue; }
       ensureCss("kee-qxp-css", QXP_CSS);
@@ -7152,7 +7154,7 @@
   function hcFrame(c, xp) {
     c.classList.remove("xp", "xmax");
     c.style.removeProperty("--xc");
-    if (!(xp > 0)) return;
+    if (!(xp >= XP_MIN)) return;
     c.classList.add("xp");
     c.style.setProperty("--xc", xpColour(xp));
     if (xp >= XP_MAX) { c.classList.add("xmax"); const r = h("i", "ring"); r.append(h("b")); c.prepend(r); }

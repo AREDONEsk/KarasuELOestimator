@@ -54,10 +54,10 @@ const lineup = { matches_by_pk: { lineup_1: team(NAMES.slice(0, 5), 0), lineup_2
     c: li.style.getPropertyValue("--kee-xc"), ring: li.querySelector(".match-overview__avatar")?.getAttribute("data-kee-xpring") || null,
     name: li.querySelector(".match-overview__player-name").getAttribute("data-kee-xpname"), o: li.querySelector(".match-overview__player-name").style.getPropertyValue("--kee-xo") })));
   console.table(rows);
-  const bad = rows.filter((r, k) => (XP[k] > 0) !== !!r.xp || (r.ring !== null) !== (XP[k] > 0 && !["Killua", "xBUGx"].includes(r.n)) || (XP[k] >= 1000 && r.ring !== null) !== (r.ring === "max")
+  const bad = rows.filter((r, k) => (XP[k] >= 50) !== !!r.xp || (r.ring !== null) !== (XP[k] >= 50 && !["Killua", "xBUGx"].includes(r.n)) || (XP[k] >= 1000 && r.ring !== null) !== (r.ring === "max")
     // v6.9.6: the brush stroke behind every name carries the colour, so no name is coloured here (Karasu+ too).
     || !!r.name);
-  console.log(bad.length ? "FAIL " + JSON.stringify(bad) : "ok   rings, Karasu+ skipped, brush behind names, level 0 plain, 1000 turning", "| XP requests:", xpGets);
+  console.log(bad.length ? "FAIL " + JSON.stringify(bad) : "ok   rings, Karasu+ skipped, brush behind names, levels 0–49 plain, 1000 turning", "| XP requests:", xpGets);
   const sec = await page.locator(".match-overview").boundingBox();
   await page.screenshot({ path: path.join(__dirname, "xp-room.png"), clip: { x: sec.x - 10, y: sec.y - 10, width: sec.width + 20, height: sec.height + 20 } });
   await browser.close();
