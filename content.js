@@ -3234,9 +3234,10 @@
   // Level 0 (no XP yet this year) keeps the plain frame. Miroslav: colour only, no XP text on the card.
   const XP_API = "https://api.karasu.live/identity/progress/players/";
   const XP_MAX = 1000;
+  // 950–999: the Ultimate level cyan (rgb 14 165 201) instead of Karasu's near-white #eef2ff (v6.9.5, Miroslav).
   const XP_COLOURS = [[0, "#7d8590"], [50, "#b8c2cc"], [100, "#5fbf7a"], [150, "#2fbfa0"], [200, "#22b8c9"], [250, "#3fa9f0"],
     [300, "#5e98d9"], [350, "#4b69ff"], [400, "#6c5cff"], [450, "#8847ff"], [500, "#b03cf0"], [550, "#d32ce6"], [600, "#e83aa8"],
-    [650, "#f0466e"], [700, "#eb4b4b"], [750, "#f0703a"], [800, "#f5992e"], [850, "#e4ae39"], [900, "#ffd75e"], [950, "#eef2ff"], [1000, "#ffd75e"]];
+    [650, "#f0466e"], [700, "#eb4b4b"], [750, "#f0703a"], [800, "#f5992e"], [850, "#e4ae39"], [900, "#ffd75e"], [950, "#0ea5c9"], [1000, "#ffd75e"]];
   const xpColour = (lv) => { let c = XP_COLOURS[0][1]; for (const [at, col] of XP_COLOURS) if (lv >= at) c = col; return c; };
   const xpCache = new Map(); // Steam ID -> level, or null while loading
   async function loadXp(steam, re) {
