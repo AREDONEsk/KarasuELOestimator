@@ -19,7 +19,7 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
   const RK = { up: { gf: 60, gt: 57, cf: 5, ct: 4 }, down: { gf: 57, gt: 60, cf: 4, ct: 5 }, same: { gf: 57, gt: 57, cf: 4, ct: 4 },
     noprev: { gf: null, gt: 3358, cf: null, ct: 167 }, nocountry: { gf: 3361, gt: 3358, cf: null, ct: null, cc: null }, none: { lb: "none" }, top10: { gf: 13, gt: 9, cf: 2, ct: 1 }, top10far: { gf: 240, gt: 3, cf: 30, ct: 1 }, intop10: { gf: 9, gt: 5, cf: 1, ct: 1 }, top3: { gf: 6, gt: 2, cf: 1, ct: 1 } }[process.env.RANKS || "up"];
   const ranks = { cc: "SK", lb: "ok", ...RK };
-  await page.addInitScript(([tilt, result, ult, ranks, roles]) => {
+  await page.addInitScript(([tilt, result, ult, ranks, roles, kp]) => {
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...data }), set: () => {} });
     // A live session: 3 wins, then 3 losses with a falling HLTV (newest first).
     const now = Date.now();
@@ -29,8 +29,10 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
     if (result) local.lastResult = ult
       ? { k: "1", from: 4458, to: 4507, at: now - 60e3, id: "m0", ff: 4410, ft: 4515, fs: "ok", cel: "ult", floatDone: true, queueDone: false, closed: false }
       : { k: "1", from: 1394, to: 1415, at: now - 60e3, id: "m0", ff: 1588, ft: 1636, fs: "ok", floatDone: true, queueDone: false, closed: false, ...ranks };
+    // KP=150 (v7.0.1): that game took your XP level over a free Karasu+ week step (KP=1000: max level).
+    if (result && kp) Object.assign(local.lastResult, { xf: kp - 2, kp: { from: kp - 2, to: kp + 1 > 1000 ? 1000 : kp + 1, at: kp }, kpDone: false });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844", queueRoles: roles }), local: area(local), onChanged: { addListener() {} } } };
-  }, [TILT, RESULT, ULT, ranks, process.env.ROLES !== "off"]);
+  }, [TILT, RESULT, ULT, ranks, process.env.ROLES !== "off", +process.env.KP || 0]);
   // Leaderboard (Queue Ladder Chase bar, v3.6.5): AREDONE (785) is #57 with #58 just behind and #54–56 ahead.
   // LADDER=off leaves AREDONE out of the top 100.
   const LB = [];
@@ -45,6 +47,7 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
   }
   await page.route("https://karasu.live/**", (r) => {
     const u = new URL(r.request().url());
+    if (u.pathname.startsWith("/badges/karasu-plus.svg")) return fs.existsSync(process.env.PLUS_SVG || "") ? r.fulfill({ contentType: "image/svg+xml", body: fs.readFileSync(process.env.PLUS_SVG) }) : r.fulfill({ status: 404, body: "" });
     if (u.pathname === "/api/leaderboard") { const pg = +u.searchParams.get("page") || 0; return r.fulfill({ contentType: "application/json", body: JSON.stringify({ rows: LB.slice(pg * 50, pg * 50 + 50) }) }); }
     // LOSS=1: the last match was a loss ("-22", which Karasu puts left of the figure; v4.0.2 moves it right).
     let html = fs.readFileSync(path.join(__dirname, "queue.html"), "utf8");
@@ -101,6 +104,10 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
   page.on("pageerror", (e) => console.error("page error:", e.message));
   await page.goto("https://karasu.live/play");
   await page.evaluate(() => { const c = [...document.querySelectorAll(".party-card")].find((x) => /vex/.test(x.textContent)); c?.querySelector("span.avatar")?.setAttribute("data-steam", "76561198000000002"); });
+  if (process.env.KP && process.env.KPICON !== "off") await page.evaluate(() => {
+    const av = document.querySelector(".party-card-own .party-avatar")?.closest(".relative");
+    av?.insertAdjacentHTML("beforeend", '<div class="absolute right-0 top-0 z-10 flex" style="position:absolute;right:0;top:0;z-index:10"><span class="inline-flex shrink-0 items-center" aria-label="Karasu+ member"><img src="/badges/karasu-plus.svg" style="width:16px;height:16px;filter:brightness(1.5) drop-shadow(0 0 2px rgba(56,200,235,1))"></span></div>');
+  });
   await page.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "session.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
@@ -108,6 +115,13 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
     for (const [ms, name] of [[2600, "1-charge"], [1650, "2-hit"], [1100, "3-reveal"], [4000, "4-after"]]) {
       await page.waitForTimeout(ms);
       await page.screenshot({ path: path.join(__dirname, `queue-ult-${name}.png`) });
+    }
+  } else if (RESULT && process.env.KP) {
+    // KP=…: frames of the Karasu+ moment (it starts 6.5 s after the strip appears), test/queue-kp-1-fill.png … -5-after.png;
+    // the badge flies into Karasu's own Karasu+ icon on your party card (added here; KPICON=off leaves it out: avatar corner)
+    for (const [ms, name] of [[7500, "1-fill"], [1100, "2-hit"], [1750, "3-fly"], [350, "4-fly"], [2400, "5-after"]]) {
+      await page.waitForTimeout(ms);
+      await page.screenshot({ path: path.join(__dirname, `queue-kp-${name}.png`) });
     }
   } else if (RESULT) { await page.waitForTimeout(1000); await page.screenshot({ path: path.join(__dirname, "queue-result-counting.png") }); }
   await page.waitForTimeout(ULT ? 500 : RESULT ? 8000 : 9000);
