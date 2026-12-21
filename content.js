@@ -3323,8 +3323,10 @@
       // The brush stroke carries the colour now, so Karasu+ names stay white here (queue cards still colour them).
       xpName(nameBtn, lv, false);
       if (av && (av.getAttribute("data-kee-xpring") || null) !== ring) { if (ring) av.setAttribute("data-kee-xpring", ring); else av.removeAttribute("data-kee-xpring"); }
-      const nw = `${Math.round(nameBtn.getBoundingClientRect().width)}px`;
+      // Brush width: from the start of the name line (the country flag sits before the name) to the end of the name.
       const nb = li.querySelector(".match-overview__name");
+      const nr = nameBtn.getBoundingClientRect();
+      const nw = `${Math.round(nb ? nr.right - nb.getBoundingClientRect().left : nr.width)}px`;
       if (nb && nb.style.getPropertyValue("--kee-nw") !== nw) nb.style.setProperty("--kee-nw", nw);
     }
   }
