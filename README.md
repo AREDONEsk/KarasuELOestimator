@@ -106,6 +106,7 @@ The model is in [`model.js`](model.js).
 | `background.js` | Service worker for the Match found alert: picks one tab to ring and brings it to the front |
 | `overlay.html` | Stream overlay page that the popup saves as karasu-overlay.html for OBS (reads only your public player card from api.karasu.live) |
 | `profile-chart.js` | Recolours Karasu's profile Elo chart in the level colours (runs inside the page, only changes colours) |
+| `page-bridge.js` | For the Friends leaderboard: reads the Steam IDs of your accepted friends from the friend list Karasu's page already holds (runs inside the page, sends nothing) |
 | `popup.html`, `popup.js` | Popup: Overview tab (level, rating), Settings tab (feature switches, auto-accept) and Tools tab (Match found alert, Launcher mode, Performance mode, Diagnostics, lookup cache) |
 | `legend.html`, `legend.js` | Full-page badge legend opened from the popup (static, loads nothing from the internet) |
 | `icons/` | Icons |
@@ -117,7 +118,7 @@ The extension collects no data and sends nothing to the developer or any third p
 ## Permissions
 
 - `storage`: saves your settings, your own Elo and Steam ID, recent games for the session tracker, the match you're playing (for the session card), which panels you left open, the Tools tab's diagnostics counters and a short-lived cache of lookups.
-- Content scripts on `https://karasu.live/*`: read karasu.live pages and show the estimates there. One small script (`profile-chart.js`) runs in the page itself, only to recolour the profile Elo chart; it makes no requests and reads no data.
+- Content scripts on `https://karasu.live/*`: read karasu.live pages and show the estimates there. Two small scripts run in the page itself: `profile-chart.js`, only to recolour the profile Elo chart (it makes no requests and reads no data), and `page-bridge.js`, which reads only your and your accepted friends' Steam IDs from Karasu's own friend list for the Friends leaderboard and sends nothing.
 - The stream overlay is saved as an ordinary download from the popup, so it needs no downloads permission. The saved file runs in OBS (or a browser), not in the extension.
 - The Match found alert needs no permission: its service worker (`background.js`) only switches to the karasu.live tab that found the match and flashes its Chrome window, which any extension may do.
 - No other permissions: no tabs, history, cookies, scripting or remote code.
