@@ -11645,10 +11645,23 @@
       endState(false);
       return;
     }
-    // After the Elo, form and leaderboard places have had their turn (longer after an Ultimate moment).
+    // After the Elo, form and leaderboard places have had their turn (longer after an Ultimate moment), and never
+    // over another moment (v7.0.2): order is Ultimate → Top 10 / Top 3 countdown → Karasu+. While the places are
+    // still loading (up to 20 s more) a countdown could still start, so it waits for them; then for any full-screen
+    // countdown or page dim to finish, plus a beat.
     const wait = Math.max(0, kee.t0 + (r.cel === "ult" || r.cel === "back" ? 13000 : 6500) - performance.now());
-    setTimeout(() => {
+    const until = performance.now() + wait + 20000;
+    const busy = () => !!document.querySelector(`[${XBOX}="top10"], [${XBOX}="dim"]`) ||
+      (lastResult?.k === r.k && lastResult.lb === "wait" && performance.now() < until);
+    let quiet = 0;
+    const go = () => {
       if (!host.isConnected) return;
+      if (busy()) { quiet = 0; return setTimeout(go, 300); }
+      if (++quiet < 3) return setTimeout(go, 300); // clear for ~0.9 s: the light is fully back
+      play();
+    };
+    setTimeout(go, wait);
+    const play = () => {
       const undim = spotlight(host);
       c.classList.add("kpc");
       kb.style.setProperty("--f", "0%");
@@ -11661,10 +11674,9 @@
         endState(true);
         setTimeout(() => undim(), 1200);       // the light comes back so your party card is lit...
         setTimeout(() => kpFly(kb, col, max), 1600); // ...and the badge flies into its Karasu+ icon
-
       };
       requestAnimationFrame(step);
-    }, wait);
+    };
   }
   // The big badge shrinks and flies into the small Karasu+ icon at the top right of your party card's avatar
   // (Karasu's own, aria-label "Karasu+ member"; the avatar's top right corner when you don't have it), lands
