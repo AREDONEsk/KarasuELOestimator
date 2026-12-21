@@ -54,7 +54,7 @@ const lineup = { matches_by_pk: { lineup_1: team(NAMES.slice(0, 5), 0), lineup_2
   const rows = await page.evaluate(() => [...document.querySelectorAll(".match-overview__player")].map((li) => ({
     n: li.querySelector(".match-overview__player-name").textContent.trim(), xp: li.getAttribute("data-kee-xp"),
     c: li.style.getPropertyValue("--kee-xc"), ring: li.querySelector(".match-overview__avatar")?.getAttribute("data-kee-xpring") || null,
-    name: li.querySelector(".match-overview__player-name").getAttribute("data-kee-xpname"), o: li.querySelector(".match-overview__player-name").style.getPropertyValue("--kee-xo"),
+    plus: li.hasAttribute("data-kee-xpplus"), name: li.querySelector(".match-overview__player-name").getAttribute("data-kee-xpname"), o: li.querySelector(".match-overview__player-name").style.getPropertyValue("--kee-xo"),
     // brush right edge minus the name's right edge (should be >= 0 when the brush shows)
     cover: !li.hasAttribute("data-kee-xp") ? 0 : (() => { const nb = li.querySelector(".match-overview__name"), b = nb.getBoundingClientRect(), w = parseFloat(nb.style.getPropertyValue("--kee-nw")) + 18 - 6;
       return Math.round(b.left + w - li.querySelector(".match-overview__player-name").getBoundingClientRect().right); })() })));
@@ -62,7 +62,9 @@ const lineup = { matches_by_pk: { lineup_1: team(NAMES.slice(0, 5), 0), lineup_2
   const bad = rows.filter((r, k) => (XP[k] >= 50) !== !!r.xp || (r.ring !== null) !== (XP[k] >= 50 && !["Killua", "xBUGx"].includes(r.n)) || (XP[k] >= 1000 && r.ring !== null) !== (r.ring === "max")
     // v6.9.6: the brush stroke behind every name carries the colour, so no name is coloured here (Karasu+ too).
     || !!r.name
-    || r.cover < 0);
+    || r.cover < 0
+    // v6.9.9: Karasu+ rows (from level 50) carry the gold-edge brush marker.
+    || r.plus !== (XP[k] >= 50 && ["Killua", "xBUGx"].includes(r.n)));
   console.log(bad.length ? "FAIL " + JSON.stringify(bad) : "ok   rings, Karasu+ skipped, brush behind names, levels 0–49 plain, 1000 turning", "| XP requests:", xpGets);
   const sec = await page.locator(".match-overview").boundingBox();
   await page.screenshot({ path: path.join(__dirname, "xp-room.png"), clip: { x: sec.x - 10, y: sec.y - 10, width: sec.width + 20, height: sec.height + 20 } });
