@@ -36,6 +36,7 @@
   const RES_QUEUE_FOR = 20 * 60e3;
   let pageElo = null;           // your sidebar Elo as last read on this page
   let lastResult = null;
+  let xpMine = null;            // your Karasu XP level as last seen: { steam, lv, y } (chrome.storage.local "xpMine", v7.0.1 Karasu+ moment)
   const QUEUE_COUNT_MS = 2600; // the queue strip's Elo count and the ladder slide (v3.6.8, Miroslav: slower than the card's 1.3 s)
   let ladderAnim = null; // queue ladder after-game slide { k, from, to, t0, sched } (v3.6.7)
   const resultViews = new Set(); // shown rows waiting for the form: { k, form }
@@ -3249,6 +3250,7 @@
       const d = await getCached(XP_API + encodeURIComponent(steam), TTL.player, { credentials: "omit" }, () => loadXp(steam, true));
       const lv = Number(d?.level);
       xpCache.set(steam, Number.isFinite(lv) ? lv : 0);
+      if (Number.isFinite(lv)) xpSeen(steam, lv);
       if (alive()) { decorateXp(); decorateXpProfile(); decorateQueueXp(); }
     } catch { if (!re) setTimeout(() => xpCache.delete(steam), 60000); }
   }
@@ -10426,7 +10428,47 @@
     .lbr .rn.t3g { color: #a5f3fc; text-shadow: 0 0 10px rgba(34,211,238,.9); }
     .c.t3rim { box-shadow: 0 0 0 1px rgba(34,211,238,.35), 0 0 28px rgba(34,211,238,.35); }
     .c.t10rim { box-shadow: 0 0 0 1px rgba(251,191,36,.75), 0 0 26px rgba(251,191,36,.3); }
-    @media (prefers-reduced-motion: reduce) { .c, .c.out, .v.tick, .v.done, .hx.up, .d, .ring, .sh, .hx.land, .lvb, .fl.go, .swp.go, .c.cel .uw, .c.cel .us, .c.rim, .sp i, .lbr .rn, .lbr .rd, .lbr .rd .ci svg, .lbr .t10 { animation: none; } .sh, .ring { display: none; } .c.cel .us { opacity: 1; } }`;
+    /* The Karasu+ moment (v7.0.1): a free Karasu+ week from your XP level (every 50 levels). A band over the strip with
+       Karasu's Karasu+ badge filling in your new XP colour, then KARASU+ stamps in, a turning rim in that colour and sparks. */
+    .kpm { flex-basis: 100%; order: -1; max-height: 0; overflow: hidden; transition: max-height .55s cubic-bezier(.2,.9,.3,1); }
+    .c.kpc .kpm { max-height: 110px; }
+    .c.still .kpm, .kpm.still { transition: none; }
+    :host(.wide) .c.kpc .x { top: 14px; transform: none; }
+    .kw { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 12px 0 9px; margin-right: -64px; }
+    .kb { position: relative; flex: none; width: 58px; height: 58px; }
+    .kb > span { position: absolute; inset: 0; }
+    .kb .ic { -webkit-mask: url("${XP_PLUS}") center / contain no-repeat; mask: url("${XP_PLUS}") center / contain no-repeat; }
+    .kb .hf { -webkit-mask: url("${XP_HEPT}") center / contain no-repeat; mask: url("${XP_HEPT}") center / contain no-repeat;
+      background: linear-gradient(0deg, color-mix(in srgb, var(--xc) 85%, transparent), color-mix(in srgb, var(--xc) 45%, transparent)); }
+    .kb .bg { background: rgba(255,255,255,.22); }
+    .kb .fg { background: #fff; filter: drop-shadow(0 0 5px var(--xc)); }
+    .kb .hf, .kb .fg { clip-path: inset(calc(100% - var(--f, 0%)) 0 0 0); }
+    .kb .kfl { background: #fff; opacity: 0; -webkit-mask: url("${XP_HEPT}") center / contain no-repeat; mask: url("${XP_HEPT}") center / contain no-repeat; }
+    .kb .kfl.go { animation: flash .7s ease-out; }
+    .kb.on { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--xc) 70%, transparent)); }
+    .kb.on.pop { animation: kbpop .6s cubic-bezier(.2,1.6,.3,1); }
+    @keyframes kbpop { 0% { transform: scale(1); } 35% { transform: scale(1.22); } 100% { transform: scale(1); } }
+    .kt { text-align: left; opacity: 0; }
+    .kt.on { opacity: 1; }
+    .kn { display: inline-block; font: 900 36px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .22em;
+      background: linear-gradient(100deg, var(--xc) 0%, var(--xc) 30%, #fff 48%, #fde68a 52%, var(--xc) 70%, var(--xc) 100%) 100% 0 / 250% 100%;
+      -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 12px color-mix(in srgb, var(--xc) 55%, transparent)); }
+    .kt.on .kn { animation: stamp .6s cubic-bezier(.2,1.4,.3,1) both, sweep 3s .8s ease-in-out infinite; }
+    .kt.on.still .kn { animation: sweep 3s ease-in-out infinite; }
+    .ks { margin-top: 6px; font: 700 11px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: #d4d4d8; }
+    .ks b { color: var(--xc); font-weight: 800; }
+    .kt.on .ks { animation: fadeup .5s .45s both; }
+    .kt.on.still .ks { animation: none; }
+    .kpm.max .kn, .kpm.max .ks b { background: linear-gradient(100deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39, #22d3ee) 100% 0 / 250% 100%;
+      -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .kpm.max .hf { background: linear-gradient(180deg, #22d3eecc, #8847ffcc, #e4ae39cc); }
+    .c.kprim { border: 1.5px solid transparent; animation: rin .42s cubic-bezier(.2,.9,.25,1.15) both, rimspin 5s linear infinite;
+      background: linear-gradient(180deg, #17181f, #111218) padding-box,
+        conic-gradient(from var(--kee-a, 0deg), var(--xc), #fff 8%, color-mix(in srgb, var(--xc) 18%, transparent) 25%, #fde68a 50%, color-mix(in srgb, var(--xc) 18%, transparent) 75%, var(--xc)) border-box;
+      box-shadow: 0 0 26px -4px color-mix(in srgb, var(--xc) 45%, transparent); }
+    .c.kprim.kpmax { background: linear-gradient(180deg, #17181f, #111218) padding-box,
+        conic-gradient(from var(--kee-a, 0deg), #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39, #22d3ee) border-box; }
+    @media (prefers-reduced-motion: reduce) { .c, .c.out, .v.tick, .v.done, .hx.up, .d, .ring, .sh, .hx.land, .lvb, .fl.go, .swp.go, .c.cel .uw, .c.cel .us, .c.rim, .sp i, .lbr .rn, .lbr .rd, .lbr .rd .ci svg, .lbr .t10, .kt.on .kn, .kt.on .ks, .kb.on.pop, .kb .kfl.go, .c.kprim { animation: none; } .sh, .ring { display: none; } .c.cel .us { opacity: 1; } }`;
   const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n).toLocaleString()}`;
   const TONE_UP = "#4ade80", TONE_DOWN = "#f87171";
   const onQueuePage = () => !!document.querySelector("dl.queue-stats");
@@ -10443,6 +10485,8 @@
       if (r && r.fs !== "wait") for (const v of resultViews) if (v.k === r.k) { resultViews.delete(v); r.fs === "ok" ? v.form?.set(r.ft, 1300) : v.form?.gone(); v.done?.(); }
       // ... and the leaderboard places.
       if (r && r.lb && r.lb !== "wait") for (const v of rankViews) if (v.k === r.k) { rankViews.delete(v); v.set(r); }
+      // ... and the Karasu+ moment, if another tab found it and hasn't shown it.
+      if (r?.kp && !r.kpDone && !c[RES_KEY].oldValue?.kp) kpShow();
     }
     if (c[RANK_KEY]) rankSnap = c[RANK_KEY].newValue || null;
     // A new game in the session cache (the way in when the sidebar is hidden).
@@ -10481,11 +10525,14 @@
     // Your places before the game: the last ones seen at the old Elo, if that was in the last 90 minutes.
     const snap = steam && rankSnap && String(rankSnap.steam) === steam ? rankSnap : null;
     const pre = snap && snap.elo === from && now - snap.at < 90 * 60e3 ? snap : null;
+    // Your XP level before the game (v7.0.1): the last one seen this year, for the Karasu+ moment.
+    const xf = steam && xpMine && String(xpMine.steam) === steam && xpMine.y === new Date().getFullYear() ? xpMine.lv : null;
     lastResult = { k: String(now), from, to, at: now, id, ff, ft: null, fs: ff === null ? "none" : "wait", cel, floatDone: false, queueDone: false, closed: false,
-      gf: pre?.g ?? null, cf: pre?.c ?? null, cc: snap?.cc ?? null, gt: null, ct: null, lb: steam ? "wait" : "none" };
+      gf: pre?.g ?? null, cf: pre?.c ?? null, cc: snap?.cc ?? null, gt: null, ct: null, lb: steam ? "wait" : "none", xf, kp: null, kpDone: false };
     saveResult();
     const k = lastResult.k;
     if (steam) resultRanks(steam, to, k);
+    if (steam && xf !== null) kpWatch(steam, k);
     if (ff !== null) resultForm(steam, to, (ft) => {
       const cur = lastResult;
       if (cur?.k === k) { cur.ft = ft; cur.fs = ft === null ? "none" : "ok"; saveResult(); }
@@ -10809,6 +10856,12 @@
       box.x.title = "Hide until your next game";
       box.x.addEventListener("click", () => { if (lastResult?.k === r.k) { lastResult.closed = true; saveResult(); } host.remove(); });
       if (r.cel === "ult" || r.cel === "back") ultimateMoment(made.root, box, r, animate, host);
+      host._kee = { root: made.root, box, t0: performance.now(), r };
+      if (r.kp) {
+        const play = !r.kpDone && !document.hidden;
+        if (play) { r.kpDone = true; saveResult(); }
+        karasuPlusMoment(host, play);
+      }
       if (animate) {
         r.queueDone = true; r.floatDone = true; saveResult();
         ladderAnim = { k: r.k, from: r.from, to: r.to, t0: performance.now(), sched: box.fx.sched || null };
@@ -11492,6 +11545,213 @@
         setTimeout(crownBurst, 1100);      // ...so the crown over your card isn't in the dark
       }, 650);
     };
+  }
+
+  // ---------- The Karasu+ moment (v7.0.1, Miroslav) ----------
+  // Karasu gives a free week of Karasu+ every 50 XP levels. When the game you just played took your XP level over
+  // one of those steps, the queue page's Last match strip celebrates it once the Elo, form and places have landed:
+  // the page dims, a band opens over the strip and Karasu's own Karasu+ badge fills from the bottom in your new XP
+  // colour, flashes, and KARASU+ stamps in with "Level N · Free Karasu+ week unlocked"; the strip keeps a turning
+  // rim in that colour and soft sparks while it's up. Level 1000: rainbow. XP lands a little after the Elo, so your
+  // level is asked again a few times in the first two minutes. Your level before the game is the last one seen
+  // this year (hover card, party card, profile, or the last game's check), kept in chrome.storage.local "xpMine".
+  const KP_STEP = 50;
+  const KP_ASK = [4, 12, 25, 45, 80, 120]; // seconds after the game
+  chrome.storage.local.get({ xpMine: null }, (v) => { if (!xpMine) xpMine = v.xpMine; });
+  function xpSeen(steam, lv) {
+    if (String(settings.mySteam || "") !== String(steam)) return;
+    const y = new Date().getFullYear();
+    if (xpMine && String(xpMine.steam) === String(steam) && xpMine.lv === lv && xpMine.y === y) return;
+    xpMine = { steam: String(steam), lv, y };
+    save("local", { xpMine });
+  }
+  function kpWatch(steam, k) {
+    let i = 0;
+    const ask = async () => {
+      const r = lastResult;
+      if (!alive() || r?.k !== k || r.kp || r.xf == null) return;
+      try {
+        const res = await kFetch(XP_API + encodeURIComponent(steam), { credentials: "omit" });
+        const lv = res.ok ? Number((await res.json())?.level) : NaN;
+        if (Number.isFinite(lv)) {
+          xpCache.set(steam, lv);
+          xpSeen(steam, lv);
+          const cur = lastResult;
+          if (cur?.k !== k) return;
+          if (lv > cur.xf) {
+            if (Math.floor(lv / KP_STEP) > Math.floor(cur.xf / KP_STEP)) {
+              cur.kp = { from: cur.xf, to: lv, at: Math.min(XP_MAX, Math.floor(lv / KP_STEP) * KP_STEP) };
+              cur.kpDone = false;
+              saveResult();
+              kpShow();
+            }
+            return; // the game's XP is in: nothing more to ask
+          }
+        }
+      } catch { /* try again on the next step */ }
+      if (++i < KP_ASK.length) setTimeout(ask, (KP_ASK[i] - KP_ASK[i - 1]) * 1000);
+    };
+    setTimeout(ask, KP_ASK[0] * 1000);
+  }
+  // Play it on the strip if this tab shows it (now, or when the tab comes back into view).
+  function kpShow() {
+    const r = lastResult;
+    if (!r?.kp || r.kpDone) return;
+    const host = document.querySelector(`[${QBOX}="result"]`);
+    if (!host?._kee || host.dataset.key !== r.k) return; // not on the queue page here: the strip plays it when it's drawn
+    if (document.hidden) { document.addEventListener("visibilitychange", kpShow, { once: true }); return; }
+    r.kpDone = true;
+    saveResult();
+    karasuPlusMoment(host, true);
+  }
+  function karasuPlusMoment(host, animate) {
+    const kee = host._kee, r = lastResult?.k === kee.r.k ? lastResult : kee.r;
+    if (!r.kp || kee.kp) return;
+    kee.kp = true;
+    const { root } = kee, c = kee.box.c;
+    const at = r.kp.at, max = at >= XP_MAX, col = max ? "#8847ff" : xpColour(at);
+    const band = h("div", max ? "kpm max" : "kpm");
+    const w = h("div", "kw");
+    const kb = h("div", "kb");
+    const hf = h("span", "hf"), bg = h("span", "ic bg"), fg = h("span", "ic fg"), kfl = h("span", "kfl");
+    kb.append(hf, bg, fg, kfl);
+    const kt = h("div", "kt");
+    const ks = h("div", "ks");
+    ks.append(h("b", "", `Level ${at}`), max ? " · Max level · Free Karasu+ week" : " · Free Karasu+ week unlocked");
+    kt.append(h("div", "kn", "KARASU+"), ks);
+    w.append(kb, kt);
+    band.append(w);
+    band.title = `Your XP level went from ${r.kp.from} to ${r.kp.to}: level ${at} gives a free week of Karasu+`;
+    c.style.setProperty("--xc", col);
+    c.append(band);
+    const endState = (pop) => {
+      kb.style.setProperty("--f", "100%");
+      kb.classList.add("on");
+      kt.classList.add("on");
+      c.classList.add("kprim");
+      if (max) c.classList.add("kpmax");
+      c.style.setProperty("--tone", col);
+      kpSparks(root, col, !pop);
+      if (pop) {
+        kb.classList.add("pop");
+        kfl.classList.add("go");
+        burst(kb, col, false);
+        for (let i = 0; i < 2; i++) setTimeout(() => burst(kb, i ? "#fde68a" : "#fff", false), 140 + i * 170);
+      }
+    };
+    if (!animate || calm()) {
+      band.classList.add("still"); kt.classList.add("still");
+      c.classList.add("kpc");
+      endState(false);
+      return;
+    }
+    // After the Elo, form and leaderboard places have had their turn (longer after an Ultimate moment).
+    const wait = Math.max(0, kee.t0 + (r.cel === "ult" || r.cel === "back" ? 13000 : 6500) - performance.now());
+    setTimeout(() => {
+      if (!host.isConnected) return;
+      const undim = spotlight(host);
+      c.classList.add("kpc");
+      kb.style.setProperty("--f", "0%");
+      const t0 = performance.now() + 550, ms = 1400;
+      const step = () => {
+        if (!host.isConnected) return undim();
+        const x = Math.min(1, Math.max(0, (performance.now() - t0) / ms));
+        kb.style.setProperty("--f", `${(100 * (1 - Math.pow(1 - x, 2.2))).toFixed(1)}%`);
+        if (x < 1) return requestAnimationFrame(step);
+        endState(true);
+        setTimeout(() => undim(), 1200);       // the light comes back so your party card is lit...
+        setTimeout(() => kpFly(kb, col, max), 1600); // ...and the badge flies into its Karasu+ icon
+
+      };
+      requestAnimationFrame(step);
+    }, wait);
+  }
+  // The big badge shrinks and flies into the small Karasu+ icon at the top right of your party card's avatar
+  // (Karasu's own, aria-label "Karasu+ member"; the avatar's top right corner when you don't have it), lands
+  // with a ring and a pop, then the strip's badge comes back.
+  const KPF_CSS = `
+    :host { all: initial; position: fixed; left: 0; top: 0; z-index: 2147483001; pointer-events: none; }
+    .kb { position: absolute; left: 0; top: 0; width: 58px; height: 58px; transform-origin: 50% 50%; filter: drop-shadow(0 0 14px var(--xc)); }
+    .kb > span { position: absolute; inset: 0; }
+    .hf { -webkit-mask: url("${XP_HEPT}") center / contain no-repeat; mask: url("${XP_HEPT}") center / contain no-repeat;
+      background: linear-gradient(0deg, color-mix(in srgb, var(--xc) 85%, transparent), color-mix(in srgb, var(--xc) 45%, transparent)); }
+    .hf.max { background: linear-gradient(180deg, #22d3eecc, #8847ffcc, #e4ae39cc); }
+    .fg { background: #fff; -webkit-mask: url("${XP_PLUS}") center / contain no-repeat; mask: url("${XP_PLUS}") center / contain no-repeat; }
+    .tr { position: absolute; left: 0; top: 0; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--xc); box-shadow: 0 0 8px var(--xc); }
+    .rg { position: absolute; left: 0; top: 0; width: 18px; height: 18px; margin: -9px; box-sizing: border-box; border: 2px solid var(--xc); border-radius: 50%; }`;
+  function kpFly(kb, col, max) {
+    if (!kb.isConnected) return;
+    const own = document.querySelector(".party-slots > .party-card-own") || document.querySelector(".party-card-own");
+    const icon = own?.querySelector('[aria-label="Karasu+ member"]');
+    const av = own?.querySelector(".party-avatar") || own?.querySelector("button.rounded-full, .rounded-full");
+    const tr = (icon || av)?.getBoundingClientRect();
+    if (!tr || !tr.width) return;
+    const a = kb.getBoundingClientRect();
+    // Into the icon's middle, or onto the avatar's top right edge.
+    const tx = icon ? tr.left + tr.width / 2 : tr.right - tr.width * 0.15, ty = icon ? tr.top + tr.height / 2 : tr.top + tr.height * 0.15;
+    const ts = Math.max(0.2, (icon ? tr.width : 17) / a.width);
+    const host = document.createElement("div");
+    host.setAttribute(XBOX, "kpfly");
+    const root = host.attachShadow({ mode: "open" });
+    const st = document.createElement("style");
+    st.textContent = KPF_CSS;
+    const b = h("div", "kb");
+    b.style.setProperty("--xc", col);
+    b.append(h("span", max ? "hf max" : "hf"), h("span", "fg"));
+    root.append(st, b);
+    host.style.setProperty("--xc", col);
+    document.body.append(host);
+    kb.style.transition = "opacity .25s"; kb.style.opacity = "0";
+    const x0 = a.left, y0 = a.top, x1 = tx - a.width / 2, y1 = ty - a.height / 2;
+    // An arc: up and over, shrinking on the way, with a little trail.
+    const lift = 50;
+    const frames = [];
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12, e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const x = x0 + (x1 - x0) * e, y = y0 + (y1 - y0) * e - lift * Math.sin(Math.PI * t);
+      frames.push({ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${(1 + (ts - 1) * e).toFixed(3)}) rotate(${(360 * e).toFixed(0)}deg)`, offset: t });
+    }
+    const ms = 1200;
+    const fly = b.animate(frames, { duration: ms, easing: "linear", fill: "forwards" });
+    const t0 = performance.now();
+    const trail = () => {
+      const t = (performance.now() - t0) / ms;
+      if (t >= 0.92 || !host.isConnected) return;
+      const r = b.getBoundingClientRect(), d = h("div", "tr");
+      root.append(d);
+      d.animate([{ transform: `translate(${r.left + r.width / 2}px, ${r.top + r.height / 2}px) scale(1)`, opacity: 0.9 },
+        { transform: `translate(${r.left + r.width / 2}px, ${r.top + r.height / 2}px) scale(.2)`, opacity: 0 }], { duration: 450, fill: "forwards" });
+      setTimeout(() => d.remove(), 460);
+      setTimeout(trail, 40);
+    };
+    trail();
+    fly.finished.then(() => {
+      b.remove();
+      for (let i = 0; i < 2; i++) {
+        const g = h("div", "rg");
+        root.append(g);
+        g.animate([{ transform: `translate(${tx}px, ${ty}px) scale(.4)`, opacity: 1 }, { transform: `translate(${tx}px, ${ty}px) scale(${i ? 5 : 3})`, opacity: 0 }],
+          { duration: 700 + i * 250, delay: i * 120, easing: "ease-out", fill: "forwards" });
+      }
+      (icon?.querySelector("img") || icon)?.animate([{ transform: "scale(1)", filter: "brightness(1)" }, { transform: "scale(1.9)", filter: "brightness(2.2)" }, { transform: "scale(1)", filter: "brightness(1)" }],
+        { duration: 600, easing: "cubic-bezier(.2,1.4,.3,1)" });
+      setTimeout(() => host.remove(), 1100);
+      setTimeout(() => { if (kb.isConnected) kb.style.opacity = "1"; }, 500);
+    }).catch(() => host.remove());
+  }
+  // Sparks rising off the strip in your XP colour, white and gold (soft once it has been seen).
+  function kpSparks(root, col, soft) {
+    if (root.querySelector(".sp")) return;
+    const sp = h("div", soft ? "sp soft" : "sp");
+    for (let i = 0; i < (soft ? 12 : 26); i++) {
+      const k = h("i", "");
+      k.style.left = `${3 + Math.random() * 94}%`;
+      Object.entries({ "--s": `${(1.5 + Math.random() * 2.5).toFixed(1)}px`, "--k": i % 4 === 0 ? "#fde68a" : i % 4 === 1 ? "#fff" : col,
+        "--d": `${(2.2 + Math.random() * 1.8).toFixed(2)}s`, "--dl": `${(Math.random() * 3).toFixed(2)}s`,
+        "--sx": `${Math.round(Math.random() * 40 - 20)}px` }).forEach(([a, b]) => k.style.setProperty(a, b));
+      sp.append(k);
+    }
+    root.append(sp);
   }
 
   // ---------- Top 10 countdown (v5.3.0, Miroslav's pick of three mockups) ----------
