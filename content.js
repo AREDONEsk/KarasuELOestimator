@@ -3234,7 +3234,7 @@
   // Level 0 (no XP yet this year) keeps the plain frame. Miroslav: colour only, no XP text on the card.
   const XP_API = "https://api.karasu.live/identity/progress/players/";
   const XP_MAX = 1000;
-  const XP_MIN = 50; // v6.9.7 (Miroslav): levels 1–49 get no frame, ring, brush or coloured name, like level 0
+  const XP_MIN = 21; // v6.9.7 (Miroslav): low levels get no frame, ring, brush or coloured name, like level 0; v7.0.0: 1–20 (was 1–49)
 
   // 950–999: the Ultimate level cyan (rgb 14 165 201) instead of Karasu's near-white #eef2ff (v6.9.5, Miroslav).
   const XP_COLOURS = [[0, "#7d8590"], [50, "#b8c2cc"], [100, "#5fbf7a"], [150, "#2fbfa0"], [200, "#22b8c9"], [250, "#3fa9f0"],
