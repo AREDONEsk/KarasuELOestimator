@@ -3270,6 +3270,8 @@
   // v6.8.7 (Miroslav picked A + glow): in the match room every player's avatar gets a ring in their XP
   // level colour (level 1000: Karasu's turning rainbow ring), except Karasu+ avatars, which keep their own
   // cosmetic border; and every name gets a soft glow behind it in the same colour. Level 0: nothing.
+  // A rough brush stroke (drawn for this, 400x100, stretched to the name) used as a mask.
+  const XP_BRUSH = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 100" preserveAspectRatio="none"><path d="M20.0 29.7 L26.0 25.1 L32.0 19.2 L38.0 23.0 L44.0 24.2 L50.0 15.6 L56.0 17.7 L62.0 15.3 L68.0 17.7 L74.0 17.0 L80.0 18.8 L86.0 16.5 L92.0 19.3 L98.0 19.0 L104.0 20.0 L110.0 15.4 L116.0 20.1 L122.0 15.4 L128.0 14.2 L134.0 15.9 L140.0 20.4 L146.0 17.8 L152.0 14.4 L158.0 15.8 L164.0 21.5 L170.0 22.6 L176.0 20.7 L182.0 10.0 L188.0 9.2 L194.0 16.1 L200.0 18.1 L206.0 22.0 L212.0 18.1 L218.0 21.7 L224.0 16.1 L230.0 20.1 L236.0 19.1 L242.0 21.8 L248.0 18.0 L254.0 17.5 L260.0 18.4 L266.0 11.8 L272.0 21.0 L278.0 19.9 L284.0 19.9 L290.0 17.3 L296.0 17.6 L302.0 16.0 L308.0 20.9 L314.0 19.3 L320.0 20.4 L326.0 15.9 L332.0 16.1 L338.0 16.5 L344.0 16.8 L350.0 16.6 L356.0 20.1 L362.0 23.5 L368.0 24.6 L374.0 31.0 L380.0 34.2 L388.0 23.9 L385.6 27.4 L392.8 28.6 L385.9 32.1 L386.9 37.3 L381.5 40.8 L390.1 43.1 L379.6 46.6 L397.0 49.3 L378.2 52.8 L391.9 57.2 L378.1 60.7 L395.2 63.3 L382.1 66.8 L401.7 69.3 L384.3 72.8 L385.9 79.9 L380.1 83.4 L380.0 67.9 L374.0 70.1 L368.0 70.6 L362.0 74.9 L356.0 78.4 L350.0 83.9 L344.0 81.9 L338.0 82.5 L332.0 79.9 L326.0 84.7 L320.0 84.6 L314.0 83.4 L308.0 81.7 L302.0 91.3 L296.0 81.8 L290.0 85.8 L284.0 81.1 L278.0 85.6 L272.0 83.1 L266.0 85.6 L260.0 86.3 L254.0 84.5 L248.0 78.9 L242.0 85.3 L236.0 89.0 L230.0 88.8 L224.0 86.4 L218.0 81.5 L212.0 81.9 L206.0 80.8 L200.0 81.3 L194.0 83.5 L188.0 81.2 L182.0 81.5 L176.0 87.1 L170.0 85.1 L164.0 83.5 L158.0 82.6 L152.0 83.8 L146.0 84.2 L140.0 81.8 L134.0 83.3 L128.0 82.3 L122.0 77.6 L116.0 82.1 L110.0 83.5 L104.0 82.4 L98.0 82.9 L92.0 84.5 L86.0 79.4 L80.0 86.4 L74.0 82.1 L68.0 80.6 L62.0 81.2 L56.0 78.5 L50.0 79.4 L44.0 75.2 L38.0 76.3 L32.0 73.7 L26.0 67.1 L20.0 64.3 L14.9 82.1 L13.4 78.6 L16.3 76.1 L13.2 72.6 L15.7 65.8 L3.9 62.3 L20.1 60.3 L14.7 56.8 L21.0 54.9 L13.5 51.4 L14.5 45.5 L5.9 42.0 L14.5 40.3 L0.2 36.8 L14.5 32.6 L7.4 29.1 L18.4 25.5 L3.5 22.0Z"/><circle cx="29.6" cy="15.3" r="1.9"/><circle cx="329.3" cy="95.4" r="1.0"/><circle cx="355.1" cy="12.8" r="1.2"/><circle cx="310.8" cy="94.7" r="2.1"/><circle cx="249.7" cy="15.6" r="0.9"/><circle cx="334.2" cy="88.1" r="2.1"/><circle cx="114.1" cy="7.6" r="2.1"/><circle cx="373.6" cy="86.2" r="1.7"/><circle cx="211.5" cy="8.5" r="1.2"/><circle cx="312.4" cy="17.9" r="1.8"/><circle cx="218.9" cy="89.7" r="0.9"/><circle cx="318.0" cy="89.9" r="2.2"/><circle cx="128.9" cy="8.6" r="2.0"/><circle cx="276.5" cy="88.9" r="2.2"/><circle cx="324.7" cy="91.5" r="1.4"/><circle cx="35.5" cy="88.6" r="1.6"/><circle cx="271.3" cy="86.2" r="1.4"/><circle cx="112.4" cy="95.7" r="1.1"/><circle cx="372.3" cy="9.7" r="1.3"/><circle cx="46.0" cy="9.3" r="1.5"/><circle cx="16.8" cy="85.1" r="1.6"/><circle cx="160.8" cy="9.6" r="1.6"/></svg>`);
   const XP_ROW_CSS = `
     @property --kee-xs { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
     [data-kee-xp] .match-overview__avatar[data-kee-xpring] { border-color: transparent !important;
@@ -3283,10 +3285,12 @@
     @keyframes kee-xspin { to { --kee-xs: 360deg; } }
     @media (prefers-reduced-motion: reduce) { [data-kee-xpring="max"]::before { animation: none !important; } }
     [data-kee-xp] .match-overview__name { position: relative; isolation: isolate; }
-    [data-kee-xp] .match-overview__name::before { content: ""; position: absolute; z-index: -1; pointer-events: none; left: -12px; top: -5px; bottom: -5px;
-      width: calc(var(--kee-nw, 60px) + 24px); border-radius: 999px; filter: blur(4px);
-      background: radial-gradient(ellipse at center, color-mix(in srgb, var(--kee-xc) 70%, transparent), transparent 70%); }
-    [data-kee-xp="1000"] .match-overview__name::before { background: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39); opacity: .55; filter: blur(6px); }${XP_NAME_CSS}`;
+    /* v6.9.6 (Miroslav picked B): a brush stroke in the XP colour at 60% behind the name instead of the soft glow. */
+    [data-kee-xp] .match-overview__name::before { content: ""; position: absolute; z-index: -1; pointer-events: none; left: -6px; top: -4px; bottom: -4px;
+      width: calc(var(--kee-nw, 60px) + 18px); background: var(--kee-xc); opacity: .6; transform: rotate(-1.5deg);
+      -webkit-mask: url("${XP_BRUSH}") center / 100% 100% no-repeat; mask: url("${XP_BRUSH}") center / 100% 100% no-repeat; }
+    [data-kee-xp="1000"] .match-overview__name::before { background: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39); }
+    [data-kee-xp] .match-overview__player-name { filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }${XP_NAME_CSS}`;
   // Karasu+ avatars carry Karasu's cosmetic classes (kp-cosmetic / kp-avatar-*).
   const kpAvatar = (av) => !!av && [av, ...av.querySelectorAll("*")].some((e) => e.classList?.contains("kp-cosmetic") || [...(e.classList || [])].some((c) => c.startsWith("kp-avatar")));
   function decorateXp(rows) {
@@ -3314,7 +3318,8 @@
       if (li.style.getPropertyValue("--kee-xc") !== col) li.style.setProperty("--kee-xc", col);
       const plus = kpAvatar(av);
       const ring = plus ? null : lv >= XP_MAX ? "max" : "on";
-      xpName(nameBtn, lv, plus);
+      // The brush stroke carries the colour now, so Karasu+ names stay white here (queue cards still colour them).
+      xpName(nameBtn, lv, false);
       if (av && (av.getAttribute("data-kee-xpring") || null) !== ring) { if (ring) av.setAttribute("data-kee-xpring", ring); else av.removeAttribute("data-kee-xpring"); }
       const nw = `${Math.round(nameBtn.getBoundingClientRect().width)}px`;
       const nb = li.querySelector(".match-overview__name");
