@@ -3268,7 +3268,7 @@
     /* v7.0.3 (Miroslav): the level 1000 rainbow drifts through the name (Mute animations / Performance mode stop it). */
     @keyframes keeXpRain { to { background-position: 120px 0; } }
     @media (prefers-reduced-motion: reduce) { [data-kee-xpname="max"] { animation: none !important; } }
-    [data-kee-xpname="max"] { animation: keeXpRain 3s linear infinite; background-size: 120px 100% !important; background-repeat: repeat-x !important;
+    [data-kee-xpname="max"] { animation: keeXpRain 8s linear infinite; background-size: 120px 100% !important; background-repeat: repeat-x !important;
       background-image: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39, #22d3ee) !important; -webkit-background-clip: text !important;
       background-clip: text !important; -webkit-text-fill-color: transparent !important; color: transparent !important; }`;
   function xpName(el, lv, on) {
