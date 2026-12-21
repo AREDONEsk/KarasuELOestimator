@@ -3250,22 +3250,18 @@
     } catch { if (!re) setTimeout(() => xpCache.delete(steam), 60000); }
   }
   // v6.9.2 (Miroslav): Karasu+ players keep their own avatar border, so their NAME takes the XP colour
-  // instead, with a 1px outline so it can't blend in: white round dark colours, black round light ones.
+  // instead, with a 1px dark outline so it can't blend in (v6.9.4, Miroslav: white outlines looked odd).
   // Level 1000: rainbow name. Used in the match room and on the queue page party cards.
   const XP_NAME_CSS = `
     [data-kee-xpname] { color: var(--kee-xc) !important; -webkit-text-fill-color: var(--kee-xc) !important;
       filter: drop-shadow(1px 0 0 var(--kee-xo)) drop-shadow(-1px 0 0 var(--kee-xo)) drop-shadow(0 1px 0 var(--kee-xo)) drop-shadow(0 -1px 0 var(--kee-xo)); }
     [data-kee-xpname="max"] { background: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39) !important; -webkit-background-clip: text !important;
       background-clip: text !important; -webkit-text-fill-color: transparent !important; color: transparent !important; }`;
-  const xpOutline = (hex) => {
-    const n = parseInt(String(hex).slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
-    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 0.3 ? "#fff" : "#000";
-  };
   function xpName(el, lv, on) {
     if (!el) return;
     const v = on ? (lv >= XP_MAX ? "max" : "on") : null;
     if (!v) { if (el.hasAttribute("data-kee-xpname")) { el.removeAttribute("data-kee-xpname"); el.style.removeProperty("--kee-xo"); el.style.removeProperty("--kee-xc"); } return; }
-    const col = xpColour(lv), o = lv >= XP_MAX ? "#000" : xpOutline(col);
+    const col = xpColour(lv), o = "#000";
     if (el.getAttribute("data-kee-xpname") !== v) el.setAttribute("data-kee-xpname", v);
     if (el.style.getPropertyValue("--kee-xc") !== col) el.style.setProperty("--kee-xc", col);
     if (el.style.getPropertyValue("--kee-xo") !== o) el.style.setProperty("--kee-xo", o);
