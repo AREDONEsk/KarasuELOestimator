@@ -1,5 +1,5 @@
 // v6.8.7 XP level colours in the match room: avatar ring (not on Karasu+ avatars) + soft glow behind the name.
-// v6.9.2: Karasu+ players get their name in the XP colour with a 1px outline. KPLUS_MAX=1 puts Killua at 1000.
+// v6.9.6: brush stroke behind each name (replaces the glow and the coloured Karasu+ names). KPLUS_MAX=1 puts Killua at 1000.
 // Serves test/match-finished.html with avatars added (two of them Karasu+ cosmetics), mocks the XP endpoint
 // and saves test/xp-room.png. Usage: node test/render-xp-room.js
 const { chromium } = require("playwright");
@@ -55,9 +55,9 @@ const lineup = { matches_by_pk: { lineup_1: team(NAMES.slice(0, 5), 0), lineup_2
     name: li.querySelector(".match-overview__player-name").getAttribute("data-kee-xpname"), o: li.querySelector(".match-overview__player-name").style.getPropertyValue("--kee-xo") })));
   console.table(rows);
   const bad = rows.filter((r, k) => (XP[k] > 0) !== !!r.xp || (r.ring !== null) !== (XP[k] > 0 && !["Killua", "xBUGx"].includes(r.n)) || (XP[k] >= 1000 && r.ring !== null) !== (r.ring === "max")
-    // v6.9.2: Karasu+ players get the coloured, outlined name instead of the ring.
-    || !!r.name !== (XP[k] > 0 && ["Killua", "xBUGx"].includes(r.n)));
-  console.log(bad.length ? "FAIL " + JSON.stringify(bad) : "ok   rings, Karasu+ skipped (coloured name instead), level 0 plain, 1000 turning", "| XP requests:", xpGets);
+    // v6.9.6: the brush stroke behind every name carries the colour, so no name is coloured here (Karasu+ too).
+    || !!r.name);
+  console.log(bad.length ? "FAIL " + JSON.stringify(bad) : "ok   rings, Karasu+ skipped, brush behind names, level 0 plain, 1000 turning", "| XP requests:", xpGets);
   const sec = await page.locator(".match-overview").boundingBox();
   await page.screenshot({ path: path.join(__dirname, "xp-room.png"), clip: { x: sec.x - 10, y: sec.y - 10, width: sec.width + 20, height: sec.height + 20 } });
   await browser.close();
