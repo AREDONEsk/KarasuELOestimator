@@ -115,7 +115,7 @@
   } catch { /* nothing to patch */ }
   // Our marks on Karasu's own elements (HLTV tiers, gold Elo, Ultimate names, row tints, podium...) animate
   // through page-level styles; these selectors reach them.
-  const PERF_ATTRS = ["hl", "ult", "gold", "tint", "row", "podium", "fc-cy", "sc-row", "lbsc", "qrole", "pbrow", "pframe", "left", "box", "xp"];
+  const PERF_ATTRS = ["hl", "ult", "gold", "tint", "row", "podium", "fc-cy", "sc-row", "lbsc", "qrole", "pbrow", "pframe", "left", "box", "xp", "xpname"];
   // Mute animations (sync key featMuteAnim, v6.2.1, the Tools tab; off unless turned on): glows, pulses and
   // shimmers stop and text glows go, but every colour, gradient and tier stays. Unlike Performance mode it
   // keeps transitions, count-ups and the normal redraw speed. Both share the sheets below.
@@ -3260,11 +3260,20 @@
   const XP_NAME_CSS = `
     [data-kee-xpname] { color: var(--kee-xc) !important; -webkit-text-fill-color: var(--kee-xc) !important;
       filter: drop-shadow(1px 0 0 var(--kee-xo)) drop-shadow(-1px 0 0 var(--kee-xo)) drop-shadow(0 1px 0 var(--kee-xo)) drop-shadow(0 -1px 0 var(--kee-xo)); }
-    [data-kee-xpname="max"] { background: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39) !important; -webkit-background-clip: text !important;
+    /* v7.0.3 (Miroslav): 900–949 and 950–999 get the HLTV gold / Ultimate cyan shimmer text (same gradients as [data-kee-hl]). */
+    [data-kee-xpname="gold"] { background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) 0 0 / 200% 100% !important; -webkit-background-clip: text !important;
+      background-clip: text !important; -webkit-text-fill-color: transparent !important; color: transparent !important; }
+    [data-kee-xpname="ult"] { background: linear-gradient(90deg, #06b6d4 0%, #22d3ee 30%, #a5f3fc 50%, #22d3ee 70%, #06b6d4 100%) !important; -webkit-background-clip: text !important;
+      background-clip: text !important; -webkit-text-fill-color: transparent !important; color: transparent !important; }
+    /* v7.0.3 (Miroslav): the level 1000 rainbow drifts through the name (Mute animations / Performance mode stop it). */
+    @keyframes keeXpRain { to { background-position: 120px 0; } }
+    @media (prefers-reduced-motion: reduce) { [data-kee-xpname="max"] { animation: none !important; } }
+    [data-kee-xpname="max"] { animation: keeXpRain 3s linear infinite; background-size: 120px 100% !important; background-repeat: repeat-x !important;
+      background-image: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39, #22d3ee) !important; -webkit-background-clip: text !important;
       background-clip: text !important; -webkit-text-fill-color: transparent !important; color: transparent !important; }`;
   function xpName(el, lv, on) {
     if (!el) return;
-    const v = on ? (lv >= XP_MAX ? "max" : "on") : null;
+    const v = on ? (lv >= XP_MAX ? "max" : lv >= 950 ? "ult" : lv >= 900 ? "gold" : "on") : null;
     if (!v) { if (el.hasAttribute("data-kee-xpname")) { el.removeAttribute("data-kee-xpname"); el.style.removeProperty("--kee-xo"); el.style.removeProperty("--kee-xc"); } return; }
     const col = xpColour(lv), o = "#000";
     if (el.getAttribute("data-kee-xpname") !== v) el.setAttribute("data-kee-xpname", v);
