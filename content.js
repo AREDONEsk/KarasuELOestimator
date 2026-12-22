@@ -4525,23 +4525,46 @@
   // ---------- Sponsor under the Queue button (v6.4.8, Miroslav) ----------
   // On /play Karasu's partner strip (.partner-strip, its PartnerStrip component) sits above the queue. Its
   // scroll area (the parent of the strip and the role="main" page) becomes a flex column and the strip is
-  // ordered after the page, so it shows under the Queue button. Only CSS: Karasu's own elements are not moved.
+  // ordered after the page. Karasu has since put the maps and more under the Queue button, so the strip ended
+  // up far below the screen: with a .queue-actions row it is now laid right under it (v7.0.8), in room kept
+  // free by that row's margin. Only CSS: Karasu's own elements are not moved.
   const SPONSOR_LOW = "data-kee-sponsor-low";
+  let sponsorRO = null, sponsorSeen = [];
+  function sponsorPlace(box, strip) {
+    const act = box.querySelector(".queue-actions"), hgt = strip.offsetHeight;
+    if (!act?.offsetHeight || !hgt) { box.setAttribute(SPONSOR_LOW, ""); return; }
+    const set = (k, v) => { if (box.style.getPropertyValue(k) !== v) box.style.setProperty(k, v); };
+    set("--kee-sph", `${hgt}px`);
+    if (box.getAttribute(SPONSOR_LOW) !== "mid") box.setAttribute(SPONSOR_LOW, "mid");
+    set("--kee-spt", `${Math.round(act.getBoundingClientRect().bottom - box.getBoundingClientRect().top - box.clientTop + box.scrollTop + 12)}px`);
+  }
   function sponsorLow() {
     const strip = document.querySelector(".partner-strip");
     const box = strip?.parentElement;
     const on = !!box && /^\/play\/?$/.test(location.pathname) && !!box.querySelector(':scope > [role="main"]');
     document.querySelectorAll(`[${SPONSOR_LOW}]`).forEach((e) => { if (!on || e !== box) e.removeAttribute(SPONSOR_LOW); });
-    if (!on) { document.getElementById("kee-sponsor-low")?.remove(); return; }
+    if (!on) { document.getElementById("kee-sponsor-low")?.remove(); sponsorRO?.disconnect(); sponsorRO = null; sponsorSeen = []; return; }
     if (!box.hasAttribute(SPONSOR_LOW)) box.setAttribute(SPONSOR_LOW, "");
     if (!document.getElementById("kee-sponsor-low")) {
       const st = document.createElement("style");
       st.id = "kee-sponsor-low";
       st.textContent = `[${SPONSOR_LOW}] { display: flex !important; flex-direction: column; }
         [${SPONSOR_LOW}] > * { flex-shrink: 0; }
-        [${SPONSOR_LOW}] > .partner-strip { order: 1; padding-top: 0 !important; margin-bottom: 16px; }`;
+        [${SPONSOR_LOW}] > .partner-strip { order: 1; padding-top: 0 !important; margin-bottom: 16px; }
+        [${SPONSOR_LOW}="mid"] { position: relative; }
+        [${SPONSOR_LOW}="mid"] .queue-actions { margin-bottom: calc(var(--kee-sph) + 12px) !important; }
+        [${SPONSOR_LOW}="mid"] > .partner-strip { position: absolute; left: 0; right: 0; top: var(--kee-spt); margin-top: 0; margin-bottom: 0; }`;
       document.head.append(st);
     }
+    // The page above it grows and shrinks (flags, the Last match strip, the strip's own picture).
+    const watch = [strip, box, box.querySelector(':scope > [role="main"]'), box.querySelector(".queue-party"), box.querySelector(".queue-actions")];
+    if (!sponsorRO || watch.some((e, i) => e !== sponsorSeen[i])) {
+      sponsorRO?.disconnect();
+      sponsorRO = new ResizeObserver(() => { if (alive() && strip.isConnected && box.hasAttribute(SPONSOR_LOW)) sponsorPlace(box, strip); });
+      watch.forEach((e) => e && sponsorRO.observe(e));
+      sponsorSeen = watch;
+    }
+    sponsorPlace(box, strip);
   }
 
   // ---------- premade frames on Karasu's own player rows ----------
@@ -8326,6 +8349,8 @@
     .fa button:hover, .fi .back:hover { color: #fff; border-color: rgba(255,255,255,.35); }
     .fa .go { background: #16b4dc; border-color: #16b4dc; color: #041318; }
     .fa .go:hover { background: #3cc8ea; border-color: #3cc8ea; color: #041318; }
+    .fi .back { color: #ff6b6b; border-color: rgba(239,68,68,.65); background: rgba(239,68,68,.12); }
+    .fi .back:hover { color: #fff; border-color: #ef4444; background: rgba(239,68,68,.32); }
     .fa button:focus-visible, .fi .back:focus-visible { outline: 2px solid #67e8f9; outline-offset: 2px; }
     .sv { --lc: #8a8b96; display: inline-flex; align-items: center; gap: .22em; font: inherit; line-height: inherit; min-height: 1lh; }
     .sv .hx { width: .62em; height: .68em; margin-right: .06em; }
@@ -8756,7 +8781,7 @@
   const FLAG = { w: 224, h: 556, own: 584, notch: 40, gap: 20 };
   const fancyHtml = () => document.documentElement;
   const isFancy = () => fancyHtml().hasAttribute(FQ);
-  let fancyRO = null, fancyAt = 0;
+  let fancyRO = null, fancyAt = 0, fancyStrip = null;
   function fancyLayout(slots) {
     const party = document.querySelector(".queue-party"), html = fancyHtml();
     const n = slots.length;
@@ -8772,16 +8797,21 @@
     if (settings.featFancyQueue === true && party && fancyAt !== party) {
       fancyRO?.disconnect();
       fancyRO = new ResizeObserver(() => { if (alive()) requestAnimationFrame(() => alive() && decorateQueue()); });
-      fancyRO.observe(party.parentElement); fancyAt = party;
-    } else if (settings.featFancyQueue !== true && fancyRO) { fancyRO.disconnect(); fancyRO = null; fancyAt = 0; }
+      fancyRO.observe(party.parentElement); fancyAt = party; fancyStrip = null;
+    } else if (settings.featFancyQueue !== true && fancyRO) { fancyRO.disconnect(); fancyRO = null; fancyAt = 0; fancyStrip = null; }
     if (!on) return false;
-    // As big as fits: the width for all the flags, and the height so that the Queue button stays on screen.
-    let sc = party.parentElement;
-    while (sc && sc !== document.body && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
-    const tall = Math.min(innerHeight, sc && sc !== document.body && sc.clientHeight ? sc.clientHeight : innerHeight - 70);
+    // The width for all the flags, and the height so that the Queue button stays on screen.
+    // The outermost scroll box is the visible page; the inner ones on /play are as tall as their content.
+    let sc = null;
+    for (let e = party.parentElement; e && e !== document.body; e = e.parentElement) if (/(auto|scroll)/.test(getComputedStyle(e).overflowY)) sc = e;
+    const tall = Math.min(innerHeight, sc?.clientHeight || innerHeight - 70);
     const byW = room / (n * FLAG.w + (n - 1) * FLAG.gap), extra = (party.querySelector(".party-captain-crown") ? 18 : 0) + (party.querySelector(".party-kick") ? 34 : 0),
-      byH = (tall - extra - (feat("featLadder") ? 234 : 160)) / (FLAG.own + 50);
-    const u = Math.max(0.5, Math.min(1, byW, Math.max(0.66, byH)));
+      // The sponsor strip sits under the Queue button (sponsorLow): it must stay on screen too (v7.0.8).
+      strip = document.querySelector(`[${SPONSOR_LOW}] > .partner-strip`), low = strip ? strip.offsetHeight + 12 : 0,
+      byH = (tall - extra - low - (feat("featLadder") ? 242 : 168)) / (FLAG.own + 50);
+    if (strip && fancyStrip !== strip) { if (fancyStrip) fancyRO.unobserve(fancyStrip); fancyRO.observe(strip); fancyStrip = strip; } // its picture loads late
+    // Never more than about half the window (v7.0.8, Miroslav: "the flags are huge").
+    const u = Math.max(0.5, Math.min(0.8, byW, tall * 0.48 / FLAG.own, Math.max(0.56, byH)));
     const flags = u * (n * FLAG.w + (n - 1) * FLAG.gap);
     const set = (k, v) => { if (html.style.getPropertyValue(k) !== v) html.style.setProperty(k, v); };
     set("--kee-u", `${u.toFixed(3)}px`);
