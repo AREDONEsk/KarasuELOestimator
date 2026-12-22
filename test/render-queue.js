@@ -5,7 +5,7 @@
 //   ultimate: that game took your Elo to Ultimate for the first time; saves frames of the Ultimate moment,
 //   test/queue-ult-1-charge.png … -4-after.png)
 //   FANCY=1: the Fancy Queue Page (v7.0.7), saves test/queue-fancy.png; ASKED=1: "Keep current" already chosen; CAPTAIN=1: crown + Kick;
-//   PARTY='[["AREDONE",785,true],null,null,null,null]': who is in; W= H=: window size; WAITING=1: searching; SHOT=name: file name.
+//   PARTY='[["AREDONE",785,true],null,null,null,null]': who is in; W= H=: window size; WAITING=1: searching; STRIP=90: a sponsor strip of that height above the page, as Karasu has it; SHOT=name: file name.
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
@@ -58,6 +58,7 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
     let html = fs.readFileSync(path.join(__dirname, "queue.html"), "utf8");
     if (process.env.LOSS) html = html.replace('queue-elo-delta is-win', 'queue-elo-delta is-loss').replace(/Last match: \+12/, "Last match: -22").replace('aria-hidden="true">+12', 'aria-hidden="true">-22');
     if (process.env.WAITING) html = html.replace("--:--", "01:24").replace("▶ Queue", "Leave queue");
+    if (process.env.STRIP) html = html.replace('<div class="page">', `<div class="page" style="overflow:hidden"><div style="flex:1 1 0;min-height:0;overflow:auto"><div class="partner-strip" style="padding-top:16px"><div style="height:${+process.env.STRIP}px;max-width:900px;margin:auto;background:#7c2d12">SPONSOR</div></div><div role="main" style="display:flex;flex-direction:column;gap:12px;width:100%;min-width:0">`);
     r.fulfill({ contentType: "text/html", body: html });
   });
   await page.route("https://api.karasu.live/**", (r) => {
