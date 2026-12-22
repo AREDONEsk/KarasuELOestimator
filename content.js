@@ -8851,10 +8851,10 @@
     ${FS} > [${QBOX}="glow"] { -webkit-mask: linear-gradient(#000, transparent 130px); mask: linear-gradient(#000, transparent 130px); }
     ${FS}:not([data-kee-ult]) > [${QBOX}="glow"]:not(.warm):not(.hot):not(.ultra) { display: none; }
     ${FS} > [${QBOX}="card"] { top: ${FU(20)} !important; }
-    /* Avatar: Karasu's own (with its Karasu+ border), scaled up to 146 units (164 before v7.2.2). */
-    ${FS} .party-card-surface > .absolute[class*="top-1/2"] { top: ${FU(93)} !important; transform: none !important; translate: none !important; }
+    /* Avatar: Karasu's own (with its Karasu+ border), scaled up to 124 units (164 at first, 146 in v7.2.2). */
+    ${FS} .party-card-surface > .absolute[class*="top-1/2"] { top: ${FU(106)} !important; transform: none !important; translate: none !important; }
     ${FS} .party-card-surface > .absolute[class*="top-1/2"] > .relative { scale: var(--kee-az, 2); transform-origin: 50% 0; }
-    ${FS} .party-card-surface > .absolute[class*="top-1/2"] > .relative > .absolute.right-0.top-0 { scale: 1.05; transform-origin: 100% 0; }
+    ${FS} .party-card-surface > .absolute[class*="top-1/2"] > .relative > .absolute.right-0.top-0 { scale: 1.3; transform-origin: 100% 0; }
     ${FS} [${QBOX}="remb"].r1 { width: calc(${FU(37)} / var(--kee-az, 2)); height: calc(${FU(37)} / var(--kee-az, 2)); right: 0; bottom: 0; border-width: 1px; }
     ${FS} [${QBOX}="remb"].r1 svg { width: 56%; height: 56%; }
     ${FS} .party-card-surface > .bottom-0.text-center { top: ${FU(286)} !important; bottom: auto !important; padding: 0 ${FU(9)} !important; }
@@ -8938,7 +8938,7 @@
       if (lv) put("--kee-fc", lv.color); else w.style.removeProperty("--kee-fc");
       const u = parseFloat(fancyHtml().style.getPropertyValue("--kee-u")) || 1;
       const av = card.querySelector(".party-avatar"), aw = av ? av.offsetWidth : 0;
-      if (aw > 0) put("--kee-az", ((146 * u) / aw).toFixed(3));
+      if (aw > 0) put("--kee-az", ((124 * u) / aw).toFixed(3));
       inkCtx.font = `700 34px Oxanium, "Segoe UI", system-ui, sans-serif`;
       put("--kee-nf", Math.max(0.5, Math.min(1, 200 / (inkCtx.measureText(name).width || 1))).toFixed(3));
       const got = settings.queueRoles && steam ? roleCache.get(steam) : null;
