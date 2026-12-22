@@ -5,7 +5,7 @@
 //   ultimate: that game took your Elo to Ultimate for the first time; saves frames of the Ultimate moment,
 //   test/queue-ult-1-charge.png … -4-after.png)
 //   FANCY=1: the Fancy Queue Page (v7.0.7), saves test/queue-fancy.png; ASKED=1: "Keep current" already chosen; CAPTAIN=1: crown + Kick;
-//   PARTY='[["AREDONE",785,true],null,null,null,null]': who is in; W= H=: window size; WAITING=1: searching; STRIP=90: a sponsor strip of that height above the page, as Karasu has it; STAY=1: "Keep current" chosen on the fancy page; BANNERS=name=file.jpg,…: Karasu+ card pictures; SHOT=name: file name; PARTIES=1: the saved parties row with 3 parties (parties.js, Karasu's store faked); XP=off: XP rank visuals switched off; KPLUS=60: XP level of the Karasu+ player (Kowal).
+//   PARTY='[["AREDONE",785,true],null,null,null,null]': who is in; W= H=: window size; WAITING=1: searching; STRIP=90: a sponsor strip of that height above the page, as Karasu has it; STAY=1: "Keep current" chosen on the fancy page; BANNERS=name=file.jpg,…: Karasu+ card pictures; SHOT=name: file name; KPDONE=1 (with KP=…): the moment was already played; PARTIES=1: the saved parties row with 3 parties (parties.js, Karasu's store faked); XP=off: XP rank visuals switched off; KPLUS=60: XP level of the Karasu+ player (Kowal).
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
@@ -37,10 +37,10 @@ Object.keys(KPS).forEach((n, i) => { P[n] ||= [`7656119800000010${i}`, 1.1, 1.1]
       ? { k: "1", from: 4458, to: 4507, at: now - 60e3, id: "m0", ff: 4410, ft: 4515, fs: "ok", cel: "ult", floatDone: true, queueDone: false, closed: false, ...(ranks.both ? ranks : {}) }
       : { k: "1", from: 1394, to: 1415, at: now - 60e3, id: "m0", ff: 1588, ft: 1636, fs: "ok", floatDone: true, queueDone: false, closed: false, ...ranks };
     // KP=150 (v7.0.1): that game took your XP level over a free Karasu+ week step (KP=1000: max level).
-    if (result && kp) Object.assign(local.lastResult, { xf: kp - 2, kp: { from: kp - 2, to: kp + 1 > 1000 ? 1000 : kp + 1, at: kp }, kpDone: false });
+    if (result && kp) Object.assign(local.lastResult, { xf: kp - 2, kp: { from: kp - 2, to: kp + 1 > 1000 ? 1000 : kp + 1, at: kp }, kpDone: fq.kpdone });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844", queueRoles: roles, featFancyQueue: fq.on, featXp: fq.xp, fancyKeep: fq.asked, fancyStay: fq.stay }), local: area(local), onChanged: { addListener() {} } } };
   }, [TILT, RESULT, ULT, ranks, process.env.ROLES !== "off", +process.env.KP || 0,
-    { on: !!process.env.FANCY, kps: Object.keys(KPS), xp: process.env.XP !== "off", asked: !!process.env.ASKED, party: process.env.PARTY || "", captain: !!process.env.CAPTAIN, stay: !!process.env.STAY, banners: Object.fromEntries((process.env.BANNERS || "").split(",").filter(Boolean).map((x) => { const [n, f] = x.split("="); return [n, `data:image/jpeg;base64,${fs.readFileSync(f).toString("base64")}`]; })) }]);
+    { on: !!process.env.FANCY, kpdone: !!process.env.KPDONE, kps: Object.keys(KPS), xp: process.env.XP !== "off", asked: !!process.env.ASKED, party: process.env.PARTY || "", captain: !!process.env.CAPTAIN, stay: !!process.env.STAY, banners: Object.fromEntries((process.env.BANNERS || "").split(",").filter(Boolean).map((x) => { const [n, f] = x.split("="); return [n, `data:image/jpeg;base64,${fs.readFileSync(f).toString("base64")}`]; })) }]);
   // Leaderboard (Queue Ladder Chase bar, v3.6.5): AREDONE (785) is #57 with #58 just behind and #54–56 ahead.
   // LADDER=off leaves AREDONE out of the top 100.
   const LB = [];
@@ -147,9 +147,10 @@ Object.keys(KPS).forEach((n, i) => { P[n] ||= [`7656119800000010${i}`, 1.1, 1.1]
   } else if (RESULT && process.env.KP) {
     // KP=…: frames of the Karasu+ moment (it starts 6.5 s after the strip appears), test/queue-kp-1-fill.png … -5-after.png;
     // the badge flies into Karasu's own Karasu+ icon on your party card (added here; KPICON=off leaves it out: avatar corner)
-    for (const [ms, name] of [[7500, "1-fill"], [1100, "2-hit"], [1750, "3-fly"], [350, "4-fly"], [2400, "5-after"]]) {
+    for (const [ms, name] of [[7500, "1-fill"], [1100, "2-hit"], [1750, "3-fly"], [350, "4-fly"], [3400, "5-after"]]) {
       await page.waitForTimeout(ms);
-      await page.screenshot({ path: path.join(__dirname, `queue-kp-${name}.png`) });
+      console.log("KP", name, "strip", await page.evaluate(() => document.querySelector("[data-kee-queue=result]").offsetHeight), "queue ends", await page.evaluate(() => Math.round(document.querySelector(".queue-play-button").getBoundingClientRect().bottom)));
+      await page.screenshot({ path: path.join(__dirname, `queue-kp${process.env.SHOT || ""}-${name}.png`) });
     }
   } else if (RESULT) { await page.waitForTimeout(1000); await page.screenshot({ path: path.join(__dirname, "queue-result-counting.png") }); }
   await page.waitForTimeout(ULT ? 500 : RESULT ? 8000 : 9000);
