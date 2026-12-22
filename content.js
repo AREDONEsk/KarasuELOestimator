@@ -8791,7 +8791,7 @@
     const room = party ? party.clientWidth - parseFloat(pcs.paddingLeft) - parseFloat(pcs.paddingRight) : 0;
     const on = settings.featFancyQueue === true && n > 0 && room >= 640 && !!document.querySelector(".queue-actions");
     if (!on) {
-      html.removeAttribute(FQ);
+      html.removeAttribute(FQ); playTime("");
       document.querySelectorAll(`[${QBOX}="fan"], [${QBOX}="finfo"]`).forEach((x) => x.remove());
       document.querySelectorAll("[data-kee-fslot]").forEach((w) => { w.removeAttribute("data-kee-fslot"); ["--kee-az", "--kee-nf", "--kee-fc"].forEach((k) => w.style.removeProperty(k)); });
     }
@@ -8881,6 +8881,12 @@
     ${FH} .queue-actions .queue-control-select > svg { right: 10px; }
     ${FH} .queue-actions > .queue-play-action { grid-column: 2; padding: 0 !important; }
     ${FH} .queue-play-button { clip-path: none !important; min-height: 64px; padding: 8px 12px !important; border-radius: 0; font: 700 25px/1.15 Quantico, Oxanium, sans-serif !important; }
+    /* Searching: Karasu's own label small on top, the time big under it, inside the button (v7.1.1). */
+    ${FH} .queue-play-button[data-kee-time] { position: relative !important; height: 64px !important; padding: 9px 12px 35px !important; font-size: 13px !important; line-height: 1.2 !important; letter-spacing: .08em; }
+    ${FH} .queue-play-button[data-kee-time] * { font-size: inherit !important; }
+    ${FH} .queue-play-button[data-kee-time] svg { width: 13px !important; height: 13px !important; }
+    ${FH} .queue-play-button[data-kee-time]::after { content: attr(data-kee-time) !important; position: absolute !important; inset: auto 0 8px 0 !important; width: auto !important; height: auto !important; display: block !important; opacity: 1 !important;
+      background: none !important; transform: none !important; animation: none !important; text-align: center; font: 700 27px/1 Quantico, Oxanium, sans-serif; letter-spacing: .02em; font-variant-numeric: tabular-nums; pointer-events: none; }
     ${FH} [${QBOX}="finfo"] { grid-column: 3; justify-self: end; width: calc(100% - 20px); }`;
   // Inside the flag, over Karasu's card: role, Elo, XP rank and the gold tail.
   const FAN_CSS = `
@@ -8990,7 +8996,11 @@
     }
     if (ask.length) loadFanHot(ask);
   }
-  // Players in queue, matches live and (while searching) the time, read from Karasu's hidden stat bar.
+  // Players in queue and matches live, read from Karasu's hidden stat bar; its Elapsed time goes inside the
+  // Queue button while searching (an attribute shown by CSS, so Karasu's button is not touched).
+  const playTime = (t) => document.querySelectorAll(".queue-play-button").forEach((b) => {
+    if (!t) b.removeAttribute("data-kee-time"); else if (b.getAttribute("data-kee-time") !== t) b.setAttribute("data-kee-time", t);
+  });
   const FINFO_CSS = `
     :host { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
     .fi { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
@@ -9004,12 +9014,12 @@
   function fancyInfo(bar) {
     const act = document.querySelector(".queue-actions");
     let host = document.querySelector(`[${QBOX}="finfo"]`);
-    if (!isFancy() || !act) { host?.remove(); return; }
+    if (!isFancy() || !act) { host?.remove(); playTime(""); return; }
     if (host && host.parentElement !== act) { host.remove(); host = null; }
     if (!host) {
       host = shadowHost("div", "finfo", "", () => {
         const box = h("div", "fi"), p = h("div", "p");
-        for (const [k, label] of [["q", "players in queue"], ["m", "matches live"], ["t", "searching"]]) {
+        for (const [k, label] of [["q", "players in queue"], ["m", "matches live"]]) {
           const s = h("div", `s ${k}`), l = h("span");
           if (k === "m") l.append(h("i"));
           l.append(label);
@@ -9039,7 +9049,7 @@
     };
     put("q", (pq?.querySelector(".queue-stat-value")?.textContent || "").trim());
     put("m", (pq?.querySelector(".queue-stat-detail")?.textContent.match(/\d[\d.,]*/) || [""])[0]);
-    put("t", /\d/.test(time) ? time : "");
+    playTime(/\d/.test(time) ? time : "");
     const one = host.shadowRoot.querySelector(".s.m span").lastChild, word = host.shadowRoot.querySelector(".s.m b").textContent === "1" ? "match live" : "matches live";
     if (one.nodeValue !== word) one.nodeValue = word;
   }
