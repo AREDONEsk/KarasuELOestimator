@@ -8338,14 +8338,14 @@
     .syn.few .sp { opacity: .7; }
     :host([${QBOX}="fask"]) { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
     .fa { display: flex; gap: 8px; }
-    .fa button, .fi .back { font: 700 10.5px/14px Oxanium, "Segoe UI", Inter, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;
+    .fa button, .fi button { font: 700 10.5px/14px Oxanium, "Segoe UI", Inter, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;
       padding: 6px 12px; border-radius: 5px; border: 1px solid rgba(255,255,255,.16); background: rgba(10, 11, 15, .72); color: #a1a1aa; cursor: pointer; }
-    .fa button:hover, .fi .back:hover { color: #fff; border-color: rgba(255,255,255,.35); }
+    .fa button:hover, .fi button:hover { color: #fff; border-color: rgba(255,255,255,.35); }
     .fa .go { background: #16b4dc; border-color: #16b4dc; color: #041318; }
     .fa .go:hover { background: #3cc8ea; border-color: #3cc8ea; color: #041318; }
     .fi .back { color: #ff6b6b; border-color: rgba(239,68,68,.65); background: rgba(239,68,68,.12); }
     .fi .back:hover { color: #fff; border-color: #ef4444; background: rgba(239,68,68,.32); }
-    .fa button:focus-visible, .fi .back:focus-visible { outline: 2px solid #67e8f9; outline-offset: 2px; }
+    .fa button:focus-visible, .fi button:focus-visible { outline: 2px solid #67e8f9; outline-offset: 2px; }
     .sv { --lc: #8a8b96; display: inline-flex; align-items: center; gap: .22em; font: inherit; line-height: inherit; min-height: 1lh; }
     .sv .hx { width: .62em; height: .68em; margin-right: .06em; }
     /* Level 10 / Ultimate hexes glow like the popup's level list and the friend lists (v3.8.9), glows
@@ -8565,7 +8565,7 @@
         yes.type = no.type = "button";
         yes.title = "Switch to the Fancy Queue Page. You can go back at any time.";
         no.title = "Hide this question. The switch stays in the extension's Settings (Fancy Queue Page).";
-        yes.addEventListener("click", () => setSync({ featFancyQueue: true, fancyKeep: false }));
+        yes.addEventListener("click", () => setSync({ featFancyQueue: true, fancyKeep: false, fancyStay: false }));
         no.addEventListener("click", () => setSync({ fancyKeep: true }));
         box.append(yes, no);
         return box;
@@ -9000,6 +9000,10 @@
   const FINFO_CSS = `
     :host { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
     .fi { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+    /* May reach a little left, under the Queue button; on a narrow page the two buttons stack. */
+    .br { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; width: calc(100% + 76px); }
+    .fi .br button { padding: 6px 9px; }
+    .br[hidden] { display: none; }
     .p { display: flex; align-items: stretch; width: 100%; height: 64px; box-sizing: border-box; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; background: #0d1118; }
     .s { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
     .s + .s { border-left: 1px solid rgba(255,255,255,.12); }
@@ -9025,7 +9029,14 @@
         const back = h("button", "back", "Revert back to Karasu design");
         back.type = "button";
         back.addEventListener("click", () => setSync({ featFancyQueue: false, fancyKeep: false }));
-        box.append(p, back);
+        // Keep current (v7.2.4, Miroslav): hides both buttons; the popup's Fancy Queue Page switch still goes back.
+        const stay = h("button", "stay", "Keep current");
+        stay.type = "button";
+        stay.title = "Hide these buttons. The old design stays in the extension's Settings (Fancy Queue Page).";
+        stay.addEventListener("click", () => setSync({ fancyStay: true }));
+        const row = h("div", "br");
+        row.append(back, stay);
+        box.append(p, row);
         return box;
       });
       const st = document.createElement("style");
@@ -9033,6 +9044,8 @@
       host.shadowRoot.append(st);
       act.append(host);
     }
+    const br = host.shadowRoot.querySelector(".br"), stay = settings.fancyStay === true;
+    if (br.hidden !== stay) br.hidden = stay;
     // Karasu's columns: Your ELO, Players queued (matches live under it), Elapsed.
     const cols = [...bar.querySelectorAll(`:scope > .queue-stat:not([${QBOX}])`)];
     const col = (re, i) => cols.find((c) => re.test(c.querySelector(".queue-stat-label")?.textContent || "")) || cols[i];
@@ -12455,7 +12468,7 @@
     booting--; refresh(true); });
   // featMatches (v4.0.5) is on until it is set (v4.3.8; before that it started as the last-5 switch was).
   // featNemeses (v4.0.8) starts as the opposite of v4.0.6's "Hide nemeses" (featHideNemeses).
-  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, featLegacy: false, queueRoles: true, fancyKeep: false, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null, perfMode: false, featMuteAnim: false, featLauncher: false, launcherApp: true }, (v) => {
+  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, featLegacy: false, queueRoles: true, fancyKeep: false, fancyStay: false, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null, perfMode: false, featMuteAnim: false, featLauncher: false, launcherApp: true }, (v) => {
     if (typeof v.featMatches !== "boolean") v.featMatches = true;
     if (typeof v.featNemeses !== "boolean") v.featNemeses = v.featHideNemeses !== true;
     settings = v; muteOn = v.featMuteAnim === true; setPerf(v.perfMode === true); booting--; refresh(true);
