@@ -8859,7 +8859,7 @@
     /* Avatar: Karasu's own (with its Karasu+ border), scaled up to 164 units. */
     ${FS} .party-card-surface > .absolute[class*="top-1/2"] { top: ${FU(84)} !important; transform: none !important; translate: none !important; }
     ${FS} .party-card-surface > .absolute[class*="top-1/2"] > .relative { scale: var(--kee-az, 2); transform-origin: 50% 0; }
-    ${FS} .party-card-surface > .absolute[class*="top-1/2"] > .relative > .absolute.right-0.top-0 { scale: .62; transform-origin: 100% 0; }
+    ${FS} .party-card-surface > .absolute[class*="top-1/2"] > .relative > .absolute.right-0.top-0 { scale: 1.05; transform-origin: 100% 0; }
     ${FS} [${QBOX}="remb"].r1 { width: calc(${FU(37)} / var(--kee-az, 2)); height: calc(${FU(37)} / var(--kee-az, 2)); right: 0; bottom: 0; border-width: 1px; }
     ${FS} [${QBOX}="remb"].r1 svg { width: 56%; height: 56%; }
     ${FS} .party-card-surface > .bottom-0.text-center { top: ${FU(286)} !important; bottom: auto !important; padding: 0 ${FU(9)} !important; }
