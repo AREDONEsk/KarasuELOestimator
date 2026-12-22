@@ -8817,7 +8817,7 @@
     const on = settings.featFancyQueue === true && n > 0 && room >= 640 && !!document.querySelector(".queue-actions");
     if (!on) {
       html.removeAttribute(FQ); playTime("");
-      document.querySelectorAll(`[${QBOX}="fan"], [${QBOX}="finfo"]`).forEach((x) => x.remove());
+      document.querySelectorAll(`[${QBOX}="fan"], [${QBOX}="finfo"], [${QBOX}="fback"]`).forEach((x) => x.remove());
       document.querySelectorAll("[data-kee-fslot]").forEach((w) => { w.removeAttribute("data-kee-fslot"); w.removeAttribute("data-kee-fban"); ["--kee-az", "--kee-nf", "--kee-fc"].forEach((k) => w.style.removeProperty(k)); });
     }
     // Watched while the switch is on, also when it was too narrow: opening or closing a sidebar changes the room.
@@ -8918,7 +8918,11 @@
     ${FH} .queue-play-button[data-kee-time] svg { width: 13px !important; height: 13px !important; }
     ${FH} .queue-play-button[data-kee-time]::after { content: attr(data-kee-time) !important; position: absolute !important; inset: auto 0 8px 0 !important; width: auto !important; height: auto !important; display: block !important; opacity: 1 !important;
       background: none !important; transform: none !important; animation: none !important; text-align: center; font: 700 27px/1 Quantico, Oxanium, sans-serif; letter-spacing: .02em; font-variant-numeric: tabular-nums; pointer-events: none; }
-    ${FH} [${QBOX}="finfo"] { grid-column: 3; justify-self: end; width: calc(100% - 20px); }`;
+    ${FH} [${QBOX}="finfo"] { grid-column: 3; justify-self: end; width: calc(100% - 20px); }
+    /* Revert / Keep current: a row of their own under all of it, half each. Karasu Match Alerts (the bell link that
+       offers Karasu's own alert extension) is not shown on this page (v7.4.6, Miroslav). */
+    ${FH} .queue-actions > [${QBOX}="fback"] { grid-row: 2; grid-column: 1 / -1; }
+    ${FH} .queue-play-action > button:has(.lucide-bell-ring) { display: none !important; }`;
   // Inside the flag, over Karasu's card: role, Elo, XP rank and the gold tail.
   const FAN_CSS = `
     :host { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
@@ -9036,9 +9040,8 @@
   const FINFO_CSS = `
     :host { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
     .fi { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
-    /* May reach a little left, under the Queue button; on a narrow page the two buttons stack. */
-    .br { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; width: calc(100% + 76px); }
-    .fi .br button { padding: 6px 8px; font-size: 10px; letter-spacing: .03em; }
+    .br { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; padding-top: 12px; }
+    .fi .br button { min-width: 0; padding: 9px 8px; font-size: 12px; letter-spacing: .04em; text-align: center; }
     .br[hidden] { display: none; }
     .p { display: flex; align-items: stretch; width: 100%; height: 64px; box-sizing: border-box; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; background: #0d1118; }
     .s { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
@@ -9047,10 +9050,38 @@
     .s b { font: 700 25px/1 Quantico, Oxanium, sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
     .s span { display: flex; align-items: center; gap: 5px; font-size: 11.5px; line-height: 1.1; font-weight: 600; color: #b4bdc9; }
     .s i { width: 7px; height: 7px; border-radius: 50%; background: #ef4444; }`;
+  // Revert / Keep current, side by side under the Queue row (v7.4.6; next to Karasu Match Alerts before).
+  function fancyAsk(act) {
+    let host = document.querySelector(`[${QBOX}="fback"]`);
+    if (host && host.parentElement !== act) { host.remove(); host = null; }
+    if (!host) {
+      host = shadowHost("div", "fback", "", () => {
+        const box = h("div", "fi");
+        const back = h("button", "back", "Revert back to Karasu design");
+        back.type = "button";
+        back.addEventListener("click", () => setSync({ featFancyQueue: false, fancyKeep: false }));
+        // Keep current (v7.2.4, Miroslav): hides both buttons; the popup's Fancy Queue Page switch still goes back.
+        const stay = h("button", "stay", "Keep current design");
+        stay.type = "button";
+        stay.title = "Hide these buttons. The old design stays in the extension's Settings (Fancy Queue Page).";
+        stay.addEventListener("click", () => setSync({ fancyStay: true }));
+        const row = h("div", "br");
+        row.append(back, stay);
+        box.append(row);
+        return box;
+      });
+      const st = document.createElement("style");
+      st.textContent = FINFO_CSS;
+      host.shadowRoot.append(st);
+      act.append(host);
+    }
+    const br = host.shadowRoot.querySelector(".br"), stay = settings.fancyStay === true;
+    if (br.hidden !== stay) br.hidden = stay;
+  }
   function fancyInfo(bar) {
     const act = document.querySelector(".queue-actions");
     let host = document.querySelector(`[${QBOX}="finfo"]`);
-    if (!isFancy() || !act) { host?.remove(); playTime(""); return; }
+    if (!isFancy() || !act) { host?.remove(); document.querySelector(`[${QBOX}="fback"]`)?.remove(); playTime(""); return; }
     if (host && host.parentElement !== act) { host.remove(); host = null; }
     if (!host) {
       host = shadowHost("div", "finfo", "", () => {
@@ -9062,17 +9093,7 @@
           s.append(h("b"), l);
           p.append(s);
         }
-        const back = h("button", "back", "Revert back to Karasu design");
-        back.type = "button";
-        back.addEventListener("click", () => setSync({ featFancyQueue: false, fancyKeep: false }));
-        // Keep current (v7.2.4, Miroslav): hides both buttons; the popup's Fancy Queue Page switch still goes back.
-        const stay = h("button", "stay", "Keep current design");
-        stay.type = "button";
-        stay.title = "Hide these buttons. The old design stays in the extension's Settings (Fancy Queue Page).";
-        stay.addEventListener("click", () => setSync({ fancyStay: true }));
-        const row = h("div", "br");
-        row.append(back, stay);
-        box.append(p, row);
+        box.append(p);
         return box;
       });
       const st = document.createElement("style");
@@ -9080,8 +9101,7 @@
       host.shadowRoot.append(st);
       act.append(host);
     }
-    const br = host.shadowRoot.querySelector(".br"), stay = settings.fancyStay === true;
-    if (br.hidden !== stay) br.hidden = stay;
+    fancyAsk(act);
     // Karasu's columns: Your ELO, Players queued (matches live under it), Elapsed.
     const cols = [...bar.querySelectorAll(`:scope > .queue-stat:not([${QBOX}])`)];
     const col = (re, i) => cols.find((c) => re.test(c.querySelector(".queue-stat-label")?.textContent || "")) || cols[i];
