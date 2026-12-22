@@ -20,7 +20,7 @@ const BASE = `
 // compact rows (featMatches) cut it back to Matches, Rating, ADR, Win rate on one line.
 const matchesOf = (p) => 180 + ([...p.name].reduce((a, c) => a + c.charCodeAt(0), 0) * 7 + Math.round(p.elo / 3)) % 1400;
 const adrOf = (p) => Math.max(52, 78 + (p.r - 1) * 95 + (p.name.length % 3) * 1.7);
-const avatar = (p) => `<div class="av" style="background:linear-gradient(135deg, ${p.av}, #111)">${p.name[0]}</div>`;
+const avatar = (p) => `<div class="av match-overview__avatar" style="background:linear-gradient(135deg, ${p.av}, #111)">${p.name[0]}</div>`;
 const row = (p) => `
   <li class="match-overview__player">
     ${avatar(p)}
@@ -51,6 +51,7 @@ exports.match = () => `<!doctype html><html><head><meta charset="utf-8"><link re
   .match-overview__roster { list-style: none; margin: 0; padding: 0; }
   .match-overview__player { position: relative; display: grid; grid-template-columns: 40px 1fr; column-gap: 10px; padding: 10px 12px; border-top: 1px solid #1a1d25; }
   .av { width: 40px; height: 40px; border-radius: 7px; display: grid; place-items: center; font: 800 17px Inter; color: #fff; grid-row: span 2; }
+  .match-overview__avatar { border: 2px solid transparent; box-sizing: border-box; }
   .match-overview__name { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 700; font-size: 12.5px; color: #fff; }
   .match-overview__meta { display: flex; flex-wrap: wrap; column-gap: 10px; align-items: center; margin-top: 3px; color: #9ca3af; font-size: 11px; }
   .match-overview__rank > span > span { color: #6b7280; }
@@ -150,61 +151,22 @@ exports.profile = () => `<!doctype html><html><head><meta charset="utf-8"><link 
   </dl></div>
 </div></div>${meBlock(3346)}</body></html>`;
 
-// Karasu's queue page (/play): the stat bar and a full party, own card in the middle. Markup and
-// scoped classes as on karasu.live (data-v-07141458); see test/queue.html.
-const QV = "data-v-07141458";
+// Karasu's queue page (/play) with a full party, own card in the middle: test/queue.html (the page's real markup) with
+// the demo party, their avatar colours and no page margins.
 exports.queue = () => {
   const all = D.teams.flatMap((t) => t.players);
-  const cards = D.queue.map((q) => {
-    const p = q.name ? q : all.find((x) => x.name === q), own = p.name === D.viewer;
-    return `<div class="relative aspect-[3/4] min-w-0${own ? " party-card-own" : ""}" ${QV}><div class="party-card absolute inset-0 overflow-hidden" ${QV}><div class="party-card-surface" ${QV}>
-      <div class="banner" style="background:linear-gradient(160deg, color-mix(in srgb, ${p.av} 45%, #1b2230), #0c0d11 62%)"></div><span class="shade"></span>
-      <div class="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center"><div class="relative"><span class="avatar" style="background:linear-gradient(135deg, ${p.av}, #111)">${p.name[0]}</span></div></div>
-      <div class="absolute inset-x-0 bottom-0 z-20 px-3 pb-3 text-center"><span class="block w-full truncate text-sm font-bold"><span>${p.name}</span></span><div class="mt-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-white/60">${p.elo} ELO </div></div>
-    </div></div></div>`;
-  }).join("");
-  return `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700;800&family=Quantico:wght@700&display=swap"><style>
-  :root { --foreground: 0 0% 98%; --muted-foreground: 240 5% 65%; --tac-amber: 192 85% 52%; --background: 0 0% 0%; }
-  body { margin: 0; background: #07080b; color: #fafafa; font-family: Oxanium, "Segoe UI", system-ui, sans-serif; width: 860px; }
-  .relative { position: relative; } .absolute { position: absolute; } .inset-0 { inset: 0; } .overflow-hidden { overflow: hidden; }
-  .aspect-\\[3\\/4\\] { aspect-ratio: 3/4; } .min-w-0 { min-width: 0; } .grid { display: grid; } .items-end { align-items: end; } .justify-center { justify-content: center; }
-  .gap-6 { gap: 22px; } .inset-x-0 { left: 0; right: 0; } .top-1\\/2 { top: 50%; } .flex { display: flex; } .-translate-y-1\\/2 { transform: translateY(-50%); }
-  .bottom-0 { bottom: 0; } .z-20 { z-index: 20; } .px-3 { padding-left: 12px; padding-right: 12px; } .pb-3 { padding-bottom: 12px; } .text-center { text-align: center; }
-  .block { display: block; } .w-full { width: 100%; } .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .text-sm { font-size: 14px; } .font-bold { font-weight: 700; }
-  .mt-0\\.5 { margin-top: 2px; } .font-mono { font-family: ui-monospace, monospace; } .text-\\[10px\\] { font-size: 10px; } .uppercase { text-transform: uppercase; } .tracking-\\[0\\.14em\\] { letter-spacing: .14em; } .text-white\\/60 { color: rgba(255,255,255,.6); }
-  .avatar { width: 60px; height: 60px; border-radius: 50%; border: 2px solid rgba(255,255,255,.15); display: grid; place-items: center; font: 800 24px Inter, sans-serif; color: #fff; }
-  .shade { position: absolute; inset: 0; background: linear-gradient(180deg,rgba(0,0,0,.05) 0%,rgba(0,0,0,.16) 38%,rgba(0,0,0,.78) 76%,rgba(0,0,0,.96) 100%); }
-  .banner { position: absolute; inset: 0; }
-  .queue-stats[${QV}]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 auto;max-width:880px;padding:4px 0 8px;width:100%}
-  .queue-stat[${QV}]{min-width:0;padding:0 12px;position:relative;text-align:center}
-  .queue-stat+.queue-stat[${QV}]:before{background:linear-gradient(transparent,hsl(var(--foreground)/.16),transparent);bottom:16px;content:"";left:0;position:absolute;top:16px;width:1px}
-  .queue-stat-label[${QV}]{color:hsl(var(--muted-foreground));font-size:10px;font-weight:600;letter-spacing:.16em;text-transform:uppercase}
-  .queue-stat-value[${QV}]{font-family:Quantico,sans-serif;font-size:32px;font-variant-numeric:tabular-nums;font-weight:700;line-height:1.15;margin:8px 0 4px}
-  .queue-stat:first-child .queue-stat-value[${QV}]{color:hsl(var(--tac-amber))}
-  .queue-stat-detail[${QV}]{color:hsl(var(--muted-foreground));font-size:12px;margin:0}
-  .party-card[${QV}]{background:hsl(var(--foreground)/.12);clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 14px,100% calc(100% - 14px),calc(100% - 14px) 100%,14px 100%,0 calc(100% - 14px),0 14px)}
-  .party-card-surface[${QV}]{background:linear-gradient(hsl(var(--foreground)/.025),hsl(var(--foreground)/.025)),hsl(var(--background));clip-path:polygon(13.5px 0,calc(100% - 13.5px) 0,100% 13.5px,100% calc(100% - 13.5px),calc(100% - 13.5px) 100%,13.5px 100%,0 calc(100% - 13.5px),0 13.5px);inset:1px;overflow:hidden;position:absolute}
-  .party-slots[${QV}]{padding-bottom:36px;padding-top:64px}
-  .party-card-own[${QV}]{transform:scale(1.08);transform-origin:bottom center;z-index:1}
-  .sidebar { position: fixed; left: 0; bottom: 0; opacity: .01; }
-  .maps-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; margin: 18px 0 20px; }
-  .maps-grid button { position: relative; aspect-ratio: 16/10; overflow: hidden; border-radius: 4px; border: 2px solid #0ea5e9; padding: 0; background: #333; }
-  .maps-grid button[aria-pressed="false"] { border-color: rgba(255,255,255,.1); opacity: .55; }
-  .maps-grid .art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .maps-grid .sh { position: absolute; inset: 0; background: linear-gradient(to top,rgba(0,0,0,.72) 0%,transparent 55%); }
-  .map-poster-name { position: absolute; bottom: 0; left: 0; right: 0; padding: 6px 8px; text-align: left; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; color: #fff; }
-</style></head><body>
-<div class="sidebar"><div class="min-w-0"><div class="truncate min-w-0"><span>${D.viewer}</span></div><button aria-label="ELO, primary 3346"><span>3,346</span></button></div></div>
-<div style="padding: 20px 30px 0">
-<dl class="queue-stats" ${QV}>
-  <div class="queue-stat" ${QV}><dt class="queue-stat-label" ${QV}>Your ELO</dt><dd class="queue-stat-value" ${QV}><span>3,346</span></dd><dd class="queue-stat-detail" ${QV}>5v5</dd></div>
-  <div class="queue-stat" ${QV}><dt class="queue-stat-label" ${QV}>Players queued</dt><dd class="queue-stat-value" ${QV}>38</dd><dd class="queue-stat-detail" ${QV}>4 matches live</dd></div>
-  <div class="queue-stat" ${QV}><dt class="queue-stat-label" ${QV}>Elapsed</dt><dd class="queue-stat-value" ${QV}>00:42</dd><dd class="queue-stat-detail" ${QV}>5v5</dd></div>
-</dl>
-<div class="queue-party" ${QV}><div class="party-strip" ${QV}>
-<div class="party-slots grid items-end justify-center gap-6" ${QV} style="grid-template-columns: repeat(5, minmax(0, 138px)); --party-slot-count: 5">${cards}</div>
-</div></div>
-<div class="maps-grid" data-v-75098c2a>${D.veto.pool.map((m) => `<button type="button" aria-pressed="${m !== "de_train"}" data-v-75098c2a><img class="art" src="/_ipx/s_240x135/img/maps/screenshots/${m}.webp" alt=""><span aria-hidden="true" class="sh"></span><span class="map-poster-name" data-v-75098c2a>${m.replace(/^de_/, "").toUpperCase()}</span></button>`).join("")}</div>
-</div></body></html>`;
+  const party = D.queue.map((q) => (q.name ? q : all.find((x) => x.name === q)));
+  const css = `.page { left: 0 !important; right: 0 !important; top: 0 !important; bottom: 0 !important; overflow: hidden !important; padding-top: 14px; }
+    body { background: #07080b !important; } .sidebar { opacity: .01; } .maps-grid { display: none !important; }
+    ${party.map((p, i) => `.party-slots > :nth-child(${i + 1}) .avatar { background: linear-gradient(135deg, ${p.av}, #111) border-box !important; font: 800 22px Inter, sans-serif; } .party-slots > :nth-child(${i + 1}) .banner { background: linear-gradient(160deg, color-mix(in srgb, ${p.av} 45%, #1b2230), #0c0d11 62%); }`).join("\n")}`;
+  return require("fs").readFileSync(require("path").join(__dirname, "..", "..", "test", "queue.html"), "utf8")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace("<style>", '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700;800&family=Quantico:wght@700&display=swap"><style>')
+    .replace("</style>", `${css}</style>`)
+    .replace("<span>AREDONE</span>", `<span>${D.viewer}</span>`).replace("Level 2 785", "Level 9 3346").replace("<span>785</span>", "<span>3,346</span>").replace(">785 <span", ">3,346 <span")
+    .replace(/<span class="queue-elo-delta[\s\S]*?<\/span><\/span>/, "").replace(">10</dd>", ">38</dd>").replace("2 matches live", "14 matches live")
+    .replace("const P = window.PARTY ||", `const P = ${JSON.stringify(party.map((p) => [p.name, p.elo, p.name === D.viewer]))} ||`)
+    .replace('p[0] === "Kowal" ||', 'p[0] === "Saffron" ||').replace("p[0].slice(0, 2).toUpperCase()", "p[0][0]");
 };
 
 // The Matches page "Match overview" drawer of a finished match (see test/overview-drawer.html).
