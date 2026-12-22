@@ -58,7 +58,7 @@ const page = (steam) => `<!doctype html><html><head><meta charset="utf-8"><style
     console.log(off === 0 && on === 1 ? "ok  " : "FAIL", "XP switch off / on, bars:", off, on);
     await p.close();
   }
-  // v7.5.2: while the level is loading, or when Karasu doesn't answer, there is no block (it said "null / 1000").
+  // v7.5.3: while the level is loading, or when Karasu doesn't answer, there is no block (it said "null / 1000").
   {
     const p = await browser.newPage();
     await p.addInitScript(() => { const a = { get: (d, cb) => cb({ ...d }), set() {}, remove() {} }; window.chrome = { runtime: { id: "demo" }, storage: { sync: a, local: a, onChanged: { addListener() {} } } }; });

@@ -1,4 +1,4 @@
-// The Karasu+ moment's bookkeeping (v7.5.2): an old cached XP level never lowers the saved one (that made the moment
+// The Karasu+ moment's bookkeeping (v7.5.3): an old cached XP level never lowers the saved one (that made the moment
 // play again after the next game), and a strip drawn in a background tab plays the
 // moment when you come back to the tab.
 // Usage: node test/karasu-plus.js

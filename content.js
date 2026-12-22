@@ -3472,7 +3472,7 @@
     const standing = document.querySelector(".profile-identity-standing");
     const spot = standing?.querySelector(`:scope > [${PBOX}], :scope > [${BEH_BOX}], :scope > [${RIVAL_BOX}]`) || null;
     const lv = xpLevel(steam);
-    // null = still loading or failed (before v7.5.2 that drew "null / 1000").
+    // null = still loading or failed (before v7.5.3 that drew "null / 1000").
     if (!steam || !standing || lv == null) { old.forEach((x) => x.remove()); xppKey = ""; return; }
     const key = `${steam}|${lv}`;
     if (key === xppKey && old.length === 1 && old[0].parentElement === standing && old[0].nextElementSibling === spot) return;
@@ -12012,7 +12012,7 @@
   function xpSeen(steam, lv) {
     if (String(settings.mySteam || "") !== String(steam)) return;
     const y = new Date().getFullYear();
-    // Levels only go up within a year. A lower one is an old cached answer (v7.5.2: it made the moment play twice).
+    // Levels only go up within a year. A lower one is an old cached answer (v7.5.3: it made the moment play twice).
     if (xpMine && String(xpMine.steam) === String(steam) && xpMine.y === y && xpMine.lv >= lv) return;
     xpMine = { steam: String(steam), lv, y };
     save("local", { xpMine });

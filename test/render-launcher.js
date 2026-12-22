@@ -48,7 +48,7 @@ const html = `<!doctype html><html><head></head><body style="margin:0;background
         r.progClicked = await page.evaluate(() => window.clicked);
         r.progAfterLb = await page.evaluate(() => document.querySelector('[data-kee-launch="prog"]').previousElementSibling.textContent.trim());
       }
-      // v7.5.2: Karasu draws the Progress entry again (same look, new element): the copy clicks the new one.
+      // v7.5.3: Karasu draws the Progress entry again (same look, new element): the copy clicks the new one.
       if (PG === "far") {
         await page.evaluate(() => { const o = document.querySelector('[data-kee-launch="hide"] a[href="/progress"]').closest("li"); o.replaceWith(o.cloneNode(true)); window.clicked = []; });
         await page.waitForTimeout(700);
