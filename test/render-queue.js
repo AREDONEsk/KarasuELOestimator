@@ -5,7 +5,7 @@
 //   ultimate: that game took your Elo to Ultimate for the first time; saves frames of the Ultimate moment,
 //   test/queue-ult-1-charge.png … -4-after.png)
 //   FANCY=1: the Fancy Queue Page (v7.0.7), saves test/queue-fancy.png; ASKED=1: "Keep current" already chosen; CAPTAIN=1: crown + Kick;
-//   PARTY='[["AREDONE",785,true],null,null,null,null]': who is in; W= H=: window size; WAITING=1: searching; STRIP=90: a sponsor strip of that height above the page, as Karasu has it; STAY=1: "Keep current" chosen on the fancy page; BANNERS=name=file.jpg,…: Karasu+ card pictures; SHOT=name: file name; XP=off: XP rank visuals switched off.
+//   PARTY='[["AREDONE",785,true],null,null,null,null]': who is in; W= H=: window size; WAITING=1: searching; STRIP=90: a sponsor strip of that height above the page, as Karasu has it; STAY=1: "Keep current" chosen on the fancy page; BANNERS=name=file.jpg,…: Karasu+ card pictures; SHOT=name: file name; XP=off: XP rank visuals switched off; KPLUS=60: XP level of the Karasu+ player (Kowal).
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
@@ -64,7 +64,7 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
   await page.route("https://api.karasu.live/**", (r) => {
     // XP levels (v6.9.1 party card rings): Kowal is Karasu+ (keeps its own border), AREDONE is at 1000.
     const xp = r.request().url().match(/identity\/progress\/players\/(\d+)/);
-    if (xp) return r.fulfill({ contentType: "application/json", body: JSON.stringify({ level: { [P.Kowal[0]]: 340, "76561198000000002": 620, [P.AREDONE[0]]: +(process.env.ME_XP || 1000), [P.mls[0]]: 130 }[xp[1]] ?? 0, equippedTitle: null, medals: [] }) });
+    if (xp) return r.fulfill({ contentType: "application/json", body: JSON.stringify({ level: { [P.Kowal[0]]: +(process.env.KPLUS || 340), "76561198000000002": 620, [P.AREDONE[0]]: +(process.env.ME_XP || 1000), [P.mls[0]]: 130 }[xp[1]] ?? 0, equippedTitle: null, medals: [] }) });
     const body = JSON.parse(r.request().postData() || "{}");
     const data = {};
     // "mls" is a shared name: two players, told apart by their latest Elo (940 is on the card).
