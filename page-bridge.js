@@ -4,6 +4,9 @@
 // only the Steam IDs of accepted friends and your own Steam ID. Nothing is sent anywhere.
 // It also answers ping.js: "what is my ping to each server city?", from the same store. When asked to measure, it calls
 // the store's own warmQueuePings(), exactly what Karasu's Queue page does (Karasu skips it within a minute of the last one).
+// Since v7.3.8 it also serves the queue page's saved parties (parties.js): "party" returns your accepted friends
+// and current party (Steam ID, name, avatar, online), and "invite" calls Karasu's own party invite for the
+// players of the saved party you clicked, the same function its "Invite friends" window uses.
 (() => {
   "use strict";
   if (window.__keeBridge) return;
@@ -40,5 +43,41 @@
       out.pings = read();
     } catch { /* store not there, or Karasu changed it: no ping shown */ }
     window.postMessage(out, location.origin);
+  });
+
+  // ---------- Saved parties (v7.3.8) ----------
+  const pinia = () => document.querySelector("#__nuxt")?.__vue_app__?.config?.globalProperties?.$pinia;
+  const isId = (x) => /^\d{5,20}$/.test(x);
+  const person = (p) => ({ id: String(p.steam_id), name: String(p.name || p.steam_id), avatar: /^https:\/\//.test(p.avatar_url || "") ? p.avatar_url : "" });
+  function party() {
+    const out = { keeParty: true, ok: false, me: null, friends: [], lobby: [], searching: false };
+    try {
+      const mm = pinia()?._s?.get("matchmaking"), me = pinia()?.state?.value?.auth?.me;
+      if (!mm || !me?.steam_id || typeof mm.inviteToLobby !== "function") return out;
+      const online = new Set((mm.onlinePlayerSteamIds || []).map(String));
+      out.me = String(me.steam_id);
+      out.friends = (mm.friends || []).filter((f) => f?.steam_id && f.status !== "Pending").map((f) => ({ ...person(f), online: online.has(String(f.steam_id)) }));
+      out.lobby = (mm.currentLobby?.players || []).filter((p) => p?.player?.steam_id && ["Accepted", "Invited"].includes(p.status))
+        .map((p) => ({ ...person(p.player), online: online.has(String(p.player.steam_id)), status: p.status }));
+      out.searching = !!(mm.joinedMatchmakingQueues?.details || mm.joinedMatchmakingQueues?.confirmation);
+      out.loaded = !!mm.friendsLoaded;
+      out.ok = true;
+    } catch { /* Karasu changed its store: the saved parties row stays away */ }
+    return out;
+  }
+  async function invite(ids) {
+    const res = {};
+    for (const id of ids) { // one after another: the first invite may have to create the party
+      try { await pinia()._s.get("matchmaking").inviteToLobby(id); res[id] = "ok"; } catch (e) { res[id] = String(e?.message || "error").slice(0, 120); }
+    }
+    return res;
+  }
+  window.addEventListener("message", async (e) => {
+    if (e.source !== window || !e.data) return;
+    if (e.data.keeAsk === "party") window.postMessage(party(), location.origin);
+    else if (e.data.keeAsk === "invite") {
+      const ids = (Array.isArray(e.data.ids) ? e.data.ids : []).map(String).filter(isId).slice(0, 4);
+      window.postMessage({ keeInvited: true, n: e.data.n, res: await invite(ids) }, location.origin);
+    }
   });
 })();

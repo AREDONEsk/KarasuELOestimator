@@ -6,7 +6,7 @@ Karasu ELO Estimator is an unofficial browser extension for karasu.live. It is n
 
 ## Summary
 
-The extension does not collect, sell, or share any personal data. It does not send any data to the developer or to any third party. Everything it does happens inside your own browser, apart from read-only requests to karasu.live's own public stats service, described below.
+The extension does not collect, sell, or share any personal data. It does not send any data to the developer or to any third party. Everything it does happens inside your own browser, apart from read-only requests to karasu.live's own public stats service and, when you click a saved party, party invites sent through karasu.live itself, both described below.
 
 ## What the extension reads
 
@@ -18,13 +18,14 @@ On karasu.live pages, the extension reads what karasu.live already shows you:
 - on the play (queue) page, the names and Elo shown on your party's cards
 - in the Matches page's "Match overview" panel, the players listed for that match
 - your signed-in player record that karasu.live itself keeps in this browser (the "karasu:me" entry), or the address of your own profile, to learn your own public Steam ID and, for the country leaderboard picker, your country
-- when you open the Friends leaderboard, the public Steam IDs of your accepted Karasu friends from the friend list karasu.live's own page already holds (read by a small script inside the page; nothing else is read from it)
+- when you open the Friends leaderboard, the public Steam IDs of your accepted Karasu friends from the friend list karasu.live's own page already holds (read by a small script inside the page)
+- on the play (queue) page, for saved parties: your accepted Karasu friends and the players in your current party (name, public Steam ID, avatar address, whether they are online), and whether you are searching for a match, from the lists karasu.live's own page already holds
 
 It uses this only to calculate win chances, estimated Elo gain or loss, level estimates and form, and shows the result on the same page or in the extension's popup. On match pages it compares the players' public Steam IDs with your saved Steam ID to tell which player is you, for example when karasu.live does not show your name in the sidebar. That comparison happens only in your browser.
 
 ## Network requests
 
-The extension's only network requests are read-only queries to karasu.live's public stats API (api.karasu.live) and, for leaderboard places, karasu.live's own public leaderboard. This is the same public data karasu.live's own pages load, and it needs no login. The extension never sends your karasu.live login or any account details, and never contacts any server run by the developer. Answers about other players and matches are kept on your computer for a short time (see the lookup cache below), so opening the same page again, or in another tab, usually doesn't ask again. Questions asked at the same moment (for example everything a match page needs) are sent together as one request, at most four requests run at once, and if karasu.live answers that it is busy, the extension waits before asking again. It asks for:
+Apart from the party invites described under Saved parties, the extension's only network requests are read-only queries to karasu.live's public stats API (api.karasu.live) and, for leaderboard places, karasu.live's own public leaderboard. This is the same public data karasu.live's own pages load, and it needs no login. The extension never sends your karasu.live login or any account details, and never contacts any server run by the developer. Answers about other players and matches are kept on your computer for a short time (see the lookup cache below), so opening the same page again, or in another tab, usually doesn't ask again. Questions asked at the same moment (for example everything a match page needs) are sent together as one request, at most four requests run at once, and if karasu.live answers that it is busy, the extension waits before asking again. It asks for:
 
 - **Your usual HLTV range.** When you open your own profile, the HLTV ratings of your last 30 games, using your public Steam ID from the page address. At most once every 5 minutes.
 - **Your last game's result.** Right after your Elo changes (a game just ended), your latest Elo change and the HLTV ratings of your last 30 games, using your public Steam ID, to show how your Elo and form moved in the "Last match" card. Asked up to 5 times in the first minute, until karasu.live has recorded the game.
@@ -67,6 +68,7 @@ The map tiles also show karasu.live's own map pictures, loaded from karasu.live 
 The extension saves a small amount of data using Chrome's built-in extension storage:
 
 - settings: which features are switched on in the Settings tab, whether Performance mode is on and the Match found alert settings (on or off, sound on or off, which sound, volume, repeat, bring to front) (Tools tab), which popup tab you last opened, whether auto-accept is turned on and the delay before accepting, whether Auto-Join is turned on, its time and whether its one-time Steam check was done, whether you chose "Keep current" for the queue page design, whether the match room panel shows Elo or form, and whether the leaderboard is sorted by form or by FACEIT Elo
+- your saved parties (up to 5): the name you gave each one and its players' public Steam IDs and names, until you delete them
 - your own current Elo, your public Steam ID, your usual HLTV rating and HLTV range, used for the estimates, and when they were last updated
 - a copy of your recent games (time, result, Elo before and after, Elo change, HLTV rating, kills and deaths per round, ADR and map), for the session tracker, and whether its bar is pinned open
 - the match you are playing right now, once you have opened its match room (match ID, map, win chance and your estimated Elo for a win or a loss), so the session card in your other karasu.live tabs can show it; it is replaced by the next match and cleared when the game ends
@@ -79,12 +81,12 @@ The extension saves a small amount of data using Chrome's built-in extension sto
 
 The extension also keeps a few small notes in karasu.live's own storage in your browser, so a page reload doesn't undo them: for example that you closed the session card or the tilt warning for now, which matches Auto-Join already joined or was cancelled for in that tab, or how far the play page's animations got during the current queue. Most are deleted by the browser when you close the tab; one, the time of a play-page animation, is kept for a couple of hours. They hold no data about other players and are never sent anywhere.
 
-This data stays in your Chrome profile. If you are signed in to Chrome with sync turned on, Chrome may sync your settings (except the leaderboard sort and last popup tab), your Elo, Steam ID and HLTV range between your own devices, as it does for any extension setting. The saved scoreboards, games, current match, last-game result, form cache and lookup cache are not synced. The developer cannot see any of it.
+This data stays in your Chrome profile. If you are signed in to Chrome with sync turned on, Chrome may sync your settings (except the leaderboard sort and last popup tab), your saved parties, your Elo, Steam ID and HLTV range between your own devices, as it does for any extension setting. The saved scoreboards, games, current match, last-game result, form cache and lookup cache are not synced. The developer cannot see any of it.
 
 ## What the extension does not do
 
 - It does not send any data to the developer or to any third party.
-- It makes no network requests other than the karasu.live and api.karasu.live requests described above. (Auto-Join opens steam:// links, which Chrome passes to the Steam app on your computer; the extension itself sends nothing.) The saved stream overlay file, once you open it yourself in OBS or a browser, only reads your own public player card from api.karasu.live, as described above.
+- It makes no network requests other than the karasu.live and api.karasu.live requests and the party invites described on this page. (Auto-Join opens steam:// links, which Chrome passes to the Steam app on your computer; the extension itself sends nothing.) The saved stream overlay file, once you open it yourself in OBS or a browser, only reads your own public player card from api.karasu.live, as described above.
 - It does not read your karasu.live login, passwords, or account details.
 - It does not track your browsing; it only runs on karasu.live. The badge legend page opens inside the extension itself and loads nothing from the internet.
 - It does not use analytics, advertising, or cookies.
@@ -100,6 +102,10 @@ Auto-Join is off until you turn it on with its switch or slider on the card abov
 ## Ping to the match server
 
 In a match room that isn't finished, the extension shows your ping to the match's server city. The number comes from karasu.live's own page, which measures it from your browser to its servers for matchmaking. If the page has no measurement yet, about a minute after you open the room, and when you click the number, the extension asks karasu.live's page to run that same measurement; the page then reports the result to karasu.live, as it does when you use the Queue page. The extension sends no request of its own for this, and does not store the ping or send it anywhere else.
+
+## Saved parties
+
+The play (queue) page has a row of parties you saved yourself. When you click one, the extension asks karasu.live's own page to invite that party's online players, with the same function karasu.live's "Invite friends" window uses, so the invites go out from your karasu.live account just as if you had sent them there. It never invites anyone without that click.
 
 ## Match found alert
 

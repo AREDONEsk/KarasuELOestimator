@@ -8832,7 +8832,7 @@
     let sc = null;
     for (let e = party.parentElement; e && e !== document.body; e = e.parentElement) if (/(auto|scroll)/.test(getComputedStyle(e).overflowY)) sc = e;
     const tall = Math.min(innerHeight, sc?.clientHeight || innerHeight - 70);
-    const byW = room / (n * FLAG.w + (n - 1) * FLAG.gap), extra = (party.querySelector(".party-captain-crown") ? 18 : 0) + (party.querySelector(".party-kick") ? 34 : 0),
+    const byW = room / (n * FLAG.w + (n - 1) * FLAG.gap), extra = (document.querySelector("[data-kee-parties]")?.offsetHeight || 0) + (party.querySelector(".party-captain-crown") ? 18 : 0) + (party.querySelector(".party-kick") ? 34 : 0),
       // The sponsor strip sits under the Queue button (sponsorLow): it must stay on screen too (v7.0.8).
       strip = document.querySelector(`[${SPONSOR_LOW}] > .partner-strip`), low = strip ? strip.offsetHeight + 12 : 0,
       byH = (tall - extra - low - (feat("featLadder") ? 242 : 168)) / (FLAG.own + 50);
