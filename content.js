@@ -6403,7 +6403,7 @@
     return g;
   }
   // ---------- Behaviour index: sanctions in the last 30 days (v5.3.3; 45 from v6.6.2 to v7.1.1) ----------
-  // The score only picks the rank and the bar length; since v7.1.3 no number is shown anywhere (Miroslav).
+  // The score only picks the rank; since v7.1.3 no number is shown anywhere (Miroslav), and no bar since v7.1.4.
   // Miroslav picked mockup 2 (shield, score bar, count chips). Until v6.0.8 a section under Consistency in the
   // "Last 30 games" card; since v6.0.9 its own card in the profile's left column, where the Level outlook was
   // (under Plays like, above the nemeses). Starts at 100; each sanction in the last BEH_DAYS days takes points, fading from full
@@ -6494,7 +6494,7 @@
       line-height: 1.3; animation: in .35s ease-out both; }
     .bh::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--c); box-shadow: 0 0 12px var(--c); }
     @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
-    @media (prefers-reduced-motion: reduce) { .bh, .bar i { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .bh { animation: none; } }
     .top { display: flex; align-items: center; gap: 11px; }
     .top svg { flex: none; display: block; }
     .mid { flex: 1; min-width: 0; }
@@ -6503,9 +6503,6 @@
     .info { width: 13px; height: 13px; border-radius: 50%; border: 1px solid #55555e; color: #77777f; font-size: 9px; font-weight: 700;
       display: inline-flex; align-items: center; justify-content: center; cursor: help; }
     .sc { white-space: nowrap; } .sc span { font-size: 15px; font-weight: 800; }
-    .bar { position: relative; height: 6px; border-radius: 3px; background: #1c1c21; margin-top: 8px; overflow: hidden; }
-    .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; animation: grow .8s cubic-bezier(.16,1,.3,1) both; }
-    @keyframes grow { from { width: 0; } }
     .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
     .chip { flex: none; white-space: nowrap; font-size: 11px; padding: 3px 7px; border-radius: 5px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); color: #c9c9cf; cursor: default; }
     .chip b { color: #fff; margin-left: 2px; }
@@ -6520,15 +6517,13 @@
     .bh.cheat { background: radial-gradient(130% 170% at 0% 0%, rgba(255,45,45,.34), transparent 60%), linear-gradient(180deg, #2a1013, #180a0c);
       border-color: rgba(255,45,45,.55); box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 18px rgba(255,45,45,.28), inset 0 1px 0 rgba(255,120,120,.12); color: #e9a3a3; }
     .bh.cheat::before { width: 4px; box-shadow: 0 0 16px var(--c), 0 0 4px var(--c); }
-    .bh.cheat .bar { background: rgba(255,45,45,.18); }
     .bh.cheat .sc span { text-shadow: 0 0 10px rgba(255,45,45,.6); }
     .bh.cheat .foot { color: #b46a6a; }
-    /* Toxic (v6.5.7, Miroslav): purple→red combo on the word, accent bar, score bar and card glow. */
+    /* Toxic (v6.5.7, Miroslav): purple→red combo on the word, accent bar and card glow. */
     .bh.tox { background: radial-gradient(120% 160% at 0% 0%, rgba(168,85,247,.2), transparent 55%), radial-gradient(120% 160% at 100% 100%, rgba(239,68,68,.14), transparent 60%), linear-gradient(180deg, #1a1520, #120f16);
       border-color: rgba(192,38,211,.35); }
     .bh.tox::before { background: linear-gradient(180deg, #a855f7, #ef4444); box-shadow: 0 0 12px rgba(192,38,211,.7); }
     .bh.tox .sc span { background: linear-gradient(90deg, #c084fc, #ef4444); -webkit-background-clip: text; background-clip: text; color: transparent !important; }
-    .bh.tox .bar i { background: linear-gradient(90deg, #a855f7, #ef4444) !important; }
   `;
   // tox (v6.5.7): purple→red gradient stroke for the Toxic tier.
   const behShield = (col, ok, tox) => `<svg width="32" height="37" viewBox="0 0 38 44" aria-hidden="true">`
@@ -6584,12 +6579,7 @@
     w.style.color = col;
     sc.append(w);
     line.append(ttl, sc);
-    const bar = h("div", "bar");
-    const fill = h("i");
-    fill.style.width = `${Math.max(2, b.score)}%`;
-    fill.style.background = `linear-gradient(90deg, ${col}88, ${col})`;
-    bar.append(fill);
-    mid.append(line, bar);
+    mid.append(line); // the score bar went in v7.1.4 (Miroslav: it gave the score away)
     top.append(mid);
     const chips = h("div", "chips");
     const day = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
