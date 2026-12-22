@@ -33,6 +33,9 @@ const src = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   if (process.argv[2]) await p.screenshot({ path: process.argv[2] });
   await p.locator("kee-ping").click(); await p.waitForTimeout(400);
   assert.equal(await text(p), "~61 ms");
+  const colourAt = async (ms) => { await p.evaluate((ms) => { window.__mm.cityPings = { dusseldorf: ms }; window.postMessage({ keeAsk: "pings" }, location.origin); }, ms); await p.waitForTimeout(100); return p.evaluate(() => document.querySelector("kee-ping").style.color); };
+  assert.equal(await colourAt(74), "rgb(251, 191, 36)"); // amber under 75
+  assert.equal(await colourAt(75), "rgb(248, 113, 113)"); // red from 75
   await p.locator("kee-ping").click(); await p.waitForTimeout(200);
   assert.match(await p.getAttribute("kee-ping", "title"), /once a minute/);
   await p.evaluate(() => { document.querySelector(".match-room__panel-context").textContent = "Finished"; });

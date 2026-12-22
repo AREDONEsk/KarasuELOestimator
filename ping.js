@@ -11,8 +11,8 @@
   const norm = (s) => (s || "").split(",")[0].normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
   const matchId = () => location.pathname.match(/^\/matches\/([0-9a-f-]{36})/i)?.[1] || "";
   const finished = () => /finished/i.test(document.querySelector(".match-room__panel-context")?.textContent || "");
-  // Same steps as Karasu's own latency readout: under 30, under 50, under 100, above.
-  const colour = (ms) => (ms < 30 ? "#4ade80" : ms < 50 ? "#a3e635" : ms < 100 ? "#fbbf24" : "#f87171");
+  // Under 30, under 50, under 75, above (Miroslav's steps; Karasu's own readout goes red at 100).
+  const colour = (ms) => (ms < 30 ? "#4ade80" : ms < 50 ? "#a3e635" : ms < 75 ? "#fbbf24" : "#f87171");
   const ask = (measure) => window.postMessage({ keeAsk: "pings", measure }, location.origin);
 
   function draw() {
