@@ -35,7 +35,7 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
       : { k: "1", from: 1394, to: 1415, at: now - 60e3, id: "m0", ff: 1588, ft: 1636, fs: "ok", floatDone: true, queueDone: false, closed: false, ...ranks };
     // KP=150 (v7.0.1): that game took your XP level over a free Karasu+ week step (KP=1000: max level).
     if (result && kp) Object.assign(local.lastResult, { xf: kp - 2, kp: { from: kp - 2, to: kp + 1 > 1000 ? 1000 : kp + 1, at: kp }, kpDone: false });
-    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844", queueRoles: roles, featFancyQueue: fq.on, fancyAsked: fq.asked }), local: area(local), onChanged: { addListener() {} } } };
+    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844", queueRoles: roles, featFancyQueue: fq.on, fancyKeep: fq.asked }), local: area(local), onChanged: { addListener() {} } } };
   }, [TILT, RESULT, ULT, ranks, process.env.ROLES !== "off", +process.env.KP || 0,
     { on: !!process.env.FANCY, asked: !!process.env.ASKED, party: process.env.PARTY || "", captain: !!process.env.CAPTAIN }]);
   // Leaderboard (Queue Ladder Chase bar, v3.6.5): AREDONE (785) is #57 with #58 just behind and #54–56 ahead.
@@ -156,7 +156,7 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
     const n = JSON.parse(await look()); await page.setViewportSize({ width: +process.env.W || 1480, height: +process.env.H || 720 }); await page.waitForTimeout(900);
     const b2 = JSON.parse(await look()); await click("finfo", ".back"); await page.waitForTimeout(700);
     const c = JSON.parse(await look());
-    const ok = !a.fancy && a.ask && b.fancy && !b.ask && b.left > 5 && b.stats === "none" && !n.fancy && !n.left && b2.fancy && !c.fancy && !c.left && !c.ask && String(a.cards) === String(c.cards);
+    const ok = !a.fancy && a.ask && b.fancy && !b.ask && b.left > 5 && b.stats === "none" && !n.fancy && !n.left && b2.fancy && !c.fancy && !c.left && c.ask && String(a.cards) === String(c.cards);
     console.log("TOGGLE", ok ? "PASS" : "FAIL", JSON.stringify({ a, b, n, b2, c }));
   }
   // BOLTS=on: freeze Unstoppable's lightning mid-strike so a still shows it.

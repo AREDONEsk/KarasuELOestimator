@@ -4553,7 +4553,9 @@
         [${SPONSOR_LOW}] > .partner-strip { order: 1; padding-top: 0 !important; margin-bottom: 16px; }
         [${SPONSOR_LOW}="mid"] { position: relative; }
         [${SPONSOR_LOW}="mid"] .queue-actions { margin-bottom: calc(var(--kee-sph) + 12px) !important; }
-        [${SPONSOR_LOW}="mid"] > .partner-strip { position: absolute; left: 0; right: 0; top: var(--kee-spt); margin-top: 0; margin-bottom: 0; }`;
+        [${SPONSOR_LOW}="mid"] > .partner-strip { position: absolute; left: 0; right: 0; top: var(--kee-spt); margin-top: 0; margin-bottom: 0; }
+        /* Its banner is narrower than the strip and sat at the left: under the Queue button instead (v7.0.9). */
+        [${SPONSOR_LOW}="mid"] > .partner-strip > * { justify-self: center; width: fit-content; max-width: 100%; }`;
       document.head.append(st);
     }
     // The page above it grows and shrinks (flags, the Last match strip, the strip's own picture).
@@ -8557,12 +8559,12 @@
       + ` · last ${got.maps} maps, as on the Combat tab of their profile · Karasu Elo Estimator`;
   }
   // v7.0.7 (Miroslav): the old page asks "Try out the new queue page" / "Keep current" where the Roles button was
-  // (Display Roles stays in the popup). Keep current hides it for good; the popup's Fancy Queue Page switch stays.
+  // (Display Roles stays in the popup). Only Keep current hides it; after Revert it asks again (v7.0.9: 7.0.7 hid it then too, key fancyAsked). The popup's Fancy Queue Page switch stays.
   const setSync = (o) => { Object.assign(settings, o); try { chrome.storage.sync.set(o); } catch { /* reloaded */ } decorateQueue(); };
   function fancyPrompt(slots) {
     const strip = slots[0]?.parentElement?.parentElement;
     let host = document.querySelector(`[${QBOX}="fask"]`);
-    if (!strip || settings.featFancyQueue === true || settings.fancyAsked === true) { host?.remove(); return; }
+    if (!strip || settings.featFancyQueue === true || settings.fancyKeep === true) { host?.remove(); return; }
     if (host && host.parentElement !== strip) { host.remove(); host = null; }
     if (!host) {
       host = shadowHost("div", "fask", "", () => {
@@ -8571,8 +8573,8 @@
         yes.type = no.type = "button";
         yes.title = "Switch to the Fancy Queue Page. You can go back at any time.";
         no.title = "Hide this question. The switch stays in the extension's Settings (Fancy Queue Page).";
-        yes.addEventListener("click", () => setSync({ featFancyQueue: true, fancyAsked: true }));
-        no.addEventListener("click", () => setSync({ fancyAsked: true }));
+        yes.addEventListener("click", () => setSync({ featFancyQueue: true, fancyKeep: false }));
+        no.addEventListener("click", () => setSync({ fancyKeep: true }));
         box.append(yes, no);
         return box;
       });
@@ -9016,7 +9018,7 @@
         }
         const back = h("button", "back", "Revert back to Karasu design");
         back.type = "button";
-        back.addEventListener("click", () => setSync({ featFancyQueue: false, fancyAsked: true }));
+        back.addEventListener("click", () => setSync({ featFancyQueue: false, fancyKeep: false }));
         box.append(p, back);
         return box;
       });
@@ -12446,7 +12448,7 @@
     booting--; refresh(true); });
   // featMatches (v4.0.5) is on until it is set (v4.3.8; before that it started as the last-5 switch was).
   // featNemeses (v4.0.8) starts as the opposite of v4.0.6's "Hide nemeses" (featHideNemeses).
-  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, featLegacy: false, queueRoles: true, fancyAsked: false, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null, perfMode: false, featMuteAnim: false, featLauncher: false, launcherApp: true }, (v) => {
+  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, featLegacy: false, queueRoles: true, fancyKeep: false, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null, perfMode: false, featMuteAnim: false, featLauncher: false, launcherApp: true }, (v) => {
     if (typeof v.featMatches !== "boolean") v.featMatches = true;
     if (typeof v.featNemeses !== "boolean") v.featNemeses = v.featHideNemeses !== true;
     settings = v; muteOn = v.featMuteAnim === true; setPerf(v.perfMode === true); booting--; refresh(true);
