@@ -1,4 +1,4 @@
-// Share card (v7.3.9, Miroslav's pick "2A"): a picture of a finished match, made in the browser and copied with one
+// Share card (v7.4.2, Miroslav's pick "2A"): a picture of a finished match, made in the browser and copied with one
 // click, to paste into Discord. Your flag in your level colour on the left (avatar, name, level, Elo, Elo gained),
 // the score and your team's table on the right. "Share card" buttons: above the match overview of your own finished
 // matches, and SHARE on the queue page's Last match strip (content.js calls KeeShare.open).

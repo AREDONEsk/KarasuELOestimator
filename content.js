@@ -11234,7 +11234,7 @@
       made.root.append(box.c);
       box.x.textContent = "HIDE"; // a word on the strip (v3.4.8, Miroslav); the floating card keeps its ×
       box.x.title = "Hide until your next game";
-      // Share card (v7.3.9, share.js): copies a picture of the game, to paste into Discord.
+      // Share card (v7.4.2, share.js): copies a picture of the game, to paste into Discord.
       if (globalThis.KeeShare) {
         const sh = h("button", "x shb", "SHARE");
         sh.title = "Copies a picture of this match with your team's stats, to paste into Discord";

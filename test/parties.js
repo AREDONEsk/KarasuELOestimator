@@ -73,6 +73,10 @@ const check = (name, ok, got) => { if (!ok) bad++; console.log(ok ? "PASS" : "FA
     await page.screenshot({ path: path.join(__dirname, `parties-${fancy ? "fancy" : "old"}.png`) });
     await host.locator(".ed").first().click(); await host.locator(".del").click(); await host.locator(".del").click();
     check(tag + "deleted", (await page.evaluate(() => window.saved.savedParties.length)) === 4);
+    await page.evaluate(() => chrome.storage.sync.set({ featSavedParties: false })); await page.waitForTimeout(500);
+    check(tag + "switched off: row gone, parties kept", !(await host.count()) && (await page.evaluate(() => window.saved.savedParties.length)) === 4);
+    await page.evaluate(() => chrome.storage.sync.set({ featSavedParties: true })); await host.locator(".go").first().waitFor({ timeout: 3000 });
+    check(tag + "switched on again", (await host.locator(".go").count()) === 4);
     await page.close();
   }
   await browser.close();

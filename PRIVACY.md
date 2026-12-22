@@ -68,7 +68,7 @@ The map tiles also show karasu.live's own map pictures, loaded from karasu.live 
 
 The extension saves a small amount of data using Chrome's built-in extension storage:
 
-- settings: which features are switched on in the Settings tab, whether Performance mode is on and the Match found alert settings (on or off, sound on or off, which sound, volume, repeat, bring to front) (Tools tab), which popup tab you last opened, whether auto-accept is turned on and the delay before accepting, whether Auto-Join is turned on, its time and whether its one-time Steam check was done, whether you chose "Keep current" for the queue page design, whether the match room panel shows Elo or form, and whether the leaderboard is sorted by form or by FACEIT Elo
+- settings: which features are switched on in the Settings and Tools tabs, whether Performance mode is on and the Match found alert settings (on or off, sound on or off, which sound, volume, repeat, bring to front) (Tools tab), which popup tab you last opened, whether auto-accept is turned on and the delay before accepting, whether Auto-Join is turned on, its time and whether its one-time Steam check was done, whether you chose "Keep current" for the queue page design, whether the match room panel shows Elo or form, and whether the leaderboard is sorted by form or by FACEIT Elo
 - your saved parties (up to 5): the name you gave each one and its players' public Steam IDs and names, until you delete them
 - your own current Elo, your public Steam ID, your usual HLTV rating and HLTV range, used for the estimates, and when they were last updated
 - a copy of your recent games (time, result, Elo before and after, Elo change, HLTV rating, kills and deaths per round, ADR and map), for the session tracker, and whether its bar is pinned open
@@ -100,9 +100,13 @@ Auto-accept is on when you install the extension, and you can turn it off in the
 
 Auto-Join is off until you turn it on with its switch or slider on the card above karasu.live's own "Join Server" button in a match room; it has no switch in the popup. While it is on and you are in the match's line-up but not yet in the game, the extension clicks karasu.live's own "Join Server" link once per match, at the time you picked after the server is ready (reading karasu.live's own "Connect within" timer on the page). That link is a steam:// link: Chrome hands it to the Steam app on your computer, which connects you to the server, the same as clicking the button yourself. The first time you turn Auto-Join on (or when you press "Test Steam link"), it also opens a plain steam:// link that only opens Steam's main window, so Chrome's one-time "Open Steam?" question appears while you are there. Auto-Join sends no network requests of its own, records nothing and sends nothing anywhere; it never joins for spectators or when karasu.live already shows you in the game, and "Cancel" stops it for that match.
 
+## Ping to the match server
+
+In a match room that isn't finished, the extension shows your ping to the match's server city. The number comes from karasu.live's own page, which measures it from your browser to its servers for matchmaking. If the page has no measurement yet, about a minute after you open the room, and when you click the number, the extension asks karasu.live's page to run that same measurement; the page then reports the result to karasu.live, as it does when you use the Queue page. The extension sends no request of its own for this, and does not store the ping or send it anywhere else.
+
 ## Saved parties
 
-The play (queue) page has a row of parties you saved yourself. When you click one, the extension asks karasu.live's own page to invite that party's online players, with the same function karasu.live's "Invite friends" window uses, so the invites go out from your karasu.live account just as if you had sent them there. It never invites anyone without that click.
+The play (queue) page has a row of parties you saved yourself. When you click one, the extension asks karasu.live's own page to invite that party's online players, with the same function karasu.live's "Invite friends" window uses, so the invites go out from your karasu.live account just as if you had sent them there. It never invites anyone without that click. You can hide the row in the popup's Tools tab (Saved parties, on by default); your parties are kept until you delete them.
 
 ## Match found alert
 
