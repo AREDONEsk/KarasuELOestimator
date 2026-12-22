@@ -61,7 +61,8 @@ const lineup = { matches_by_pk: { lineup_1: team(NAMES.slice(0, 5), 0), lineup_2
   console.table(rows);
   const bad = rows.filter((r, k) => (XP[k] >= 21) !== !!r.xp || (r.ring !== null) !== (XP[k] >= 21 && !["Killua", "xBUGx"].includes(r.n)) || (XP[k] >= 1000 && r.ring !== null) !== (r.ring === "max")
     // v6.9.6: the brush stroke behind every name carries the colour, so no name is coloured here (Karasu+ too).
-    || !!r.name
+    // v7.2.1: Karasu+ names (from level 21) are coloured instead of getting the brush; nobody else's are.
+    || !!r.name !== (XP[k] >= 21 && ["Killua", "xBUGx"].includes(r.n))
     || r.cover < 0
     // v6.9.9: Karasu+ rows (from level 50) carry the gold-edge brush marker.
     || r.plus !== (XP[k] >= 21 && ["Killua", "xBUGx"].includes(r.n)));
