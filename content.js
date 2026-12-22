@@ -3267,7 +3267,8 @@
   // Level 1000: rainbow name. Used in the match room and on the queue page party cards.
   const XP_NAME_CSS = `
     [data-kee-xpname] { color: var(--kee-xc) !important; -webkit-text-fill-color: var(--kee-xc) !important;
-      filter: drop-shadow(1px 0 0 var(--kee-xo)) drop-shadow(-1px 0 0 var(--kee-xo)) drop-shadow(0 1px 0 var(--kee-xo)) drop-shadow(0 -1px 0 var(--kee-xo)); }
+      filter: drop-shadow(1px 0 0 var(--kee-xo)) drop-shadow(-1px 0 0 var(--kee-xo)) drop-shadow(0 1px 0 var(--kee-xo)) drop-shadow(0 -1px 0 var(--kee-xo))
+      drop-shadow(0 0 6px color-mix(in srgb, var(--kee-xc) 55%, transparent)); }
     /* v7.2.9 (Miroslav): Karasu+ below level 100: slight glow, cyan from 50, gold (v7.3.1) from 25. The repeated attribute outranks the match room's own glow rule. */
     [data-kee-xpname="low"][data-kee-xpname][data-kee-xpname] { filter: drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000)
       drop-shadow(0 0 5px rgba(34, 211, 238, .7)) !important; }
