@@ -3396,10 +3396,10 @@
   const XP_PLUS = "/badges/karasu-plus.svg?v=2"; // Karasu's Karasu+ badge (crow in a heptagon), read from the site
   const XPP_CSS = `
     :host { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
-    .b { position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; color: #fafafa;
+    .b { position: relative; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 8px; color: #fafafa;
       background: linear-gradient(100deg, color-mix(in srgb, var(--xc) 14%, transparent), color-mix(in srgb, var(--xc) 3%, transparent) 70%);
       border: 1px solid color-mix(in srgb, var(--xc) 38%, transparent); box-shadow: 0 0 16px -8px color-mix(in srgb, var(--xc) 60%, transparent); }
-    .lc { position: relative; flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 10px;
+    .lc { position: relative; flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 11px;
       letter-spacing: .04em; color: var(--xc); background: color-mix(in srgb, var(--xc) 8%, transparent);
       box-shadow: inset 0 0 0 2px var(--xc), 0 0 10px color-mix(in srgb, var(--xc) 40%, transparent); }
     .lc.max { color: #fff; background: transparent; box-shadow: 0 0 14px #e4ae3966, 0 0 22px #8847ff44; }
@@ -3413,14 +3413,14 @@
     .mid { flex: 1; min-width: 0; }
     .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
     .yk { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 8.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #a1a1aa; white-space: nowrap; }
-    .big { font-size: 15px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .big { font-size: 17px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .big b { color: var(--xc); text-shadow: 0 0 10px color-mix(in srgb, var(--xc) 50%, transparent); }
     .big span { color: #71717a; font-size: 11px; font-weight: 600; }
-    .bar { position: relative; height: 3px; border-radius: 9px; background: rgba(255,255,255,.08); margin-top: 4px; overflow: hidden; }
+    .bar { position: relative; height: 4px; border-radius: 9px; background: rgba(255,255,255,.08); margin-top: 5px; overflow: hidden; }
     .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 9px; background: var(--xc); box-shadow: 0 0 6px var(--xc); }
     .bar u { position: absolute; top: 0; bottom: 0; width: 1px; background: #0a0a0c; }
     .kp { flex: none; display: flex; align-items: center; gap: 6px; }
-    .cr { position: relative; flex: none; width: 38px; height: 38px; margin: -5px 0; } /* v7.1.7 (Miroslav): bigger badge, same bar height */
+    .cr { position: relative; flex: none; width: 44px; height: 44px; } /* v7.1.7/7.1.8 (Miroslav): bigger badge, bar a bit taller */
     .cr span { position: absolute; inset: 0; }
     .cr .ic { -webkit-mask: url("${XP_PLUS}") center / contain no-repeat; mask: url("${XP_PLUS}") center / contain no-repeat; }
     .cr .hf { -webkit-mask: url("${XP_HEPT}") center / contain no-repeat; mask: url("${XP_HEPT}") center / contain no-repeat;
@@ -3429,7 +3429,7 @@
     .cr .bg { background: rgba(255,255,255,.25); }
     .cr .fg { background: #fff; filter: drop-shadow(0 0 3px var(--xc)); }
     .cr .hf, .cr .fg { clip-path: inset(calc(100% - var(--f)) 0 0 0); }
-    .kp small { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 8px; font-weight: 700; letter-spacing: .05em; color: #7fdcf2;
+    .kp small { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 8.5px; font-weight: 700; letter-spacing: .05em; color: #7fdcf2;
       line-height: 1.25; text-transform: uppercase; }
     .kp small span { display: block; white-space: nowrap; }
     .kp small b { color: #fff; }
