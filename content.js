@@ -3268,9 +3268,11 @@
   const XP_NAME_CSS = `
     [data-kee-xpname] { color: var(--kee-xc) !important; -webkit-text-fill-color: var(--kee-xc) !important;
       filter: drop-shadow(1px 0 0 var(--kee-xo)) drop-shadow(-1px 0 0 var(--kee-xo)) drop-shadow(0 1px 0 var(--kee-xo)) drop-shadow(0 -1px 0 var(--kee-xo)); }
-    /* v7.2.9 (Miroslav): Karasu+ below level 100: slight cyan glow. The repeated attribute outranks the match room's own glow rule. */
+    /* v7.2.9 (Miroslav): Karasu+ below level 100: slight glow, cyan from 50, gold (v7.3.1) from 25. The repeated attribute outranks the match room's own glow rule. */
     [data-kee-xpname="low"][data-kee-xpname][data-kee-xpname] { filter: drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000)
       drop-shadow(0 0 5px rgba(34, 211, 238, .7)) !important; }
+    [data-kee-xpname="lowgold"][data-kee-xpname][data-kee-xpname] { filter: drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000)
+      drop-shadow(0 0 5px rgba(251, 191, 36, .7)) !important; }
     /* v7.0.3 (Miroslav): 900–949 and 950–999 get the HLTV gold / Ultimate cyan shimmer text (same gradients as [data-kee-hl]). */
     [data-kee-xpname="gold"] { background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) 0 0 / 200% 100% !important; -webkit-background-clip: text !important;
       background-clip: text !important; -webkit-text-fill-color: transparent !important; color: transparent !important; }
@@ -3282,13 +3284,15 @@
     [data-kee-xpname="max"] { animation: keeXpRain 8s linear infinite; background-size: 120px 100% !important; background-repeat: repeat-x !important;
       background-image: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39, #22d3ee) !important; -webkit-background-clip: text !important;
       background-clip: text !important; -webkit-text-fill-color: transparent !important; color: transparent !important; }`;
-  // v7.2.9 (Miroslav): Karasu+ players at XP levels 21–99 (grey / white steps; v7.3.0: 0–20 plain, like everyone) keep a white name with a slight cyan glow.
-  const KP_LOW = 100;
+  // Karasu+ players below XP level 100 (Karasu's grey / white steps) keep a white name with a slight glow (v7.2.9;
+  // steps v7.3.1, Miroslav): 0–24 none, 25–49 gold, 50–99 cyan. Everyone else's visuals start at XP_MIN.
+  const KP_MIN = 25, KP_CYAN = 50, KP_LOW = 100;
+  const xpMin = (plus) => (plus ? KP_MIN : XP_MIN);
   function xpName(el, lv, on) {
     if (!el) return;
-    const v = on ? (lv >= XP_MAX ? "max" : lv >= 950 ? "ult" : lv >= 900 ? "gold" : lv < KP_LOW ? "low" : "on") : null;
+    const v = on ? (lv >= XP_MAX ? "max" : lv >= 950 ? "ult" : lv >= 900 ? "gold" : lv < KP_CYAN ? "lowgold" : lv < KP_LOW ? "low" : "on") : null;
     if (!v) { if (el.hasAttribute("data-kee-xpname")) { el.removeAttribute("data-kee-xpname"); el.style.removeProperty("--kee-xo"); el.style.removeProperty("--kee-xc"); } return; }
-    const col = v === "low" ? "#fff" : xpColour(lv), o = "#000";
+    const col = v === "low" || v === "lowgold" ? "#fff" : xpColour(lv), o = "#000";
     if (el.getAttribute("data-kee-xpname") !== v) el.setAttribute("data-kee-xpname", v);
     if (el.style.getPropertyValue("--kee-xc") !== col) el.style.setProperty("--kee-xc", col);
     if (el.style.getPropertyValue("--kee-xo") !== o) el.style.setProperty("--kee-xo", o);
@@ -3334,7 +3338,7 @@
       const lv = xpLevel(steam);
       const av = li.querySelector(".match-overview__avatar");
       const plus = kpAvatar(av);
-      if (!(lv >= XP_MIN)) {
+      if (!(lv >= xpMin(plus))) {
         if (li.hasAttribute("data-kee-xp")) { li.removeAttribute("data-kee-xp"); li.removeAttribute("data-kee-xpplus"); li.style.removeProperty("--kee-xc"); av?.removeAttribute("data-kee-xpring"); }
         xpName(nameBtn, 0, false);
         continue;
@@ -3387,7 +3391,7 @@
       const kp = !!card.querySelector(".kp-cosmetic, [class*='kp-avatar']");
       const ring = !(lv >= XP_MIN) || kp ? null : lv >= XP_MAX ? "max" : "on";
       const nm = card.querySelector(".bottom-0.text-center")?.firstElementChild;
-      const named = kp && lv >= XP_MIN;
+      const named = kp && lv >= xpMin(true);
       if (named) ensureCss("kee-qxp-css", QXP_CSS);
       xpName(nm, lv, named);
       if ((av.getAttribute("data-kee-xpring") || null) === ring && (!ring || av.style.getPropertyValue("--kee-xc") === xpColour(lv))) continue;
