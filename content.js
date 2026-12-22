@@ -8345,6 +8345,8 @@
     .fa .go:hover { background: #3cc8ea; border-color: #3cc8ea; color: #041318; }
     .fi .back { color: #ff6b6b; border-color: rgba(239,68,68,.65); background: rgba(239,68,68,.12); }
     .fi .back:hover { color: #fff; border-color: #ef4444; background: rgba(239,68,68,.32); }
+    .fa .no, .fi .stay { color: #4ade80; border-color: rgba(34,197,94,.65); background: rgba(34,197,94,.12); }
+    .fa .no:hover, .fi .stay:hover { color: #fff; border-color: #22c55e; background: rgba(34,197,94,.32); }
     .fa button:focus-visible, .fi button:focus-visible { outline: 2px solid #67e8f9; outline-offset: 2px; }
     .sv { --lc: #8a8b96; display: inline-flex; align-items: center; gap: .22em; font: inherit; line-height: inherit; min-height: 1lh; }
     .sv .hx { width: .62em; height: .68em; margin-right: .06em; }
@@ -8561,7 +8563,7 @@
     if (!host) {
       host = shadowHost("div", "fask", "", () => {
         const box = h("div", "fa");
-        const yes = h("button", "go", "Try out the new queue page"), no = h("button", "no", "Keep current");
+        const yes = h("button", "go", "Try out the new queue page"), no = h("button", "no", "Keep current design");
         yes.type = no.type = "button";
         yes.title = "Switch to the Fancy Queue Page. You can go back at any time.";
         no.title = "Hide this question. The switch stays in the extension's Settings (Fancy Queue Page).";
@@ -9002,7 +9004,7 @@
     .fi { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
     /* May reach a little left, under the Queue button; on a narrow page the two buttons stack. */
     .br { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; width: calc(100% + 76px); }
-    .fi .br button { padding: 6px 9px; }
+    .fi .br button { padding: 6px 8px; font-size: 10px; letter-spacing: .03em; }
     .br[hidden] { display: none; }
     .p { display: flex; align-items: stretch; width: 100%; height: 64px; box-sizing: border-box; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; background: #0d1118; }
     .s { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
@@ -9030,7 +9032,7 @@
         back.type = "button";
         back.addEventListener("click", () => setSync({ featFancyQueue: false, fancyKeep: false }));
         // Keep current (v7.2.4, Miroslav): hides both buttons; the popup's Fancy Queue Page switch still goes back.
-        const stay = h("button", "stay", "Keep current");
+        const stay = h("button", "stay", "Keep current design");
         stay.type = "button";
         stay.title = "Hide these buttons. The old design stays in the extension's Settings (Fancy Queue Page).";
         stay.addEventListener("click", () => setSync({ fancyStay: true }));
