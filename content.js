@@ -6402,15 +6402,16 @@
     g.append(cap);
     return g;
   }
-  // ---------- Behaviour index: sanctions in the last 45 days (30 until v6.6.2) (v5.3.3) ----------
+  // ---------- Behaviour index: sanctions in the last 30 days (v5.3.3; 45 from v6.6.2 to v7.1.1) ----------
+  // The score only picks the rank and the bar length; since v7.1.3 no number is shown anywhere (Miroslav).
   // Miroslav picked mockup 2 (shield, score bar, count chips). Until v6.0.8 a section under Consistency in the
   // "Last 30 games" card; since v6.0.9 its own card in the profile's left column, where the Level outlook was
   // (under Plays like, above the nemeses). Starts at 100; each sanction in the last BEH_DAYS days takes points, fading from full
-  // (today) to half (30 days ago). Cheating / anti-cheat / smurf / account sharing caps the score at 10.
+  // (today) to three quarters (30 days ago). Cheating / anti-cheat / smurf / account sharing caps the score at 10.
   // (Penalties raised in v6.5.3, Miroslav: dodge 15, abandon 20, team damage 20, toxic 30.) On 1,338 active players (Dec 2026, old points): 85% Clean, 11% Good, ~4% lower; 55% had at least one sanction,
   // nearly all missed accepts, so those cost little. One request per profile, cached like the others.
   const BEH_BOX = "data-kee-behaviour";
-  const BEH_DAYS = 45; // 45-day window since v6.6.2 (Miroslav): days 31–45 count half
+  const BEH_DAYS = 30; // back to 30 in v7.1.3 (Miroslav)
   const BEH_QUERY = `query ($s: bigint!, $d: timestamptz!) { player_sanctions(where: { player_steam_id: { _eq: $s }, created_at: { _gte: $d } },
     order_by: { created_at: desc }) { type reason created_at remove_sanction_date } }`;
   // [match, chip label, points, kind]; the first match wins. kind: min (grey), mid (orange), bad (red), rev (purple→red), cap.
@@ -6459,7 +6460,7 @@
       else if (kind === "cap" && x.type !== "warn" && !x.remove_sanction_date) perm = true;
       // Smurf / multiple accounts / account sharing reads "Unsportsmanlike" instead of the tier word (v6.5.5, Miroslav).
       if (kind === "cap" && !/cheat|aim assist|mercurial/.test(reason)) acct = true;
-      else pts += p * (age <= 30 ? 1 - 0.25 * age / 30 : 0.5); // full → ¾ over 30 days (v6.5.3), then half for days 31–45 (v6.6.2)
+      else pts += p * (1 - 0.25 * age / BEH_DAYS); // full → ¾ over the window (v6.5.3)
       const c = chips.get(label) || { n: 0, kind: kind === "cap" ? "bad" : kind, dates: [] };
       c.n++; c.dates.push(at);
       chips.set(label, c);
@@ -6501,8 +6502,7 @@
     .ttl { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #fff; }
     .info { width: 13px; height: 13px; border-radius: 50%; border: 1px solid #55555e; color: #77777f; font-size: 9px; font-weight: 700;
       display: inline-flex; align-items: center; justify-content: center; cursor: help; }
-    .sc { white-space: nowrap; } .sc b { font-size: 20px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
-    .sc span { font-size: 12px; font-weight: 700; margin-left: 6px; }
+    .sc { white-space: nowrap; } .sc span { font-size: 15px; font-weight: 800; }
     .bar { position: relative; height: 6px; border-radius: 3px; background: #1c1c21; margin-top: 8px; overflow: hidden; }
     .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; animation: grow .8s cubic-bezier(.16,1,.3,1) both; }
     @keyframes grow { from { width: 0; } }
@@ -6570,20 +6570,19 @@
     else if (word === "Toxic") box.classList.add("tox");
     const top = h("div", "top");
     top.innerHTML = behShield(col, b.score >= 75, box.classList.contains("tox"));
-    top.title = `Behavior ${b.score} / 100: ${word}`;
+    top.title = `Behavior: ${word}`;
     const mid = h("div", "mid");
     const line = h("div", "line");
     const info = h("span", "info", "i");
-    info.title = `How well ${you ? "you have" : "this player has"} behaved in the last ${BEH_DAYS} days, from Karasu's sanctions. Everyone starts at 100.`
-      + " A missed accept costs 1, a dodge (not joining) 15, abandoning a match 20, team damage 20, a warning 15, and toxicity, griefing, ghosting or hate speech 30."
-      + " Older sanctions count less, down to three quarters at 30 days, and half from day 31 to 45. A cheating or smurf sanction caps the score at 10, or makes it 0 if permanent, and shows as Unsportsmanlike (Banned if permanent); a cheating ban makes it 0 and shows as Cheating, and an anti-cheat flag makes it 0 and shows as Flagged. An anti-cheat flag Karasu has already lifted costs only 2.";
+    info.title = `How well ${you ? "you have" : "this player has"} behaved in the last ${BEH_DAYS} days, from Karasu's sanctions. Everyone starts at Trusted and drops from there: Good, Sketchy, Problematic, Toxic.`
+      + " Missed accepts barely count. Dodges (not joining) and warnings count more, abandoning a match and team damage more still, and toxicity, griefing, ghosting or hate speech the most."
+      + " Older sanctions count a bit less. A smurf or account sharing sanction shows as Unsportsmanlike (Banned if permanent), a cheating ban as Cheating and an anti-cheat flag as Flagged. An anti-cheat flag Karasu has already lifted barely counts.";
     const ttl = h("span", "ttl");
     ttl.append("Behavior", info);
     const sc = h("span", "sc");
     const w = h("span", "", word);
     w.style.color = col;
-    sc.append(h("b", "", String(b.score)), w);
-    sc.title = `${b.score} out of 100`;
+    sc.append(w);
     line.append(ttl, sc);
     const bar = h("div", "bar");
     const fill = h("i");
@@ -6604,7 +6603,7 @@
       const x = h("span", `chip ${c.kind}${c.lifted ? " lifted" : ""}`);
       x.append(h("s", "", c.label), h("b", "", `×${c.n}`)); // the label element is <s> only on a lifted anti-cheat flag (below)
       if (!c.lifted) x.firstChild.replaceWith(c.label);
-      x.title = `${c.label}${c.lifted ? ` (lifted by Karasu, costs ${BEH_LIFTED})` : ""}: ${c.dates.map(day).join(", ")}`;
+      x.title = `${c.label}${c.lifted ? " (lifted by Karasu, barely counts)" : ""}: ${c.dates.map(day).join(", ")}`;
       chips.append(x);
     }
     box.append(top, chips);
@@ -7378,9 +7377,11 @@
     .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
     .ti { position: relative; overflow: hidden; min-height: 80px; padding: 8px 8px 7px; border-radius: 9px; background: #131317; border: 1px solid #1f1f24; box-sizing: border-box; }
     .ti .v { font-size: 19px; font-weight: 800; margin-top: 6px; line-height: 1; font-variant-numeric: tabular-nums; }
+    .ti .v.wd { font-size: 12.5px; line-height: 19px; white-space: nowrap; }
     .ti .s { font-size: 10.5px; font-weight: 700; margin-top: 5px; }
     .ti .none { font-size: 11px; color: #6b6b74; margin-top: 8px; line-height: 1.35; }
     .ti svg.ic { position: absolute; right: 7px; top: 23px; width: 26px; height: 26px; }
+    .ti.beh svg.ic { top: 6px; width: 20px; height: 20px; } /* beside the label, so the longest rank fits */
     .ti .s small { display: block; color: #8a8a93; font-weight: 600; margin-top: 2px; }
     .map { background: #1a1712 center / cover no-repeat; }
     .map::before { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(8,8,10,.92), rgba(8,8,10,.4)); }
@@ -7478,13 +7479,13 @@
       ct.title = `${d.con.score} out of 100 over the last ${d.con.games} games: steadier than about ${d.con.score}% of players.`;
     } else ct.append(h("div", "none", `Needs ${CON_MIN} games${d.con ? ` (${d.con.games} so far)` : ""}`));
     // Behaviour
-    const bt = h("div", "ti");
+    const bt = h("div", "ti beh");
     bt.append(h("div", "k", "Behavior"));
     if (d.beh) {
       const [, word, col] = BEH_TIERS.find((t) => d.beh.score >= t[0]);
-      const v = h("div", "v", String(d.beh.score)); v.style.color = col;
-      const s = h("div", "s", d.beh.active ? (d.beh.active.until === null ? "Banned" : "Restricted") : word);
-      s.style.color = d.beh.active ? "#f05252" : col;
+      const v = h("div", "v wd", word); v.style.color = col; // the rank only, no score (v7.1.3)
+      const s = h("div", "s", d.beh.active ? (d.beh.active.until === null ? "Banned" : "Restricted") : "");
+      s.style.color = "#f05252";
       const ok = d.beh.score >= 75;
       bt.insertAdjacentHTML("beforeend", `<svg class="ic" viewBox="0 0 40 40"><path d="M20 4 33 9v10c0 9-6 15-13 17C13 34 7 28 7 19V9Z" fill="${col}" fill-opacity=".14" stroke="${col}" stroke-width="2"/>`
         + (ok ? `<path d="m14 20 4 4 8-9" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
@@ -7922,14 +7923,14 @@
     return `<div class="br"><div class="vl">${val(a)}</div>${side(a, b, true)}<div class="k">${label}</div>${side(b, a, false)}<div class="vr">${val(b)}</div></div>`;
   }
   const cmpLead = (a, b, them) => (a == null || b == null ? "" : a === b ? "even" : b > a ? `${cmpEsc(them)} +${b - a}` : `you +${a - b}`);
-  function cmpRow(label, a, b, badge, word, them) {
+  function cmpRow(label, a, b, badge, word, them, lead = cmpLead(a, b, them)) {
     const one = (v, o, L) => {
       if (v == null) return `<span class="na">—</span>`;
       const lo = o != null && v < o, [w, c] = word(v);
       const wd = `<span class="w${lo ? " lo" : ""}">${cmpTxt(c, w)}</span>`, bd = `<span class="${lo ? "lo" : ""}" title="${w}">${badge(v, c)}</span>`;
       return L ? wd + bd : bd + wd;
     };
-    return `<div class="gr"><div class="l">${one(a, b, true)}</div><div class="k">${label}<small>${cmpLead(a, b, them)}</small></div><div class="r">${one(b, a, false)}</div></div>`;
+    return `<div class="gr"><div class="l">${one(a, b, true)}</div><div class="k">${label}<small>${lead}</small></div><div class="r">${one(b, a, false)}</div></div>`;
   }
   const cmpSym = (v, c) => {
     const cc = cmpSolid(c);
@@ -7943,7 +7944,7 @@
     const cc = cmpSolid(c), ok = v >= 75;
     return `<span class="badge"><svg width="40" height="46" viewBox="0 0 38 44"><path d="M19 2 L35 8 V21 C35 32 27 39 19 42 C11 39 3 32 3 21 V8 Z" fill="${cc}22" stroke="${cc}" stroke-width="2.2"/>`
       + (ok ? `<path d="M12 22 l5 5 l9 -11" fill="none" stroke="${cc}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
-        : `<path d="M19 13 V24" stroke="${cc}" stroke-width="3" stroke-linecap="round"/><circle cx="19" cy="30" r="1.9" fill="${cc}"/>`) + `</svg><b style="color:${cc}">${v}</b></span>`;
+        : `<path d="M19 13 V24" stroke="${cc}" stroke-width="3" stroke-linecap="round"/><circle cx="19" cy="30" r="1.9" fill="${cc}"/>`) + `</svg></span>`;
   };
   function cmpHtml(a, b, them) {
     const g = (d, f) => { const v = d ? f(d) : null; return v == null || !Number.isFinite(v) ? null : v; };
@@ -7999,7 +8000,10 @@
       }
     }
     o += `<div class="sec">BEHAVIOR</div>`;
-    o += cmpRow("Behavior", S.beh[0], S.beh[1], cmpShield, (v) => { const t = BEH_TIERS.find((x) => v >= x[0]); return [t[1], t[2]]; }, them);
+    // Compared by rank, not score: no "+N" lead, and the same rank on both sides is even (v7.1.3).
+    const behT = (v) => BEH_TIERS.find((x) => v >= x[0]), behR = (v) => (v == null ? null : behT(v)[0]);
+    const bA = behR(S.beh[0]), bB = behR(S.beh[1]);
+    o += cmpRow("Behavior", bA, bB, cmpShield, (v) => behT(v).slice(1), them, bA != null && bA === bB ? "even" : "");
     const bmA = a?.bm?.best, bmB = b?.bm?.best;
     if (bmA || bmB) {
       const m = (x) => (x ? `${cmpEsc(x.label)}<small>${Math.round(x.wr * 100)}% won</small>` : `<span class="na">—</span>`);
