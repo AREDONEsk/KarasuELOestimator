@@ -10833,11 +10833,19 @@
     .c.t10rim { box-shadow: 0 0 0 1px rgba(251,191,36,.75), 0 0 26px rgba(251,191,36,.3); }
     /* The Karasu+ moment (v7.0.1): a free Karasu+ week from your XP level (every 50 levels). A band over the strip with
        Karasu's Karasu+ badge filling in your new XP colour, then KARASU+ stamps in, a turning rim in that colour and sparks. */
-    .kpm { flex-basis: 100%; order: -1; max-height: 0; overflow: hidden; transition: max-height .55s cubic-bezier(.2,.9,.3,1); }
-    .c.kpc .kpm { max-height: 110px; }
-    .c.still .kpm, .kpm.still { transition: none; }
-    :host(.wide) .c.kpc .x { top: 14px; transform: none; }
-    .kw { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 12px 0 9px; margin-right: -64px; }
+    /* v7.4.7 (Miroslav): it plays over the strip's own rows, in the strip's own height, so the Queue button isn't pushed off
+       screen; then the rows come back with a small KARASU+ tag next to the result. */
+    .kpm { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity .4s ease; }
+    .c.kpc .kpm { opacity: 1; pointer-events: auto; }
+    .c > .hd, .c > .r, .c > .lbr, .c > .shb { transition: opacity .4s ease; }
+    .c.kpc > :not(.kpm) { opacity: 0; pointer-events: none; }
+    .kw { display: flex; align-items: center; justify-content: center; gap: 16px; }
+    .kpt { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-weight: 800; color: var(--xc); white-space: nowrap; }
+    .kpt i { width: 17px; height: 17px; flex: none; position: relative; }
+    .kpt i::before, .kpt i::after { content: ""; position: absolute; inset: 0; }
+    .kpt i::before { background: color-mix(in srgb, var(--xc) 75%, transparent); -webkit-mask: url("${XP_HEPT}") center / contain no-repeat; mask: url("${XP_HEPT}") center / contain no-repeat; }
+    .kpt i::after { background: #fff; -webkit-mask: url("${XP_PLUS}") center / contain no-repeat; mask: url("${XP_PLUS}") center / contain no-repeat; }
+    .hd:has(.lvb) .kpt span { display: none; } /* a LEVEL N badge there too: only the emblem fits */
     .kb { position: relative; flex: none; width: 58px; height: 58px; }
     .kb > span { position: absolute; inset: 0; }
     .kb .ic { -webkit-mask: url("${XP_PLUS}") center / contain no-repeat; mask: url("${XP_PLUS}") center / contain no-repeat; }
@@ -12036,6 +12044,13 @@
     band.title = `Your XP level went from ${r.kp.from} to ${r.kp.to}: level ${at} gives a free week of Karasu+`;
     c.style.setProperty("--xc", col);
     c.append(band);
+    // What stays on the strip: a small tag in its heading.
+    const tag = h("span", "kpt");
+    tag.append(h("i"), h("span", "", "Karasu+"));
+    tag.title = band.title;
+    const settle = () => { if (!tag.isConnected) c.querySelector(".hd").append(tag); c.classList.remove("kpc"); };
+    // A strip without the leaderboard row is lower: the badge and the words shrink to fit.
+    const fit = () => { const k = Math.min(1, (c.clientHeight - 8) / 66); w.style.zoom = k < 1 ? k.toFixed(2) : ""; };
     const endState = (pop) => {
       kb.style.setProperty("--f", "100%");
       kb.classList.add("on");
@@ -12052,9 +12067,9 @@
       }
     };
     if (!animate || calm()) {
-      band.classList.add("still"); kt.classList.add("still");
-      c.classList.add("kpc");
+      kt.classList.add("still");
       endState(false);
+      settle();
       return;
     }
     // After the Elo, form and leaderboard places have had their turn (longer after an Ultimate moment), and never
@@ -12075,6 +12090,7 @@
     setTimeout(go, wait);
     const play = () => {
       const undim = spotlight(host);
+      fit();
       c.classList.add("kpc");
       kb.style.setProperty("--f", "0%");
       const t0 = performance.now() + 550, ms = 1400;
@@ -12086,6 +12102,7 @@
         endState(true);
         setTimeout(() => undim(), 1200);       // the light comes back so your party card is lit...
         setTimeout(() => kpFly(kb, col, max), 1600); // ...and the badge flies into its Karasu+ icon
+        setTimeout(settle, 4600);              // then the match's own rows come back
       };
       requestAnimationFrame(step);
     };
