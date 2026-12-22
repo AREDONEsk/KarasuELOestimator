@@ -1,5 +1,5 @@
 // v6.8.7 XP level colours in the match room: avatar ring (not on Karasu+ avatars) + soft glow behind the name.
-// v6.9.6: brush stroke behind each name (replaces the glow and the coloured Karasu+ names). KPLUS_MAX=1 puts Killua at 1000, KPLUS=60 at that level (1–99: cyan glow, v7.2.9).
+// v6.9.6: brush stroke behind each name (replaces the glow and the coloured Karasu+ names). KPLUS_MAX=1 puts Killua at 1000, KPLUS=60 at that level (21–99: cyan glow, v7.2.9).
 // Serves test/match-finished.html with avatars added (two of them Karasu+ cosmetics), mocks the XP endpoint
 // and saves test/xp-room.png. Usage: node test/render-xp-room.js
 const { chromium } = require("playwright");
@@ -7,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const ID = "ae894e7f-0000-4000-8000-000000000001";
 const NAMES = ["rdo1337", "AREDONE", "Hrdina", "Killua", "Vlasticekk", "hidan", "Sannis Livisa enjoyer", "xBUGx", "Sevollta", "Torturak"];
-const XP = [1000, 12, 620, process.env.KPLUS_MAX ? 1000 : +(process.env.KPLUS || 340), 130, 0, 455, 900, 51, 777];
+const XP = [1000, 12, 620, process.env.KPLUS_MAX ? 1000 : +(process.env.KPLUS ?? 340), 130, 0, 455, 900, 51, 777];
 const PLUS = new Set(["Killua", "xBUGx"]);
 let i = 0;
 const html = fs.readFileSync(path.join(__dirname, "match-finished.html"), "utf8")
@@ -59,14 +59,13 @@ const lineup = { matches_by_pk: { lineup_1: team(NAMES.slice(0, 5), 0), lineup_2
     cover: !li.hasAttribute("data-kee-xp") ? 0 : (() => { const nb = li.querySelector(".match-overview__name"), b = nb.getBoundingClientRect(), w = parseFloat(nb.style.getPropertyValue("--kee-nw")) + 18 - 6;
       return Math.round(b.left + w - li.querySelector(".match-overview__player-name").getBoundingClientRect().right); })() })));
   console.table(rows);
-  const min = (r) => (PLUS.has(r.n) ? 1 : 21);
-  const bad = rows.filter((r, k) => (XP[k] >= min(r)) !== !!r.xp || (r.ring !== null) !== (XP[k] >= 21 && !["Killua", "xBUGx"].includes(r.n)) || (XP[k] >= 1000 && r.ring !== null) !== (r.ring === "max")
+  const bad = rows.filter((r, k) => (XP[k] >= 21) !== !!r.xp || (r.ring !== null) !== (XP[k] >= 21 && !["Killua", "xBUGx"].includes(r.n)) || (XP[k] >= 1000 && r.ring !== null) !== (r.ring === "max")
     // v6.9.6: the brush stroke behind every name carries the colour, so no name is coloured here (Karasu+ too).
     // v7.2.1: Karasu+ names (from level 21) are coloured instead of getting the brush; nobody else's are.
-    || (r.name === "low") !== (PLUS.has(r.n) && XP[k] >= 1 && XP[k] < 100) || !!r.name !== (XP[k] >= 1 && PLUS.has(r.n))
+    || (r.name === "low") !== (PLUS.has(r.n) && XP[k] >= 21 && XP[k] < 100) || !!r.name !== (XP[k] >= 21 && PLUS.has(r.n))
     || r.cover < 0
     // v6.9.9: Karasu+ rows (from level 50) carry the gold-edge brush marker.
-    || r.plus !== (XP[k] >= 1 && PLUS.has(r.n)));
+    || r.plus !== (XP[k] >= 21 && PLUS.has(r.n)));
   console.log(bad.length ? "FAIL " + JSON.stringify(bad) : "ok   rings, Karasu+ skipped, brush behind names, levels 0–20 plain, 1000 turning", "| XP requests:", xpGets);
   const sec = await page.locator(".match-overview").boundingBox();
   await page.screenshot({ path: path.join(__dirname, "xp-room.png"), clip: { x: sec.x - 10, y: sec.y - 10, width: sec.width + 20, height: sec.height + 20 } });

@@ -3282,9 +3282,8 @@
     [data-kee-xpname="max"] { animation: keeXpRain 8s linear infinite; background-size: 120px 100% !important; background-repeat: repeat-x !important;
       background-image: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39, #22d3ee) !important; -webkit-background-clip: text !important;
       background-clip: text !important; -webkit-text-fill-color: transparent !important; color: transparent !important; }`;
-  // v7.2.9 (Miroslav): Karasu+ players at XP levels 1–99 (grey / white steps) keep a white name with a slight cyan glow.
+  // v7.2.9 (Miroslav): Karasu+ players at XP levels 21–99 (grey / white steps; v7.3.0: 0–20 plain, like everyone) keep a white name with a slight cyan glow.
   const KP_LOW = 100;
-  const xpMin = (plus) => (plus ? 1 : XP_MIN);
   function xpName(el, lv, on) {
     if (!el) return;
     const v = on ? (lv >= XP_MAX ? "max" : lv >= 950 ? "ult" : lv >= 900 ? "gold" : lv < KP_LOW ? "low" : "on") : null;
@@ -3335,7 +3334,7 @@
       const lv = xpLevel(steam);
       const av = li.querySelector(".match-overview__avatar");
       const plus = kpAvatar(av);
-      if (!(lv >= xpMin(plus))) {
+      if (!(lv >= XP_MIN)) {
         if (li.hasAttribute("data-kee-xp")) { li.removeAttribute("data-kee-xp"); li.removeAttribute("data-kee-xpplus"); li.style.removeProperty("--kee-xc"); av?.removeAttribute("data-kee-xpring"); }
         xpName(nameBtn, 0, false);
         continue;
@@ -3388,7 +3387,7 @@
       const kp = !!card.querySelector(".kp-cosmetic, [class*='kp-avatar']");
       const ring = !(lv >= XP_MIN) || kp ? null : lv >= XP_MAX ? "max" : "on";
       const nm = card.querySelector(".bottom-0.text-center")?.firstElementChild;
-      const named = kp && lv >= xpMin(true);
+      const named = kp && lv >= XP_MIN;
       if (named) ensureCss("kee-qxp-css", QXP_CSS);
       xpName(nm, lv, named);
       if ((av.getAttribute("data-kee-xpring") || null) === ring && (!ring || av.style.getPropertyValue("--kee-xc") === xpColour(lv))) continue;

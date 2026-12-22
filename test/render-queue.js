@@ -11,6 +11,9 @@ const fs = require("fs");
 const path = require("path");
 // name -> [steam, last-30 HLTV, last-10 HLTV]
 const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3], Kowal: ["76561198000000001", 1.75, 1.8], vex: ["76561198000000002", 1.55, 1.5], mls: ["76561198000000003", 1.42, 1.4] };
+// KPS=nova:60,kite:350,…: these players are Karasu+ at those XP levels (name them in PARTY too).
+const KPS = Object.fromEntries((process.env.KPS || "").split(",").filter(Boolean).map((x) => { const [n, l] = x.split(":"); return [n, +l]; }));
+Object.keys(KPS).forEach((n, i) => { P[n] ||= [`7656119800000010${i}`, 1.1, 1.1]; });
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: +process.env.W || 1480, height: +process.env.H || 720 }, deviceScaleFactor: 2 });
@@ -23,7 +26,7 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
   const ranks = { cc: "SK", lb: "ok", ...RK, both: !!process.env.RANKS }; // with "ultimate": RANKS=top10 KP=150 plays all three moments
   await page.addInitScript(([tilt, result, ult, ranks, roles, kp, fq]) => {
     if (fq.party) window.PARTY = JSON.parse(fq.party);
-    window.CAPTAIN = fq.captain; window.BANNERS = fq.banners;
+    window.CAPTAIN = fq.captain; window.BANNERS = fq.banners; window.KPS = fq.kps;
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...data }), set: () => {} });
     // A live session: 3 wins, then 3 losses with a falling HLTV (newest first).
     const now = Date.now();
@@ -37,7 +40,7 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
     if (result && kp) Object.assign(local.lastResult, { xf: kp - 2, kp: { from: kp - 2, to: kp + 1 > 1000 ? 1000 : kp + 1, at: kp }, kpDone: false });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844", queueRoles: roles, featFancyQueue: fq.on, featXp: fq.xp, fancyKeep: fq.asked, fancyStay: fq.stay }), local: area(local), onChanged: { addListener() {} } } };
   }, [TILT, RESULT, ULT, ranks, process.env.ROLES !== "off", +process.env.KP || 0,
-    { on: !!process.env.FANCY, xp: process.env.XP !== "off", asked: !!process.env.ASKED, party: process.env.PARTY || "", captain: !!process.env.CAPTAIN, stay: !!process.env.STAY, banners: Object.fromEntries((process.env.BANNERS || "").split(",").filter(Boolean).map((x) => { const [n, f] = x.split("="); return [n, `data:image/jpeg;base64,${fs.readFileSync(f).toString("base64")}`]; })) }]);
+    { on: !!process.env.FANCY, kps: Object.keys(KPS), xp: process.env.XP !== "off", asked: !!process.env.ASKED, party: process.env.PARTY || "", captain: !!process.env.CAPTAIN, stay: !!process.env.STAY, banners: Object.fromEntries((process.env.BANNERS || "").split(",").filter(Boolean).map((x) => { const [n, f] = x.split("="); return [n, `data:image/jpeg;base64,${fs.readFileSync(f).toString("base64")}`]; })) }]);
   // Leaderboard (Queue Ladder Chase bar, v3.6.5): AREDONE (785) is #57 with #58 just behind and #54–56 ahead.
   // LADDER=off leaves AREDONE out of the top 100.
   const LB = [];
@@ -64,7 +67,7 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
   await page.route("https://api.karasu.live/**", (r) => {
     // XP levels (v6.9.1 party card rings): Kowal is Karasu+ (keeps its own border), AREDONE is at 1000.
     const xp = r.request().url().match(/identity\/progress\/players\/(\d+)/);
-    if (xp) return r.fulfill({ contentType: "application/json", body: JSON.stringify({ level: { [P.Kowal[0]]: +(process.env.KPLUS || 340), "76561198000000002": 620, [P.AREDONE[0]]: +(process.env.ME_XP || 1000), [P.mls[0]]: 130 }[xp[1]] ?? 0, equippedTitle: null, medals: [] }) });
+    if (xp) return r.fulfill({ contentType: "application/json", body: JSON.stringify({ level: { ...Object.fromEntries(Object.entries(KPS).map(([n, l]) => [P[n][0], l])), ...(KPS.AREDONE != null ? {} : { [P.AREDONE[0]]: +(process.env.ME_XP || 1000) }), [P.Kowal[0]]: +(process.env.KPLUS ?? 340), "76561198000000002": 620, [P.mls[0]]: 130 }[xp[1]] ?? 0, equippedTitle: null, medals: [] }) });
     const body = JSON.parse(r.request().postData() || "{}");
     const data = {};
     // "mls" is a shared name: two players, told apart by their latest Elo (940 is on the card).
