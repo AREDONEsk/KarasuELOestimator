@@ -8611,7 +8611,7 @@
     if (!last) return;
     const sr = strip.getBoundingClientRect(), lr = last.getBoundingClientRect();
     host.style.right = `${Math.max(0, Math.round(sr.right - lr.right))}px`;
-    host.style.top = `${Math.max(0, Math.round(lr.top - sr.top - 62))}px`;
+    host.style.top = `${Math.max(0, Math.round(lr.top - sr.top - (document.querySelector("[data-kee-parties]")?.offsetHeight ? 46 : 62)))}px`;
   }
   // Inside the card (v5.1.5, Miroslav picked from mockups): the card's lower half tinted in the main role's
   // colour, the role names over a split bar (widths = maps per role) along the bottom, and round role
@@ -8835,10 +8835,13 @@
     const byW = room / (n * FLAG.w + (n - 1) * FLAG.gap), extra = (document.querySelector("[data-kee-parties]")?.offsetHeight || 0) + (party.querySelector(".party-captain-crown") ? 18 : 0) + (party.querySelector(".party-kick") ? 34 : 0),
       // The sponsor strip sits under the Queue button (sponsorLow): it must stay on screen too (v7.0.8).
       strip = document.querySelector(`[${SPONSOR_LOW}] > .partner-strip`), low = strip ? strip.offsetHeight + 12 : 0,
+      // With the Last match strip on the page too, the flags shrink only as far as the Queue button needs to stay on screen (v7.4.4).
+      last = resultShows() ? (document.querySelector(`[${QBOX}="result"]`)?.offsetHeight || 87) + 16 : 0,
+      byQ = last ? Math.max(0.5, (tall - extra - last - 127 - (feat("featLadder") ? document.querySelector(`[${QBOX}="ladder"]`)?.offsetHeight || 59 : -15)) / (FLAG.own + 50)) : 1,
       byH = (tall - extra - low - (feat("featLadder") ? 242 : 168)) / (FLAG.own + 50);
     if (strip && fancyStrip !== strip) { if (fancyStrip) fancyRO.unobserve(fancyStrip); fancyRO.observe(strip); fancyStrip = strip; } // its picture loads late
     // Never more than about half the window (v7.0.8, Miroslav: "the flags are huge").
-    const u = Math.max(0.5, Math.min(0.8, byW, tall * 0.48 / FLAG.own, Math.max(0.56, byH)));
+    const u = Math.max(0.5, Math.min(0.8, byW, tall * 0.48 / FLAG.own, Math.max(0.56, byH), byQ));
     const flags = u * (n * FLAG.w + (n - 1) * FLAG.gap);
     const set = (k, v) => { if (html.style.getPropertyValue(k) !== v) html.style.setProperty(k, v); };
     set("--kee-u", `${u.toFixed(3)}px`);
@@ -11218,9 +11221,10 @@
   }
 
   // The queue page strip, under the stat bar (decorateQueue calls this).
+  function resultShows() { return !!lastResult && !lastResult.closed && Date.now() - lastResult.at < RES_QUEUE_FOR; }
   function decorateResult(bar) {
     const r = lastResult;
-    const want = r && !r.closed && Date.now() - r.at < RES_QUEUE_FOR ? r.k : null;
+    const want = resultShows() ? r.k : null;
     let host = document.querySelector(`[${QBOX}="result"]`);
     if (host && host.dataset.key !== want) { host.remove(); host = null; }
     if (!want) return;
@@ -11242,7 +11246,7 @@
         box.c.append(sh);
         box.c.classList.add("shr");
       }
-      box.x.addEventListener("click", () => { if (lastResult?.k === r.k) { lastResult.closed = true; saveResult(); } host.remove(); });
+      box.x.addEventListener("click", () => { if (lastResult?.k === r.k) { lastResult.closed = true; saveResult(); } host.remove(); decorateQueue(); });
       if (r.cel === "ult" || r.cel === "back") ultimateMoment(made.root, box, r, animate, host);
       host._kee = { root: made.root, box, t0: performance.now(), r };
       if (r.kp) {

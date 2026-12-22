@@ -20,7 +20,7 @@
     * { box-sizing: border-box; }
     button { font: inherit; cursor: pointer; }
     button:focus-visible, input:focus-visible { outline: 2px solid #67e8f9; outline-offset: 2px; }
-    .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 4px 0 6px; }
+    .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
     .pt { display: flex; height: 32px; max-width: 260px; border: 1px solid rgba(255,255,255,.14); border-radius: 6px; background: #0d1118; overflow: hidden; }
     .pt:hover { border-color: rgba(22,180,220,.7); }
     .pt button { border: 0; background: none; color: #e4e4e7; }
@@ -228,6 +228,12 @@
       askedAt = 0;
     }
     if (host.nextElementSibling !== strip) strip.before(host);
+    // Normal page: the row uses the empty band Karasu keeps above the cards (72 px, the captain's crown at its bottom),
+    // so it doesn't push the Queue button down (v7.4.4). The "Try out" question sits lower in it then (fancyPrompt).
+    const old = !!st && !document.documentElement.hasAttribute("data-kee-fancy");
+    const lift = !old ? 0 : document.querySelector('[data-kee-queue="fask"]') ? 10 : document.querySelector(".party-captain-crown") ? 6 : 0;
+    const css = `position:relative;z-index:3;${old ? `margin-bottom:-32px;top:-${lift}px;` : ""}`;
+    if (host.dataset.css !== css) { host.dataset.css = css; host.style.cssText = css; }
     if (!document.hidden && Date.now() - askedAt > (st?.loaded ? 3000 : 700)) ask();
   }
   // Switch: popup, Settings tab, Misc, Saved parties (on by default). Off keeps the saved parties for later.
