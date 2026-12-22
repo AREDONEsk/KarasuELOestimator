@@ -4,6 +4,8 @@
 //   result: a game ended a minute ago, the Last match strip counts under the stat bar, saves test/queue-result*.png;
 //   ultimate: that game took your Elo to Ultimate for the first time; saves frames of the Ultimate moment,
 //   test/queue-ult-1-charge.png … -4-after.png)
+//   FANCY=1: the Fancy Queue Page (v7.0.7), saves test/queue-fancy.png; ASKED=1: "Keep current" already chosen; CAPTAIN=1: crown + Kick;
+//   PARTY='[["AREDONE",785,true],null,null,null,null]': who is in; W= H=: window size; WAITING=1: searching; SHOT=name: file name.
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
@@ -11,7 +13,7 @@ const path = require("path");
 const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3], Kowal: ["76561198000000001", 1.75, 1.8], vex: ["76561198000000002", 1.55, 1.5], mls: ["76561198000000003", 1.42, 1.4] };
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1480, height: 720 }, deviceScaleFactor: 2 });
+  const page = await browser.newPage({ viewport: { width: +process.env.W || 1480, height: +process.env.H || 720 }, deviceScaleFactor: 2 });
   require("./gq-split").install(page);
   const TILT = process.argv[2] === "tilt", ULT = process.argv[2] === "ultimate", RESULT = process.argv[2] === "result" || ULT;
   // Leaderboard change row (v4.6.6). RANKS=up (default) | down | same | none | noprev | nocountry
@@ -19,7 +21,9 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
   const RK = { up: { gf: 60, gt: 57, cf: 5, ct: 4 }, down: { gf: 57, gt: 60, cf: 4, ct: 5 }, same: { gf: 57, gt: 57, cf: 4, ct: 4 },
     noprev: { gf: null, gt: 3358, cf: null, ct: 167 }, nocountry: { gf: 3361, gt: 3358, cf: null, ct: null, cc: null }, none: { lb: "none" }, top10: { gf: 13, gt: 9, cf: 2, ct: 1 }, top10far: { gf: 240, gt: 3, cf: 30, ct: 1 }, intop10: { gf: 9, gt: 5, cf: 1, ct: 1 }, top3: { gf: 6, gt: 2, cf: 1, ct: 1 } }[process.env.RANKS || "up"];
   const ranks = { cc: "SK", lb: "ok", ...RK, both: !!process.env.RANKS }; // with "ultimate": RANKS=top10 KP=150 plays all three moments
-  await page.addInitScript(([tilt, result, ult, ranks, roles, kp]) => {
+  await page.addInitScript(([tilt, result, ult, ranks, roles, kp, fq]) => {
+    if (fq.party) window.PARTY = JSON.parse(fq.party);
+    window.CAPTAIN = fq.captain;
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...data }), set: () => {} });
     // A live session: 3 wins, then 3 losses with a falling HLTV (newest first).
     const now = Date.now();
@@ -31,8 +35,9 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
       : { k: "1", from: 1394, to: 1415, at: now - 60e3, id: "m0", ff: 1588, ft: 1636, fs: "ok", floatDone: true, queueDone: false, closed: false, ...ranks };
     // KP=150 (v7.0.1): that game took your XP level over a free Karasu+ week step (KP=1000: max level).
     if (result && kp) Object.assign(local.lastResult, { xf: kp - 2, kp: { from: kp - 2, to: kp + 1 > 1000 ? 1000 : kp + 1, at: kp }, kpDone: false });
-    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844", queueRoles: roles }), local: area(local), onChanged: { addListener() {} } } };
-  }, [TILT, RESULT, ULT, ranks, process.env.ROLES !== "off", +process.env.KP || 0]);
+    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844", queueRoles: roles, featFancyQueue: fq.on, fancyAsked: fq.asked }), local: area(local), onChanged: { addListener() {} } } };
+  }, [TILT, RESULT, ULT, ranks, process.env.ROLES !== "off", +process.env.KP || 0,
+    { on: !!process.env.FANCY, asked: !!process.env.ASKED, party: process.env.PARTY || "", captain: !!process.env.CAPTAIN }]);
   // Leaderboard (Queue Ladder Chase bar, v3.6.5): AREDONE (785) is #57 with #58 just behind and #54–56 ahead.
   // LADDER=off leaves AREDONE out of the top 100.
   const LB = [];
@@ -52,6 +57,7 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
     // LOSS=1: the last match was a loss ("-22", which Karasu puts left of the figure; v4.0.2 moves it right).
     let html = fs.readFileSync(path.join(__dirname, "queue.html"), "utf8");
     if (process.env.LOSS) html = html.replace('queue-elo-delta is-win', 'queue-elo-delta is-loss').replace(/Last match: \+12/, "Last match: -22").replace('aria-hidden="true">+12', 'aria-hidden="true">-22');
+    if (process.env.WAITING) html = html.replace("--:--", "01:24").replace("▶ Queue", "Leave queue");
     r.fulfill({ contentType: "text/html", body: html });
   });
   await page.route("https://api.karasu.live/**", (r) => {
@@ -67,6 +73,11 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
       const mk = (spec) => spec.flatMap(([role, maps, rounds]) => Array(maps).fill({ role, rounds }));
       data[k.replace("s", "r")] = mk({ [P.Kowal[0]]: [["Entry", 12, 21], ["Sniper", 8, 22], ["Rifler", 10, 20]], "76561198000000002": [["Support", 11, 22], ["Rifler", 14, 21], ["Entry", 5, 20]],
         [P.AREDONE[0]]: [["Rifler", 24, 21], ["Entry", 4, 19], ["Support", 2, 20]], [P.mls[0]]: [["Entry", 1, 18]] }[v] || []);
+    }
+    // Win-streak bonus (v7.0.7 flags): AREDONE 4 wins in a row above average (×1.2), Kowal 2 (×1.15), the rest none.
+    else if (/ h0: v_player_elo/.test(body.query)) for (const [k, v] of Object.entries(body.variables || {})) {
+      const n = { [P.AREDONE[0]]: 4, [P.Kowal[0]]: 2 }[v] || 0;
+      data[k] = [...Array(n).fill({ match_result: "win", performance_multiplier: 1.1 }), { match_result: "loss", performance_multiplier: 1 }];
     }
     else if (/ s0: matches\(/.test(body.query)) for (const [k, v] of Object.entries(body.variables || {})) {
       if (k === "a") continue;
@@ -108,6 +119,7 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
     const av = document.querySelector(".party-card-own .party-avatar")?.closest(".relative");
     av?.insertAdjacentHTML("beforeend", '<div class="absolute right-0 top-0 z-10 flex" style="position:absolute;right:0;top:0;z-index:10"><span class="inline-flex shrink-0 items-center" aria-label="Karasu+ member"><img src="/badges/karasu-plus.svg" style="width:16px;height:16px;filter:brightness(1.5) drop-shadow(0 0 2px rgba(56,200,235,1))"></span></div>');
   });
+  if (process.env.FONTS) await page.addStyleTag({ content: fs.readFileSync(process.env.FONTS, "utf8") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "session.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
@@ -132,8 +144,22 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
     tilt: document.querySelector("[data-kee-queue=tilt]")?.shadowRoot.textContent.replace(/\s+/g, " ").trim() || null,
     result: document.querySelector("[data-kee-queue=result]")?.shadowRoot.querySelector(".c").textContent || null,
     ult: !!document.querySelector("[data-kee-queue=result]")?.shadowRoot.querySelector(".c.cel.rim") })));
+  // TOGGLE=1: clicks "Try out the new queue page", then "Revert back to Karasu design": the page must be back as it was.
+  if (process.env.TOGGLE) {
+    const look = () => page.evaluate(() => JSON.stringify({ fancy: document.documentElement.hasAttribute("data-kee-fancy"), left: document.querySelectorAll('[data-kee-queue="fan"], [data-kee-queue="finfo"], [data-kee-fslot]').length,
+      ask: !!document.querySelector('[data-kee-queue="fask"]'), stats: getComputedStyle(document.querySelector("dl.queue-stats")).display,
+      cards: [...document.querySelectorAll(".party-slots > div, .queue-play-button, [data-kee-queue=ladder]")].map((x) => { const r = x.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(","); }) }));
+    const click = (kind, sel) => page.evaluate(([k, s]) => document.querySelector(`[data-kee-queue="${k}"]`).shadowRoot.querySelector(s).click(), [kind, sel]);
+    const a = JSON.parse(await look()); await click("fask", ".go"); await page.waitForTimeout(700);
+    const b = JSON.parse(await look()); await page.setViewportSize({ width: 860, height: 700 }); await page.waitForTimeout(900);
+    const n = JSON.parse(await look()); await page.setViewportSize({ width: +process.env.W || 1480, height: +process.env.H || 720 }); await page.waitForTimeout(900);
+    const b2 = JSON.parse(await look()); await click("finfo", ".back"); await page.waitForTimeout(700);
+    const c = JSON.parse(await look());
+    const ok = !a.fancy && a.ask && b.fancy && !b.ask && b.left > 5 && b.stats === "none" && !n.fancy && !n.left && b2.fancy && !c.fancy && !c.left && !c.ask && String(a.cards) === String(c.cards);
+    console.log("TOGGLE", ok ? "PASS" : "FAIL", JSON.stringify({ a, b, n, b2, c }));
+  }
   // BOLTS=on: freeze Unstoppable's lightning mid-strike so a still shows it.
   if (process.env.BOLTS === "on") await page.addStyleTag({ content: '[data-kee-queue="bolts"] .kb { animation: none !important; opacity: 1 !important; }' });
-  await page.screenshot({ path: path.join(__dirname, TILT ? "queue-tilt.png" : ULT ? "queue-ult.png" : RESULT ? "queue-result.png" : "queue.png") });
+  await page.screenshot({ path: path.join(__dirname, TILT ? "queue-tilt.png" : ULT ? "queue-ult.png" : RESULT ? "queue-result.png" : process.env.SHOT ? `${process.env.SHOT}.png` : process.env.FANCY ? "queue-fancy.png" : "queue.png") });
   await browser.close();
 })();

@@ -253,6 +253,12 @@ for (const b of featBoxes) {
   });
 }
 
+// Fancy Queue Page (v7.0.7): off unless chosen here or on the queue page, and not part of the presets (a layout choice).
+const fancyBox = document.querySelector('[data-opt="featFancyQueue"]');
+chrome.storage.sync.get({ featFancyQueue: false }, (v) => { fancyBox.checked = v.featFancyQueue === true; countFeats(); });
+fancyBox.addEventListener("change", () => { chrome.storage.sync.set({ featFancyQueue: fancyBox.checked, fancyAsked: true }); countFeats(); });
+chrome.storage.onChanged.addListener((c, area) => { if (area === "sync" && c.featFancyQueue) { fancyBox.checked = c.featFancyQueue.newValue === true; countFeats(); } });
+
 // v3.7.4–3.8.3 had a "Preview as" box for the Queue Level Bar (local key ladderPreview); clear what it left behind.
 chrome.storage.local.remove("ladderPreview");
 

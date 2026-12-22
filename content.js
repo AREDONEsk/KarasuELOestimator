@@ -7,7 +7,7 @@
   // FEATURES can be switched off; every other feature is always on, so an "off" value stored by an
   // older version (featPanel, featRows, featParties, featLeaderboard, featClashes, featOverviewElo,
   // featQueue, or the old master "on" key) is ignored.
-  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featSynergy: true, featTilt: true, featHidePromos: true, featNemeses: true, featSession: true, featSanctions: true };
+  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featSynergy: true, featTilt: true, featHidePromos: true, featNemeses: true, featSession: true, featSanctions: true, featFancyQueue: false };
   let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => !(k in FEATURES) || settings[k] !== false;
   let lastKey = "";
@@ -3251,7 +3251,7 @@
       const lv = Number(d?.level);
       xpCache.set(steam, Number.isFinite(lv) ? lv : 0);
       if (Number.isFinite(lv)) xpSeen(steam, lv);
-      if (alive()) { decorateXp(); decorateXpProfile(); decorateQueueXp(); }
+      if (alive()) { decorateXp(); decorateXpProfile(); decorateQueueXp(); decorateFan(); }
     } catch { if (!re) setTimeout(() => xpCache.delete(steam), 60000); }
   }
   // v6.9.2 (Miroslav): Karasu+ players keep their own avatar border, so their NAME takes the XP colour
@@ -8258,8 +8258,8 @@
       100% { opacity: 0; transform: translate(calc(var(--sx) * -.5), -28px) scale(.3); } }
     [${QBOX}="card"] { position: absolute; left: 50%; top: calc(50% - 94px); transform: translateX(-50%); z-index: 25; pointer-events: auto; }
     [${QBOX}="syn"] { position: absolute; left: 50%; top: 100%; transform: translate(-50%, -50%); z-index: 25; pointer-events: auto; }
-    /* Roles inside the card (v5.1.5); the page switch sits above the cards' right end. */
-    [${QBOX}="roletog"] { position: absolute; z-index: 25; }
+    /* The question above the cards' right end (fancyPrompt), then roles inside the card (v5.1.5). */
+    [${QBOX}="fask"] { position: absolute; z-index: 25; }
     [${QBOX}="rtint"] { position: absolute; inset: 0; pointer-events: none;
       background: linear-gradient(180deg, transparent 38%, color-mix(in srgb, var(--rc) 14%, transparent) 76%, color-mix(in srgb, var(--rc) 24%, transparent) 100%); }
     [data-kee-qrole] .bottom-0.text-center { padding-bottom: 30px !important; }
@@ -8319,16 +8319,14 @@
     .syn .sp { font-weight: 700; color: var(--sc); font-variant-numeric: tabular-nums; }
     .syn.new { border-color: rgba(255,255,255,.1); color: #8a8b96; }
     .syn.few .sp { opacity: .7; }
-    :host([${QBOX}="roletog"]) { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
-    .rt { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 5px; border-radius: 6px; cursor: pointer;
-      background: rgba(10, 11, 15, .72); border: 1px solid rgba(255,255,255,.1); color: #8a8b96; font: inherit;
-      font-size: 9px; line-height: 14px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
-    .rt:hover { color: #d4d4d8; border-color: rgba(255,255,255,.2); }
-    .rt .tk { position: relative; width: 20px; height: 11px; border-radius: 6px; background: #3f3f46; transition: background .15s; }
-    .rt .tk::after { content: ""; position: absolute; left: 2px; top: 2px; width: 7px; height: 7px; border-radius: 50%; background: #a1a1aa; transition: transform .15s, background .15s; }
-    .rt.on { color: #e4e4e7; border-color: rgba(56,189,248,.35); }
-    .rt.on .tk { background: rgba(56,189,248,.45); }
-    .rt.on .tk::after { transform: translateX(9px); background: #e0f2fe; }
+    :host([${QBOX}="fask"]) { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
+    .fa { display: flex; gap: 8px; }
+    .fa button, .fi .back { font: 700 10.5px/14px Oxanium, "Segoe UI", Inter, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;
+      padding: 6px 12px; border-radius: 5px; border: 1px solid rgba(255,255,255,.16); background: rgba(10, 11, 15, .72); color: #a1a1aa; cursor: pointer; }
+    .fa button:hover, .fi .back:hover { color: #fff; border-color: rgba(255,255,255,.35); }
+    .fa .go { background: #16b4dc; border-color: #16b4dc; color: #041318; }
+    .fa .go:hover { background: #3cc8ea; border-color: #3cc8ea; color: #041318; }
+    .fa button:focus-visible, .fi .back:focus-visible { outline: 2px solid #67e8f9; outline-offset: 2px; }
     .sv { --lc: #8a8b96; display: inline-flex; align-items: center; gap: .22em; font: inherit; line-height: inherit; min-height: 1lh; }
     .sv .hx { width: .62em; height: .68em; margin-right: .06em; }
     /* Level 10 / Ultimate hexes glow like the popup's level list and the friend lists (v3.8.9), glows
@@ -8347,14 +8345,27 @@
     @media (prefers-reduced-motion: reduce) { .sv .hx { animation: none; } }
     .sv b { font: inherit; font-weight: 700; }
     .sv .hotv { gap: .14em; }
-    .sv .hotv svg { width: .26em; height: .32em; } .sv .hotv.warm svg { height: .2em; }`;
+    .sv .hotv svg { width: .26em; height: .32em; } .sv .hotv.warm svg { height: .2em; }
+    /* Fancy Queue Page: the FORM plate and the synergy piece in the flag's notch, in flag units. */
+    :host([${QBOX}="card"]):host-context(html[data-kee-fancy]) .f { height: calc(var(--kee-u) * 46); box-sizing: border-box; padding: 0 calc(var(--kee-u) * 11); gap: calc(var(--kee-u) * 8);
+      border-radius: calc(var(--kee-u) * 8); background: #0b0e14; border-color: rgba(255,255,255,.12); }
+    :host([${QBOX}="card"]):host-context(html[data-kee-fancy]) .f .hx { width: calc(var(--kee-u) * 26); height: calc(var(--kee-u) * 29); margin: 0; }
+    :host([${QBOX}="card"]):host-context(html[data-kee-fancy]) .f .fl { font-size: max(9px, calc(var(--kee-u) * 14)); letter-spacing: .04em; }
+    :host([${QBOX}="card"]):host-context(html[data-kee-fancy]) .f b { font: 700 calc(var(--kee-u) * 23)/1 Quantico, Oxanium, sans-serif; }
+    :host-context(html[data-kee-fancy]) .syn { --n: calc(var(--kee-u) * 40); position: relative; isolation: isolate; box-sizing: border-box; display: flex; justify-content: center; align-items: center;
+      width: 100%; height: calc(var(--kee-u) * 72); padding: calc(var(--kee-u) * 28) 0 0; gap: calc(var(--kee-u) * 8); border: 0; border-radius: 0; font-size: max(10px, calc(var(--kee-u) * 14));
+      background: color-mix(in srgb, var(--sc) 75%, #0b0e14); clip-path: polygon(0 var(--n), 50% 0, 100% var(--n), 100% 100%, 0 100%); }
+    :host-context(html[data-kee-fancy]) .syn::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--sc) 13%, #0b0e14);
+      clip-path: polygon(1.5px calc(var(--n) + 1px), 50% 1.6px, calc(100% - 1.5px) calc(var(--n) + 1px), calc(100% - 1.5px) calc(100% - 1.5px), 1.5px calc(100% - 1.5px)); }
+    :host-context(html[data-kee-fancy]) .syn .sl { font-size: max(9px, calc(var(--kee-u) * 14)); font-weight: 700; letter-spacing: .02em; color: #d5dbe4; }
+    :host-context(html[data-kee-fancy]) .syn .sp { font: 700 calc(var(--kee-u) * 24)/1 Quantico, Oxanium, sans-serif; }`;
   function queueCss(on) {
     let st = document.getElementById("kee-queue-css");
     if (!on) { st?.remove(); return; }
     if (st) return;
     st = document.createElement("style");
     st.id = "kee-queue-css";
-    st.textContent = QUEUE_CSS;
+    st.textContent = QUEUE_CSS + FANCY_CSS;
     document.head.append(st);
   }
   // One player's form from the shared batched cache (loadForms): { elo, fe, gap, lv, c }.
@@ -8474,8 +8485,8 @@
   // Combat tab on their Karasu profile (PlayerPreferredRoles): their last 30 finished Karasu maps from the
   // public v_player_match_map_roles view; Sniper / Entry / Support count when they make up 20%+ of the
   // rounds, ranked by maps, at most two; otherwise Rifler. Under 30 rounds in all = no role yet.
-  // One request for the whole party. A "Roles" switch on the page itself (sync key queueRoles, on by default since v5.1.9),
-  // also the popup's "Display Roles" switch (v5.2.5), which covers the match room rows too.
+  // One request for the whole party. Switch: the popup's "Display Roles" (sync key queueRoles, on by default),
+  // which covers the match room rows too; the button on the page itself went in v7.0.7.
   const ROLE_LIMIT = 30, ROLE_MIN_ROUNDS = 30, ROLE_SHARE = 0.2;
   const ROLE_LOOK = { sniper: ["Sniper", "rgb(167, 139, 250)"], entry: ["Entry", "rgb(248, 113, 113)"],
     support: ["Support", "#38bdf8"], rifler: ["Rifler", "rgb(74, 222, 128)"], // green since v5.6.9 (Miroslav)
@@ -8520,36 +8531,35 @@
     return `${name}: Primary ${ROLE_LOOK[a.role][0]} (${a.maps} maps)` + (b ? ` · Secondary ${ROLE_LOOK[b.role][0]} (${b.maps} maps)` : "")
       + ` · last ${got.maps} maps, as on the Combat tab of their profile · Karasu Elo Estimator`;
   }
-  function roleToggle(slots, on) {
+  // v7.0.7 (Miroslav): the old page asks "Try out the new queue page" / "Keep current" where the Roles button was
+  // (Display Roles stays in the popup). Keep current hides it for good; the popup's Fancy Queue Page switch stays.
+  const setSync = (o) => { Object.assign(settings, o); try { chrome.storage.sync.set(o); } catch { /* reloaded */ } decorateQueue(); };
+  function fancyPrompt(slots) {
     const strip = slots[0]?.parentElement?.parentElement;
-    let host = document.querySelector(`[${QBOX}="roletog"]`);
-    if (!strip) { host?.remove(); return; }
+    let host = document.querySelector(`[${QBOX}="fask"]`);
+    if (!strip || settings.featFancyQueue === true || settings.fancyAsked === true) { host?.remove(); return; }
     if (host && host.parentElement !== strip) { host.remove(); host = null; }
     if (!host) {
-      host = shadowHost("span", "roletog", "", () => {
-        const b = h("button", "rt");
-        b.type = "button";
-        b.append(h("span", "tk"), h("span", "", "Roles"));
-        b.addEventListener("click", () => {
-          settings.queueRoles = !settings.queueRoles;
-          try { chrome.storage.sync.set({ queueRoles: settings.queueRoles }); } catch { /* reloaded */ }
-          decorateQueue();
-        });
-        return b;
+      host = shadowHost("div", "fask", "", () => {
+        const box = h("div", "fa");
+        const yes = h("button", "go", "Try out the new queue page"), no = h("button", "no", "Keep current");
+        yes.type = no.type = "button";
+        yes.title = "Switch to the Fancy Queue Page. You can go back at any time.";
+        no.title = "Hide this question. The switch stays in the extension's Settings (Fancy Queue Page).";
+        yes.addEventListener("click", () => setSync({ featFancyQueue: true, fancyAsked: true }));
+        no.addEventListener("click", () => setSync({ fancyAsked: true }));
+        box.append(yes, no);
+        return box;
       });
       strip.append(host);
     }
     if (getComputedStyle(strip).position === "static") strip.style.position = "relative";
-    const btn = host.shadowRoot.querySelector(".rt");
-    btn.classList.toggle("on", on);
-    btn.setAttribute("aria-pressed", String(on));
-    host.title = on ? "Hide each player's role" : "Show each player's role under their card (Primary / Secondary, as on the Combat tab of their profile)";
-    // Above the right end of the party cards.
+    // Above the right end of the party cards, clear of the captain's crown.
     const last = slots.filter((w) => w.offsetWidth).at(-1);
     if (!last) return;
     const sr = strip.getBoundingClientRect(), lr = last.getBoundingClientRect();
     host.style.right = `${Math.max(0, Math.round(sr.right - lr.right))}px`;
-    host.style.top = `${Math.max(0, Math.round(lr.top - sr.top - 48))}px`;
+    host.style.top = `${Math.max(0, Math.round(lr.top - sr.top - 62))}px`;
   }
   // Inside the card (v5.1.5, Miroslav picked from mockups): the card's lower half tinted in the main role's
   // colour, the role names over a split bar (widths = maps per role) along the bottom, and round role
@@ -8668,9 +8678,8 @@
     w.querySelectorAll(ROLE_PARTS.map((k) => `[${QBOX}="${k}"]`).join(",")).forEach((x) => x.remove());
     w.removeAttribute("data-kee-qrole");
   }
-  function decorateRoles(players, slots) {
+  function decorateRoles(players) {
     const on = !!settings.queueRoles;
-    roleToggle(slots, on);
     const ask = [];
     for (const p of players) {
       const got = on && p.steam ? roleCache.get(p.steam) : undefined;
@@ -8736,6 +8745,273 @@
     if (ask.length) loadRoles(ask);
   }
 
+  // ---------- Fancy Queue Page (v7.0.7, Miroslav's "Flags" design; off until chosen) ----------
+  // Karasu's own party cards restyled as hanging flags, so inviting, kicking and profiles keep working: the
+  // cloth in the Elo level's colour fading to near-black at the Elo, the form tier on the top edge only, a big
+  // round avatar with the XP ring, then role, name, Elo, XP rank, a gold tail with the win-streak bonus, and
+  // the synergy % in the notch. Karasu's stat bar is hidden; its players / matches live / elapsed numbers sit
+  // next to the Queue button. Sizes are in --kee-u (a flag is 224 of them wide), set from the room there is.
+  // Too narrow (phones): the normal page. Switch: featFancyQueue (popup), or the buttons on the page.
+  const FQ = "data-kee-fancy";
+  const FLAG = { w: 224, h: 556, own: 584, notch: 40, gap: 20 };
+  const fancyHtml = () => document.documentElement;
+  const isFancy = () => fancyHtml().hasAttribute(FQ);
+  let fancyRO = null, fancyAt = 0;
+  function fancyLayout(slots) {
+    const party = document.querySelector(".queue-party"), html = fancyHtml();
+    const n = slots.length;
+    const pcs = party && getComputedStyle(party);
+    const room = party ? party.clientWidth - parseFloat(pcs.paddingLeft) - parseFloat(pcs.paddingRight) : 0;
+    const on = settings.featFancyQueue === true && n > 0 && room >= 640 && !!document.querySelector(".queue-actions");
+    if (!on) {
+      html.removeAttribute(FQ);
+      document.querySelectorAll(`[${QBOX}="fan"], [${QBOX}="finfo"]`).forEach((x) => x.remove());
+      document.querySelectorAll("[data-kee-fslot]").forEach((w) => { w.removeAttribute("data-kee-fslot"); ["--kee-az", "--kee-nf", "--kee-fc"].forEach((k) => w.style.removeProperty(k)); });
+    }
+    // Watched while the switch is on, also when it was too narrow: opening or closing a sidebar changes the room.
+    if (settings.featFancyQueue === true && party && fancyAt !== party) {
+      fancyRO?.disconnect();
+      fancyRO = new ResizeObserver(() => { if (alive()) requestAnimationFrame(() => alive() && decorateQueue()); });
+      fancyRO.observe(party.parentElement); fancyAt = party;
+    } else if (settings.featFancyQueue !== true && fancyRO) { fancyRO.disconnect(); fancyRO = null; fancyAt = 0; }
+    if (!on) return false;
+    // As big as fits: the width for all the flags, and the height so that the Queue button stays on screen.
+    let sc = party.parentElement;
+    while (sc && sc !== document.body && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+    const tall = Math.min(innerHeight, sc && sc !== document.body && sc.clientHeight ? sc.clientHeight : innerHeight - 70);
+    const byW = room / (n * FLAG.w + (n - 1) * FLAG.gap), extra = (party.querySelector(".party-captain-crown") ? 18 : 0) + (party.querySelector(".party-kick") ? 34 : 0),
+      byH = (tall - extra - (feat("featLadder") ? 234 : 160)) / (FLAG.own + 50);
+    const u = Math.max(0.5, Math.min(1, byW, Math.max(0.66, byH)));
+    const flags = u * (n * FLAG.w + (n - 1) * FLAG.gap);
+    const set = (k, v) => { if (html.style.getPropertyValue(k) !== v) html.style.setProperty(k, v); };
+    set("--kee-u", `${u.toFixed(3)}px`);
+    set("--kee-fw", `${Math.round(Math.max(flags, Math.min(room, 860)))}px`);
+    html.setAttribute(FQ, "");
+    return true;
+  }
+  const FU = (n) => `calc(var(--kee-u) * ${n})`;
+  const FH = `html[${FQ}]`, FS = `${FH} [data-kee-fslot]`;
+  const FSHAPE = `polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - ${FU(FLAG.notch)}), 0 100%)`;
+  const FTIER = [':not([data-kee-ult]):not([data-kee-fslot="free"])', ...["warm", "hot", "ultra"].map((t) => `:not([data-kee-qform="${t}"])`)].join("");
+  const FDASH = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 556" preserveAspectRatio="none"><path d="M1.500 1.500H222.500V553.500L112 514L1.500 553.500Z" fill="#0b0e14" fill-opacity=".55" stroke="#fff" stroke-opacity=".28" stroke-width="2" stroke-dasharray="9 8"/></svg>')}")`;
+  const FANCY_CSS = `
+    ${FH} dl.queue-stats { display: none !important; }
+    ${FH} .party-slots { grid-template-columns: repeat(var(--party-slot-count, 5), ${FU(FLAG.w)}) !important; gap: ${FU(FLAG.gap)} !important; align-items: start !important;
+      min-width: 0 !important; padding: 16px 0 ${FU(47)} !important; }
+    ${FH} .party-slots:has(.party-captain-crown) { padding-top: 34px !important; }
+    ${FH} .party-slots:has(.party-kick) { padding-bottom: calc(${FU(52)} + 34px) !important; }
+    ${FH} .party-strip { overflow: visible !important; }
+    ${FS} { aspect-ratio: auto !important; height: ${FU(FLAG.h)}; transform: none !important; }
+    ${FS}[data-kee-fslot="own"] { height: ${FU(FLAG.own)}; }
+    ${FS} > .party-card { clip-path: ${FSHAPE} !important; }
+    ${FS}${FTIER} > .party-card { background: var(--kee-fc, #52525b) !important; }
+    ${FS} > .party-card > .party-card-surface { --b: max(3px, ${FU(4)}); inset: 0 !important;
+      clip-path: polygon(var(--b) var(--b), calc(100% - var(--b)) var(--b), calc(100% - var(--b)) calc(100% - var(--b) * 1.42), 50% calc(100% - ${FU(FLAG.notch)} - var(--b) * 1.07), var(--b) calc(100% - var(--b) * 1.42)) !important;
+      background: linear-gradient(180deg, color-mix(in srgb, var(--kee-fc, #52525b) 36%, transparent), color-mix(in srgb, var(--kee-fc, #52525b) 26%, transparent) 30%,
+        color-mix(in srgb, var(--kee-fc, #52525b) 14%, transparent) 45%, color-mix(in srgb, var(--kee-fc, #52525b) 3%, transparent) 58%,
+        color-mix(in srgb, var(--kee-fc, #52525b) 2%, transparent) 74%, color-mix(in srgb, var(--kee-fc, #52525b) 12%, transparent)), #0b0e14 !important; }
+    /* Karasu's banner and its shade: plain cloth instead. */
+    ${FS} .party-card-surface > span.absolute.inset-0, ${FS} [${QBOX}="rtint"], ${FS} [${QBOX}="rbar"], ${FS} [${QBOX}="remb"].r2 { display: none !important; }
+    ${FS}[data-kee-ult] > .party-card::after { clip-path: ${FSHAPE} !important; }
+    /* A free place: a dashed flag, the + in a dashed ring. */
+    ${FS}[data-kee-fslot="free"] > .party-card { background: none !important; clip-path: none !important; }
+    ${FS}[data-kee-fslot="free"] > .party-card > .party-card-surface { clip-path: ${FSHAPE} !important; background: ${FDASH} 0 0 / 100% 100% no-repeat !important; }
+    ${FS}[data-kee-fslot="free"] button { justify-content: flex-start !important; padding-top: ${FU(124)}; }
+    ${FS}[data-kee-fslot="free"] button > div { width: ${FU(84)}; height: ${FU(84)}; border: 1.5px dashed rgba(255,255,255,.4); border-radius: 50%; }
+    ${FS}[data-kee-fslot="free"] button:hover > div { border-color: #16b4dc; }
+    /* Only the form tiers glow, along the top. */
+    ${FS} > [${QBOX}="glow"] > i { clip-path: ${FSHAPE} !important; }
+    ${FS} > [${QBOX}="glow"] { -webkit-mask: linear-gradient(#000, transparent 130px); mask: linear-gradient(#000, transparent 130px); }
+    ${FS}:not([data-kee-ult]) > [${QBOX}="glow"]:not(.warm):not(.hot):not(.ultra) { display: none; }
+    ${FS} > [${QBOX}="card"] { top: ${FU(20)} !important; }
+    /* Avatar: Karasu's own (with its Karasu+ border), scaled up to 164 units. */
+    ${FS} .party-card-surface > .absolute[class*="top-1/2"] { top: ${FU(84)} !important; transform: none !important; translate: none !important; }
+    ${FS} .party-card-surface > .absolute[class*="top-1/2"] > .relative { scale: var(--kee-az, 2); transform-origin: 50% 0; }
+    ${FS} .party-card-surface > .absolute[class*="top-1/2"] > .relative > .absolute.right-0.top-0 { scale: .62; transform-origin: 100% 0; }
+    ${FS} [${QBOX}="remb"].r1 { width: calc(${FU(37)} / var(--kee-az, 2)); height: calc(${FU(37)} / var(--kee-az, 2)); right: 0; bottom: 0; border-width: 1px; }
+    ${FS} [${QBOX}="remb"].r1 svg { width: 56%; height: 56%; }
+    ${FS} .party-card-surface > .bottom-0.text-center { top: ${FU(286)} !important; bottom: auto !important; padding: 0 ${FU(9)} !important; }
+    ${FS} .party-card-surface > .bottom-0.text-center > :first-child { font-size: calc(${FU(34)} * var(--kee-nf, 1)) !important; line-height: ${FU(42)} !important; font-family: Oxanium, "Segoe UI", system-ui, sans-serif; }
+    ${FS}[data-kee-felo] .party-card-surface > .bottom-0.text-center > .font-mono { position: absolute !important; clip-path: inset(100%) !important; pointer-events: none; } /* clipped, so still "visible" for elosIn */
+    ${FS} .party-pending-caption { position: absolute; left: 0; right: 0; top: ${FU(132)}; margin: 0 !important; }
+    ${FS} .party-member-status { left: ${FU(12)} !important; top: ${FU(74)} !important; }
+    ${FS} > .party-kick { top: calc(100% + ${FU(50)}) !important; }
+    ${FS}[data-kee-fslot="own"] > .party-kick { top: calc(100% + ${FU(22)}) !important; }
+    ${FH} [${QBOX}="fan"] { position: absolute; inset: 0; z-index: 22; pointer-events: none; }
+    ${FH} [${QBOX}="syn"] { left: 0; right: 0; top: calc(100% - ${FU(27)}); transform: none; }
+    ${FH} [${QBOX}="ladder"] { margin: -10px auto 0 !important; }
+    /* Controls: mode and maps on the left, Queue in the middle, the numbers on the right. */
+    ${FH} .queue-actions { max-width: var(--kee-fw); grid-template-columns: minmax(0, 1fr) minmax(0, 34%) minmax(0, 1fr) !important; align-items: start !important; padding-top: 14px !important; gap: 0 !important; }
+    ${FH} .queue-actions > * { grid-row: 1; min-width: 0; }
+    ${FH} .queue-actions > .queue-mode-bar { grid-column: 1; justify-self: start !important; margin: 16px 0 0 !important; }
+    ${FH} .queue-actions > .queue-map-modes { grid-column: 1; justify-self: start !important; margin: 16px 0 0 calc(var(--kee-fw) * .155 + 8px) !important; }
+    ${FH} .queue-actions .queue-control-select { width: calc(var(--kee-fw) * .155); padding-inline: 10px 26px; }
+    ${FH} .queue-actions .queue-control-select > svg { right: 10px; }
+    ${FH} .queue-actions > .queue-play-action { grid-column: 2; padding: 0 !important; }
+    ${FH} .queue-play-button { clip-path: none !important; min-height: 64px; padding: 8px 12px !important; border-radius: 0; font: 700 25px/1.15 Quantico, Oxanium, sans-serif !important; }
+    ${FH} [${QBOX}="finfo"] { grid-column: 3; justify-self: end; width: calc(100% - 20px); }`;
+  // Inside the flag, over Karasu's card: role, Elo, XP rank and the gold tail.
+  const FAN_CSS = `
+    :host { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
+    .r { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; }
+    .q { font-family: Quantico, Oxanium, sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .role { top: ${FU(257)}; font-size: ${FU(20)}; line-height: ${FU(26)}; font-weight: 700; color: color-mix(in srgb, var(--rc) 72%, #fff); }
+    .role span { pointer-events: auto; }
+    .elo { top: ${FU(335)}; height: ${FU(42)}; display: flex; align-items: center; justify-content: center; gap: ${FU(9)}; font-size: ${FU(29)}; line-height: 1; color: color-mix(in srgb, var(--lc) 82%, #fff); }
+    .hx { --lc: inherit; width: ${FU(29)}; height: ${FU(32)}; flex: none; } .hx svg { display: block; width: 100%; height: 100%; }
+    .hx path { fill: color-mix(in srgb, var(--lc) 18%, #0b0e14); stroke: var(--lc); stroke-width: 3; }
+    .xp { top: ${FU(383)}; display: flex; align-items: baseline; justify-content: center; gap: ${FU(7)}; font-size: max(9.5px, ${FU(14)}); font-weight: 700; color: #c3cad4; }
+    .xp b { font-size: ${FU(18)}; color: color-mix(in srgb, var(--xc) 82%, #fff); }
+    .xp b.max { background: linear-gradient(90deg, #22d3ee, #a78bfa, #e879f9, #fb7185, #e4ae39); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .tail { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .bon { bottom: ${FU(48)}; display: flex; align-items: center; justify-content: center; gap: ${FU(5)}; font-size: ${FU(28)}; line-height: 1; color: #1a1204; }
+    .bon svg { width: ${FU(24)}; height: ${FU(24)}; }
+    .bon span { pointer-events: auto; display: inline-flex; align-items: center; gap: inherit; }`;
+  const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-6 1-10z" fill="currentColor"/></svg>';
+  // Each player's win-streak bonus going into their next game: Competitive wins in a row above their team's
+  // average (hotStreak's rule). Asked again when their Elo changes or after 3 minutes; one request a party.
+  const fanHot = new Map(); // "steam|elo" -> { hot, at } | { at } while loading
+  async function loadFanHot(list) {
+    const now = Date.now();
+    const want = list.filter((k) => { const g = fanHot.get(k); return !g || now - g.at > TTL.player; }).slice(0, 5);
+    if (!want.length) return;
+    want.forEach((k) => fanHot.set(k, { ...fanHot.get(k), at: now }));
+    try {
+      const d = await api(`query (${want.map((_, i) => `$h${i}: bigint!`).join(", ")}) {`
+        + want.map((_, i) => ` h${i}: v_player_elo(where: { player_steam_id: { _eq: $h${i} }, type: { _eq: "Competitive" } },`
+          + ` order_by: { match_created_at: desc }, limit: 5) { match_result performance_multiplier }`).join("") + " }",
+        Object.fromEntries(want.map((k, i) => [`h${i}`, k.split("|")[0]])));
+      want.forEach((k, i) => fanHot.set(k, { hot: streakBefore(d[`h${i}`] || []).hot, at: now }));
+    } catch { /* asked again in 3 minutes */ }
+    if (alive()) decorateFan();
+  }
+  let fanCards = [];
+  function decorateFan(players) {
+    if (players) fanCards = players;
+    if (!isFancy()) return;
+    const ask = [];
+    for (const p of fanCards) {
+      const { w, card, name, own, steam, elo } = p;
+      if (!w.isConnected) continue;
+      const put = (k, v) => { if (w.style.getPropertyValue(k) !== v) w.style.setProperty(k, v); };
+      const kind = own ? "own" : name ? "mate" : "free";
+      if (w.getAttribute("data-kee-fslot") !== kind) w.setAttribute("data-kee-fslot", kind);
+      let host = w.querySelector(`:scope > [${QBOX}="fan"]`);
+      const known = Number.isFinite(elo);
+      w.toggleAttribute("data-kee-felo", !!name && known);
+      if (!name) { host?.remove(); ["--kee-az", "--kee-nf", "--kee-fc"].forEach((k) => w.style.removeProperty(k)); continue; }
+      const lv = known ? M.level(elo) : null;
+      if (lv) put("--kee-fc", lv.color); else w.style.removeProperty("--kee-fc");
+      const u = parseFloat(fancyHtml().style.getPropertyValue("--kee-u")) || 1;
+      const av = card.querySelector(".party-avatar"), aw = av ? av.offsetWidth : 0;
+      if (aw > 0) put("--kee-az", ((164 * u) / aw).toFixed(3));
+      inkCtx.font = `700 34px Oxanium, "Segoe UI", system-ui, sans-serif`;
+      put("--kee-nf", Math.max(0.5, Math.min(1, 200 / (inkCtx.measureText(name).width || 1))).toFixed(3));
+      const got = settings.queueRoles && steam ? roleCache.get(steam) : null;
+      const role = got && !got.none ? got.roles[0].role : null;
+      const xp = steam ? xpCache.get(String(steam)) : null;
+      const hk = steam && known ? `${steam}|${elo}` : null;
+      if (hk) ask.push(hk);
+      const hot = hk ? fanHot.get(hk)?.hot || 0 : 0;
+      const x = hot >= 2 ? String(+M.streakBonus(hot, 9).toFixed(2)) : "";
+      const key = [kind, elo, got ? role || "none" : "", xp, x, hot].join("|");
+      if (host?.dataset.key === key) continue;
+      host?.remove();
+      host = document.createElement("div");
+      host.setAttribute(QBOX, "fan");
+      host.dataset.key = key;
+      const root = host.attachShadow({ mode: "open" });
+      const st = document.createElement("style");
+      st.textContent = FAN_CSS;
+      root.append(st);
+      const row = (cls, ...kids) => { const d = h("div", `r ${cls}`); d.append(...kids); root.append(d); return d; };
+      if (x) {
+        const H = own ? FLAG.own : FLAG.h, N = FLAG.notch, B = 66;
+        const band = (o, k) => `M0 ${H - B - o}L112 ${H - N - B - o}L224 ${H - B - o}V${H - B - o - k}L112 ${H - N - B - o - k}L0 ${H - B - o - k}Z`;
+        const t = h("div");
+        t.innerHTML = `<svg class="tail" viewBox="0 0 224 ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="${H - N - B}" x2="0" y2="${H}">
+          <stop offset="0" stop-color="#ffdf80"/><stop offset=".5" stop-color="#fbbf24"/><stop offset="1" stop-color="#e08c0b"/></linearGradient>
+          <clipPath id="c"><path d="M4 4H220V${H - 5.7}L112 ${H - N - 4.3}L4 ${H - 5.7}Z"/></clipPath></defs>
+          <g clip-path="url(#c)"><path d="M0 ${H - B}L112 ${H - N - B}L224 ${H - B}V${H}H0Z" fill="url(#g)"/><path d="${band(5, 8)}" fill="#fbbf24" opacity=".6"/><path d="${band(18, 6)}" fill="#fbbf24" opacity=".28"/></g></svg>`;
+        root.append(t.firstChild);
+        const b = h("span", "q");
+        b.innerHTML = FLAME;
+        b.append(`×${x}`);
+        b.title = `Win-streak bonus: ${own ? "your" : "their"} next win above the team's average gets ×${x} Elo · ${hot}${hot >= 5 ? "+" : ""} such wins in a row`;
+        row("bon", b);
+      }
+      if (got) {
+        const s = h("span", "", role ? ROLE_LOOK[role][0] : "No role yet");
+        s.title = roleTip(name, got);
+        row("role", s).style.setProperty("--rc", ROLE_LOOK[role || "unknown"][1]);
+      }
+      if (lv) {
+        const hx = h("span", "hx");
+        hx.append(hexSvg(lv, 20));
+        row("elo q", hx, h("span", "", Math.round(elo).toLocaleString())).style.setProperty("--lc", lv.color);
+      }
+      if (xp != null) {
+        const b = h("b", `q${xp >= XP_MAX ? " max" : ""}`, String(xp));
+        row("xp", h("span", "", "XP RANK:"), b).style.setProperty("--xc", xp >= XP_MIN ? xpColour(xp) : "#8a8b96");
+      }
+      w.append(host);
+    }
+    if (ask.length) loadFanHot(ask);
+  }
+  // Players in queue, matches live and (while searching) the time, read from Karasu's hidden stat bar.
+  const FINFO_CSS = `
+    :host { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
+    .fi { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+    .p { display: flex; align-items: stretch; width: 100%; height: 64px; box-sizing: border-box; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; background: #0d1118; }
+    .s { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
+    .s + .s { border-left: 1px solid rgba(255,255,255,.12); }
+    .s[hidden] { display: none; }
+    .s b { font: 700 25px/1 Quantico, Oxanium, sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
+    .s span { display: flex; align-items: center; gap: 5px; font-size: 11.5px; line-height: 1.1; font-weight: 600; color: #b4bdc9; }
+    .s i { width: 7px; height: 7px; border-radius: 50%; background: #ef4444; }`;
+  function fancyInfo(bar) {
+    const act = document.querySelector(".queue-actions");
+    let host = document.querySelector(`[${QBOX}="finfo"]`);
+    if (!isFancy() || !act) { host?.remove(); return; }
+    if (host && host.parentElement !== act) { host.remove(); host = null; }
+    if (!host) {
+      host = shadowHost("div", "finfo", "", () => {
+        const box = h("div", "fi"), p = h("div", "p");
+        for (const [k, label] of [["q", "players in queue"], ["m", "matches live"], ["t", "searching"]]) {
+          const s = h("div", `s ${k}`), l = h("span");
+          if (k === "m") l.append(h("i"));
+          l.append(label);
+          s.append(h("b"), l);
+          p.append(s);
+        }
+        const back = h("button", "back", "Revert back to Karasu design");
+        back.type = "button";
+        back.addEventListener("click", () => setSync({ featFancyQueue: false, fancyAsked: true }));
+        box.append(p, back);
+        return box;
+      });
+      const st = document.createElement("style");
+      st.textContent = FINFO_CSS;
+      host.shadowRoot.append(st);
+      act.append(host);
+    }
+    // Karasu's columns: Your ELO, Players queued (matches live under it), Elapsed.
+    const cols = [...bar.querySelectorAll(`:scope > .queue-stat:not([${QBOX}])`)];
+    const col = (re, i) => cols.find((c) => re.test(c.querySelector(".queue-stat-label")?.textContent || "")) || cols[i];
+    const pq = col(/players/i, 1), el = col(/elapsed/i, 2);
+    const time = (el?.querySelector(".queue-stat-value")?.textContent || "").trim();
+    const put = (k, v) => {
+      const s = host.shadowRoot.querySelector(`.s.${k}`), b = s.querySelector("b");
+      if (s.hidden !== !v) s.hidden = !v;
+      if (v && b.textContent !== v) b.textContent = v;
+    };
+    put("q", (pq?.querySelector(".queue-stat-value")?.textContent || "").trim());
+    put("m", (pq?.querySelector(".queue-stat-detail")?.textContent.match(/\d[\d.,]*/) || [""])[0]);
+    put("t", /\d/.test(time) ? time : "");
+    const one = host.shadowRoot.querySelector(".s.m span").lastChild, word = host.shadowRoot.querySelector(".s.m b").textContent === "1" ? "match live" : "matches live";
+    if (one.nodeValue !== word) one.nodeValue = word;
+  }
+
   function decorateQueue() {
     const bar = document.querySelector("dl.queue-stats");
     const slots = [...document.querySelectorAll(".party-slots > div")];
@@ -8750,10 +9026,12 @@
       document.querySelectorAll(".party-card [data-kee-xpname]").forEach((x) => xpName(x, 0, false));
       qxpCards = [];
       if (bar) { bar.style.removeProperty("grid-template-columns"); bar.style.removeProperty("max-width"); }
+      fancyLayout([]);
       queueCss(false);
       return;
     }
     queueCss(true);
+    const fancy = fancyLayout(slots);
     const me = myName();
     const players = [];
     const people = [], steams = [], qxp = [];
@@ -8783,17 +9061,17 @@
       // Ultimate by the Elo on the card (the made-up one while Santa has it).
       const cardElo = own && xmFaking() ? xm.shown : elo;
       w.toggleAttribute("data-kee-ult", Number.isFinite(cardElo) && !M.level(cardElo).next);
-      players.push({ w, card, name, own, steam, invited: !!card?.classList.contains("is-invited"), f, fx });
+      players.push({ w, card, name, own, steam, elo: cardElo, invited: !!card?.classList.contains("is-invited"), f, fx });
       qxp.push({ card, steam });
       // The card: glow behind it, border in the form level's colour, form label above the avatar.
       if (!f) {
-        w.querySelectorAll(`:scope > [${QBOX}]:not([${QBOX}="syn"])`).forEach((x) => x.remove());
+        w.querySelectorAll(`:scope > [${QBOX}]:not([${QBOX}="syn"]):not([${QBOX}="fan"])`).forEach((x) => x.remove());
         if (w.hasAttribute(QSLOT)) { w.removeAttribute(QSLOT); w.style.removeProperty("--kee-lc"); }
         continue;
       }
       const tier = formTier(f.gap, f.elo, heatOfC(f.c, f.elo));
       w.setAttribute(QSLOT, tier || "lv");
-      w.style.setProperty("--kee-lc", fx.lv.color);
+      w.style.setProperty("--kee-lc", fancy && Number.isFinite(cardElo) ? M.level(cardElo).color : fx.lv.color);
       let glow = w.querySelector(`:scope > [${QBOX}="glow"]`);
       if (!glow) {
         glow = document.createElement("div");
@@ -8845,7 +9123,10 @@
     if (steams.length && lbCache) loadForms(steams);
     decorateQueueXp(qxp);
     decorateSynergy(players);
-    decorateRoles(players, slots);
+    decorateRoles(players);
+    decorateFan(players);
+    fancyInfo(bar);
+    fancyPrompt(slots);
 
     // The stat bar: "Your form". (A "Party form" column was tried in v2.6.4–2.7.0 and removed in
     // v2.7.1: Miroslav found it too much text for too little information.)
@@ -8985,7 +9266,7 @@
     if (!alive()) return;
     const bar = document.querySelector("dl.queue-stats");
     const secs = bar ? queueSecs(bar) : null;
-    const ok = bar && new Date().getMonth() === 11 && feat("featQueue") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const ok = bar && new Date().getMonth() === 11 && feat("featQueue") && !isFancy() && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (secs !== null) xmQueue(secs);
     if (xm) {
       // Karasu wrote a new value (a game ended) or the figure went away: just leave.
@@ -9822,6 +10103,7 @@
     .ends.hasb { margin-top: 26px; margin-bottom: -16px; }
     .ends.hasb span { position: relative; top: -21px; }
     .ends span { width: 26px; display: flex; justify-content: center; white-space: nowrap; }
+    :host-context(html[data-kee-fancy]) .lad { background: none; border-color: transparent; box-shadow: none; padding: 4px 0 2px; }
   `;
   function decorateLadder(own) {
     const party = document.querySelector(".queue-party");
@@ -12134,7 +12416,7 @@
     booting--; refresh(true); });
   // featMatches (v4.0.5) is on until it is set (v4.3.8; before that it started as the last-5 switch was).
   // featNemeses (v4.0.8) starts as the opposite of v4.0.6's "Hide nemeses" (featHideNemeses).
-  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, featLegacy: false, queueRoles: true, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null, perfMode: false, featMuteAnim: false, featLauncher: false, launcherApp: true }, (v) => {
+  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, featLegacy: false, queueRoles: true, fancyAsked: false, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null, perfMode: false, featMuteAnim: false, featLauncher: false, launcherApp: true }, (v) => {
     if (typeof v.featMatches !== "boolean") v.featMatches = true;
     if (typeof v.featNemeses !== "boolean") v.featNemeses = v.featHideNemeses !== true;
     settings = v; muteOn = v.featMuteAnim === true; setPerf(v.perfMode === true); booting--; refresh(true);

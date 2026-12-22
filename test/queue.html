@@ -12,6 +12,21 @@
   .bottom-0 { bottom: 0; } .z-20 { z-index: 20; } .px-3 { padding-left: 12px; padding-right: 12px; } .pb-3 { padding-bottom: 12px; } .text-center { text-align: center; }
   .block { display: block; } .w-full { width: 100%; } .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .text-sm { font-size: 14px; } .font-bold { font-weight: 700; }
   .mt-0\.5 { margin-top: 2px; } .font-mono { font-family: ui-monospace, monospace; } .text-\[10px\] { font-size: 10px; } .uppercase { text-transform: uppercase; } .tracking-\[0\.14em\] { letter-spacing: .14em; } .text-white\/60 { color: rgba(255,255,255,.6); }
+  /* The page in its scroll box, the controls row and the party extras, as read live 2026-12-22 (v7.0.7). */
+  .page { position: absolute; left: 240px; right: 60px; top: 60px; bottom: 7px; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+  .queue-party { padding: 4px 20px 0; position: relative; }
+  .queue-control { display: flex; flex-direction: column; position: relative; }
+  .queue-control-label { position: absolute; bottom: calc(100% + 8px); left: 0; width: 100%; text-align: center; color: #a1a1aa; font-size: 10px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
+  .queue-control-select { width: 160px; min-height: 44px; position: relative; display: flex; align-items: center; justify-content: center; padding: 0 30px; background: rgba(255,255,255,.045); border: 0; color: #fafafa; font: 600 12px Oxanium, sans-serif; }
+  .queue-control-select > svg { position: absolute; right: 14px; }
+  .queue-actions[data-v-07141458] { align-items: center; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,260px) minmax(0,1fr); margin: 0 auto 16px; padding-top: 8px; width: 100%; }
+  .queue-mode-bar[data-v-07141458] { display: flex; justify-self: end; margin-right: 28px; } .queue-map-modes[data-v-07141458] { display: flex; margin-left: 28px; }
+  .queue-play-action { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+  .queue-play-button[data-v-07141458] { padding: 18px 16px; border: 0; background: linear-gradient(110deg, #16b4dc, #0e7d99); color: #041318; font: 700 15px Oxanium, sans-serif; letter-spacing: .06em; text-transform: uppercase; clip-path: polygon(12px 0,calc(100% - 12px) 0,100% 12px,100% calc(100% - 12px),calc(100% - 12px) 100%,12px 100%,0 calc(100% - 12px),0 12px); }
+  .alerts { align-self: center; min-height: 44px; background: none; border: 0; color: #a1a1aa; font: 600 12px Oxanium, sans-serif; }
+  .party-kick[data-v-07141458] { position: absolute; left: 50%; top: calc(100% + 6px); transform: translate(-50%); min-height: 32px; background: none; border: 0; color: #ef4444; font: 700 11px Oxanium, sans-serif; white-space: nowrap; }
+  .party-captain-crown[data-v-07141458] { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translate(-50%); color: #e9c363; width: 20px; height: 20px; }
+  .free { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; background: none; border: 0; color: #a1a1aa; font: 200 40px/1 sans-serif; } .free > div { display: flex; align-items: center; justify-content: center; }
   .avatar { width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(255,255,255,.15); display: grid; place-items: center; font-weight: 700; background: #333; }
   .plus { display: grid; place-items: center; height: 100%; color: #777; font-size: 40px; font-weight: 200; }
   .shade { position: absolute; inset: 0; background: linear-gradient(180deg,rgba(0,0,0,.05) 0%,rgba(0,0,0,.16) 38%,rgba(0,0,0,.78) 76%,rgba(0,0,0,.96) 100%); }
@@ -34,7 +49,7 @@
   .queue-elo-delta[data-v-07141458] { clip-path: polygon(4px 0px, 100% 0px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0px 100%, 0px 4px); font-size: 11px; font-weight: 700; letter-spacing: .02em; line-height: 1.2; padding: 2px 6px; position: absolute; top: -2px; white-space: nowrap; }
   .queue-elo-delta.is-win[data-v-07141458] { background: rgba(74,222,128,.14); color: #4ade80; left: calc(100% + 6px); }
   .queue-elo-delta.is-loss[data-v-07141458] { background: rgba(239,68,68,.14); color: #ef4444; right: calc(100% + 6px); }
-  .maps-grid { display: grid; grid-template-columns: repeat(7, 170px); gap: 8px; margin: 0 0 20px 240px; }
+  .maps-grid { display: grid; grid-template-columns: repeat(7, 170px); gap: 8px; margin: 0 0 20px; }
   .maps-grid button { position: relative; aspect-ratio: 16/9; overflow: hidden; border-radius: 4px; border: 2px solid #0ea5e9; padding: 0; background: #333; }
   .maps-grid button[aria-pressed="false"] { border-color: rgba(255,255,255,.1); opacity: .55; }
   .maps-grid .art { position: absolute; inset: 0; } .maps-grid .sh { position: absolute; inset: 0; background: linear-gradient(to top,rgba(0,0,0,.72) 0%,transparent 55%); }
@@ -42,7 +57,7 @@
   .sidebar { position: fixed; left: 10px; bottom: 20px; }
 </style></head><body>
 <div class="sidebar"><div class="min-w-0"><div class="truncate min-w-0"><span>AREDONE</span></div><button aria-label="ELO, primary Level 2 785"><span>785</span></button></div></div>
-<div style="padding: 20px 0 0 240px">
+<div class="page">
 <dl class="queue-stats" data-v-07141458>
   <div class="queue-stat" data-v-07141458><dt class="queue-stat-label" data-v-07141458>Your ELO</dt><dd class="queue-stat-value" data-v-07141458><span class="queue-elo-figure" data-v-07141458>785 <span class="queue-elo-delta is-win" data-v-07141458><span class="sr-only">Last match: +12</span><span aria-hidden="true">+12</span></span></span></dd><dd class="queue-stat-detail" data-v-07141458>5v5</dd></div>
   <div class="queue-stat" data-v-07141458><dt class="queue-stat-label" data-v-07141458>Players queued</dt><dd class="queue-stat-value" data-v-07141458>10</dd><dd class="queue-stat-detail" data-v-07141458>2 matches live</dd></div>
@@ -50,20 +65,24 @@
 </dl>
 <div class="queue-party" data-v-07141458><div class="party-strip" data-v-07141458>
 <div class="party-slots grid items-end justify-center gap-6" data-v-07141458 id="slots" style="grid-template-columns: repeat(5, minmax(0, 156px)); --party-slot-count: 5"></div>
-</div></div></div>
+</div></div>
+<div class="queue-actions" data-v-07141458><div class="queue-mode-bar" data-v-07141458><div class="queue-control"><span class="queue-control-label">Game mode</span><button class="queue-control-select"><span>5v5</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button></div></div>
+  <div class="queue-play-action flex w-full" data-v-07141458><button class="queue-play-button w-full" data-v-07141458>▶ Queue</button><button class="alerts">Karasu Match Alerts</button></div>
+  <div class="queue-map-modes" data-v-07141458><div class="queue-control"><span class="queue-control-label">Map preferences</span><button class="queue-control-select"><span>Competitive</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button></div></div></div>
 <!-- Karasu's MapPreferences grid (data-v-75098c2a): a button per map with the name in span.map-poster-name. -->
 <div class="maps-grid" id="maps" data-v-75098c2a></div>
+</div>
 <script>
   const MAPS = [["ANCIENT", "#3d5a3a,#a5b89e"], ["ANUBIS", "#a8744a,#e0b48a"], ["CACHE", "#3a4048,#9aa4af"], ["CBBLE", "#6d6450,#c9bd9a"], ["DUST2", "#9c7f57,#d8c095"],
     ["INFERNO", "#6b3b26,#c88c62"], ["MIRAGE", "#9a7448,#e6c28d"], ["NUKE", "#5c7690,#c7d9e8"], ["OG TRAIN", "#3e4436,#a3a585"]];
   document.getElementById("maps").innerHTML = MAPS.map(([n, c], i) => `<button type="button" aria-pressed="${i !== 3}" data-v-75098c2a><span class="art" style="background:linear-gradient(135deg,${c})"></span><span aria-hidden="true" class="sh"></span><span class="map-poster-name" data-v-75098c2a>${n}</span></button>`).join("");
-  const P = [["Kowal", 1180], ["vex", 1320], ["AREDONE", 785, true], ["mls", 940], null];
+  const P = window.PARTY || [["Kowal", 1180], ["vex", 1320], ["AREDONE", 785, true], ["mls", 940], null];
   document.getElementById("slots").innerHTML = P.map((p) => !p
-    ? `<div class="relative aspect-[3/4] min-w-0" data-v-07141458><div class="party-card absolute inset-0 overflow-hidden" data-v-07141458><div class="party-card-surface" data-v-07141458><div class="plus">+</div></div></div></div>`
+    ? `<div class="relative aspect-[3/4] min-w-0" data-v-07141458><div class="party-card absolute inset-0 overflow-hidden" data-v-07141458><div class="party-card-surface" data-v-07141458><button class="free"><div>+</div></button></div></div></div>`
     : `<div class="relative aspect-[3/4] min-w-0${p[2] ? " party-card-own" : ""}" data-v-07141458><div class="party-card absolute inset-0 overflow-hidden" data-v-07141458><div class="party-card-surface" data-v-07141458>
-        <div class="banner"></div><span class="shade"></span>
+        <span class="banner absolute inset-0 z-0"></span><span class="shade absolute inset-0"></span>
         <div class="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center"><div class="relative"><span class="${p[0] === "Kowal" ? "kp-cosmetic kp-avatar-KARASU_PLUS_EMBER_TRAIL rounded-full" : "rounded-full"}"><span class="avatar party-avatar">${p[0].slice(0, 2).toUpperCase()}</span></span></div></div>
         <div class="absolute inset-x-0 bottom-0 z-20 px-3 pb-3 text-center"><span class="block w-full truncate text-sm font-bold"><span>${p[0]}</span></span><div class="mt-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-white/60">${p[1]} ELO </div></div>
-      </div></div></div>`).join("");
+      </div></div>${window.CAPTAIN ? (p[2] ? '<svg class="party-captain-crown" data-v-07141458 viewBox="0 0 24 24" fill="currentColor"><path d="M3 7l5 4 4-6 4 6 5-4-2 11H5z"/></svg>' : '<button class="party-kick" data-v-07141458>Kick</button>') : ""}</div>`).join("");
 </script>
 </body></html>
