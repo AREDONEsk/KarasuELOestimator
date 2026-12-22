@@ -3413,7 +3413,7 @@
     .mid { flex: 1; min-width: 0; }
     .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
     .yk { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 8.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #a1a1aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-    .big { font-size: 17px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .big { font-size: 17px; font-weight: 700; line-height: 1.1; margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .big b { color: var(--xc); text-shadow: 0 0 10px color-mix(in srgb, var(--xc) 50%, transparent); }
     .big span { color: #71717a; font-size: 11px; font-weight: 600; }
     .bar { position: relative; height: 4px; border-radius: 9px; background: rgba(255,255,255,.08); margin-top: 5px; overflow: hidden; }
@@ -3440,7 +3440,7 @@
       color: transparent; text-shadow: none; filter: drop-shadow(0 0 6px rgba(136,71,255,.5)); }
     .b.max .bar i { background: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39); box-shadow: 0 0 6px rgba(136,71,255,.7); }
     .b.max .cr .fg { filter: drop-shadow(0 0 3px #8847ff); }
-    @container (max-width: 340px) { .yk { display: none; } }`;
+    `;
   let xppKey = "";
   function decorateXpProfile() {
     const old = document.querySelectorAll(`[${XPP}]`);
@@ -3476,9 +3476,8 @@
     const fl = h("i"); fl.style.width = `${Math.min(100, lv / 10)}%`;
     bar.append(fl);
     for (let i = 1; i < 20; i++) { const u = h("u"); u.style.left = `${i * 5}%`; bar.append(u); }
-    const top = h("div", "top");
-    top.append(big, h("div", "yk", `Year ${new Date().getFullYear()}`)); // v7.1.9 (Miroslav): "Year 2026", "Progression" overlapped the badge
-    mid.append(top, bar);
+    // v7.2.0 (Miroslav): "<year> PROGRESSION" on its own line above the level (beside it, it overlapped the badge).
+    mid.append(h("div", "yk", `${new Date().getFullYear()} Progression`), big, bar);
     const kp = h("div", "kp");
     const cr = h("div", "cr");
     cr.style.setProperty("--f", `${fill}%`);
