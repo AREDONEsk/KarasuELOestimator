@@ -6,7 +6,7 @@ Karasu ELO Estimator is an unofficial browser extension for karasu.live. It is n
 
 ## Summary
 
-The extension does not collect, sell, or share any personal data. It does not send any data to the developer or to any third party. Everything it does happens inside your own browser, apart from read-only requests to karasu.live's own public stats service, loading profile pictures (your own when you make a share card, your friends' on the Friends and country leaderboards and in the saved parties row) and, when you click a saved party, party invites sent through karasu.live itself, both described below.
+The extension does not collect, sell, or share any personal data. It does not send any data to the developer or to any third party. Everything it does happens inside your own browser, apart from read-only requests to karasu.live's own public stats service, reading your Steam friends list from Steam (only if you turn on Steam friends), loading profile pictures (your own when you make a share card, your friends' on the Friends and country leaderboards and in the saved parties row) and, when you click a saved party, party invites sent through karasu.live itself, all described below.
 
 ## What the extension reads
 
@@ -25,7 +25,7 @@ It uses this only to calculate win chances, estimated Elo gain or loss, level es
 
 ## Network requests
 
-Apart from the party invites described under Saved parties and the profile pictures described below, the extension's only network requests are read-only queries to karasu.live's public stats API (api.karasu.live) and, for leaderboard places, karasu.live's own public leaderboard. This is the same public data karasu.live's own pages load, and it needs no login. The extension never sends your karasu.live login or any account details, and never contacts any server run by the developer. Answers about other players and matches are kept on your computer for a short time (see the lookup cache below), so opening the same page again, or in another tab, usually doesn't ask again. Questions asked at the same moment (for example everything a match page needs) are sent together as one request, at most four requests run at once, and if karasu.live answers that it is busy, the extension waits before asking again. It asks for:
+Apart from the party invites described under Saved parties, the Steam friends list described under Steam friends (only if you turn it on) and the profile pictures described below, the extension's only network requests are read-only queries to karasu.live's public stats API (api.karasu.live) and, for leaderboard places, karasu.live's own public leaderboard. This is the same public data karasu.live's own pages load, and it needs no login. The extension never sends your karasu.live login or any account details, and never contacts any server run by the developer. Answers about other players and matches are kept on your computer for a short time (see the lookup cache below), so opening the same page again, or in another tab, usually doesn't ask again. Questions asked at the same moment (for example everything a match page needs) are sent together as one request, at most four requests run at once, and if karasu.live answers that it is busy, the extension waits before asking again. It asks for:
 
 - **Your usual HLTV range.** When you open your own profile, the HLTV ratings of your last 30 games, using your public Steam ID from the page address. At most once every 5 minutes.
 - **Your last game's result.** Right after your Elo changes (a game just ended), your latest Elo change and the HLTV ratings of your last 30 games, using your public Steam ID, to show how your Elo and form moved in the "Last match" card. Asked up to 5 times in the first minute, until karasu.live has recorded the game.
@@ -108,6 +108,10 @@ In a match room that isn't finished, the extension shows your ping to the match'
 ## Saved parties
 
 The play (queue) page has a row of parties you saved yourself. When you click one, the extension asks karasu.live's own page to invite that party's online players, with the same function karasu.live's "Invite friends" window uses, so the invites go out from your karasu.live account just as if you had sent them there. It never invites anyone without that click. You can hide the row in the popup's Settings tab (Saved parties, on by default); your parties are kept until you delete them.
+
+## Steam friends
+
+Steam friends is off until you turn it on with the "Show Steam friends" button under karasu.live's friend list (you can hide the button) or in the popup's Tools tab. Chrome then asks you to allow access to steamcommunity.com; without that, nothing is read. While it is on and karasu.live's friend list is open, the extension reads your own friends list (Steam IDs only) from steamcommunity.com, using the Steam sign-in your browser already has, at most about once every 30 minutes. It never sees your Steam password and does not read or store your Steam cookies. It then sends those public Steam IDs to karasu.live's public stats API to find which of them play on Karasu, with their public name, picture address and Elo, and leaves out the ones already on your Karasu friend list. Whether they are online comes from the list karasu.live's own page already holds. The players found are kept in this browser for 30 minutes and then replaced; turning the switch off deletes them and gives the steamcommunity.com access back. Nothing is changed on Steam, and nothing goes to the developer.
 
 ## Match found alert
 

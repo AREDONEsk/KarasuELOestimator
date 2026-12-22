@@ -7,6 +7,7 @@
 // Since v7.3.8 it also serves the queue page's saved parties (parties.js): "party" returns your accepted friends
 // and current party (Steam ID, name, avatar, online), and "invite" calls Karasu's own party invite for the
 // players of the saved party you clicked, the same function its "Invite friends" window uses.
+// "online" tells steam.js which of the Steam friends it lists are online on Karasu, from the same store.
 (() => {
   "use strict";
   if (window.__keeBridge) return;
@@ -74,7 +75,14 @@
   }
   window.addEventListener("message", async (e) => {
     if (e.source !== window || !e.data) return;
-    if (e.data.keeAsk === "party") window.postMessage(party(), location.origin);
+    if (e.data.keeAsk === "online") { // steam.js: which of these players are online
+      let ids = [];
+      try {
+        const now = new Set((pinia()?._s?.get("matchmaking")?.onlinePlayerSteamIds || []).map(String));
+        ids = (Array.isArray(e.data.ids) ? e.data.ids : []).map(String).filter((s) => now.has(s));
+      } catch { /* Karasu changed its store: everyone shows as offline */ }
+      window.postMessage({ keeOnline: true, ids }, location.origin);
+    } else if (e.data.keeAsk === "party") window.postMessage(party(), location.origin);
     else if (e.data.keeAsk === "invite") {
       const ids = (Array.isArray(e.data.ids) ? e.data.ids : []).map(String).filter(isId).slice(0, 4);
       window.postMessage({ keeInvited: true, n: e.data.n, res: await invite(ids) }, location.origin);

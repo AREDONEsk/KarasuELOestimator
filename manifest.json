@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Karasu ELO Estimator",
-  "version": "7.5.3",
+  "version": "7.5.4",
   "description": "Unofficial. Win chance and estimated Elo gain/loss for both teams on karasu.live, plus auto-accept you can switch off.",
   "icons": {
     "16": "icons/16.png",
@@ -14,6 +14,9 @@
   ],
   "host_permissions": [
     "https://api.karasu.live/*"
+  ],
+  "optional_host_permissions": [
+    "https://steamcommunity.com/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -32,6 +35,7 @@
         "autojoin.js",
         "ping.js",
         "parties.js",
+        "steam.js",
         "sound.js",
         "alert.js"
       ],
