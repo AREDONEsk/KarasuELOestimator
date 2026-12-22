@@ -3278,6 +3278,9 @@
       background-clip: text !important; -webkit-text-fill-color: transparent !important; color: transparent !important; }
     [data-kee-xpname="ult"] { background: linear-gradient(90deg, #06b6d4 0%, #22d3ee 30%, #a5f3fc 50%, #22d3ee 70%, #06b6d4 100%) !important; -webkit-background-clip: text !important;
       background-clip: text !important; -webkit-text-fill-color: transparent !important; color: transparent !important; }
+    /* v7.3.2 (Miroslav): the rainbow name glows on the queue page too, in the match room's purple. */
+    [data-kee-xpname="max"][data-kee-xpname] { filter: drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000)
+      drop-shadow(0 0 6px rgba(136, 71, 255, .75)); }
     /* v7.0.3 (Miroslav): the level 1000 rainbow drifts through the name (Mute animations / Performance mode stop it). */
     @keyframes keeXpRain { to { background-position: 120px 0; } }
     @media (prefers-reduced-motion: reduce) { [data-kee-xpname="max"] { animation: none !important; } }
@@ -3325,7 +3328,7 @@
     [data-kee-xpplus] .match-overview__player-name[data-kee-xpname] { filter: drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000)
       drop-shadow(0 0 6px color-mix(in srgb, var(--kee-xc) 55%, transparent)) !important; }
     [data-kee-xpplus][data-kee-xp="1000"] .match-overview__player-name[data-kee-xpname] { filter: drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000)
-      drop-shadow(0 0 6px rgba(136, 71, 255, .55)) !important; }
+      drop-shadow(0 0 6px rgba(136, 71, 255, .75)) !important; }
     [data-kee-xp] .match-overview__player-name { filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }${XP_NAME_CSS}`;
   // Karasu+ avatars carry Karasu's cosmetic classes (kp-cosmetic / kp-avatar-*).
   const kpAvatar = (av) => !!av && [av, ...av.querySelectorAll("*")].some((e) => e.classList?.contains("kp-cosmetic") || [...(e.classList || [])].some((c) => c.startsWith("kp-avatar")));
