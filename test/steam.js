@@ -57,9 +57,12 @@ const steam = (json, extra) => ({ ok: true, status: 200, url: "https://steamcomm
   check("under Karasu's list", await ok.page.evaluate(() => document.querySelector("#soc").nextElementSibling?.hasAttribute("data-kee-steam")));
   await ok.page.locator(".hub").screenshot({ path: path.join(__dirname, "steam.png") });
   await ok.host.locator(".hd").click(); check("folds", (await ok.host.locator(".rw").count()) === 0);
-  await ok.page.evaluate(() => chrome.storage.sync.set({ featSteamFriends: false })); check("gone when switched off", (await ok.host.count()) === 0);
+  await ok.page.evaluate(() => chrome.storage.sync.set({ featSteamFriends: false })); check("back to the button when switched off", (await ok.host.locator(".rw").count()) === 0 && (await ok.host.locator(".go").count()) === 1);
+  await ok.page.locator(".hub").screenshot({ path: path.join(__dirname, "steam-button.png") });
   check("asks to sign in to Steam", /Sign in to Steam/.test(await login.host.locator(".em").innerText()));
-  check("off: no section, no requests", (await off.host.count()) === 0 && !off.asked.length && (await off.page.evaluate(() => sent)) === 0);
+  check("off: only the button, no requests", (await off.host.locator(".of").innerText()).replace(/\s+/g, " ").trim() === "Show Steam friends ×" && !off.asked.length && (await off.page.evaluate(() => sent)) === 0);
+  await off.host.locator(".x").click(); await off.page.waitForTimeout(1700);
+  check("button can be hidden for good", (await off.host.count()) === 0 && (await off.page.evaluate(() => chrome.storage.sync.get({}))).steamOfferHidden === true);
   await browser.close();
   console.log(bad ? `${bad} FAILED` : "ALL PASS");
   process.exit(bad ? 1 : 0);

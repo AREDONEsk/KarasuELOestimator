@@ -1,6 +1,6 @@
 // Steam friends: a section under Karasu's own friends in the Social panel with your Steam friends who play on
-// Karasu but aren't in your Karasu friend list. Off until you turn it on in the popup's Tools tab, which asks
-// Chrome for access to steamcommunity.com. background.js reads the list from Steam; one public request (per 250
+// Karasu but aren't in your Karasu friend list. Off until you turn it on in the popup's Tools tab or with the
+// "Show Steam friends" button shown here until then (steam.html); either asks Chrome for access to steamcommunity.com. background.js reads the list from Steam; one public request (per 250
 // friends) to Karasu's stats API finds who plays. The result is kept 30 minutes in storage.local "steamFriends".
 (() => {
   "use strict";
@@ -10,7 +10,7 @@
   const QUERY = "query ($s: [bigint!]) { players(where: { steam_id: { _in: $s } }) { steam_id name avatar_url custom_avatar_url elo } }";
   const alive = () => { try { return !!chrome.runtime?.id; } catch { return false; } };
   const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
-  let on = false, busy = false, data = null, err = "", retryAt = 0, open = true, all = false;
+  let on = false, ready = false, hidden = false, busy = false, data = null, err = "", retryAt = 0, open = true, all = false;
   let karasu = null, online = new Set(), me = null, askedAt = 0, host = null, drawn = "";
 
   const CSS = `
@@ -31,6 +31,9 @@
     .mt i { width: 6px; height: 6px; border-radius: 50%; background: #666; } .mt .on { background: #22c55e; }
     .mt svg { width: 14px; height: 15px; margin-left: 2px; } .mt b { font-family: ui-monospace, monospace; }
     .em { padding: 8px; font-size: 12px; line-height: 1.4; color: #a1a1aa; } .em a, .em button { color: #67e8f9; text-decoration: underline; padding: 0; }
+    .of { display: flex; gap: 4px; padding: 0 8px; }
+    .go { flex: 1; height: 32px; border: 1px dashed rgba(255,255,255,.28); border-radius: 6px; font-size: 12px; font-weight: 600; color: #a1a1aa; }
+    .go:hover { color: #fff; border-color: #16b4dc; } .x { width: 28px; font-size: 16px; color: #8a8b96; } .x:hover { color: #fff; }
     .all { width: 100%; padding: 8px; font-size: 12px; color: #a1a1aa; } .all:hover { color: #fff; }`;
 
   const ask = () => { askedAt = Date.now(); window.postMessage({ keeAsk: "party" }, location.origin); };
@@ -110,20 +113,36 @@
     }
     return box && box !== document.body ? box : null;
   }
+  const drop = () => { host?.remove(); host = null; drawn = ""; };
+  function mount(box) {
+    if (host?.isConnected) return;
+    host = h("div"); host.setAttribute(ATTR, ""); host.attachShadow({ mode: "open" }); drawn = "";
+    box.after(host);
+  }
+  // While it's off (or Steam access was taken back in Chrome): one quiet button, with an × that hides it for good.
+  function offer(box) {
+    if (hidden) return drop();
+    mount(box);
+    if (drawn === "offer") return;
+    drawn = "offer";
+    const r = h("div", "of"), go = h("button", "go", "Show Steam friends"), x = h("button", "x", "×");
+    go.type = x.type = "button"; x.title = "Hide this button"; x.setAttribute("aria-label", "Hide this button");
+    go.addEventListener("click", () => { try { chrome.runtime.sendMessage({ type: "kee-steam-open" }); } catch { /* reloaded */ } });
+    x.addEventListener("click", () => { hidden = true; try { chrome.storage.sync.set({ steamOfferHidden: true }); } catch { /* reloaded */ } draw(); });
+    r.append(go, x);
+    host.shadowRoot.replaceChildren(h("style", "", CSS), r);
+  }
   function draw() {
-    const box = on && list();
-    if (!box) { host?.remove(); host = null; drawn = ""; return; }
+    const box = ready && list();
+    if (!box) return drop();
+    if (!on || err === "off") return offer(box);
     if (Date.now() - askedAt > 15000) ask();
     if (!karasu) return; // Karasu's own list isn't loaded yet, so we can't tell who is already on it
     if (!data || data.me !== me || Date.now() - data.t > TTL) load();
-    if (err === "off") { host?.remove(); host = null; drawn = ""; return; }
     const rows = (data?.rows || []).filter((p) => p.id !== me && !karasu.has(p.id))
       .sort((a, b) => online.has(b.id) - online.has(a.id) || (b.elo || 0) - (a.elo || 0));
     const key = JSON.stringify([rows.map((p) => [p.id, p.name, p.elo, online.has(p.id)]), !!data, err, open, all]);
-    if (!host?.isConnected) {
-      host = h("div"); host.setAttribute(ATTR, ""); host.attachShadow({ mode: "open" }); drawn = "";
-      box.after(host);
-    }
+    mount(box);
     if (key === drawn) return;
     drawn = key;
     const out = [h("style", "", CSS)];
@@ -148,7 +167,7 @@
   }
 
   const setOn = (v) => { on = v === true; data = null; err = ""; retryAt = 0; if (on) ask(); draw(); };
-  chrome.storage.sync.get({ featSteamFriends: false }, (v) => setOn(v.featSteamFriends));
+  chrome.storage.sync.get({ featSteamFriends: false, steamOfferHidden: false }, (v) => { ready = true; hidden = v.steamOfferHidden === true; setOn(v.featSteamFriends); });
   chrome.storage.onChanged.addListener((c, area) => {
     if (!alive()) return;
     if (area === "sync" && c.featSteamFriends) setOn(c.featSteamFriends.newValue);
@@ -156,8 +175,8 @@
   });
   const timer = setInterval(() => {
     if (!alive()) { clearInterval(timer); return; }
-    if (!on || document.hidden) return;
+    if (document.hidden) return;
     draw();
-    if (host && data) window.postMessage({ keeAsk: "online", ids: data.rows.map((p) => p.id) }, location.origin);
+    if (on && host && data) window.postMessage({ keeAsk: "online", ids: data.rows.map((p) => p.id) }, location.origin);
   }, 1500);
 })();

@@ -36,6 +36,7 @@ async function steamFriends() {
   } catch { return { state: "error" }; }
 }
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type === "kee-steam-open" && sender.tab) { chrome.tabs.create({ url: chrome.runtime.getURL("steam.html"), openerTabId: sender.tab.id }); return; }
   if (msg?.type !== "kee-steam-friends" || !sender.tab) return;
   steamFriends().then(reply);
   return true;

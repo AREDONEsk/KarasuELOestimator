@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- Opened by "Show Steam friends" in Karasu's friends list (steam.js): Chrome only lets an extension page with a
+     click ask for access to a site, so the question is asked here. Closes itself once allowed. -->
+<html lang="en"><head><meta charset="utf-8"><title>Show Steam friends</title>
+<link rel="icon" href="icons/32.png">
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0a0c11; color: #e4e4e7; font: 15px/1.5 "Segoe UI", Inter, system-ui, sans-serif; }
+  main { width: 420px; max-width: calc(100vw - 48px); padding: 28px; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; background: #0d1118; box-sizing: border-box; }
+  h1 { margin: 0 0 10px; font-size: 20px; line-height: 1.25; color: #fff; }
+  p { margin: 0 0 14px; color: #a1a1aa; }
+  button { height: 40px; padding: 0 18px; border: 0; border-radius: 6px; background: #16b4dc; color: #041318; font: inherit; font-weight: 700; cursor: pointer; }
+  button:hover { background: #3cc8ea; } button:focus-visible { outline: 2px solid #67e8f9; outline-offset: 2px; }
+  #msg { margin: 14px 0 0; } #msg:empty { display: none; }
+</style></head><body><main>
+  <h1>Show Steam friends on Karasu</h1>
+  <p>See which of your Steam friends play on Karasu, right in Karasu's friends list.</p>
+  <p>Chrome will ask to allow steamcommunity.com. The extension only reads your friends list there, then looks up those Steam IDs on Karasu. Be signed in to Steam in this browser. You can turn it off in the popup's Tools tab.</p>
+  <button type="button" id="go">Allow Steam access</button>
+  <p id="msg" role="status"></p>
+</main><script src="steam-access.js"></script></body></html>
