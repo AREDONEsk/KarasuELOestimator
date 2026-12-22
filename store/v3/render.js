@@ -1,5 +1,6 @@
 // Renders the v3 Chrome Web Store screenshots (1280x800, no alpha) from the pages in this folder.
-// First make the shots: node store/v2/capture.js && node store/v2/capture-popup.js && node store/v2/capture-extras.js
+// First make the shots: PLUS_SVG=path/to/karasu-plus.svg node store/v2/capture.js && node store/v2/capture-popup.js && node store/v2/capture-extras.js
+// (ONLY=match, pages, queue and new can run side by side; without PLUS_SVG the profile has no Karasu+ mark.)
 // Usage: node store/v3/render.js
 const { chromium } = require("playwright");
 const path = require("path");

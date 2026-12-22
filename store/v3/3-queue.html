@@ -1,22 +1,22 @@
 <!doctype html>
-<!-- v3 store screenshot 3 (v5.4.0): the queue page (Your form, Last match, party form with Unstoppable, roles, Level bar with the ladder chase, map preference stats). Render: node store/v3/render.js -->
+<!-- v3 store screenshot 3 (v7.5.0): the Fancy Queue Page (flags with form, role, XP rank and win-streak bonus), saved parties, Level Bar with the ladder chase, the bottom row. Render: node store/v3/render.js -->
 <html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
   body { background: radial-gradient(60% 80% at 100% 100%, rgba(168,85,247,.16), transparent 60%),
                      radial-gradient(55% 70% at 0% 0%, rgba(34,211,238,.10), transparent 60%), #0d0f13; }
-  .text { position: absolute; left: 64px; top: 124px; width: 330px; }
+  .text { position: absolute; left: 64px; top: 124px; width: 316px; }
   h1 { font-size: 36px; }
-  .shot { position: absolute; right: 48px; top: 64px; width: 810px; background: #07080b; }
+  .shot { position: absolute; right: 40px; top: 96px; width: 836px; background: #07080b; padding: 8px 0 10px; }
 </style></head><body>
   <div class="text">
-    <div class="tag">ON THE QUEUE PAGE</div>
-    <h1>Know who you're <em>chasing</em> before you queue.</h1>
+    <div class="tag">THE NEW QUEUE PAGE</div>
+    <h1>Your party, <em>flying its flags</em>.</h1>
     <ul class="pts">
-      <li style="--c:#22c5e8"><b>Level bar + Ladder Chase</b><span>The leaderboard players just ahead and behind, and the Elo to pass them.</span></li>
-      <li style="--c:#22d3ee"><b>Unstoppable form <span class="new">NEW</span></b><span>Every card in its form colour; the new top tier is cyan and strikes lightning.</span></li>
-      <li style="--c:#f87171"><b>Roles <span class="new">NEW</span></b><span>Primary and secondary role on each card, switch on the page.</span></li>
-      <li style="--c:#fbbf24"><b>Last match + your maps</b><span>Elo and form count up after every game; win % and HLTV on each map.</span></li>
+      <li style="--c:#ef4444"><b>Fancy Queue Page <span class="new">NEW</span></b><span>Form, role, Elo and XP rank on a flag for each player. One click brings the old page back.</span></li>
+      <li style="--c:#fbbf24"><b>Win-streak bonus <span class="new">NEW</span></b><span>See who carries a ×1.2 Elo bonus into the next match.</span></li>
+      <li style="--c:#4ade80"><b>Saved parties <span class="new">NEW</span></b><span>Invite your usual stack with one click.</span></li>
+      <li style="--c:#22c5e8"><b>Level Bar + Ladder Chase</b><span>The leaderboard players just ahead and behind, and the Elo to pass them.</span></li>
     </ul>
   </div>
-  <div class="shot"><img src="../v2/shots/queue-maps.png" alt=""></div>
+  <div class="shot"><img src="../v2/shots/queue-fancy.png" alt=""></div>
   <script src="levels.js"></script>
 </body></html>

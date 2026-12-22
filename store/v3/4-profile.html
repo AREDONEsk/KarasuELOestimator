@@ -1,24 +1,26 @@
 <!doctype html>
-<!-- v3 store screenshot 4 (v5.4.0): a profile (Plays like Unstoppable + form graph, Level outlook, nemeses) with Consistency, Behaviour and Best map. Render: node store/v3/render.js -->
+<!-- v3 store screenshot 4 (v7.5.0): a profile (XP progression, Plays like Unstoppable + form graph, Behavior, nemeses) with Consistency, Impact and Best map. Render: node store/v3/render.js -->
 <html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
   body { background: radial-gradient(60% 80% at 100% 0%, rgba(168,85,247,.16), transparent 60%),
                      radial-gradient(55% 70% at 0% 100%, rgba(74,222,128,.10), transparent 60%), #0d0f13; }
-  .text { position: absolute; left: 64px; top: 124px; width: 330px; }
+  .text { position: absolute; left: 64px; top: 112px; width: 330px; }
   h1 { font-size: 36px; }
-  .card { position: absolute; left: 424px; top: 40px; width: 466px; background: #0b0c10; }
-  .con { position: absolute; left: 906px; top: 40px; width: 334px; background: #0b0c10; }
-  .bm { position: absolute; left: 906px; top: 418px; width: 334px; height: 338px; background: #0b0c10; }
-  .bm img { position: absolute; width: 334px; left: 0; top: -150px; }
+  .card { position: absolute; left: 424px; top: 36px; width: 466px; background: #0b0c10; }
+  .con { position: absolute; left: 906px; top: 36px; width: 334px; background: #0b0c10; }
+  .bm { position: absolute; left: 906px; top: 512px; width: 334px; height: 253px; background: #0b0c10; }
+  .bm img { position: absolute; width: 334px; left: 0; top: -160px; }
+  .bm::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: linear-gradient(transparent, #0b0c10); }
 </style></head><body>
   <div class="text">
     <div class="tag">ON EVERY PROFILE</div>
     <h1>See the level anyone <em>really plays at</em>.</h1>
     <ul class="pts">
-      <li style="--c:#22d3ee"><b>Plays like + form graph</b><span>Form Elo from recent HLTV, and its tier up to the new Unstoppable.</span></li>
-      <li style="--c:#4ade80"><b>Level outlook</b><span>Games to the next level and their leaderboard race.</span></li>
-      <li style="--c:#a78bfa"><b>Consistency <span class="new">NEW</span></b><span>How steady their games are, from Locked in to Coinflip.</span></li>
-      <li style="--c:#34d399"><b>Behaviour <span class="new">NEW</span></b><span>Public sanctions from the last 30 days, as one score.</span></li>
-      <li style="--c:#fbbf24"><b>Best map <span class="new">NEW</span></b><span>Their strongest and weakest maps, by wins and HLTV.</span></li>
+      <li style="--c:#22d3ee"><b>Plays like + form graph</b><span>Form Elo from recent HLTV, up to Unstoppable.</span></li>
+      <li style="--c:#eb4b4b"><b>XP progression <span class="new">NEW</span></b><span>Their Karasu XP rank and the next free Karasu+ week.</span></li>
+      <li style="--c:#fbbf24"><b>Impact <span class="new">NEW</span></b><span>Clutch, entry, trade and carry as one score.</span></li>
+      <li style="--c:#a78bfa"><b>Consistency</b><span>How steady their games are, from Locked in to Coinflip.</span></li>
+      <li style="--c:#34d399"><b>Behavior</b><span>Public sanctions from the last 30 days.</span></li>
+      <li style="--c:#f87171"><b>Nemeses and Best map</b><span>Who keeps beating them, and where they win.</span></li>
     </ul>
   </div>
   <div class="shot card"><img src="../v2/shots/profile.png" alt=""></div>
