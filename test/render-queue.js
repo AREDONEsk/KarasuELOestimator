@@ -145,6 +145,13 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
     tilt: document.querySelector("[data-kee-queue=tilt]")?.shadowRoot.textContent.replace(/\s+/g, " ").trim() || null,
     result: document.querySelector("[data-kee-queue=result]")?.shadowRoot.querySelector(".c").textContent || null,
     ult: !!document.querySelector("[data-kee-queue=result]")?.shadowRoot.querySelector(".c.cel.rim") })));
+  // TICK=1 (with FANCY=1): the search starts, ticks and stops; the button shows the time only meanwhile.
+  if (process.env.TICK) {
+    const tick = (t) => page.evaluate((t) => { document.querySelectorAll(".queue-stat-value")[2].firstChild.nodeValue = t; }, t);
+    const got = [];
+    for (const t of ["00:01", "00:02", "12:34", "--:--"]) { await tick(t); await page.waitForTimeout(600); got.push(await page.evaluate(() => document.querySelector(".queue-play-button").getAttribute("data-kee-time"))); }
+    console.log("TICK", JSON.stringify(got) === '["00:01","00:02","12:34",null]' ? "PASS" : "FAIL", JSON.stringify(got));
+  }
   // TOGGLE=1: clicks "Try out the new queue page", then "Revert back to Karasu design": the page must be back as it was.
   if (process.env.TOGGLE) {
     const look = () => page.evaluate(() => JSON.stringify({ fancy: document.documentElement.hasAttribute("data-kee-fancy"), left: document.querySelectorAll('[data-kee-queue="fan"], [data-kee-queue="finfo"], [data-kee-fslot]').length,
