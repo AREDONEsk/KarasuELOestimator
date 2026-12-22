@@ -229,10 +229,10 @@
     }
     if (host.nextElementSibling !== strip) strip.before(host);
     // Normal page: the row uses the empty band Karasu keeps above the cards (72 px, the captain's crown at its bottom),
-    // so it doesn't push the Queue button down (v7.4.4). The "Try out" question sits lower in it then (fancyPrompt).
+    // so it doesn't push the Queue button down (v7.4.4).
     const old = !!st && !document.documentElement.hasAttribute("data-kee-fancy");
-    const lift = !old ? 0 : document.querySelector('[data-kee-queue="fask"]') ? 10 : document.querySelector(".party-captain-crown") ? 6 : 0;
-    const css = `position:relative;z-index:3;${old ? `margin-bottom:-32px;top:-${lift}px;` : ""}`;
+    const lift = !old ? 0 : document.querySelector(".party-captain-crown") ? 6 : 0;
+    const css = `position:relative;z-index:3;${old ? `margin-bottom:${lift - 32}px;` : ""}`;
     if (host.dataset.css !== css) { host.dataset.css = css; host.style.cssText = css; }
     if (!document.hidden && Date.now() - askedAt > (st?.loaded ? 3000 : 700)) ask();
   }
