@@ -1,19 +1,29 @@
 <!doctype html>
-<!-- v3 store screenshot 1: the v4.9.2+ compact match room panel under the map veto (win chance, win/lose Elo with the Streak tag, ELO | FORM toggle, premade frames). Render: node store/v3/render.js -->
+<!-- v3 store screenshot 1 (v7.5.0): the match room panel under the map veto (win chance, win/lose Elo with the Streak tag, ELO | FORM toggle, premade frames) and the Auto-Join card. Render: node store/v3/render.js -->
 <html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
   body { background: radial-gradient(55% 70% at 0% 0%, rgba(248,113,113,.12), transparent 60%),
                      radial-gradient(55% 70% at 100% 0%, rgba(74,222,128,.14), transparent 60%), #0d0f13; }
-  .head { position: absolute; left: 64px; right: 64px; top: 100px; display: flex; justify-content: space-between; align-items: flex-end; }
-  h1 { font-size: 38px; }
+  .head { position: absolute; left: 64px; right: 64px; top: 86px; display: flex; justify-content: space-between; align-items: flex-end; }
+  h1 { font-size: 38px; margin-top: 8px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 380px; }
   .chips span { font-size: 12.5px; font-weight: 700; color: #d4d4d8; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
   .chips span.hot { color: #fbbf24; border-color: rgba(251,191,36,.4); background: rgba(251,191,36,.08); }
-  .shot { position: absolute; left: 64px; top: 250px; width: 1152px; }
+  .main { position: absolute; left: 64px; top: 210px; width: 1152px; }
+  .aj { position: absolute; left: 64px; top: 606px; width: 560px; }
+  .two { position: absolute; left: 664px; top: 618px; width: 552px; }
+  .two ul.pts { margin-top: 0; gap: 18px; }
 </style></head><body>
   <div class="head">
     <div><div class="tag">IN THE MATCH ROOM</div><h1>Win chance, and <em>the Elo on the line</em>.</h1></div>
     <div class="chips"><span>Win chance from Elo + form</span><span class="hot">🔥 Win-streak bonus</span><span>ELO | FORM toggle</span><span>Map veto odds</span><span>Premade stacks</span></div>
   </div>
-  <div class="shot"><img src="../v2/shots/veto-cards.png" alt=""></div>
+  <div class="shot main"><img src="../v2/shots/veto-cards.png" alt=""></div>
+  <div class="shot aj"><img src="../v2/shots/auto-join.png" alt=""></div>
+  <div class="two">
+    <ul class="pts">
+      <li style="--c:#fbbf24"><b>Auto-Join <span class="new">NEW</span></b><span>Joins the match server for you, at the moment you pick on the slider.</span></li>
+      <li style="--c:#4ade80"><b>Server ping <span class="new">NEW</span></b><span>Your ping, right next to the server city.</span></li>
+    </ul>
+  </div>
   <script src="levels.js"></script>
 </body></html>

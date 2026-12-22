@@ -1,6 +1,6 @@
 // Draws the real content.js decorations on the demo pages in store/v2/fixtures.js and saves crops
 // to store/v2/shots/ for the v2 showcase pages. The Karasu API is mocked with the demo data.
-// Usage: node store/v2/capture.js   (ONLY=match | queue | new: just those shots; new = the v5.4.0 set:
+// Usage: node store/v2/capture.js   (ONLY=match | pages | queue | new: just those shots, so the four can run side by side; new:
 //   rows-finished, hover-card, profile-consistency, profile-bestmap(-open), top10-*)
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -31,7 +31,7 @@ function conData(steam) {
   const gauss = () => { let t = 0; for (let i = 0; i < 6; i++) t += rnd(); return (t - 3) / 0.707; };
   const rows = Array.from({ length: 34 }, (_, i) => { const z = gauss() * 0.55, r = Math.max(0.3, p.r + 0.35 * z);
     return { hltv_rating: r.toFixed(2), adr: Math.max(20, 70 + 18 * p.r + 20 * z).toFixed(1), kpr: Math.max(0.1, 0.6 * p.r + 0.22 * z).toFixed(3),
-      dpr: Math.max(0.2, 0.66 - 0.08 * z).toFixed(3), rounds_played: 22, match_id: `cn${i}` }; });
+      dpr: Math.max(0.2, 0.66 - 0.08 * z).toFixed(3), kast_pct: (76 + 4 * z).toFixed(1), rounds_played: 22, match_id: `cn${i}` }; });
   return { v_player_match_map_hltv: rows, v_player_elo: rows.map((x) => ({ match_id: x.match_id, expected_score: 0.5 })) };
 }
 // Best map (v5.3.3+): Quillon's last 100 maps; Ancient is the clear best, Train the worst.
@@ -117,13 +117,39 @@ function api(body) {
   if (process.env.LOGALL) { const q = JSON.parse(body || "{}"); console.error("Q", (q.query || "").slice(0, 160).replace(/\s+/g, " "), "=>", JSON.stringify(r).slice(0, 160)); }
   return r;
 }
+// Impact (v5.4.2+): the last 30 maps with opening / trade numbers, those maps' clutches and everyone's kills. k = 0..1 strength.
+function impactData(k) {
+  const r = [], c = [], t = [];
+  for (let i = 0; i < 30; i++) {
+    const mm = `im${i}`, kills = Math.round(12 + k * 10 + (i % 4));
+    r.push({ match_map_id: mm, lineup_id: "L1", kills, deaths: 15, rounds: 22, open_kills: Math.round(2 + k * 4 + (i % 3)), open_deaths: Math.round(4 - k * 2 + (i % 2)),
+      trade_kill_successes: Math.round(1 + k * 3 + (i % 2)), traded_death_successes: Math.round(2 + k * 2), match: { id: mm, winning_lineup_id: i % 3 !== 2 ? "L1" : "L2" } });
+    for (const x of [kills, 14, 16, 18, 13].map((x, j) => (j ? x + ((i + j) % 5) : x))) t.push({ match_map_id: mm, lineup_id: "L1", kills: x });
+    if (i % 2 === 0) c.push({ match_map_id: mm, against_count: 2 + (i % 3), outcome: i % (k > 0.8 ? 4 : 10) === 0 ? "won" : "lost" });
+  }
+  return { r, c, t };
+}
+const impactK = (s) => (s === PROFILE.steam ? 0.8 : 0.62);
+// Karasu XP levels (v6.8.6+), made up: rings on match rows and queue cards, the hover card frame, the profile's progression bar.
+const XP = { Nightjar: 412, PixelFox: 268, Quill: 57, Ember: 134, Halcyon: 655, Kestrel: 1000, Vortex: 318, Glacier: 512, Mantis: 86, Driftwood: 233,
+  Brindle: 640, Tern: 230, Saffron: 905, Moth: 118, Wren: 760 };
 function api0(body) {
   const q = JSON.parse(body || "{}");
   const text = q.query || "";
   const sv = String(q.variables?.s ?? "");
+  if (text.includes("v_match_clutches")) { const d = impactData(impactK(sv)); return { data: { v_match_clutches: d.c, v_player_match_map_roles: d.t } }; }
+  if (text.includes("open_kills")) return { data: { v_player_match_map_roles: impactData(impactK(sv)).r, v_player_elo: [{ updated_elo: (bySteam.get(sv) || { elo: 3560 }).elo }] } };
+  // The hover card's role (v5.9.7).
+  if (/v_player_match_map_roles\(where: \{ steam_id: \{ _eq: \$s \}/.test(text)) return { data: { v_player_match_map_roles: Array.from({ length: 30 }, (_, i) => ({ role: ["Sniper", "Sniper", "Entry", "Rifler"][i % 4], rounds: 22 })) } };
+  // Win-streak bonus on the Fancy Queue Page's flags (v7.0.7+): Nightjar 3 wins in a row, Saffron 5.
+  if (/ h0: v_player_elo/.test(text)) {
+    const data = {};
+    for (const [k, v] of Object.entries(q.variables || {})) data[k] = [...Array({ Nightjar: 3, Saffron: 5 }[nameBySteam.get(String(v))] || 0).fill({ match_result: "win", performance_multiplier: 1.1 }), { match_result: "loss", performance_multiplier: 1 }];
+    return { data };
+  }
   // --- v5.4.0 store set: Consistency, Behaviour, Best map, hover cards, BROKE STREAK ---
   // Consistency (v5.3.2+): 34 steady games for anyone asked (Locked in, the cyan top band).
-  if (text.includes("kpr dpr rounds_played")) return { data: conData(sv) };
+  if (/kpr dpr (kast_pct )?rounds_played match_id/.test(text)) return { data: conData(sv) };
   // Behaviour (v5.3.3+): one sanction-free month, but a single missed accept for the profile player.
   if (/player_sanctions\(where: \{ player_steam_id: \{ _eq: \$s/.test(text))
     return { data: { player_sanctions: sv === PROFILE.steam ? [{ type: "queue_restriction", reason: "Did not accept a match", created_at: new Date(NOW - 13 * 864e5).toISOString(), remove_sanction_date: new Date(NOW - 13 * 864e5).toISOString() }] : [] } };
@@ -289,6 +315,7 @@ let PAUSE = true; // freeze CSS animations on the captured pages (off for the To
 
 async function open(browser, url, html, sync, local, viewport, clock) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 3 });
+  await page.addInitScript(() => { let s = 7; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; }); // the same picture on every render
   if (clock) await page.clock.setFixedTime(new Date(clock));
   await page.addInitScript(([sync, local]) => {
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {}, remove: () => {} });
@@ -301,6 +328,8 @@ async function open(browser, url, html, sync, local, viewport, clock) {
     // Karasu's own leaderboard (first page): the demo profile player sits at #38, 44 Elo behind #37 Driftwood,
     // so the profile's ladder-chasing line and rank ticks show.
     if (/\/api\/leaderboard/.test(r.request().url())) return r.fulfill({ contentType: "application/json", body: JSON.stringify(ladderFor()) });
+    // Karasu's own Karasu+ mark (their file, not kept in this repo): PLUS_SVG=path/to/karasu-plus.svg
+    if (/karasu-plus\.svg/.test(r.request().url())) return process.env.PLUS_SVG ? r.fulfill({ contentType: "image/svg+xml", body: fs.readFileSync(process.env.PLUS_SVG) }) : r.abort();
     if (r.request().resourceType() !== "document") return r.abort();
     return r.fulfill({ contentType: "text/html", body: html });
   });
@@ -309,43 +338,41 @@ async function open(browser, url, html, sync, local, viewport, clock) {
   // Karasu badges (REST): Kestrel Verified, Glacier PC checked.
   const BADGES = { Kestrel: [["Verified", "verified"]], Glacier: [["Verified by Karasu Staff", "pc_checked"]] };
   await page.route("https://api.karasu.live/identity/**", (r) => {
-    const n = nameBySteam.get(r.request().url().split("/").pop());
+    const id = r.request().url().split("/").pop(), n = nameBySteam.get(id);
+    if (r.request().url().includes("/identity/progress/")) return r.fulfill({ contentType: "application/json", body: JSON.stringify({ level: id === PROFILE.steam ? 731 : XP[n] ?? 0, equippedTitle: null, medals: [] }) });
     r.fulfill({ contentType: "application/json", body: JSON.stringify((BADGES[n] || []).map(([name, key]) => ({ name, description: name, system_key: key }))) });
   });
   await page.goto(url);
   if (PAUSE) await page.addStyleTag({ content: "*, *::before, *::after { animation-play-state: paused !important; }" });
-  for (const f of ["model.js", "session.js", "content.js"]) await page.addScriptTag({ path: path.join(ROOT, f) });
+  for (const f of ["model.js", "session.js", "share.js", "content.js"]) await page.addScriptTag({ path: path.join(ROOT, f) });
   return page;
 }
 
+// Saved parties (v7.3.8): parties.js + page-bridge.js with a stand-in for Karasu's own store (made-up friends).
+async function addParties(page) {
+  await page.evaluate((ids) => {
+    const fr = ids.map(([steam_id, name]) => ({ steam_id, name, status: "Accepted" }));
+    const mm = { friends: fr, friendsLoaded: true, onlinePlayerSteamIds: fr.filter((f) => f.name !== "Quill").map((f) => f.steam_id), currentLobby: null, joinedMatchmakingQueues: {}, async inviteToLobby() {} };
+    const n = document.createElement("div"); n.id = "__nuxt"; document.body.append(n);
+    n.__vue_app__ = { config: { globalProperties: { $pinia: { _s: new Map([["matchmaking", mm]]), state: { value: { auth: { me: { steam_id: "1", name: "Nightjar" } }, matchmaking: mm } } } } } };
+    const get = chrome.storage.sync.get, pick = (...names) => names.map((x) => ids.find((i) => i[1] === x));
+    chrome.storage.sync.get = (d, cb) => get(d, (v) => cb(d && "savedParties" in d ? { ...v, savedParties: [{ id: "a", name: "Friday stack", p: pick("Brindle", "Tern", "Saffron", "Moth") }, { id: "b", name: "Trio", p: pick("PixelFox", "Quill") }] } : v));
+  }, ["Brindle", "Tern", "Saffron", "Moth", "PixelFox", "Quill"].map((n) => [F.steamOf(n), n]));
+  for (const f of ["page-bridge.js", "parties.js"]) await page.addScriptTag({ path: path.join(ROOT, f) });
+}
+
+// The Fancy Queue Page (v7.0.7, on by default since v7.4.4): flags, saved parties, Level Bar and the bottom row.
 async function queueShots(browser) {
-  const lastResult = { k: "1", from: 3324, to: 3346, at: Date.now() - 60e3, id: "m0", ff: 3383, ft: 3416, fs: "ok", cel: null, floatDone: true, queueDone: true, closed: false };
-  // Queue page with the Queue Ladder Chase bar under the party (its own store image, v3.6.8).
   ladderFor = queueLadder;
-  const ql = await open(browser, "https://karasu.live/play", F.queue(), { on: true, mySteam: ME }, { lastResult }, { width: 860, height: 760 });
-  await ql.waitForFunction(() => document.querySelectorAll("[data-kee-qform]").length === 5, null, { timeout: 10000 });
-  // The demo party's "First game together" pills sit lower than Karasu's own; give them the room the real page has.
-  await ql.addStyleTag({ content: ".queue-party { padding-bottom: 30px; }" });
-  await ql.locator('[data-kee-queue="ladder"]').waitFor({ timeout: 10000 });
-  await ql.waitForFunction(() => !!document.querySelector('[data-kee-queue="ladder"]')?.shadowRoot.querySelector(".pin.f"), null, { timeout: 10000 });
-  // Roles (v5.1.3+) are asked for at most once every 3 s, so the party's arrive after Nightjar's own.
-  await ql.waitForTimeout(5000);
-  // Unstoppable (v5.2.7): freeze Saffron's lightning mid-strike so the still shows it.
+  const ql = await open(browser, "https://karasu.live/play", F.queue(), { on: true, mySteam: ME, fancyStay: true }, {}, { width: 1180, height: 780 });
+  await addParties(ql);
+  await ql.waitForFunction(() => !!document.querySelector('[data-kee-queue="ladder"]')?.shadowRoot.querySelector(".pin.f") && !!document.querySelector("[data-kee-parties]"), null, { timeout: 15000 });
+  await ql.waitForTimeout(9000); // roles, streaks and XP arrive one after another
+  // Unstoppable: freeze Saffron's lightning mid-strike so the still shows it.
   await ql.addStyleTag({ content: '[data-kee-queue="bolts"] .kb { animation: none !important; opacity: 1 !important; }' });
   await ql.evaluate(() => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 2000 + (a.effect?.getTiming().delay || 0); }));
   await ql.waitForTimeout(200);
-  {
-    const b = await ql.locator('[data-kee-queue="ladder"]').boundingBox();
-    await ql.screenshot({ path: path.join(OUT, "queue-ladder.png"), clip: { x: 0, y: 0, width: 860, height: Math.ceil(b.y + b.height + 22) } });
-  }
-  // The same page down to the map preference cards with your win % and map HLTV (v4.2.9 store set).
-  await ql.setViewportSize({ width: 860, height: 1000 });
-  await ql.locator("[data-kee-mappref]").first().waitFor({ timeout: 10000 }).catch(() => console.error("no map prefs"));
-  await ql.waitForTimeout(600);
-  {
-    const g = await ql.locator(".maps-grid").boundingBox();
-    await ql.screenshot({ path: path.join(OUT, "queue-maps.png"), clip: { x: 0, y: 0, width: 860, height: Math.ceil(g.y + g.height + 22) } });
-  }
+  await ql.screenshot({ path: path.join(OUT, "queue-fancy.png"), clip: { x: 145, y: 0, width: 890, height: 628 } });
   await ql.close();
   ladderFor = ladder;
 }
@@ -392,7 +419,7 @@ async function newShots(browser) {
   await fm.locator('[data-kee-row="bs"]').first().waitFor({ timeout: 10000 }).catch(() => console.error("no BROKE STREAK"));
   await fm.locator('[data-kee-row="sc"]').first().waitFor({ timeout: 8000 }).catch(() => console.error("no sanctions pill"));
   await fm.waitForTimeout(5000); // roles: one request per 3 s
-  await fm.evaluate(() => document.getAnimations().forEach((a) => a.finish?.()));
+  await fm.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch { a.pause(); a.currentTime = 1500; } }));
   await fm.locator("article.match-overview__team").nth(1).screenshot({ path: path.join(OUT, "rows-finished.png") });
   await fm.close();
 
@@ -428,7 +455,7 @@ async function newShots(browser) {
   ladderFor = top10Ladder; PAUSE = false;
   const lastResult = { k: "1", from: 3324, to: 3346, at: Date.now() - 60e3, id: "m0", ff: 3383, ft: 3416, fs: "ok", floatDone: true, queueDone: false, closed: false,
     cc: "SK", lb: "ok", gf: 13, gt: 9, cf: 2, ct: 1 };
-  const tq = await open(browser, "https://karasu.live/play", F.queue(), { on: true, mySteam: ME, queueRoles: false }, { lastResult }, { width: 860, height: 760 });
+  const tq = await open(browser, "https://karasu.live/play", F.queue(), { on: true, mySteam: ME, fancyStay: true }, { lastResult }, { width: 1180, height: 780 });
   // The countdown ticks #12, #11, #10 (gold, ring, confetti), then lands on #9 for ~1.4 s: shoot it just after it lands.
   await tq.waitForFunction(() => [...document.querySelectorAll("*")].some((e) => e.shadowRoot?.querySelector(".n")?.textContent === "#9"), null, { timeout: 15000, polling: 20 });
   await tq.waitForTimeout(220);
@@ -444,6 +471,9 @@ const ONLY = process.env.ONLY;
   const browser = await chromium.launch();
   const me = { on: true, featFaceit: true, featHideWL: true, featMatches: true, mySteam: ME, rating: 1.14, ratingAuto: true, myElo: 3346, ratingLow: 0.86, ratingHigh: 1.74 };
 
+  if (ONLY === "queue") { await queueShots(browser); await browser.close(); return; }
+  if (ONLY === "new") { await newShots(browser); await browser.close(); return; }
+  if (ONLY !== "pages") {
   // Match room: the team cards and Karasu's own rows.
   const m = await open(browser, `https://karasu.live/matches/${D.matchId}`, F.match(), me, {}, { width: 1140, height: 1400 });
   await m.locator("[data-kee-box]").waitFor();
@@ -456,7 +486,6 @@ const ONLY = process.env.ONLY;
   await m.locator("[data-kee-box]").screenshot({ path: path.join(OUT, "cards.png") });
   await m.locator("article.match-overview__team").first().screenshot({ path: path.join(OUT, "rows.png") });
   // The enemy team's rows (v4.2.9 store set): FACEIT Elo, form, last-5 strip, Verified / PC checked, Archenemy, Misbehaviour.
-  await m.locator('[data-kee-row="ae"]').first().waitFor({ timeout: 8000 }).catch(() => console.error("no Archenemy pill"));
   await m.locator('[data-kee-row="sc"]').first().waitFor({ timeout: 8000 }).catch(() => console.error("no sanctions pill"));
   await m.locator('[data-kee-row="vb"]').first().waitFor({ timeout: 8000 }).catch(() => console.error("no badges"));
   await m.waitForTimeout(800);
@@ -498,51 +527,23 @@ const ONLY = process.env.ONLY;
   await m.close();
 
   if (ONLY === "match") { await browser.close(); return; }
-  if (ONLY === "queue") { await queueShots(browser); await browser.close(); return; }
-  if (ONLY === "new") { await newShots(browser); await browser.close(); return; }
+  }
   // Leaderboard with the FACEIT column, sorted by FACEIT Elo (Form and FACEIT sort pills in the header).
   const lb = await open(browser, "https://karasu.live/leaderboard", F.leaderboard(), { on: true, featFaceit: true }, { lbSortFaceit: true }, { width: 680, height: 800 });
   await lb.waitForTimeout(2500);
   await lb.locator("body").screenshot({ path: path.join(OUT, "leaderboard.png") });
   await lb.close();
 
-  // Profile: Plays like + Level outlook.
+  // Profile: Progression, Plays like, Behavior and Nemeses.
   const pr = await open(browser, `https://karasu.live/players/${PROFILE.steam}`, F.profile(), { on: true, mySteam: ME }, {}, { width: 920, height: 900 }, NOW);
   await pr.locator("[data-kee-profile]").waitFor();
   await pr.waitForTimeout(1500);
   await pr.locator(".card").screenshot({ path: path.join(OUT, "profile.png") });
   await pr.locator("[data-kee-profile] .pl").screenshot({ path: path.join(OUT, "plays-like.png") });
-  // Open the Clashes list beside the card.
-  await pr.evaluate(() => document.querySelector('[data-kee-clash="btn"]').shadowRoot.querySelector("button").click());
-  await pr.locator('[data-kee-clash="pop"]').waitFor();
-  await pr.waitForTimeout(500);
-  {
-    const a = await pr.locator(".card").boundingBox(), b = await pr.locator('[data-kee-clash="pop"]').boundingBox();
-    const pad = 24;
-    await pr.screenshot({ path: path.join(OUT, "profile-clashes.png"), clip: { x: a.x - pad, y: a.y - pad, width: b.x + b.width - a.x + 2 * pad, height: Math.max(a.height, b.height) + 2 * pad } });
-  }
   await pr.close();
 
-  // Queue page: Your form in the stat bar, form colours and tier caps on the party cards.
-  // v3.5.0: the Last match strip under the stat bar, after a +22 win (shown in its end state).
-  const lastResult = { k: "1", from: 3324, to: 3346, at: Date.now() - 60e3, id: "m0", ff: 3383, ft: 3416, fs: "ok", cel: null, floatDone: true, queueDone: true, closed: false };
-  const qu = await open(browser, "https://karasu.live/play", F.queue(), { on: true, mySteam: ME }, { lastResult }, { width: 860, height: 590 });
-  await qu.waitForFunction(() => document.querySelectorAll("[data-kee-qform]").length === 5, null, { timeout: 10000 });
-  await qu.waitForTimeout(1500);
-  // Freeze the drift and embers mid-flight, so the caps and the sparks show.
-  await qu.evaluate(() => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 2000 + (a.effect?.getTiming().delay || 0); }));
-  await qu.waitForTimeout(200);
-  await qu.locator("body").screenshot({ path: path.join(OUT, "queue.png") });
-  await qu.close();
-
+  if (ONLY === "pages") { await browser.close(); return; }
   await queueShots(browser);
-
-  // Matches page: the Match overview drawer with each player's Elo change.
-  const dr = await open(browser, "https://karasu.live/matches", F.drawer(DRAWER), { on: true }, {}, { width: 600, height: 500 });
-  await dr.waitForFunction(() => document.querySelectorAll("[data-kee-delta]").length === 5, null, { timeout: 8000 });
-  await dr.waitForTimeout(300);
-  await dr.locator(".overview-drawer").screenshot({ path: path.join(OUT, "drawer.png") });
-  await dr.close();
   await newShots(browser);
   await browser.close();
 })();
