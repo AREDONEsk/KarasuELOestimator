@@ -7,7 +7,7 @@
   // FEATURES can be switched off; every other feature is always on, so an "off" value stored by an
   // older version (featPanel, featRows, featParties, featLeaderboard, featClashes, featOverviewElo,
   // featQueue, or the old master "on" key) is ignored.
-  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featSynergy: true, featTilt: true, featHidePromos: true, featNemeses: true, featSession: true, featSanctions: true, featFancyQueue: false };
+  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featSynergy: true, featTilt: true, featHidePromos: true, featNemeses: true, featSession: true, featSanctions: true, featXp: true, featFancyQueue: false };
   let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => !(k in FEATURES) || settings[k] !== false;
   let lastKey = "";
@@ -3243,6 +3243,14 @@
     [650, "#f0466e"], [700, "#eb4b4b"], [750, "#f0703a"], [800, "#f5992e"], [850, "#e4ae39"], [900, "#ffd75e"], [950, "#0ea5c9"], [1000, "#ffd75e"]];
   const xpColour = (lv) => { let c = XP_COLOURS[0][1]; for (const [at, col] of XP_COLOURS) if (lv >= at) c = col; return c; };
   const xpCache = new Map(); // Steam ID -> level, or null while loading
+  // "XP rank visuals" switch (featXp, v7.2.6, on by default): off = no level to draw from, so every XP visual clears
+  // itself, and no request. Not part of it: the Karasu+ moment, which needs your own level (own = ask for it anyway).
+  function xpLevel(steam, own) {
+    if (!steam) return undefined;
+    const lv = xpCache.get(String(steam)), on = feat("featXp");
+    if (lv === undefined && (on || own)) loadXp(String(steam));
+    return on ? lv : undefined;
+  }
   async function loadXp(steam, re) {
     if (!re && xpCache.has(steam)) return;
     if (!re) xpCache.set(steam, null);
@@ -3318,8 +3326,7 @@
       const nameBtn = li.querySelector(".match-overview__player-name");
       const name = nameBtn?.textContent.trim();
       const steam = name ? lineupInfo(name)?.steam : null;
-      const lv = steam ? xpCache.get(String(steam)) : undefined;
-      if (steam && lv === undefined) loadXp(String(steam));
+      const lv = xpLevel(steam);
       const av = li.querySelector(".match-overview__avatar");
       if (!(lv >= XP_MIN)) {
         if (li.hasAttribute("data-kee-xp")) { li.removeAttribute("data-kee-xp"); li.removeAttribute("data-kee-xpplus"); li.style.removeProperty("--kee-xc"); av?.removeAttribute("data-kee-xpring"); }
@@ -3371,8 +3378,7 @@
     for (const { card, steam } of qxpCards) {
       const av = card?.isConnected ? card.querySelector(".party-avatar") : null;
       if (!av) continue;
-      const lv = steam ? xpCache.get(String(steam)) : undefined;
-      if (steam && lv === undefined) loadXp(String(steam));
+      const lv = xpLevel(steam, String(steam) === String(settings.mySteam || ""));
       const kp = !!card.querySelector(".kp-cosmetic, [class*='kp-avatar']");
       const ring = !(lv >= XP_MIN) || kp ? null : lv >= XP_MAX ? "max" : "on";
       const nm = card.querySelector(".bottom-0.text-center")?.firstElementChild;
@@ -3448,8 +3454,7 @@
     // at the end of the card when none of those is there yet.
     const standing = document.querySelector(".profile-identity-standing");
     const spot = standing?.querySelector(`:scope > [${PBOX}], :scope > [${BEH_BOX}], :scope > [${RIVAL_BOX}]`) || null;
-    const lv = steam ? xpCache.get(steam) : undefined;
-    if (steam && lv === undefined) loadXp(steam);
+    const lv = xpLevel(steam);
     if (!steam || !standing || !(lv >= 0)) { old.forEach((x) => x.remove()); xppKey = ""; return; }
     const key = `${steam}|${lv}`;
     if (key === xppKey && old.length === 1 && old[0].parentElement === standing && old[0].nextElementSibling === spot) return;
@@ -7211,7 +7216,7 @@
       safe(lq(HC_WHO_QUERY, { s: steam }, TTL.names)),
       safe(impactLoad(steam, true)),
       roleQ ? safe(lq(roleQ, { s: steam }, TTL.match)) : null,
-      safe(getCached(XP_API + encodeURIComponent(steam), TTL.player, { credentials: "omit" })),
+      feat("featXp") ? safe(getCached(XP_API + encodeURIComponent(steam), TTL.player, { credentials: "omit" })) : null,
     ]);
     const elo = Number(e?.v_player_elo?.[0]?.updated_elo);
     const recent = (f?.v_player_match_map_hltv || []).map((r) => Number(r.hltv_rating)).filter(Number.isFinite);
@@ -7415,7 +7420,7 @@
   function hcHexEl(lv) { const x = h("span", "hx"); x.style.setProperty("--lc", lv.color); x.append(hexSvg(lv, 21)); return x; }
   function hcFill(c, tg, d) {
     c.textContent = "";
-    hcFrame(c, d?.xp);
+    hcFrame(c, feat("featXp") ? d?.xp : null);
     const name = tg.name || hcNameOf(tg.el);
     const hd = h("div", "hd");
     const who = h("div", "who");
@@ -8945,7 +8950,7 @@
       put("--kee-nf", Math.max(0.5, Math.min(1, 200 / (inkCtx.measureText(name).width || 1))).toFixed(3));
       const got = settings.queueRoles && steam ? roleCache.get(steam) : null;
       const role = got && !got.none ? got.roles[0].role : null;
-      const xp = steam ? xpCache.get(String(steam)) : null;
+      const xp = steam && feat("featXp") ? xpCache.get(String(steam)) : null;
       const hk = steam && known ? `${steam}|${elo}` : null;
       if (hk) ask.push(hk);
       const hot = hk ? fanHot.get(hk)?.hot || 0 : 0;
@@ -12480,6 +12485,7 @@
     for (const k of Object.keys(c)) settings[k] = c[k].newValue;
     if (c.perfMode) setPerf(c.perfMode.newValue === true);
     if (c.featMuteAnim) setMute(c.featMuteAnim.newValue === true);
+    if (c.featXp) hcData.clear(); // hover cards opened while it was off have no XP level
     refresh(true);
   });
 })();

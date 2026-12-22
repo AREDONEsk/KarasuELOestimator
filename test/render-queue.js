@@ -5,7 +5,7 @@
 //   ultimate: that game took your Elo to Ultimate for the first time; saves frames of the Ultimate moment,
 //   test/queue-ult-1-charge.png … -4-after.png)
 //   FANCY=1: the Fancy Queue Page (v7.0.7), saves test/queue-fancy.png; ASKED=1: "Keep current" already chosen; CAPTAIN=1: crown + Kick;
-//   PARTY='[["AREDONE",785,true],null,null,null,null]': who is in; W= H=: window size; WAITING=1: searching; STRIP=90: a sponsor strip of that height above the page, as Karasu has it; STAY=1: "Keep current" chosen on the fancy page; BANNERS=name=file.jpg,…: Karasu+ card pictures; SHOT=name: file name.
+//   PARTY='[["AREDONE",785,true],null,null,null,null]': who is in; W= H=: window size; WAITING=1: searching; STRIP=90: a sponsor strip of that height above the page, as Karasu has it; STAY=1: "Keep current" chosen on the fancy page; BANNERS=name=file.jpg,…: Karasu+ card pictures; SHOT=name: file name; XP=off: XP rank visuals switched off.
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
@@ -35,9 +35,9 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
       : { k: "1", from: 1394, to: 1415, at: now - 60e3, id: "m0", ff: 1588, ft: 1636, fs: "ok", floatDone: true, queueDone: false, closed: false, ...ranks };
     // KP=150 (v7.0.1): that game took your XP level over a free Karasu+ week step (KP=1000: max level).
     if (result && kp) Object.assign(local.lastResult, { xf: kp - 2, kp: { from: kp - 2, to: kp + 1 > 1000 ? 1000 : kp + 1, at: kp }, kpDone: false });
-    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844", queueRoles: roles, featFancyQueue: fq.on, fancyKeep: fq.asked, fancyStay: fq.stay }), local: area(local), onChanged: { addListener() {} } } };
+    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844", queueRoles: roles, featFancyQueue: fq.on, featXp: fq.xp, fancyKeep: fq.asked, fancyStay: fq.stay }), local: area(local), onChanged: { addListener() {} } } };
   }, [TILT, RESULT, ULT, ranks, process.env.ROLES !== "off", +process.env.KP || 0,
-    { on: !!process.env.FANCY, asked: !!process.env.ASKED, party: process.env.PARTY || "", captain: !!process.env.CAPTAIN, stay: !!process.env.STAY, banners: Object.fromEntries((process.env.BANNERS || "").split(",").filter(Boolean).map((x) => { const [n, f] = x.split("="); return [n, `data:image/jpeg;base64,${fs.readFileSync(f).toString("base64")}`]; })) }]);
+    { on: !!process.env.FANCY, xp: process.env.XP !== "off", asked: !!process.env.ASKED, party: process.env.PARTY || "", captain: !!process.env.CAPTAIN, stay: !!process.env.STAY, banners: Object.fromEntries((process.env.BANNERS || "").split(",").filter(Boolean).map((x) => { const [n, f] = x.split("="); return [n, `data:image/jpeg;base64,${fs.readFileSync(f).toString("base64")}`]; })) }]);
   // Leaderboard (Queue Ladder Chase bar, v3.6.5): AREDONE (785) is #57 with #58 just behind and #54–56 ahead.
   // LADDER=off leaves AREDONE out of the top 100.
   const LB = [];
