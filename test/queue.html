@@ -30,7 +30,7 @@
   .avatar { width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(255,255,255,.15); display: grid; place-items: center; font-weight: 700; background: #333; }
   .plus { display: grid; place-items: center; height: 100%; color: #777; font-size: 40px; font-weight: 200; }
   .shade { position: absolute; inset: 0; background: linear-gradient(180deg,rgba(0,0,0,.05) 0%,rgba(0,0,0,.16) 38%,rgba(0,0,0,.78) 76%,rgba(0,0,0,.96) 100%); }
-  .banner { position: absolute; inset: 0; background: linear-gradient(160deg, #23324a, #121318 60%); }
+  .banner { position: absolute; inset: 0; background: linear-gradient(160deg, #23324a, #121318 60%) center / cover; }
   .queue-stats[data-v-07141458]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 auto;max-width:880px;padding:24px 0 20px;width:100%}
   .queue-stats[data-v-07141458]{padding-bottom:8px;padding-top:4px}
   .queue-stat[data-v-07141458]{min-width:0;padding:0 12px;position:relative;text-align:center}
@@ -80,7 +80,7 @@
   document.getElementById("slots").innerHTML = P.map((p) => !p
     ? `<div class="relative aspect-[3/4] min-w-0" data-v-07141458><div class="party-card absolute inset-0 overflow-hidden" data-v-07141458><div class="party-card-surface" data-v-07141458><button class="free"><div>+</div></button></div></div></div>`
     : `<div class="relative aspect-[3/4] min-w-0${p[2] ? " party-card-own" : ""}" data-v-07141458><div class="party-card absolute inset-0 overflow-hidden" data-v-07141458><div class="party-card-surface" data-v-07141458>
-        <span class="banner absolute inset-0 z-0"></span><span class="shade absolute inset-0"></span>
+        <span class="banner absolute inset-0 z-0"${(window.BANNERS || {})[p[0]] ? ` style="background-image: url('${window.BANNERS[p[0]]}')"` : ""}></span><span class="shade absolute inset-0"></span>
         <div class="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center"><div class="relative"><span class="${p[0] === "Kowal" ? "kp-cosmetic kp-avatar-KARASU_PLUS_EMBER_TRAIL rounded-full" : "rounded-full"}"><span class="avatar party-avatar">${p[0].slice(0, 2).toUpperCase()}</span></span></div></div>
         <div class="absolute inset-x-0 bottom-0 z-20 px-3 pb-3 text-center"><span class="block w-full truncate text-sm font-bold"><span>${p[0]}</span></span><div class="mt-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-white/60">${p[1]} ELO </div></div>
       </div></div>${window.CAPTAIN ? (p[2] ? '<svg class="party-captain-crown" data-v-07141458 viewBox="0 0 24 24" fill="currentColor"><path d="M3 7l5 4 4-6 4 6 5-4-2 11H5z"/></svg>' : '<button class="party-kick" data-v-07141458>Kick</button>') : ""}</div>`).join("");

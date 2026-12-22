@@ -5,7 +5,7 @@
 //   ultimate: that game took your Elo to Ultimate for the first time; saves frames of the Ultimate moment,
 //   test/queue-ult-1-charge.png … -4-after.png)
 //   FANCY=1: the Fancy Queue Page (v7.0.7), saves test/queue-fancy.png; ASKED=1: "Keep current" already chosen; CAPTAIN=1: crown + Kick;
-//   PARTY='[["AREDONE",785,true],null,null,null,null]': who is in; W= H=: window size; WAITING=1: searching; STRIP=90: a sponsor strip of that height above the page, as Karasu has it; SHOT=name: file name.
+//   PARTY='[["AREDONE",785,true],null,null,null,null]': who is in; W= H=: window size; WAITING=1: searching; STRIP=90: a sponsor strip of that height above the page, as Karasu has it; BANNERS=name=file.jpg,…: Karasu+ card pictures; SHOT=name: file name.
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
@@ -23,7 +23,7 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
   const ranks = { cc: "SK", lb: "ok", ...RK, both: !!process.env.RANKS }; // with "ultimate": RANKS=top10 KP=150 plays all three moments
   await page.addInitScript(([tilt, result, ult, ranks, roles, kp, fq]) => {
     if (fq.party) window.PARTY = JSON.parse(fq.party);
-    window.CAPTAIN = fq.captain;
+    window.CAPTAIN = fq.captain; window.BANNERS = fq.banners;
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...data }), set: () => {} });
     // A live session: 3 wins, then 3 losses with a falling HLTV (newest first).
     const now = Date.now();
@@ -37,7 +37,7 @@ const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3],
     if (result && kp) Object.assign(local.lastResult, { xf: kp - 2, kp: { from: kp - 2, to: kp + 1 > 1000 ? 1000 : kp + 1, at: kp }, kpDone: false });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844", queueRoles: roles, featFancyQueue: fq.on, fancyKeep: fq.asked }), local: area(local), onChanged: { addListener() {} } } };
   }, [TILT, RESULT, ULT, ranks, process.env.ROLES !== "off", +process.env.KP || 0,
-    { on: !!process.env.FANCY, asked: !!process.env.ASKED, party: process.env.PARTY || "", captain: !!process.env.CAPTAIN }]);
+    { on: !!process.env.FANCY, asked: !!process.env.ASKED, party: process.env.PARTY || "", captain: !!process.env.CAPTAIN, banners: Object.fromEntries((process.env.BANNERS || "").split(",").filter(Boolean).map((x) => { const [n, f] = x.split("="); return [n, `data:image/jpeg;base64,${fs.readFileSync(f).toString("base64")}`]; })) }]);
   // Leaderboard (Queue Ladder Chase bar, v3.6.5): AREDONE (785) is #57 with #58 just behind and #54–56 ahead.
   // LADDER=off leaves AREDONE out of the top 100.
   const LB = [];

@@ -8785,7 +8785,7 @@
     if (!on) {
       html.removeAttribute(FQ); playTime("");
       document.querySelectorAll(`[${QBOX}="fan"], [${QBOX}="finfo"]`).forEach((x) => x.remove());
-      document.querySelectorAll("[data-kee-fslot]").forEach((w) => { w.removeAttribute("data-kee-fslot"); ["--kee-az", "--kee-nf", "--kee-fc"].forEach((k) => w.style.removeProperty(k)); });
+      document.querySelectorAll("[data-kee-fslot]").forEach((w) => { w.removeAttribute("data-kee-fslot"); w.removeAttribute("data-kee-fban"); ["--kee-az", "--kee-nf", "--kee-fc"].forEach((k) => w.style.removeProperty(k)); });
     }
     // Watched while the switch is on, also when it was too narrow: opening or closing a sidebar changes the room.
     if (settings.featFancyQueue === true && party && fancyAt !== party) {
@@ -8837,6 +8837,9 @@
     /* Karasu's banner and its shade: plain cloth instead. */
     ${FS} .party-card-surface > span.absolute.inset-0, ${FS} [${QBOX}="rtint"], ${FS} [${QBOX}="rbar"], ${FS} [${QBOX}="remb"].r2 { display: none !important; }
     ${FS}[data-kee-ult] > .party-card::after { clip-path: ${FSHAPE} !important; }
+    /* A Karasu+ player's own card picture is the cloth instead (v7.2.2, Miroslav); Karasu's shade over it is redrawn so the text stays readable. */
+    ${FS}[data-kee-fban] .party-card-surface > span.absolute.inset-0 { display: block !important; }
+    ${FS}[data-kee-fban] .party-card-surface > span.absolute.inset-0:not([style*="url("]) { background: linear-gradient(180deg, rgba(5,7,11,.3), rgba(5,7,11,.22) 26%, rgba(5,7,11,.7) 44%, rgba(5,7,11,.8) 60%, rgba(5,7,11,.84)) !important; }
     /* A free place: a dashed flag, the + in a dashed ring. */
     ${FS}[data-kee-fslot="free"] > .party-card { background: none !important; clip-path: none !important; }
     ${FS}[data-kee-fslot="free"] > .party-card > .party-card-surface { clip-path: ${FSHAPE} !important; background: ${FDASH} 0 0 / 100% 100% no-repeat !important; }
@@ -8848,8 +8851,8 @@
     ${FS} > [${QBOX}="glow"] { -webkit-mask: linear-gradient(#000, transparent 130px); mask: linear-gradient(#000, transparent 130px); }
     ${FS}:not([data-kee-ult]) > [${QBOX}="glow"]:not(.warm):not(.hot):not(.ultra) { display: none; }
     ${FS} > [${QBOX}="card"] { top: ${FU(20)} !important; }
-    /* Avatar: Karasu's own (with its Karasu+ border), scaled up to 164 units. */
-    ${FS} .party-card-surface > .absolute[class*="top-1/2"] { top: ${FU(84)} !important; transform: none !important; translate: none !important; }
+    /* Avatar: Karasu's own (with its Karasu+ border), scaled up to 146 units (164 before v7.2.2). */
+    ${FS} .party-card-surface > .absolute[class*="top-1/2"] { top: ${FU(93)} !important; transform: none !important; translate: none !important; }
     ${FS} .party-card-surface > .absolute[class*="top-1/2"] > .relative { scale: var(--kee-az, 2); transform-origin: 50% 0; }
     ${FS} .party-card-surface > .absolute[class*="top-1/2"] > .relative > .absolute.right-0.top-0 { scale: 1.05; transform-origin: 100% 0; }
     ${FS} [${QBOX}="remb"].r1 { width: calc(${FU(37)} / var(--kee-az, 2)); height: calc(${FU(37)} / var(--kee-az, 2)); right: 0; bottom: 0; border-width: 1px; }
@@ -8885,7 +8888,7 @@
     :host { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
     .r { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; }
     .q { font-family: Quantico, Oxanium, sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .role { top: ${FU(257)}; font-size: ${FU(20)}; line-height: ${FU(26)}; font-weight: 700; color: color-mix(in srgb, var(--rc) 72%, #fff); }
+    .role { top: ${FU(257)}; font-size: ${FU(20)}; line-height: ${FU(26)}; font-weight: 700; color: color-mix(in srgb, var(--rc) 72%, #fff); text-shadow: 0 1px 3px rgba(0,0,0,.75); }
     .role span { pointer-events: auto; }
     .elo { top: ${FU(335)}; height: ${FU(42)}; display: flex; align-items: center; justify-content: center; gap: ${FU(9)}; font-size: ${FU(29)}; line-height: 1; color: color-mix(in srgb, var(--lc) 82%, #fff); }
     .hx { --lc: inherit; width: ${FU(29)}; height: ${FU(32)}; flex: none; } .hx svg { display: block; width: 100%; height: 100%; }
@@ -8929,12 +8932,13 @@
       let host = w.querySelector(`:scope > [${QBOX}="fan"]`);
       const known = Number.isFinite(elo);
       w.toggleAttribute("data-kee-felo", !!name && known);
+      w.toggleAttribute("data-kee-fban", !!name && !!card.querySelector('.party-card-surface > span.absolute.inset-0[style*="url("]'));
       if (!name) { host?.remove(); ["--kee-az", "--kee-nf", "--kee-fc"].forEach((k) => w.style.removeProperty(k)); continue; }
       const lv = known ? M.level(elo) : null;
       if (lv) put("--kee-fc", lv.color); else w.style.removeProperty("--kee-fc");
       const u = parseFloat(fancyHtml().style.getPropertyValue("--kee-u")) || 1;
       const av = card.querySelector(".party-avatar"), aw = av ? av.offsetWidth : 0;
-      if (aw > 0) put("--kee-az", ((164 * u) / aw).toFixed(3));
+      if (aw > 0) put("--kee-az", ((146 * u) / aw).toFixed(3));
       inkCtx.font = `700 34px Oxanium, "Segoe UI", system-ui, sans-serif`;
       put("--kee-nf", Math.max(0.5, Math.min(1, 200 / (inkCtx.measureText(name).width || 1))).toFixed(3));
       const got = settings.queueRoles && steam ? roleCache.get(steam) : null;
