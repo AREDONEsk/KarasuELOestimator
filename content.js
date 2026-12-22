@@ -7,7 +7,7 @@
   // FEATURES can be switched off; every other feature is always on, so an "off" value stored by an
   // older version (featPanel, featRows, featParties, featLeaderboard, featClashes, featOverviewElo,
   // featQueue, or the old master "on" key) is ignored.
-  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featSynergy: true, featTilt: true, featHidePromos: true, featNemeses: true, featSession: true, featSanctions: true, featXp: true, featFancyQueue: false };
+  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featSynergy: true, featTilt: true, featHidePromos: true, featNemeses: true, featSession: true, featSanctions: true, featXp: true, featFancyQueue: true };
   let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   const feat = (k) => !(k in FEATURES) || settings[k] !== false;
   let lastKey = "";
@@ -8584,7 +8584,7 @@
       + ` · last ${got.maps} maps, as on the Combat tab of their profile · Karasu Elo Estimator`;
   }
   // v7.0.7 (Miroslav): the old page asks "Try out the new queue page" / "Keep current" where the Roles button was
-  // (Display Roles stays in the popup). Only Keep current hides it; after Revert it asks again (v7.0.9: 7.0.7 hid it then too, key fancyAsked). The popup's Fancy Queue Page switch stays.
+  // (Display Roles stays in the popup). Only Keep current hides it; after Revert it asks again (v7.0.9: 7.0.7 hid it then too, key fancyAsked). The popup's Fancy Queue Page switch stays. Since v7.4.4 the fancy page is the default, so only players who went back see this.
   const setSync = (o) => { Object.assign(settings, o); try { chrome.storage.sync.set(o); } catch { /* reloaded */ } decorateQueue(); };
   function fancyPrompt(slots) {
     const strip = slots[0]?.parentElement?.parentElement;
@@ -8797,7 +8797,7 @@
     if (ask.length) loadRoles(ask);
   }
 
-  // ---------- Fancy Queue Page (v7.0.7, Miroslav's "Flags" design; off until chosen) ----------
+  // ---------- Fancy Queue Page (v7.0.7, Miroslav's "Flags" design; on by default since v7.4.4) ----------
   // Karasu's own party cards restyled as hanging flags, so inviting, kicking and profiles keep working: the
   // cloth in the Elo level's colour fading to near-black at the Elo, the form tier on the top edge only, a big
   // round avatar with the XP ring, then role, name, Elo, XP rank, a gold tail with the win-streak bonus, and
@@ -12511,9 +12511,15 @@
     booting--; refresh(true); });
   // featMatches (v4.0.5) is on until it is set (v4.3.8; before that it started as the last-5 switch was).
   // featNemeses (v4.0.8) starts as the opposite of v4.0.6's "Hide nemeses" (featHideNemeses).
-  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, featLegacy: false, queueRoles: true, fancyKeep: false, fancyStay: false, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null, perfMode: false, featMuteAnim: false, featLauncher: false, launcherApp: true }, (v) => {
+  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, featLegacy: false, queueRoles: true, featFancyQueue: null, fancyAsked: false, fancyKeep: false, fancyStay: false, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null, perfMode: false, featMuteAnim: false, featLauncher: false, launcherApp: true }, (v) => {
     if (typeof v.featMatches !== "boolean") v.featMatches = true;
     if (typeof v.featNemeses !== "boolean") v.featNemeses = v.featHideNemeses !== true;
+    // The Fancy Queue Page is on for everyone (v7.4.4, Miroslav) unless they went back to Karasu's design: a saved
+    // off always counts, and so does "Keep current design" on the old page (fancyAsked: its v7.0.7 key), now saved as off.
+    if (typeof v.featFancyQueue !== "boolean") {
+      v.featFancyQueue = !(v.fancyKeep === true || v.fancyAsked === true);
+      if (!v.featFancyQueue) try { chrome.storage.sync.set({ featFancyQueue: false }); } catch { /* reloaded */ }
+    }
     settings = v; muteOn = v.featMuteAnim === true; setPerf(v.perfMode === true); booting--; refresh(true);
   });
   chrome.storage.onChanged.addListener((c, area) => {
