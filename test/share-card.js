@@ -16,6 +16,7 @@ const CASES = {
   ultimate: { team: me([31, 9, 4, 140.2, 1.93]), score: [4, 13], elo: [4480, 38], hot: true },
   loss: { team: [["a_really_very_long_player_name_here", 21, 17, 4, 91, 1.31], ...me([14, 18, 3, 71.3, 0.94]).slice(1, 4), ["ツsRn 艾", 5, 19, 1, 38.2, 0.41]], score: [16, 13], rounds: 29, elo: [3312, -18] },
   noelo: { team: T.slice(0, 2), score: [6, 9], elo: null, noAvatar: true },
+  sweep: { team: T, score: [7, 13], maps: 3, elo: [910, 29] }, // 3:0 in a best of 5
   notmine: { team: T.map((p) => (p[0] === "AREDONE" ? ["someone", ...p.slice(1)] : p)), score: [7, 13], elo: null },
 };
 (async () => {
@@ -38,8 +39,8 @@ const CASES = {
       const past = { match_result: "win", performance_multiplier: "1.2" };
       const data = /limit: 2\)/.test(q) ? { v_player_elo: [past, k.hot ? past : { ...past, match_result: "loss" }] }
         : /limit: 1\) \{ match_id/.test(q) ? { v_player_elo: [{ match_id: ID, updated_elo: k.elo && k.elo[0] + k.elo[1] }] }
-        : /limit: 1\) \{ steam_id/.test(q) ? { matches_by_pk: { status: "Finished" }, v_player_match_map_hltv: h.filter((x) => x.steam_id === ME) }
-        : { h, m: { status: "Finished", winning_lineup_id: won ? "b" : "a", lineup_1_id: "a", lineup_2_id: "b", match_maps: [{ lineup_1_score: k.score[0], lineup_2_score: k.score[1], map: { name: "de_mirage", label: null } }],
+        : /\{ status \}/.test(q) ? { matches_by_pk: { status: "Finished" }, v_player_match_map_hltv: h.map((x) => ({ steam_id: x.steam_id })) }
+        : { h, m: { status: "Finished", winning_lineup_id: won ? "b" : "a", lineup_1_id: "a", lineup_2_id: "b", match_maps: Array(k.maps || 1).fill({ lineup_1_score: k.score[0], lineup_2_score: k.score[1], map: { name: "de_mirage", label: null } }),
             lineup_1: { lineup_players: [] }, lineup_2: line(k.team) },
             e: k.elo ? [{ type: "Competitive", match_result: won ? "win" : "loss", elo_change: k.elo[1], current_elo: k.elo[0], updated_elo: k.elo[0] + k.elo[1], performance_multiplier: "1.36", match_created_at: "2026-12-04T17:43:45+00:00" }] : [] };
       r.fulfill({ headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ data }) });
@@ -57,6 +58,8 @@ const CASES = {
     const st = await win.locator(".st").innerText();
     check(name + ": copied", /^Copied/.test(st), st);
     const png = await page.evaluate(async () => { const it = (await navigator.clipboard.read())[0], b = await it.getType("image/png"); return [...new Uint8Array(await b.arrayBuffer())]; }).catch((e) => String(e));
+    const alt = await win.locator("img").getAttribute("alt");
+    if (k.maps) check(name + ": best of 5", /Best of 5 3:0/.test(alt), alt);
     check(name + ": picture on the clipboard", Array.isArray(png) && png.length > 20000, png.length);
     if (Array.isArray(png)) fs.writeFileSync(path.join(__dirname, `share-${name}.png`), Buffer.from(png));
     if (name === "win") await page.screenshot({ path: path.join(__dirname, "share-window.png") });

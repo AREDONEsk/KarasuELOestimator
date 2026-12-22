@@ -61,7 +61,7 @@
     }).sort((a, b) => (b.stats?.r ?? -1) - (a.stats?.r ?? -1));
     const e = d.e?.[0];
     const elo = e && Number.isFinite(Number(e.updated_elo ?? NaN)) ? { d: Number(e.elo_change), to: Number(e.updated_elo), gold: await bonusWin(e, steam) } : null;
-    return { id, score, win, map: maps.length === 1 ? mapName(maps[0]) : `Best of ${maps.length > 3 ? 5 : 3}`, team, me: team.find((p) => p.me), elo };
+    return { id, score, win, map: maps.length === 1 ? mapName(maps[0]) : `Best of ${maps.length > 3 || Math.max(...score) > 2 ? 5 : 3}`, team, me: team.find((p) => p.me), elo };
   }
   // Karasu's win-streak bonus: two or more Competitive wins in a row above the team's average going in, and above it
   // again in this win (the same rule as the gold Elo on profiles).
@@ -253,11 +253,13 @@
     if (mine.has(k)) return mine.get(k);
     mine.set(k, null);
     try {
-      const d = await gql(`query ($m: uuid!, $s: bigint!) { matches_by_pk(id: $m) { status } v_player_match_map_hltv(where: { match_id: { _eq: $m }, steam_id: { _eq: $s } }, limit: 1) { steam_id } }`, { m: id, s: steam });
-      const ok = d.matches_by_pk?.status === "Finished" && !!d.v_player_match_map_hltv?.length;
+      const d = await gql(`query ($m: uuid!) { matches_by_pk(id: $m) { status } v_player_match_map_hltv(where: { match_id: { _eq: $m } }) { steam_id } }`, { m: id });
+      const rows = d.v_player_match_map_hltv || [], over = d.matches_by_pk?.status === "Finished";
+      const ok = over && rows.some((x) => String(x.steam_id) === steam);
       mine.set(k, ok);
       // Still being played, or its stats aren't in yet: look again in a minute.
-      if (!ok) setTimeout(() => mine.delete(k), 60e3);
+      // Someone else's finished match never becomes yours, so it's asked once.
+      if (!ok && !(over && rows.length)) setTimeout(() => mine.delete(k), 60e3);
     } catch { setTimeout(() => mine.delete(k), 60e3); }
     return mine.get(k);
   }

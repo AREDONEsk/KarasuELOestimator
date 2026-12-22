@@ -48,6 +48,13 @@ const html = `<!doctype html><html><head></head><body style="margin:0;background
         r.progClicked = await page.evaluate(() => window.clicked);
         r.progAfterLb = await page.evaluate(() => document.querySelector('[data-kee-launch="prog"]').previousElementSibling.textContent.trim());
       }
+      // v7.5.3: Karasu draws the Progress entry again (same look, new element): the copy clicks the new one.
+      if (PG === "far") {
+        await page.evaluate(() => { const o = document.querySelector('[data-kee-launch="hide"] a[href="/progress"]').closest("li"); o.replaceWith(o.cloneNode(true)); window.clicked = []; });
+        await page.waitForTimeout(700);
+        await page.locator('[data-kee-launch="prog"] a').click();
+        r.progAgain = await page.evaluate(() => window.clicked.join());
+      }
       r.closed = await page.evaluate(() => ![...document.querySelectorAll('[data-kee-launch="pop"]')].some((h) => h.shadowRoot?.querySelector(".pop")));
     } else if (shot) await page.screenshot({ path: path.join(__dirname, shot) });
     await page.close();
@@ -64,7 +71,7 @@ const html = `<!doctype html><html><head></head><body style="margin:0;background
   const ok = off.shown.length === 8 && !off.more
     && JSON.stringify(on.shown) === JSON.stringify(keep) && on.more === 1
     && JSON.stringify(on.menu) === JSON.stringify(["PLAY", "Matches", "STORE", "Skins", "Customization", "Karasu+"])
-    && JSON.stringify(on.clicked) === '["Skins"]' && (PG !== "far" || (on.progClicked.join() === "Skins,Progress" && on.progAfterLb === "Leaderboard")) && on.closed && JSON.stringify(on.labels) === '["PLAY"]'
+    && JSON.stringify(on.clicked) === '["Skins"]' && (PG !== "far" || (on.progClicked.join() === "Skins,Progress" && on.progAfterLb === "Leaderboard" && on.progAgain === "Progress")) && on.closed && JSON.stringify(on.labels) === '["PLAY"]'
     && tab.shown.length === 8 && !tab.more
     && JSON.stringify(app.shown) === JSON.stringify(keep) && app.url === "https://karasu.live/play";
   console.log(ok ? "OK" : "FAIL");
