@@ -3282,10 +3282,10 @@
     [data-kee-xpname="max"][data-kee-xpname] { filter: drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000)
       drop-shadow(0 0 6px rgba(136, 71, 255, .5)); }
     /* v7.0.3 (Miroslav): the level 1000 rainbow drifts through the name (Mute animations / Performance mode stop it). */
-    /* v7.3.5 (Miroslav): one whole rainbow always fits the name, short or long: the gradient holds two, at twice the text's width, and slides
+    /* v7.3.5 (Miroslav): one whole rainbow always fits the name, short or long (one loop in 4 s since v7.3.6; 8 s felt too slow): the gradient holds two, at twice the text's width, and slides
        by one. Queue cards put the name in a span inside a full-width block, so there the span carries it (the block keeps the glow). */
     @keyframes keeXpRain { from { background-position: 100% 0; } to { background-position: 0 0; } }
-    [data-kee-xpname="max"], [data-kee-xpname="max"] > span:only-child { animation: keeXpRain 8s linear infinite; background: linear-gradient(90deg,
+    [data-kee-xpname="max"], [data-kee-xpname="max"] > span:only-child { animation: keeXpRain 4s linear infinite; background: linear-gradient(90deg,
       #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39, #22d3ee) 0 0 / 200% 100% repeat-x; -webkit-background-clip: text !important;
       background-clip: text !important; -webkit-text-fill-color: transparent !important; color: transparent !important; }
     [data-kee-xpname="max"]:has(> span:only-child) { animation: none; background: none; }
