@@ -230,7 +230,7 @@
     if (host.nextElementSibling !== strip) strip.before(host);
     if (!document.hidden && Date.now() - askedAt > (st?.loaded ? 3000 : 700)) ask();
   }
-  // Switch: popup, Tools tab, Saved parties (on by default). Off keeps the saved parties for later.
+  // Switch: popup, Settings tab, Misc, Saved parties (on by default). Off keeps the saved parties for later.
   chrome.storage.sync.get({ [KEY]: [], featSavedParties: true }, (v) => { parties = clean(v[KEY]); on = v.featSavedParties !== false; ready = true; place(); draw(); });
   chrome.storage.onChanged.addListener((c, area) => { if (area !== "sync") return;
     if (c.featSavedParties) { on = c.featSavedParties.newValue !== false; place(); }

@@ -106,7 +106,7 @@ In a match room that isn't finished, the extension shows your ping to the match'
 
 ## Saved parties
 
-The play (queue) page has a row of parties you saved yourself. When you click one, the extension asks karasu.live's own page to invite that party's online players, with the same function karasu.live's "Invite friends" window uses, so the invites go out from your karasu.live account just as if you had sent them there. It never invites anyone without that click. You can hide the row in the popup's Tools tab (Saved parties, on by default); your parties are kept until you delete them.
+The play (queue) page has a row of parties you saved yourself. When you click one, the extension asks karasu.live's own page to invite that party's online players, with the same function karasu.live's "Invite friends" window uses, so the invites go out from your karasu.live account just as if you had sent them there. It never invites anyone without that click. You can hide the row in the popup's Settings tab (Saved parties, on by default); your parties are kept until you delete them.
 
 ## Match found alert
 
