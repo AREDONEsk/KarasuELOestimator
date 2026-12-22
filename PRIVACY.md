@@ -67,7 +67,7 @@ The map tiles also show karasu.live's own map pictures, loaded from karasu.live 
 
 The extension saves a small amount of data using Chrome's built-in extension storage:
 
-- settings: which features are switched on in the Settings tab, whether Performance mode is on and the Match found alert settings (on or off, sound on or off, which sound, volume, repeat, bring to front) (Tools tab), which popup tab you last opened, whether auto-accept is turned on and the delay before accepting, whether Auto-Join is turned on, its time and whether its one-time Steam check was done, whether you chose "Keep current" for the queue page design, whether the match room panel shows Elo or form, and whether the leaderboard is sorted by form or by FACEIT Elo
+- settings: which features are switched on in the Settings and Tools tabs, whether Performance mode is on and the Match found alert settings (on or off, sound on or off, which sound, volume, repeat, bring to front) (Tools tab), which popup tab you last opened, whether auto-accept is turned on and the delay before accepting, whether Auto-Join is turned on, its time and whether its one-time Steam check was done, whether you chose "Keep current" for the queue page design, whether the match room panel shows Elo or form, and whether the leaderboard is sorted by form or by FACEIT Elo
 - your saved parties (up to 5): the name you gave each one and its players' public Steam IDs and names, until you delete them
 - your own current Elo, your public Steam ID, your usual HLTV rating and HLTV range, used for the estimates, and when they were last updated
 - a copy of your recent games (time, result, Elo before and after, Elo change, HLTV rating, kills and deaths per round, ADR and map), for the session tracker, and whether its bar is pinned open
@@ -105,7 +105,7 @@ In a match room that isn't finished, the extension shows your ping to the match'
 
 ## Saved parties
 
-The play (queue) page has a row of parties you saved yourself. When you click one, the extension asks karasu.live's own page to invite that party's online players, with the same function karasu.live's "Invite friends" window uses, so the invites go out from your karasu.live account just as if you had sent them there. It never invites anyone without that click.
+The play (queue) page has a row of parties you saved yourself. When you click one, the extension asks karasu.live's own page to invite that party's online players, with the same function karasu.live's "Invite friends" window uses, so the invites go out from your karasu.live account just as if you had sent them there. It never invites anyone without that click. You can hide the row in the popup's Tools tab (Saved parties, on by default); your parties are kept until you delete them.
 
 ## Match found alert
 

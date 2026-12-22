@@ -6,7 +6,7 @@
   const MAX = 5, MATES = 4, KEY = "savedParties", ATTR = "data-kee-parties";
   const alive = () => { try { return !!chrome.runtime?.id; } catch { return false; } };
   const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
-  let parties = [], ready = false, st = null, host = null, drawn = "", askedAt = 0, dlg = null, inviteN = 0;
+  let parties = [], on = true, ready = false, st = null, host = null, drawn = "", askedAt = 0, dlg = null, inviteN = 0;
   const notes = new Map(); // party id -> { text, bad, until } shown on its button after a click
   const busy = new Set();
 
@@ -218,7 +218,7 @@
   }
 
   function place() {
-    const strip = location.pathname.startsWith("/play") && document.querySelector(".queue-party .party-strip");
+    const strip = ready && on && location.pathname.startsWith("/play") && document.querySelector(".queue-party .party-strip");
     if (!strip) { if (host) { host.remove(); host = null; drawn = ""; st = null; } return; }
     if (!host) {
       host = h("div"); host.setAttribute(ATTR, "");
@@ -230,8 +230,12 @@
     if (host.nextElementSibling !== strip) strip.before(host);
     if (!document.hidden && Date.now() - askedAt > (st?.loaded ? 3000 : 700)) ask();
   }
-  chrome.storage.sync.get({ [KEY]: [] }, (v) => { parties = clean(v[KEY]); ready = true; draw(); });
-  chrome.storage.onChanged.addListener((c, area) => { if (area === "sync" && c[KEY]) { parties = clean(c[KEY].newValue); draw(); } });
+  // Switch: popup, Tools tab, Saved parties (on by default). Off keeps the saved parties for later.
+  chrome.storage.sync.get({ [KEY]: [], featSavedParties: true }, (v) => { parties = clean(v[KEY]); on = v.featSavedParties !== false; ready = true; place(); draw(); });
+  chrome.storage.onChanged.addListener((c, area) => { if (area !== "sync") return;
+    if (c.featSavedParties) { on = c.featSavedParties.newValue !== false; place(); }
+    if (c[KEY]) { parties = clean(c[KEY].newValue); draw(); }
+  });
   const timer = setInterval(() => { if (!alive()) { clearInterval(timer); return; } place(); }, 400);
   place();
 })();
