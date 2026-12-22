@@ -172,16 +172,16 @@ Object.keys(KPS).forEach((n, i) => { P[n] ||= [`7656119800000010${i}`, 1.1, 1.1]
   }
   // TOGGLE=1: clicks "Try out the new queue page", then "Revert back to Karasu design": the page must be back as it was.
   if (process.env.TOGGLE) {
-    const look = () => page.evaluate(() => JSON.stringify({ fancy: document.documentElement.hasAttribute("data-kee-fancy"), left: document.querySelectorAll('[data-kee-queue="fan"], [data-kee-queue="finfo"], [data-kee-fslot]').length,
+    const look = () => page.evaluate(() => JSON.stringify({ fancy: document.documentElement.hasAttribute("data-kee-fancy"), left: document.querySelectorAll('[data-kee-queue="fan"], [data-kee-queue="finfo"], [data-kee-queue="fback"], [data-kee-fslot]').length,
       ask: !!document.querySelector('[data-kee-queue="fask"]'), stats: getComputedStyle(document.querySelector("dl.queue-stats")).display,
       cards: [...document.querySelectorAll(".party-slots > div, .queue-play-button, [data-kee-queue=ladder]")].map((x) => { const r = x.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(","); }) }));
     const click = (kind, sel) => page.evaluate(([k, s]) => document.querySelector(`[data-kee-queue="${k}"]`).shadowRoot.querySelector(s).click(), [kind, sel]);
     const a = JSON.parse(await look()); await click("fask", ".go"); await page.waitForTimeout(700);
     const b = JSON.parse(await look()); await page.setViewportSize({ width: 860, height: 700 }); await page.waitForTimeout(900);
     const n = JSON.parse(await look()); await page.setViewportSize({ width: +process.env.W || 1480, height: +process.env.H || 720 }); await page.waitForTimeout(900);
-    const row = () => page.evaluate(() => document.querySelector('[data-kee-queue="finfo"]').shadowRoot.querySelector(".br").offsetHeight);
-    const b2 = JSON.parse(await look()), r1 = await row(); await click("finfo", ".stay"); await page.waitForTimeout(300);
-    const r2 = await row(), s2 = JSON.parse(await look()); await click("finfo", ".back"); await page.waitForTimeout(700);
+    const row = () => page.evaluate(() => document.querySelector('[data-kee-queue="fback"]').shadowRoot.querySelector(".br").offsetHeight);
+    const b2 = JSON.parse(await look()), r1 = await row(); await click("fback", ".stay"); await page.waitForTimeout(300);
+    const r2 = await row(), s2 = JSON.parse(await look()); await click("fback", ".back"); await page.waitForTimeout(700);
     const c = JSON.parse(await look());
     const ok = r1 > 0 && r2 === 0 && s2.fancy && !a.fancy && a.ask && b.fancy && !b.ask && b.left > 5 && b.stats === "none" && !n.fancy && !n.left && b2.fancy && !c.fancy && !c.left && c.ask && String(a.cards) === String(c.cards);
     console.log("TOGGLE", ok ? "PASS" : "FAIL", JSON.stringify({ a, b, n, b2, c }));

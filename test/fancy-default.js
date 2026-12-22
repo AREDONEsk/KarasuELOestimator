@@ -23,7 +23,7 @@ const CASES = [["new install", {}, true], ["update, other switches saved", { fea
     await page.goto("https://karasu.live/play");
     for (const f of ["model.js", "session.js", "content.js"]) await page.addScriptTag({ path: path.join(root, f) });
     await page.waitForTimeout(1500);
-    const q = await page.evaluate(() => ({ on: document.documentElement.hasAttribute("data-kee-fancy"), revert: !!document.querySelector('[data-kee-queue="finfo"]')?.shadowRoot.querySelector(".br")?.offsetHeight, saved: window.__sync.featFancyQueue }));
+    const q = await page.evaluate(() => ({ on: document.documentElement.hasAttribute("data-kee-fancy"), revert: !!document.querySelector('[data-kee-queue="fback"]')?.shadowRoot.querySelector(".br")?.offsetHeight, saved: window.__sync.featFancyQueue }));
     const pop = await ctx.newPage();
     await pop.goto("file://" + path.join(root, "popup.html"));
     await pop.waitForTimeout(400);
