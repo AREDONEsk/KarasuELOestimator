@@ -8944,7 +8944,7 @@
     if (!isFancy()) return;
     const ask = [];
     for (const p of fanCards) {
-      const { w, card, name, own, steam, elo } = p;
+      const { w, card, name, own, steam, elo, real } = p;
       if (!w.isConnected) continue;
       const put = (k, v) => { if (w.style.getPropertyValue(k) !== v) w.style.setProperty(k, v); };
       const kind = own ? "own" : name ? "mate" : "free";
@@ -8964,7 +8964,7 @@
       const got = settings.queueRoles && steam ? roleCache.get(steam) : null;
       const role = got && !got.none ? got.roles[0].role : null;
       const xp = steam && feat("featXp") ? xpCache.get(String(steam)) : null;
-      const hk = steam && known ? `${steam}|${elo}` : null;
+      const hk = steam && Number.isFinite(real) ? `${steam}|${real}` : null;
       if (hk) ask.push(hk);
       const hot = hk ? fanHot.get(hk)?.hot || 0 : 0;
       const x = hot >= 2 ? String(+M.streakBonus(hot, 9).toFixed(2)) : "";
@@ -9130,8 +9130,9 @@
       const info = card?.querySelector(".bottom-0.text-center");
       const name = info?.firstElementChild?.textContent.trim() || "";
       const own = w.classList.contains("party-card-own") || (!!me && name === me);
-      // Your card can show a made-up Elo for a while (December, xmMirror): work from the real one.
-      const elo = own && xmFaking() ? xm.real : info ? elosIn(info)[0] : undefined;
+      // A card can show a made-up Elo for a while (December, xmMirror): work from the real one.
+      const fake = xmOf(w, own);
+      const elo = fake ? fake.real : info ? elosIn(info)[0] : undefined;
       const nk = `${name}|${elo ?? ""}`;
       // Your own card: Karasu's signed-in user first, then the card itself (a Steam ID in it, or its
       // name + Elo looked up), and only then the saved ID, which may be stale.
@@ -9145,13 +9146,13 @@
       } else if (name && !steam) people.push({ name, elo: elo ?? null, key: nk });
       if (steam && !lbFresh(steam)) steams.push(steam);
       const f = name ? queueForm(elo, steam) : null;
-      // While your card shows a made-up Elo (xmMirror), its form number moves by the same amount.
+      // While a card shows a made-up Elo (xmMirror), its form number moves by the same amount.
       // Display only: the tier, the synergy and everything else keep the real form.
-      const fx = own && f && xmFaking() ? xmForm(f) : f;
+      const fx = fake && f ? xmForm(f, fake) : f;
       // Ultimate by the Elo on the card (the made-up one while Santa has it).
-      const cardElo = own && xmFaking() ? xm.shown : elo;
+      const cardElo = fake ? fake.shown : elo;
       w.toggleAttribute("data-kee-ult", Number.isFinite(cardElo) && !M.level(cardElo).next);
-      players.push({ w, card, name, own, steam, elo: cardElo, invited: !!card?.classList.contains("is-invited"), f, fx });
+      players.push({ w, card, name, own, steam, elo: cardElo, real: elo, invited: !!card?.classList.contains("is-invited"), f, fx });
       qxp.push({ card, steam });
       // The card: glow behind it, border in the form level's colour, form label above the avatar.
       if (!f) {
@@ -9295,12 +9296,13 @@
 
   // ---------- December queue visitor ----------
   // In December, now and then while you queue (a roll every 30 seconds after the first minute:
-  // 1 in 80 Santa, 1 in 160 the reindeer below; at most one visit a queue), a sleigh flies in and carries the Your ELO figure off in a
-  // present: the shown number counts down to 1, with the level badge and colour following it down.
-  // Clicking the sleigh brings it down and the number counts back up. Shoot him down and for the
+  // 1 in 80 Santa, 1 in 160 the reindeer below; at most one visit a queue), a sleigh flies in and carries the Elo of everyone in the
+  // party off in a present: the numbers on the cards count down to 1, with the levels and colours following them down
+  // (v7.4.9; before that only the Your ELO figure in Karasu's stat bar, which is still used where that bar shows).
+  // Clicking the sleigh brings it down and the numbers count back up. Shoot him down and for the
   // next 2 hours, in this browser, he comes back battered (bandaged all over, sleigh wrecked); let
   // him get away and he is fine again. Rarer still: only his bandaged reindeer drags the broken
-  // sleigh in and drops off 2,000 Elo (v5.7.6, v5.7.8, v6.0.6, v6.0.7).
+  // sleigh in and drops off 2,000 Elo for everyone (v5.7.6, v5.7.8, v6.0.6, v6.0.7).
   // Display only: the text is put back exactly as Karasu wrote it when the queue ends, and the
   // sidebar Elo is never touched.
   const XM_MIN = 60; // no visit in the first minute of a queue
@@ -9343,7 +9345,12 @@
     m = t.match(/(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?/i);
     return m && (m[1] || m[2]) ? +(m[1] || 0) * 60 + +(m[2] || 0) : null;
   }
+  // Where our Queue row replaces Karasu's stat bar the number is the one on your own party card.
   function xmFigure(bar) {
+    if (fancyHtml().hasAttribute(QBAR)) {
+      const w = xmOwnSlot(), node = w && xmCardNode(w);
+      return node ? { w, node } : null;
+    }
     const col = [...bar.querySelectorAll(":scope > .queue-stat:not([" + QBOX + "])")]
       .find((c) => /your\s*elo/i.test(c.querySelector(".queue-stat-label")?.textContent || ""));
     const fig = col?.querySelector(".queue-stat-value > .queue-elo-figure");
@@ -9355,12 +9362,14 @@
     if (!alive()) return;
     const bar = document.querySelector("dl.queue-stats");
     const secs = bar ? queueSecs(bar) : null;
-    const ok = bar && new Date().getMonth() === 11 && feat("featQueue") && !fancyHtml().hasAttribute(QBAR) && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const ok = bar && new Date().getMonth() === 11 && feat("featQueue") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (secs !== null) xmQueue(secs);
     if (xm) {
       // Karasu wrote a new value (a game ended) or the figure went away: just leave.
       if (!xm.node.isConnected || xm.node.nodeValue !== xm.wrote) return xmEnd(false);
       if (!ok || secs === null || secs < XM_MIN) return xmEnd(true);
+      // The stat bar came or went (window resized): start over from the number shown now.
+      if (xm.onCard !== fancyHtml().hasAttribute(QBAR)) return xmEnd(true);
       xm.secs = secs;
       return;
     }
@@ -9590,18 +9599,23 @@
       -webkit-text-stroke: 1px #b45309; transform: rotate(12deg); }
     .flash { position: absolute; left: 0; top: 0; width: 120px; height: 120px; margin: -60px; border-radius: 50%; background: radial-gradient(#fffbe6, rgba(253,224,71,.6) 35%, rgba(253,224,71,0) 70%); }`;
 
-  const xmFmt = (numTxt) => {
-    const grp = (numTxt.match(/\d([,.\s\u00a0\u202f])\d{3}/) || [])[1] || ",";
+  // Thousands separator as in the text itself; without one to go by: a comma in the stat bar, none on the cards.
+  const xmFmt = (numTxt, bare) => {
+    const grp = (numTxt.match(/\d([,.\s\u00a0\u202f])\d{3}/) || [])[1] || (bare || /\d{4}/.test(numTxt) ? "" : ",");
     return (v) => String(v).replace(/\B(?=(\d{3})+$)/g, grp);
   };
-  // While the figure shows a made-up number (v5.8.2): your own party card's "785 ELO" shows the same
-  // number, and the Level Bar under the cards slides with it. Everything that works something out
-  // from your Elo (form, glow, lookups) keeps using the real one: see xmFaking() in decorateQueue.
+  // While the figure shows a made-up number (v5.8.2): the party cards show made-up numbers too, and the Level Bar
+  // slides with yours. Everything that works something out from an Elo (form, glow, lookups) keeps using the real one:
+  // see xmOf() in decorateQueue.
   const xmFaking = () => !!xm && xm.wrote !== xm.raw;
-  function xmCardNode() {
+  // The made-up number on one party card: { real, shown }, or null when the card shows its own.
+  const xmOf = (w, own) => (!xmFaking() ? null : own ? xm : xm.mates.find((m) => m.w === w && m.node.isConnected && m.wrote !== m.raw && m.node.nodeValue === m.wrote) || null);
+  const xmOwnSlot = () => {
     const me = myName();
-    const w = document.querySelector(".party-slots > div.party-card-own")
+    return document.querySelector(".party-slots > div.party-card-own")
       || [...document.querySelectorAll(".party-slots > div")].find((x) => me && x.querySelector(".bottom-0.text-center")?.firstElementChild?.textContent.trim() === me);
+  };
+  function xmCardNode(w) {
     const info = w?.querySelector(".party-card .bottom-0.text-center");
     if (!info) return null;
     for (const el of info.querySelectorAll("*")) {
@@ -9611,20 +9625,53 @@
     }
     return null;
   }
-  // Show n on the card and the Level Bar too.
-  function xmForm(f) {
-    const fe = Math.max(1, f.fe + xm.shown - xm.real);
+  // Everyone else in the party (invited players have not joined yet, so they are left alone).
+  function xmMates() {
+    const mine = xmOwnSlot();
+    return [...document.querySelectorAll(".party-slots > div")].filter((w) => w !== mine && !w.querySelector(".party-card.is-invited")).map((w) => {
+      const node = xmCardNode(w), num = (node?.nodeValue.match(XM_NUM) || [""])[0], real = num ? toInt(num) : NaN;
+      return Number.isFinite(real) && real > 1 ? { w, node, raw: node.nodeValue, wrote: node.nodeValue, real, shown: real, fmt: xmFmt(num, true) } : null;
+    }).filter(Boolean);
+  }
+  // The number as you see it on a card: on the fancy page our flag's own Elo line, else Karasu's.
+  const xmFanElo = (w) => (isFancy() ? w?.querySelector(`:scope > [${QBOX}="fan"]`)?.shadowRoot.querySelector(".elo") : null);
+  const xmSpot = (w, node) => xmFanElo(w)?.lastElementChild || node.parentElement;
+  // The flag's Elo line and colour at once; decorateFan draws it again in full (its key no longer fits).
+  function xmFan(w, n) {
+    const el = xmFanElo(w);
+    if (!el) return;
+    const lv = M.level(n);
+    el.lastElementChild.textContent = n.toLocaleString();
+    if (el.dataset.lv !== String(lv.min)) {
+      el.dataset.lv = lv.min;
+      el.querySelector(".hx")?.replaceChildren(hexSvg(lv, 20));
+      el.style.setProperty("--lc", lv.color);
+      w.style.setProperty("--kee-fc", lv.color);
+    }
+    el.getRootNode().host.dataset.key = "xm";
+  }
+  function xmForm(f, e) {
+    const fe = Math.max(1, f.fe + e.shown - e.real);
     return { ...f, fe, lv: M.level(fe) };
   }
+  // Show n on your card and the Level Bar too; the others lose the same share of theirs, or get the same gift.
   function xmMirror(v, n) {
     if (v.card === undefined) {
-      const node = xmCardNode();
-      v.card = node ? { node, raw: node.nodeValue, fmt: xmFmt((node.nodeValue.match(XM_NUM) || [""])[0]) } : null;
+      const node = v.onCard ? null : xmCardNode(xmOwnSlot());
+      v.card = node ? { node, raw: node.nodeValue, fmt: xmFmt((node.nodeValue.match(XM_NUM) || [""])[0], true) } : null;
     }
     const c = v.card;
     if (c && c.node.isConnected && (c.wrote === undefined || c.node.nodeValue === c.wrote)) {
       c.wrote = n === v.real ? c.raw : c.raw.replace(XM_NUM, c.fmt(n));
       c.node.nodeValue = c.wrote;
+    }
+    xmFan(xmOwnSlot(), n);
+    for (const m of v.mates) {
+      if (!m.node.isConnected || m.node.nodeValue !== m.wrote) continue; // left the party, or Karasu wrote a new Elo
+      m.shown = n > v.real ? m.real + n - v.real : Math.max(1, Math.round(1 + (m.real - 1) * (n - 1) / (v.real - 1)));
+      m.wrote = m.shown === m.real ? m.raw : m.raw.replace(XM_NUM, m.fmt(m.shown));
+      m.node.nodeValue = m.wrote;
+      xmFan(m.w, m.shown);
     }
     const root = document.querySelector(`[${QBOX}="ladder"]`)?.shadowRoot;
     let box = root?.querySelector(".lad");
@@ -9639,17 +9686,15 @@
   }
   // After a refresh: the figure goes straight back to what he left it at, no sleigh.
   function xmHold(bar, f, raw, numTxt, n, real) {
-    const wrote = raw.replace(XM_NUM, xmFmt(numTxt)(n));
-    xm = { host: document.createElement("div"), node: f.node, fig: f.fig, raw, wrote, real, shown: n, bar, raf: 0, timers: [], away: true };
+    const wrote = raw.replace(XM_NUM, xmFmt(numTxt, !f.fig)(n));
+    xm = { host: document.createElement("div"), node: f.node, onCard: !f.fig, mates: xmMates(), raw, wrote, real, shown: n, bar, raf: 0, timers: [], away: true };
     f.node.nodeValue = wrote;
     decorateMyElo(bar);
     xmMirror(xm, n);
   }
   // kind: 0 Santa, 1 battered Santa, 2 just the reindeer and the wrecked sleigh, bringing 2,000 Elo.
   function xmStart(bar, f, raw, numTxt, real, kind, secs) {
-    const grp = (numTxt.match(/\d([,.\s  ])\d{3}/) || [])[1] || ",";
-    const bribe = kind === 2;
-    const fmt = (v) => (grp ? String(v).replace(/\B(?=(\d{3})+$)/g, grp) : String(v));
+    const bribe = kind === 2, fmt = xmFmt(numTxt, !f.fig);
     const host = document.createElement("div");
     host.setAttribute(XM_BOX, "");
     const root = host.attachShadow({ mode: "open" });
@@ -9669,7 +9714,7 @@
     root.append(st, box);
     document.body.append(host);
 
-    const v = xm = { host, node: f.node, fig: f.fig, raw, wrote: raw, real, shown: real, bar, raf: 0, timers: [], secs };
+    const v = xm = { host, node: f.node, get fig() { return f.fig || xmSpot(f.w, f.node); }, onCard: !f.fig, mates: xmMates(), raw, wrote: raw, real, shown: real, bar, raf: 0, timers: [], secs };
     xmDone = true;
     xmOut = bribe ? "gift" : "escaped";
     if (!bribe) xmSetHurt(false); // back to fine unless he is shot down (a refresh now counts as an escape)
@@ -9686,10 +9731,15 @@
     };
     v.show = show;
     const later = (fn, ms) => v.timers.push(setTimeout(() => { if (xm === v) fn(); }, ms));
-    const anchor = () => {
-      const r = v.fig.getBoundingClientRect();
+    const anchorOf = (el) => {
+      const r = el.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top, b: r.bottom };
     };
+    const anchor = () => anchorOf(v.fig);
+    // One of the numbers he is after, yours or a teammate's: where it is and its level colour now.
+    const mates = () => v.mates.filter((m) => m.node.isConnected && m.node.nodeValue === m.wrote);
+    const target = (m) => ({ ...(m ? anchorOf(xmSpot(m.w, m.node)) : anchor()), color: M.level(m ? m.shown : v.shown).color });
+    const anyone = () => { const l = [null, ...mates()]; return target(l[Math.floor(Math.random() * l.length)]); };
     const place = (el, x, y, extra = "") => { el.style.transform = `translate(${x}px, ${y}px)${extra}`; };
     // Where the sleigh hovers: the hand (200-wide art, flipped, hand at x 94 y 22) over the figure.
     // With no room above the stat bar it hovers to the right of the figure instead, never over it.
@@ -9701,11 +9751,13 @@
     };
     // A scope cursor over the whole page while he has the present.
     // A click anywhere else while aiming is a miss: a MISS mark where it landed and a taunt. The click
-    // itself still goes through to the page, so buttons under it keep working.
+    // itself still goes through to the page, so buttons under it keep working (not over the party cards, see below).
     const miss = (ev) => {
       if (xm !== v || ev.composedPath().includes(hit) || ev.button !== 0) return;
       const m = bit("miss", ev.clientX, ev.clientY);
       m.append(h("b"), h("span", "", "MISS"));
+      // Over the party a stray shot stops here: it must not kick, invite or open anyone.
+      if (ev.target.closest?.(".queue-party")) { ev.preventDefault(); ev.stopImmediatePropagation(); }
       m.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 1100, fill: "forwards" }).finished.then(() => m.remove(), () => {});
     };
     const aim = (on) => {
@@ -9774,10 +9826,10 @@
           // The figure drains into the present: 1.0 s of nothing, then 3.6 s of counting down.
           const k = Math.max(0, Math.min(1, (now - tGrab - 600) / 3600));
           show(Math.max(1, Math.round(real - (real - 1) * ease(k))));
-          if (k > 0 && k < 1 && Math.random() < 0.5) {
-            const a = anchor();
-            const lv = M.level(v.shown);
-            const d = bit("dot", a.x + (Math.random() - 0.5) * 40, a.y + 18, lv.color);
+          if (k > 0 && k < 1) for (const m of [null, ...mates()]) {
+            if (Math.random() > (m ? 0.3 : 0.5)) continue;
+            const a = target(m);
+            const d = bit("dot", a.x + (Math.random() - 0.5) * 40, a.y + 18, a.color);
             fly(d, { x: a.x + (Math.random() - 0.5) * 40, y: a.y + 18 }, { x: p.x + 94, y: p.y + 26 }, 520, { s1: 0.4, ease: "ease-in" })
               .finished.then(() => d.remove(), () => {});
           }
@@ -9841,7 +9893,7 @@
         // The Elo counts back up. For the next 2 hours he comes back in bandages.
         xmOut = null; xmSave(); xmSetHurt(true);
         burst(sx, sy, 1, real, () => {
-          v.fig.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: 380, easing: "ease-out" });
+          for (const el of [v.fig, ...mates().map((m) => xmSpot(m.w, m.node))]) el.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: 380, easing: "ease-out" });
           later(() => xmEnd(true), 1200);
         });
       } else if (!given) give(sx, sy);
@@ -9870,12 +9922,11 @@
         { duration: 1500 + Math.random() * 700, easing: "cubic-bezier(.2,.8,.5,1)", fill: "forwards" }).finished.then(() => d.remove(), () => {});
       }
       // The Elo: dots in the figure's level colour pop out of the blast, then home in on the figure.
-      const dur = 1800, t0 = 260;
-      for (let i = 0; i < 30; i++) {
+      const dur = 1800, t0 = 260, dots = 30 + 14 * mates().length;
+      for (let i = 0; i < dots; i++) {
         later(() => {
           if (xm !== v) return;
-          const a = anchor();
-          const lv = M.level(v.shown);
+          const a = anyone(), lv = a;
           const ang = Math.random() * Math.PI * 2, sp = 18 + Math.random() * 40;
           const p1 = { x: c.x + Math.cos(ang) * sp, y: c.y + Math.sin(ang) * sp };
           const p2 = { x: a.x + (Math.random() - 0.5) * 36, y: a.y + 14 };
@@ -9885,7 +9936,7 @@
             { transform: `translate(${p1.x}px, ${p1.y}px) scale(1)`, opacity: 1, offset: 0.3, easing: "ease-in" },
             { transform: `translate(${p2.x}px, ${p2.y}px) scale(.5)`, opacity: 0.9 }], { duration: 640, fill: "forwards" })
             .finished.then(() => d.remove(), () => {});
-        }, i * (dur - 300) / 30);
+        }, i * (dur - 300) / dots);
       }
       later(() => {
         const t1 = performance.now();
@@ -9925,6 +9976,11 @@
             { transform: `translate(${c.x + Math.cos(ang) * sp * 1.3}px, ${c.y + 30}px) rotate(${Math.random() * 720}deg)`, opacity: 0 }],
           { duration: 1400 + Math.random() * 500, easing: "ease-out", fill: "forwards" }).finished.then(() => d.remove(), () => {});
         }
+        // The others get theirs out of the same present.
+        for (const m of mates()) for (let i = 0; i < 8; i++) later(() => {
+          const a = target(m), d = bit("dot", c.x, c.y - 12, a.color);
+          fly(d, { x: c.x, y: c.y - 12 }, { x: a.x + (Math.random() - 0.5) * 36, y: a.y + 8 }, 620, { s1: 0.5, ease: "ease-in" }).finished.then(() => d.remove(), () => {});
+        }, i * 150);
         gift.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, delay: 500, fill: "forwards" });
         const t1 = performance.now();
         const up = (now) => {
@@ -9982,6 +10038,7 @@
     }
     const c = v.card;
     if (c && c.node.isConnected && c.wrote !== undefined && c.node.nodeValue === c.wrote) c.node.nodeValue = c.raw;
+    for (const m of v.mates) if (m.node.isConnected && m.node.nodeValue === m.wrote) m.node.nodeValue = m.raw;
     if (onQueuePage()) decorateQueue(); // the Level Bar back to your real Elo, with its tags
   }
 
