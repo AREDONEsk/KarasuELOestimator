@@ -8817,7 +8817,7 @@
     const flags = u * (n * FLAG.w + (n - 1) * FLAG.gap);
     const set = (k, v) => { if (html.style.getPropertyValue(k) !== v) html.style.setProperty(k, v); };
     set("--kee-u", `${u.toFixed(3)}px`);
-    set("--kee-fw", `${Math.round(Math.max(flags, Math.min(room, 860)))}px`);
+    set("--kee-fw", `${Math.round(Math.max(flags, Math.min(room, Math.max(860, flags * 1.08))))}px`);
     html.setAttribute(FQ, "");
     return true;
   }
@@ -10161,7 +10161,8 @@
     const sl = [...party.querySelectorAll(".party-slots > div")].map((x) => x.getBoundingClientRect()).filter((r) => r.width);
     // As wide as the stat bar above (Your ELO … Your form), or the row of cards if that is wider (v3.6.5).
     const cardsW = sl.length ? Math.max(...sl.map((r) => r.right)) - Math.min(...sl.map((r) => r.left)) : 0;
-    const width = Math.max(cardsW, document.querySelector("dl.queue-stats")?.getBoundingClientRect().width || 0);
+    // Fancy page (v7.1.2, Miroslav): a little wider than the flags, in line with the Queue row under it.
+    const width = isFancy() ? Math.max(cardsW, parseFloat(fancyHtml().style.getPropertyValue("--kee-fw")) || 0) : Math.max(cardsW, document.querySelector("dl.queue-stats")?.getBoundingClientRect().width || 0);
     if (old && old.dataset.key === key) {
       const mw = `${Math.round(width)}px`;
       if (width && old.style.maxWidth !== mw) { old.style.maxWidth = mw; requestAnimationFrame(() => ladderSpread(old.shadowRoot)); }
