@@ -3303,12 +3303,12 @@
       width: calc(var(--kee-nw, 60px) + 18px); background: var(--kee-xc); opacity: .6; transform: rotate(-1.5deg);
       -webkit-mask: url("${XP_BRUSH}") center / 100% 100% no-repeat; mask: url("${XP_BRUSH}") center / 100% 100% no-repeat; }
     [data-kee-xp="1000"] .match-overview__name::before { background: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39); }
-    /* v6.9.9 (Miroslav picked B): Karasu+ players' brush gets a thin gold edge (a gold brush 1.5px larger behind a solid one). */
-    [data-kee-xpplus] .match-overview__name::after { content: ""; position: absolute; z-index: -2; pointer-events: none; left: -7.5px; top: -5.5px; bottom: -5.5px;
-      width: calc(var(--kee-nw, 60px) + 21px); transform: rotate(-1.5deg); background: linear-gradient(90deg, #b45309, #fbbf24, #fff7d6, #fbbf24, #b45309);
-      -webkit-mask: url("${XP_BRUSH}") center / 100% 100% no-repeat; mask: url("${XP_BRUSH}") center / 100% 100% no-repeat; }
-    [data-kee-xpplus] .match-overview__name::before { opacity: 1; background: color-mix(in srgb, var(--kee-xc) 60%, #0e0e11); }
-    [data-kee-xpplus][data-kee-xp="1000"] .match-overview__name::before { opacity: .85; background: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39); }
+    /* v7.2.1 (Miroslav): Karasu+ players get no brush; their name is in the XP colour (dark outline) with a faint glow instead. */
+    [data-kee-xpplus] .match-overview__name::before { display: none; }
+    [data-kee-xpplus] .match-overview__player-name[data-kee-xpname] { filter: drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000)
+      drop-shadow(0 0 6px color-mix(in srgb, var(--kee-xc) 55%, transparent)) !important; }
+    [data-kee-xpplus][data-kee-xp="1000"] .match-overview__player-name[data-kee-xpname] { filter: drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000)
+      drop-shadow(0 0 6px rgba(136, 71, 255, .55)) !important; }
     [data-kee-xp] .match-overview__player-name { filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }${XP_NAME_CSS}`;
   // Karasu+ avatars carry Karasu's cosmetic classes (kp-cosmetic / kp-avatar-*).
   const kpAvatar = (av) => !!av && [av, ...av.querySelectorAll("*")].some((e) => e.classList?.contains("kp-cosmetic") || [...(e.classList || [])].some((c) => c.startsWith("kp-avatar")));
@@ -3338,8 +3338,7 @@
       const plus = kpAvatar(av);
       li.toggleAttribute("data-kee-xpplus", plus);
       const ring = plus ? null : lv >= XP_MAX ? "max" : "on";
-      // The brush stroke carries the colour now, so Karasu+ names stay white here (queue cards still colour them).
-      xpName(nameBtn, lv, false);
+      xpName(nameBtn, lv, plus); // v7.2.1: Karasu+ names coloured again (no brush for them)
       if (av && (av.getAttribute("data-kee-xpring") || null) !== ring) { if (ring) av.setAttribute("data-kee-xpring", ring); else av.removeAttribute("data-kee-xpring"); }
       // Brush width: from the start of the name line (the country flag sits before the name) to the end of the name.
       const nb = li.querySelector(".match-overview__name");
