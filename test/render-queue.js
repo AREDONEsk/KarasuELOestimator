@@ -126,6 +126,7 @@ Object.keys(KPS).forEach((n, i) => { P[n] ||= [`7656119800000010${i}`, 1.1, 1.1]
   if (process.env.FONTS) await page.addStyleTag({ content: fs.readFileSync(process.env.FONTS, "utf8") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "session.js") });
+  await page.addScriptTag({ path: path.join(__dirname, "..", "share.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
   if (ULT) {
     for (const [ms, name] of [[2600, "1-charge"], [1650, "2-hit"], [1100, "3-reveal"], [4000, "4-after"]]) {
