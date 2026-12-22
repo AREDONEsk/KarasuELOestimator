@@ -3472,7 +3472,8 @@
     const standing = document.querySelector(".profile-identity-standing");
     const spot = standing?.querySelector(`:scope > [${PBOX}], :scope > [${BEH_BOX}], :scope > [${RIVAL_BOX}]`) || null;
     const lv = xpLevel(steam);
-    if (!steam || !standing || !(lv >= 0)) { old.forEach((x) => x.remove()); xppKey = ""; return; }
+    // null = still loading or failed (before v7.5.2 that drew "null / 1000").
+    if (!steam || !standing || lv == null) { old.forEach((x) => x.remove()); xppKey = ""; return; }
     const key = `${steam}|${lv}`;
     if (key === xppKey && old.length === 1 && old[0].parentElement === standing && old[0].nextElementSibling === spot) return;
     old.forEach((x) => x.remove());
@@ -4474,13 +4475,13 @@
     if (!prog) copy?.remove();
     else {
       const src = prog.item.outerHTML;
-      if (!copy || copy._keeSrc !== src || copy.previousElementSibling !== lb.item) {
+      if (!copy || copy._keeSrc !== src || copy._keeBtn !== prog.btn || copy.previousElementSibling !== lb.item) {
         copy?.remove();
         copy = prog.item.cloneNode(true);
         copy.removeAttribute("id"); copy.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
         copy.setAttribute(LAUNCH, "prog");
         copy._keeSrc = src;
-        const orig = prog.btn;
+        const orig = copy._keeBtn = prog.btn; // Karasu may draw the same entry again: the copy must click the new one
         copy.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); orig.isConnected && orig.click(); }, true);
         lb.item.after(copy);
       }
@@ -10948,6 +10949,7 @@
       if (r?.kp && !r.kpDone && !c[RES_KEY].oldValue?.kp) kpShow();
     }
     if (c[RANK_KEY]) rankSnap = c[RANK_KEY].newValue || null;
+    if (c.xpMine) xpMine = c.xpMine.newValue || null; // your XP level seen by another tab
     // A new game in the session cache (the way in when the sidebar is hidden).
     if (c.sessionCache) {
       const o = c.sessionCache.oldValue, n = c.sessionCache.newValue;
@@ -11326,9 +11328,13 @@
       if (r.cel === "ult" || r.cel === "back") ultimateMoment(made.root, box, r, animate, host);
       host._kee = { root: made.root, box, t0: performance.now(), r };
       if (r.kp) {
-        const play = !r.kpDone && !document.hidden;
-        if (play) { r.kpDone = true; saveResult(); }
-        karasuPlusMoment(host, play);
+        // Drawn in a background tab: it plays when you come back to it.
+        if (!r.kpDone && document.hidden) document.addEventListener("visibilitychange", kpShow, { once: true });
+        else {
+          const play = !r.kpDone;
+          if (play) { r.kpDone = true; saveResult(); }
+          karasuPlusMoment(host, play);
+        }
       }
       if (animate) {
         r.queueDone = true; r.floatDone = true; saveResult();
@@ -12029,7 +12035,8 @@
   function xpSeen(steam, lv) {
     if (String(settings.mySteam || "") !== String(steam)) return;
     const y = new Date().getFullYear();
-    if (xpMine && String(xpMine.steam) === String(steam) && xpMine.lv === lv && xpMine.y === y) return;
+    // Levels only go up within a year. A lower one is an old cached answer (v7.5.2: it made the moment play twice).
+    if (xpMine && String(xpMine.steam) === String(steam) && xpMine.y === y && xpMine.lv >= lv) return;
     xpMine = { steam: String(steam), lv, y };
     save("local", { xpMine });
   }

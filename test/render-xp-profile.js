@@ -58,5 +58,18 @@ const page = (steam) => `<!doctype html><html><head><meta charset="utf-8"><style
     console.log(off === 0 && on === 1 ? "ok  " : "FAIL", "XP switch off / on, bars:", off, on);
     await p.close();
   }
+  // v7.5.2: while the level is loading, or when Karasu doesn't answer, there is no block (it said "null / 1000").
+  {
+    const p = await browser.newPage();
+    await p.addInitScript(() => { const a = { get: (d, cb) => cb({ ...d }), set() {}, remove() {} }; window.chrome = { runtime: { id: "demo" }, storage: { sync: a, local: a, onChanged: { addListener() {} } } }; });
+    await p.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: page() }));
+    await p.route("https://api.karasu.live/**", (r) => (r.request().url().includes("/identity/progress/") ? r.fulfill({ status: 500, body: "" }) : r.fulfill({ contentType: "application/json", body: "{}" })));
+    await p.goto("https://karasu.live/players/76561198000000042");
+    for (const f of ["model.js", "content.js"]) await p.addScriptTag({ path: path.join(__dirname, "..", f) });
+    let seen = 0;
+    for (let i = 0; i < 20; i++) { await p.evaluate(() => document.body.append(document.createElement("i"))); await p.waitForTimeout(150); seen += await p.locator("[data-kee-xpprof]").count(); }
+    console.log(seen ? "FAIL" : "ok  ", "no block without a level", seen);
+    await p.close();
+  }
   await browser.close();
 })();
