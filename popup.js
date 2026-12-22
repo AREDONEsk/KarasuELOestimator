@@ -328,6 +328,9 @@ $("perfMode").addEventListener("change", () => chrome.storage.sync.set({ perfMod
 // shimmers but keeps colours.
 chrome.storage.sync.get({ featMuteAnim: false }, (v) => { $("featMuteAnim").checked = v.featMuteAnim === true; });
 $("featMuteAnim").addEventListener("change", () => chrome.storage.sync.set({ featMuteAnim: $("featMuteAnim").checked }));
+// Saved parties row on the queue page (parties.js, sync featSavedParties, on unless turned off; v7.4.0).
+chrome.storage.sync.get({ featSavedParties: true }, (v) => { $("featSavedParties").checked = v.featSavedParties !== false; });
+$("featSavedParties").addEventListener("change", () => chrome.storage.sync.set({ featSavedParties: $("featSavedParties").checked }));
 {
   const cores = navigator.hardwareConcurrency || 0, mem = navigator.deviceMemory || 0; // deviceMemory is capped at 8
   const bits = [cores && `${cores} CPU threads`, mem && `${mem >= 8 ? "8+" : mem} GB memory`].filter(Boolean);
