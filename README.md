@@ -23,7 +23,7 @@
 
 # Karasu ELO Estimator
 
-**Unofficial** Chrome extension for [karasu.live](https://karasu.live). It shows each team's win chance and your estimated Elo gain or loss on the match page. It can also accept matches for you if you turn that on.
+**Unofficial** Chrome extension for [karasu.live](https://karasu.live). It shows each team's win chance and your estimated Elo gain or loss on the match page. It also accepts matches for you, which you can switch off in Settings.
 
 > Not affiliated with, endorsed by, or made by Karasu.
 
@@ -121,12 +121,12 @@ The model is in [`model.js`](model.js).
 
 ## Privacy
 
-The extension collects no data and sends nothing to the developer or any third party. It only runs on karasu.live, and its only network requests are read-only queries to karasu.live's own public stats (api.karasu.live and the public leaderboard) and, when you make a share card, your own profile picture. Settings, your own Elo and Steam ID and a short-lived cache of lookups are kept in Chrome's own extension storage. See [PRIVACY.md](PRIVACY.md).
+The extension collects no data and sends nothing to the developer or any third party. It only runs on karasu.live, and its only network requests are read-only queries to karasu.live's own public stats (api.karasu.live and the public leaderboard) and players' public profile pictures (from Karasu or Steam's picture server). When you click a saved party, Karasu's own page sends the invites from your account. Settings, your own Elo and Steam ID and a short-lived cache of lookups are kept in Chrome's own extension storage. See [PRIVACY.md](PRIVACY.md).
 
 ## Permissions
 
 - `storage`: saves your settings, your own Elo and Steam ID, recent games for the session tracker, the match you're playing (for the session card), which panels you left open, the Tools tab's diagnostics counters and a short-lived cache of lookups.
-- Content scripts on `https://karasu.live/*`: read karasu.live pages and show the estimates there. Two small scripts run in the page itself: `profile-chart.js`, only to recolour the profile Elo chart (it makes no requests and reads no data), and `page-bridge.js`, which reads only your and your accepted friends' Steam IDs from Karasu's own friend list for the Friends leaderboard and sends nothing.
+- Content scripts on `https://karasu.live/*`: read karasu.live pages and show the estimates there. Two small scripts run in the page itself: `profile-chart.js`, only to recolour the profile Elo chart (it makes no requests and reads no data), and `page-bridge.js`, which reads your friend list, party and server pings from what Karasu's page already holds, and asks that page to send party invites (only when you click a saved party) or to measure your ping. It makes no requests of its own.
 - The stream overlay is saved as an ordinary download from the popup, so it needs no downloads permission. The saved file runs in OBS (or a browser), not in the extension.
 - The Match found alert needs no permission: its service worker (`background.js`) only switches to the karasu.live tab that found the match and flashes its Chrome window, which any extension may do.
 - No other permissions: no tabs, history, cookies, scripting or remote code.
