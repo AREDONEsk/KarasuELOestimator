@@ -391,6 +391,10 @@
   #dMore .kv { margin-top: 7px; }
   /* v6.2.0: the lookup cache lives inside Diagnostics (summary line under the API row) */
   .sum .sk { color: #5eead4; font-weight: 700; }
+  /* v7.2.8 (Miroslav): the credit line in rainbow; the heart keeps its own colour */
+  .credit .rb { display: inline-block; font-weight: 700; background: linear-gradient(90deg, #f87171, #fb923c, #facc15, #4ade80, #22d3ee, #818cf8, #e879f9);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .credit .rb .hrt { -webkit-text-fill-color: #ef4444; }
 </style></head>
 <body class="wide set">
   <header>
@@ -522,7 +526,7 @@
         <span class="sw"><input type="checkbox" data-opt="featFancyQueue"><span></span></span></label>
     </div>
     <div class="credit"><p>Unofficial. Estimates are based on real Karasu matches and are usually within 1–2 Elo. Not affiliated with Karasu.</p></div>
-    <div class="credit">Vibecoded with <span class="hrt">❤️</span> by AREDONE</div>
+    <div class="credit"><span class="rb">Vibecoded with <span class="hrt">❤️</span> by AREDONE</span></div>
     </div>
   </section>
   <!-- Tools tab (v6.1.8): add new tool cards to either .col below; nothing new goes on Settings. -->
