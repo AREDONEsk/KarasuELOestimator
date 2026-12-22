@@ -118,7 +118,7 @@ The extension only adds its own panels, badges and colours to karasu.live pages 
 
 Also on the play page, karasu.live's own sponsor banner is shown under the Queue button instead of at the top of the page. The banner itself, its picture and its link are not changed, hidden, blocked or replaced, and the extension adds no ads of its own and earns nothing from the banner.
 
-The Fancy Queue Page (off until you turn it on with "Try out the new queue page" on the play page, the switch in Settings or the "Fancy" preset) restyles karasu.live's own party cards as flags, rearranges the controls around the Queue button and shows the players in queue, matches live and queue time next to or inside that button instead of in karasu.live's stat bar. The buttons on the page are still karasu.live's own. "Revert back to Karasu design" undoes it.
+The Fancy Queue Page (on by default; turn it off with "Revert back to Karasu design" on the play page or the switch in Settings) restyles karasu.live's own party cards as flags, rearranges the controls around the Queue button and shows the players in queue, matches live and queue time next to or inside that button instead of in karasu.live's stat bar. The buttons on the page are still karasu.live's own. "Revert back to Karasu design" undoes it.
 
 With Launcher mode (off until you turn it on in the Tools tab), most of karasu.live's left menu moves into a "More" menu.
 

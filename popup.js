@@ -194,7 +194,7 @@ $("acceptDelay").addEventListener("change", (e) => {
 // Defaults (v4.5.1): every switch starts on, FACEIT Elo and the tilt warning included; a saved choice is kept. Every other feature is always on.
 const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featTilt: true, featSynergy: true, featHidePromos: true, featNemeses: true, featSanctions: true, featXp: true, featSavedParties: true, queueRoles: true };
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
-// Fancy Queue Page (v7.0.7): off unless chosen here, on the queue page or with the Fancy preset (v7.1.5).
+// Fancy Queue Page (v7.0.7): on for everyone since v7.4.4, unless switched off here, on the queue page or with the Minimal preset.
 const fancyBox = document.querySelector('[data-opt="featFancyQueue"]');
 const presetBoxes = [...featBoxes, fancyBox];
 const boxKey = (b) => b.dataset.feat || b.dataset.opt;
@@ -203,8 +203,8 @@ const boxKey = (b) => b.dataset.feat || b.dataset.opt;
 const PRESETS = {
   minimal: { on: ["featHideWL", "featMatches", "featMaps", "featHidePromos", "featProfile", "featSynergy"],
     tip: "The match room (hide last-5, compact stats, map estimates), profile outlook, teammate synergy and no sidebar promos. No FACEIT Elo, session tracker, tilt warning, sanctions, nemeses, Level Bar, XP rank visuals, saved parties or Fancy Queue Page." },
-  standard: { on: ["featHideWL", "featMatches", "featMaps", "featFaceit", "queueRoles", "featHidePromos", "featLadder", "featProfile", "featSynergy", "featSanctions", "featXp", "featSavedParties"],
-    tip: "Everything except the session tracker, tilt warning, nemeses and the Fancy Queue Page." },
+  standard: { on: ["featHideWL", "featMatches", "featMaps", "featFaceit", "queueRoles", "featHidePromos", "featLadder", "featProfile", "featSynergy", "featSanctions", "featXp", "featSavedParties", "featFancyQueue"],
+    tip: "Everything except the session tracker, tilt warning and nemeses." },
   fancy: { on: [...Object.keys(FEATS), "featFancyQueue"], tip: "Every feature switch on, the Fancy Queue Page included." },
 };
 const presetBtns = [...document.querySelectorAll("[data-preset]")];
@@ -257,7 +257,11 @@ for (const b of featBoxes) {
   });
 }
 
-chrome.storage.sync.get({ featFancyQueue: false }, (v) => { fancyBox.checked = v.featFancyQueue === true; countFeats(); });
+// Unset = on, except after "Keep current design" on the old page (same rule as content.js).
+chrome.storage.sync.get({ featFancyQueue: null, fancyKeep: false, fancyAsked: false }, (v) => {
+  fancyBox.checked = typeof v.featFancyQueue === "boolean" ? v.featFancyQueue : !(v.fancyKeep === true || v.fancyAsked === true);
+  countFeats();
+});
 fancyBox.addEventListener("change", () => { chrome.storage.sync.set({ featFancyQueue: fancyBox.checked, fancyStay: false }); countFeats(); });
 chrome.storage.onChanged.addListener((c, area) => { if (area === "sync" && c.featFancyQueue) { fancyBox.checked = c.featFancyQueue.newValue === true; countFeats(); } });
 
