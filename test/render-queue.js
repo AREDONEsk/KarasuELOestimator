@@ -5,7 +5,7 @@
 //   ultimate: that game took your Elo to Ultimate for the first time; saves frames of the Ultimate moment,
 //   test/queue-ult-1-charge.png … -4-after.png)
 //   FANCY=1: the Fancy Queue Page (v7.0.7), saves test/queue-fancy.png; ASKED=1: "Keep current" already chosen; CAPTAIN=1: crown + Kick;
-//   PARTY='[["AREDONE",785,true],null,null,null,null]': who is in; W= H=: window size; WAITING=1: searching; STRIP=90: a sponsor strip of that height above the page, as Karasu has it; STAY=1: "Keep current" chosen on the fancy page; BANNERS=name=file.jpg,…: Karasu+ card pictures; SHOT=name: file name; XP=off: XP rank visuals switched off; KPLUS=60: XP level of the Karasu+ player (Kowal).
+//   PARTY='[["AREDONE",785,true],null,null,null,null]': who is in; W= H=: window size; WAITING=1: searching; STRIP=90: a sponsor strip of that height above the page, as Karasu has it; STAY=1: "Keep current" chosen on the fancy page; BANNERS=name=file.jpg,…: Karasu+ card pictures; SHOT=name: file name; PARTIES=1: the saved parties row with 3 parties (parties.js, Karasu's store faked); XP=off: XP rank visuals switched off; KPLUS=60: XP level of the Karasu+ player (Kowal).
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
@@ -128,6 +128,17 @@ Object.keys(KPS).forEach((n, i) => { P[n] ||= [`7656119800000010${i}`, 1.1, 1.1]
   await page.addScriptTag({ path: path.join(__dirname, "..", "session.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "share.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
+  if (process.env.PARTIES) {
+    await page.evaluate(() => {
+      const fr = ["Kowal", "vex", "mls", "nova", "kite", "Dusk"].map((name, i) => ({ steam_id: `7656119800000020${i}`, name, status: "Accepted" }));
+      const mm = { friends: fr, friendsLoaded: true, onlinePlayerSteamIds: fr.slice(0, 4).map((f) => f.steam_id), currentLobby: null, joinedMatchmakingQueues: {}, async inviteToLobby() {} };
+      const n = document.createElement("div"); n.id = "__nuxt"; document.body.append(n);
+      n.__vue_app__ = { config: { globalProperties: { $pinia: { _s: new Map([["matchmaking", mm]]), state: { value: { auth: { me: { steam_id: "76561198082306844", name: "AREDONE" } }, matchmaking: mm } } } } } };
+      const get = chrome.storage.sync.get, ids = (...k) => k.map((i) => [fr[i].steam_id, fr[i].name]);
+      chrome.storage.sync.get = (d, cb) => get(d, (v) => cb(d && "savedParties" in d ? { ...v, savedParties: [{ id: "a", name: "Friday stack", p: ids(0, 1, 2, 3) }, { id: "b", name: "Trio", p: ids(1, 4) }, { id: "c", name: "Wingman", p: ids(5) }] } : v));
+    });
+    for (const f of ["page-bridge.js", "parties.js"]) await page.addScriptTag({ path: path.join(__dirname, "..", f) });
+  }
   if (ULT) {
     for (const [ms, name] of [[2600, "1-charge"], [1650, "2-hit"], [1100, "3-reveal"], [4000, "4-after"]]) {
       await page.waitForTimeout(ms);
@@ -149,6 +160,9 @@ Object.keys(KPS).forEach((n, i) => { P[n] ||= [`7656119800000010${i}`, 1.1, 1.1]
     tilt: document.querySelector("[data-kee-queue=tilt]")?.shadowRoot.textContent.replace(/\s+/g, " ").trim() || null,
     result: document.querySelector("[data-kee-queue=result]")?.shadowRoot.querySelector(".c").textContent || null,
     ult: !!document.querySelector("[data-kee-queue=result]")?.shadowRoot.querySelector(".c.cel.rim") })));
+  // What is on screen: bottoms of the rows against the page's visible box.
+  console.log("FIT", JSON.stringify(await page.evaluate(() => { const b = (q) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r?.height ? [Math.round(r.top), Math.round(r.bottom)] : null; };
+    return { page: b(".page")[1], strip: b("[data-kee-queue=result]"), parties: b("[data-kee-parties]"), flags: b(".party-slots > .party-card-own"), ladder: b("[data-kee-queue=ladder]"), queue: b(".queue-play-button"), sponsor: b(".partner-strip"), u: document.documentElement.style.getPropertyValue("--kee-u") }; })));
   // TICK=1 (with FANCY=1): the search starts, ticks and stops; the button shows the time only meanwhile.
   if (process.env.TICK) {
     const tick = (t) => page.evaluate((t) => { document.querySelectorAll(".queue-stat-value")[2].firstChild.nodeValue = t; }, t);
@@ -174,6 +188,6 @@ Object.keys(KPS).forEach((n, i) => { P[n] ||= [`7656119800000010${i}`, 1.1, 1.1]
   }
   // BOLTS=on: freeze Unstoppable's lightning mid-strike so a still shows it.
   if (process.env.BOLTS === "on") await page.addStyleTag({ content: '[data-kee-queue="bolts"] .kb { animation: none !important; opacity: 1 !important; }' });
-  await page.screenshot({ path: path.join(__dirname, TILT ? "queue-tilt.png" : ULT ? "queue-ult.png" : RESULT ? "queue-result.png" : process.env.SHOT ? `${process.env.SHOT}.png` : process.env.FANCY ? "queue-fancy.png" : "queue.png") });
+  await page.screenshot({ path: path.join(__dirname, TILT ? "queue-tilt.png" : ULT ? "queue-ult.png" : process.env.SHOT ? `${process.env.SHOT}.png` : RESULT ? "queue-result.png" : process.env.FANCY ? "queue-fancy.png" : "queue.png") });
   await browser.close();
 })();
