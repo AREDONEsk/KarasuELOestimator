@@ -3268,6 +3268,9 @@
   const XP_NAME_CSS = `
     [data-kee-xpname] { color: var(--kee-xc) !important; -webkit-text-fill-color: var(--kee-xc) !important;
       filter: drop-shadow(1px 0 0 var(--kee-xo)) drop-shadow(-1px 0 0 var(--kee-xo)) drop-shadow(0 1px 0 var(--kee-xo)) drop-shadow(0 -1px 0 var(--kee-xo)); }
+    /* v7.2.9 (Miroslav): Karasu+ below level 100: slight cyan glow. The repeated attribute outranks the match room's own glow rule. */
+    [data-kee-xpname="low"][data-kee-xpname][data-kee-xpname] { filter: drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000)
+      drop-shadow(0 0 5px rgba(34, 211, 238, .7)) !important; }
     /* v7.0.3 (Miroslav): 900–949 and 950–999 get the HLTV gold / Ultimate cyan shimmer text (same gradients as [data-kee-hl]). */
     [data-kee-xpname="gold"] { background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) 0 0 / 200% 100% !important; -webkit-background-clip: text !important;
       background-clip: text !important; -webkit-text-fill-color: transparent !important; color: transparent !important; }
@@ -3279,11 +3282,14 @@
     [data-kee-xpname="max"] { animation: keeXpRain 8s linear infinite; background-size: 120px 100% !important; background-repeat: repeat-x !important;
       background-image: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39, #22d3ee) !important; -webkit-background-clip: text !important;
       background-clip: text !important; -webkit-text-fill-color: transparent !important; color: transparent !important; }`;
+  // v7.2.9 (Miroslav): Karasu+ players at XP levels 1–99 (grey / white steps) keep a white name with a slight cyan glow.
+  const KP_LOW = 100;
+  const xpMin = (plus) => (plus ? 1 : XP_MIN);
   function xpName(el, lv, on) {
     if (!el) return;
-    const v = on ? (lv >= XP_MAX ? "max" : lv >= 950 ? "ult" : lv >= 900 ? "gold" : "on") : null;
+    const v = on ? (lv >= XP_MAX ? "max" : lv >= 950 ? "ult" : lv >= 900 ? "gold" : lv < KP_LOW ? "low" : "on") : null;
     if (!v) { if (el.hasAttribute("data-kee-xpname")) { el.removeAttribute("data-kee-xpname"); el.style.removeProperty("--kee-xo"); el.style.removeProperty("--kee-xc"); } return; }
-    const col = xpColour(lv), o = "#000";
+    const col = v === "low" ? "#fff" : xpColour(lv), o = "#000";
     if (el.getAttribute("data-kee-xpname") !== v) el.setAttribute("data-kee-xpname", v);
     if (el.style.getPropertyValue("--kee-xc") !== col) el.style.setProperty("--kee-xc", col);
     if (el.style.getPropertyValue("--kee-xo") !== o) el.style.setProperty("--kee-xo", o);
@@ -3328,7 +3334,8 @@
       const steam = name ? lineupInfo(name)?.steam : null;
       const lv = xpLevel(steam);
       const av = li.querySelector(".match-overview__avatar");
-      if (!(lv >= XP_MIN)) {
+      const plus = kpAvatar(av);
+      if (!(lv >= xpMin(plus))) {
         if (li.hasAttribute("data-kee-xp")) { li.removeAttribute("data-kee-xp"); li.removeAttribute("data-kee-xpplus"); li.style.removeProperty("--kee-xc"); av?.removeAttribute("data-kee-xpring"); }
         xpName(nameBtn, 0, false);
         continue;
@@ -3342,7 +3349,6 @@
       const col = xpColour(lv);
       if (li.getAttribute("data-kee-xp") !== String(lv)) li.setAttribute("data-kee-xp", String(lv));
       if (li.style.getPropertyValue("--kee-xc") !== col) li.style.setProperty("--kee-xc", col);
-      const plus = kpAvatar(av);
       li.toggleAttribute("data-kee-xpplus", plus);
       const ring = plus ? null : lv >= XP_MAX ? "max" : "on";
       xpName(nameBtn, lv, plus); // v7.2.1: Karasu+ names coloured again (no brush for them)
@@ -3382,8 +3388,9 @@
       const kp = !!card.querySelector(".kp-cosmetic, [class*='kp-avatar']");
       const ring = !(lv >= XP_MIN) || kp ? null : lv >= XP_MAX ? "max" : "on";
       const nm = card.querySelector(".bottom-0.text-center")?.firstElementChild;
-      if (lv >= XP_MIN && kp) ensureCss("kee-qxp-css", QXP_CSS);
-      xpName(nm, lv, lv >= XP_MIN && kp);
+      const named = kp && lv >= xpMin(true);
+      if (named) ensureCss("kee-qxp-css", QXP_CSS);
+      xpName(nm, lv, named);
       if ((av.getAttribute("data-kee-xpring") || null) === ring && (!ring || av.style.getPropertyValue("--kee-xc") === xpColour(lv))) continue;
       if (!ring) { av.removeAttribute("data-kee-xpring"); av.style.removeProperty("--kee-xc"); continue; }
       ensureCss("kee-qxp-css", QXP_CSS);
