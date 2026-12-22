@@ -10708,6 +10708,8 @@
     :host(.wide) .hd { margin: 0; flex: none; gap: 10px; min-width: 236px; } /* room for a LEVEL N badge, so the rows don't jump */
     /* × at the far right of the strip (v3.4.7), top right once the Ultimate strip has grown. */
     :host(.wide) .c { padding-right: 78px; }
+    :host(.wide) .c.shr { padding-right: 148px; }
+    :host(.wide) .x.shb { right: 76px; }
     :host(.wide) .x { position: absolute; z-index: 5; right: 12px; top: 50%; transform: translateY(-50%); padding: 6px 9px 5px;
       font: 700 10px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .14em; color: #8a8b96;
       border: 1px solid #2a2d38; border-radius: 6px; background: rgba(255,255,255,.02); transition: color .15s, border-color .15s, background .15s; }
@@ -11232,6 +11234,14 @@
       made.root.append(box.c);
       box.x.textContent = "HIDE"; // a word on the strip (v3.4.8, Miroslav); the floating card keeps its ×
       box.x.title = "Hide until your next game";
+      // Share card (v7.4.2, share.js): copies a picture of the game, to paste into Discord.
+      if (globalThis.KeeShare) {
+        const sh = h("button", "x shb", "SHARE");
+        sh.title = "Copies a picture of this match with your team's stats, to paste into Discord";
+        sh.addEventListener("click", () => { const cur = lastResult?.k === r.k ? lastResult : r; globalThis.KeeShare.open(cur.id ? { id: cur.id } : { elo: cur.to }); });
+        box.c.append(sh);
+        box.c.classList.add("shr");
+      }
       box.x.addEventListener("click", () => { if (lastResult?.k === r.k) { lastResult.closed = true; saveResult(); } host.remove(); });
       if (r.cel === "ult" || r.cel === "back") ultimateMoment(made.root, box, r, animate, host);
       host._kee = { root: made.root, box, t0: performance.now(), r };
