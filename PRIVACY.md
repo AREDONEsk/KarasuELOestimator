@@ -99,6 +99,10 @@ Auto-accept is on when you install the extension, and you can turn it off in the
 
 Auto-Join is off until you turn it on with its switch or slider on the card above karasu.live's own "Join Server" button in a match room; it has no switch in the popup. While it is on and you are in the match's line-up but not yet in the game, the extension clicks karasu.live's own "Join Server" link once per match, at the time you picked after the server is ready (reading karasu.live's own "Connect within" timer on the page). That link is a steam:// link: Chrome hands it to the Steam app on your computer, which connects you to the server, the same as clicking the button yourself. The first time you turn Auto-Join on (or when you press "Test Steam link"), it also opens a plain steam:// link that only opens Steam's main window, so Chrome's one-time "Open Steam?" question appears while you are there. Auto-Join sends no network requests of its own, records nothing and sends nothing anywhere; it never joins for spectators or when karasu.live already shows you in the game, and "Cancel" stops it for that match.
 
+## Ping to the match server
+
+In a match room that isn't finished, the extension shows your ping to the match's server city. The number comes from karasu.live's own page, which measures it from your browser to its servers for matchmaking. If the page has no measurement yet, about a minute after you open the room, and when you click the number, the extension asks karasu.live's page to run that same measurement; the page then reports the result to karasu.live, as it does when you use the Queue page. The extension sends no request of its own for this, and does not store the ping or send it anywhere else.
+
 ## Saved parties
 
 The play (queue) page has a row of parties you saved yourself. When you click one, the extension asks karasu.live's own page to invite that party's online players, with the same function karasu.live's "Invite friends" window uses, so the invites go out from your karasu.live account just as if you had sent them there. It never invites anyone without that click.
