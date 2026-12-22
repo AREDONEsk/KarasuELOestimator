@@ -66,7 +66,7 @@ The map tiles also show karasu.live's own map pictures, loaded from karasu.live 
 
 The extension saves a small amount of data using Chrome's built-in extension storage:
 
-- settings: which features are switched on in the Settings tab, whether Performance mode is on and the Match found alert settings (on or off, sound on or off, which sound, volume, repeat, bring to front) (Tools tab), which popup tab you last opened, whether auto-accept is turned on and the delay before accepting, whether Auto-Join is turned on, its time and whether its one-time Steam check was done, whether the match room panel shows Elo or form, and whether the leaderboard is sorted by form or by FACEIT Elo
+- settings: which features are switched on in the Settings tab, whether Performance mode is on and the Match found alert settings (on or off, sound on or off, which sound, volume, repeat, bring to front) (Tools tab), which popup tab you last opened, whether auto-accept is turned on and the delay before accepting, whether Auto-Join is turned on, its time and whether its one-time Steam check was done, whether you chose "Keep current" for the queue page design, whether the match room panel shows Elo or form, and whether the leaderboard is sorted by form or by FACEIT Elo
 - your own current Elo, your public Steam ID, your usual HLTV rating and HLTV range, used for the estimates, and when they were last updated
 - a copy of your recent games (time, result, Elo before and after, Elo change, HLTV rating, kills and deaths per round, ADR and map), for the session tracker, and whether its bar is pinned open
 - the match you are playing right now, once you have opened its match room (match ID, map, win chance and your estimated Elo for a win or a loss), so the session card in your other karasu.live tabs can show it; it is replaced by the next match and cleared when the game ends
@@ -103,7 +103,15 @@ The Match found alert (popup Tools tab, on by default) watches karasu.live pages
 
 ## Changes to karasu.live pages
 
-The extension only adds its own panels, badges and colours to karasu.live pages and hides or replaces a few of the site's own elements, such as the last-5 results strip, the sidebar's "Join our Discord" and "Install App" buttons and the extra stat columns (each of these has a switch in Settings), or a Karasu icon that the extension shows its own version of. On a player profile's Elo tab, a small script that runs inside the page itself repaints karasu.live's own Elo chart in the level colours; it only changes the colours of what the chart draws, reads nothing else and sends nothing. On the play page, a short full-screen effect plays when your global leaderboard place enters the top 10 or top 3, and a short animation in the Last match card when a game took your XP level past a free Karasu+ week (neither with reduced motion). It never hides or changes ads, and never gets around logins or paywalls.
+The extension only adds its own panels, badges and colours to karasu.live pages and hides or replaces a few of the site's own elements, such as the last-5 results strip, the sidebar's "Join our Discord" and "Install App" buttons and the extra stat columns (each of these has a switch in Settings), or a Karasu icon that the extension shows its own version of. On a player profile's Elo tab, a small script that runs inside the page itself repaints karasu.live's own Elo chart in the level colours; it only changes the colours of what the chart draws, reads nothing else and sends nothing. On the play page, a short full-screen effect plays when your global leaderboard place enters the top 10 or top 3, and a short animation in the Last match card when a game took your XP level past a free Karasu+ week (neither with reduced motion).
+
+Also on the play page, karasu.live's own sponsor banner is shown under the Queue button instead of at the top of the page. The banner itself, its picture and its link are not changed, hidden, blocked or replaced, and the extension adds no ads of its own and earns nothing from the banner.
+
+The Fancy Queue Page (off until you turn it on with "Try out the new queue page" on the play page, the switch in Settings or the "Fancy" preset) restyles karasu.live's own party cards as flags, rearranges the controls around the Queue button and shows the players in queue, matches live and queue time next to or inside that button instead of in karasu.live's stat bar. The buttons on the page are still karasu.live's own. "Revert back to Karasu design" undoes it.
+
+With Launcher mode (off until you turn it on in the Tools tab), most of karasu.live's left menu moves into a "More" menu.
+
+The extension never gets around logins or paywalls.
 
 ## Removing your data
 
