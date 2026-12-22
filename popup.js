@@ -192,7 +192,7 @@ $("acceptDelay").addEventListener("change", (e) => {
 });
 // Settings tab: feature switches; the page scripts read the same keys.
 // Defaults (v4.5.1): every switch starts on, FACEIT Elo and the tilt warning included; a saved choice is kept. Every other feature is always on.
-const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featTilt: true, featSynergy: true, featHidePromos: true, featNemeses: true, featSanctions: true, featXp: true, queueRoles: true };
+const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featTilt: true, featSynergy: true, featHidePromos: true, featNemeses: true, featSanctions: true, featXp: true, featSavedParties: true, queueRoles: true };
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
 // Fancy Queue Page (v7.0.7): off unless chosen here, on the queue page or with the Fancy preset (v7.1.5).
 const fancyBox = document.querySelector('[data-opt="featFancyQueue"]');
@@ -202,8 +202,8 @@ const boxKey = (b) => b.dataset.feat || b.dataset.opt;
 // whose set matches the switches lights up; after changing a switch by hand none does (custom).
 const PRESETS = {
   minimal: { on: ["featHideWL", "featMatches", "featMaps", "featHidePromos", "featProfile", "featSynergy"],
-    tip: "The match room (hide last-5, compact stats, map estimates), profile outlook, teammate synergy and no sidebar promos. No FACEIT Elo, session tracker, tilt warning, sanctions, nemeses, Level Bar, XP rank visuals or Fancy Queue Page." },
-  standard: { on: ["featHideWL", "featMatches", "featMaps", "featFaceit", "queueRoles", "featHidePromos", "featLadder", "featProfile", "featSynergy", "featSanctions", "featXp"],
+    tip: "The match room (hide last-5, compact stats, map estimates), profile outlook, teammate synergy and no sidebar promos. No FACEIT Elo, session tracker, tilt warning, sanctions, nemeses, Level Bar, XP rank visuals, saved parties or Fancy Queue Page." },
+  standard: { on: ["featHideWL", "featMatches", "featMaps", "featFaceit", "queueRoles", "featHidePromos", "featLadder", "featProfile", "featSynergy", "featSanctions", "featXp", "featSavedParties"],
     tip: "Everything except the session tracker, tilt warning, nemeses and the Fancy Queue Page." },
   fancy: { on: [...Object.keys(FEATS), "featFancyQueue"], tip: "Every feature switch on, the Fancy Queue Page included." },
 };
@@ -328,9 +328,6 @@ $("perfMode").addEventListener("change", () => chrome.storage.sync.set({ perfMod
 // shimmers but keeps colours.
 chrome.storage.sync.get({ featMuteAnim: false }, (v) => { $("featMuteAnim").checked = v.featMuteAnim === true; });
 $("featMuteAnim").addEventListener("change", () => chrome.storage.sync.set({ featMuteAnim: $("featMuteAnim").checked }));
-// Saved parties row on the queue page (parties.js, sync featSavedParties, on unless turned off; v7.4.0).
-chrome.storage.sync.get({ featSavedParties: true }, (v) => { $("featSavedParties").checked = v.featSavedParties !== false; });
-$("featSavedParties").addEventListener("change", () => chrome.storage.sync.set({ featSavedParties: $("featSavedParties").checked }));
 {
   const cores = navigator.hardwareConcurrency || 0, mem = navigator.deviceMemory || 0; // deviceMemory is capped at 8
   const bits = [cores && `${cores} CPU threads`, mem && `${mem >= 8 ? "8+" : mem} GB memory`].filter(Boolean);
