@@ -35,7 +35,7 @@ const lineup = { matches_by_pk: { lineup_1: team(NAMES.slice(0, 5), 0), lineup_2
   require("./gq-split").install(page);
   await page.addInitScript(() => {
     const area = (data) => ({ get: (d, cb) => cb(typeof d === "string" ? {} : { ...d, ...Object.fromEntries(Object.keys(d || {}).filter((k) => k in data).map((k) => [k, data[k]])) }), set: (o) => Object.assign(data, o), remove() {} });
-    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, myElo: 830 }), local: area({}), onChanged: { addListener() {} } } };
+    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, myElo: 830 }), local: area({}), onChanged: { addListener(f) { (window.__kl ||= []).push(f); } } } };
   });
   let xpGets = 0;
   page.on("pageerror", (e) => console.error("page error:", e.message));
@@ -69,5 +69,13 @@ const lineup = { matches_by_pk: { lineup_1: team(NAMES.slice(0, 5), 0), lineup_2
   console.log(bad.length ? "FAIL " + JSON.stringify(bad) : "ok   rings, Karasu+ skipped, brush behind names, levels 0–20 plain, 1000 turning", "| XP requests:", xpGets);
   const sec = await page.locator(".match-overview").boundingBox();
   await page.screenshot({ path: path.join(__dirname, "xp-room.png"), clip: { x: sec.x - 10, y: sec.y - 10, width: sec.width + 20, height: sec.height + 20 } });
+  // v7.2.6: the "XP rank visuals" switch clears every row at once and brings them back.
+  const flip = (v) => page.evaluate((v) => window.__kl.forEach((f) => f({ featXp: { newValue: v } }, "sync")), v);
+  const marks = () => page.evaluate(() => document.querySelectorAll("[data-kee-xp], [data-kee-xpring], [data-kee-xpname], [data-kee-xpplus]").length);
+  const n0 = await marks(); await flip(false); await page.waitForTimeout(600);
+  const n1 = await marks(); await page.screenshot({ path: path.join(__dirname, "xp-room-off.png"), clip: { x: sec.x - 10, y: sec.y - 10, width: sec.width + 20, height: sec.height + 20 } });
+  await flip(true); await page.waitForTimeout(600);
+  const n2 = await marks();
+  console.log(n0 > 0 && n1 === 0 && n2 === n0 ? "ok  " : "FAIL", "XP switch on / off / on, marks:", n0, n1, n2);
   await browser.close();
 })();

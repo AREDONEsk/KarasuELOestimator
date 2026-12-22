@@ -23,7 +23,7 @@ const page = (steam) => `<!doctype html><html><head><meta charset="utf-8"><style
     const p = await browser.newPage({ viewport: { width: 600, height: 500 }, deviceScaleFactor: 2 });
     await p.addInitScript(() => {
       const area = (data) => ({ get: (d, cb) => cb(typeof d === "string" ? {} : { ...d, ...Object.fromEntries(Object.keys(d || {}).filter((k) => k in data).map((k) => [k, data[k]])) }), set: (o) => Object.assign(data, o), remove() {} });
-      window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true }), local: area({}), onChanged: { addListener() {} } } };
+      window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true }), local: area({}), onChanged: { addListener(f) { (window.__kl ||= []).push(f); } } } };
     });
     p.on("pageerror", (e) => console.error("page error:", e.message));
     await p.route("https://karasu.live/badges/**", (r) => r.fulfill({ contentType: "image/svg+xml", body: PLUS }));
@@ -50,6 +50,12 @@ const page = (steam) => `<!doctype html><html><head><meta charset="utf-8"><style
     const f = path.join(__dirname, `xp-profile-${lv}.png`);
     await p.locator(".profile-identity-card").screenshot({ path: f });
     shots.push(f);
+    // v7.2.6: the "XP rank visuals" switch removes the bar and brings it back.
+    const flip = (v) => p.evaluate((v) => window.__kl.forEach((f) => f({ featXp: { newValue: v } }, "sync")), v);
+    const bars = () => p.locator("[data-kee-xpprof]").count();
+    await flip(false); await p.waitForTimeout(500); const off = await bars();
+    await flip(true); await p.waitForTimeout(500); const on = await bars();
+    console.log(off === 0 && on === 1 ? "ok  " : "FAIL", "XP switch off / on, bars:", off, on);
     await p.close();
   }
   await browser.close();

@@ -53,10 +53,10 @@ for (let i = 0; i < 30; i++) {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 600, height: 900 }, deviceScaleFactor: 2 });
   require("./gq-split").install(page);
-  await page.addInitScript(() => {
+  await page.addInitScript((xpOn) => {
     const area = (data) => ({ get: (d, cb) => cb(typeof d === "string" ? {} : { ...d, ...Object.fromEntries(Object.keys(d || {}).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {}, remove: () => {} });
-    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ mySteam: "1" }), local: area({}), onChanged: { addListener() {} } } };
-  });
+    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ mySteam: "1", featXp: xpOn }), local: area({}), onChanged: { addListener() {} } } };
+  }, process.env.XPVIS !== "off"); // XPVIS=off: the "XP rank visuals" switch off
   let posts = 0;
   page.on("request", (q) => { if (q.url().startsWith("https://api.karasu.live")) posts++; });
   await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: ROOM ? roomHtml : html }));

@@ -192,7 +192,7 @@ $("acceptDelay").addEventListener("change", (e) => {
 });
 // Settings tab: feature switches; the page scripts read the same keys.
 // Defaults (v4.5.1): every switch starts on, FACEIT Elo and the tilt warning included; a saved choice is kept. Every other feature is always on.
-const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featTilt: true, featSynergy: true, featHidePromos: true, featNemeses: true, featSanctions: true, queueRoles: true };
+const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featTilt: true, featSynergy: true, featHidePromos: true, featNemeses: true, featSanctions: true, featXp: true, queueRoles: true };
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
 // Fancy Queue Page (v7.0.7): off unless chosen here, on the queue page or with the Fancy preset (v7.1.5).
 const fancyBox = document.querySelector('[data-opt="featFancyQueue"]');
@@ -202,8 +202,8 @@ const boxKey = (b) => b.dataset.feat || b.dataset.opt;
 // whose set matches the switches lights up; after changing a switch by hand none does (custom).
 const PRESETS = {
   minimal: { on: ["featHideWL", "featMatches", "featMaps", "featHidePromos", "featProfile", "featSynergy"],
-    tip: "The match room (hide last-5, compact stats, map estimates), profile outlook, teammate synergy and no sidebar promos. No FACEIT Elo, session tracker, tilt warning, sanctions, nemeses, Level Bar or Fancy Queue Page." },
-  standard: { on: ["featHideWL", "featMatches", "featMaps", "featFaceit", "queueRoles", "featHidePromos", "featLadder", "featProfile", "featSynergy", "featSanctions"],
+    tip: "The match room (hide last-5, compact stats, map estimates), profile outlook, teammate synergy and no sidebar promos. No FACEIT Elo, session tracker, tilt warning, sanctions, nemeses, Level Bar, XP rank visuals or Fancy Queue Page." },
+  standard: { on: ["featHideWL", "featMatches", "featMaps", "featFaceit", "queueRoles", "featHidePromos", "featLadder", "featProfile", "featSynergy", "featSanctions", "featXp"],
     tip: "Everything except the session tracker, tilt warning, nemeses and the Fancy Queue Page." },
   fancy: { on: [...Object.keys(FEATS), "featFancyQueue"], tip: "Every feature switch on, the Fancy Queue Page included." },
 };
