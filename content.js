@@ -8306,8 +8306,7 @@
       100% { opacity: 0; transform: translate(calc(var(--sx) * -.5), -28px) scale(.3); } }
     [${QBOX}="card"] { position: absolute; left: 50%; top: calc(50% - 94px); transform: translateX(-50%); z-index: 25; pointer-events: auto; }
     [${QBOX}="syn"] { position: absolute; left: 50%; top: 100%; transform: translate(-50%, -50%); z-index: 25; pointer-events: auto; }
-    /* The question above the cards' right end (fancyPrompt), then roles inside the card (v5.1.5). */
-    [${QBOX}="fask"] { position: absolute; z-index: 25; }
+    /* Roles inside the card (v5.1.5). */
     [${QBOX}="rtint"] { position: absolute; inset: 0; pointer-events: none;
       background: linear-gradient(180deg, transparent 38%, color-mix(in srgb, var(--rc) 14%, transparent) 76%, color-mix(in srgb, var(--rc) 24%, transparent) 100%); }
     [data-kee-qrole] .bottom-0.text-center { padding-bottom: 30px !important; }
@@ -8367,18 +8366,16 @@
     .syn .sp { font-weight: 700; color: var(--sc); font-variant-numeric: tabular-nums; }
     .syn.new { border-color: rgba(255,255,255,.1); color: #8a8b96; }
     .syn.few .sp { opacity: .7; }
-    :host([${QBOX}="fask"]) { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
-    .fa { display: flex; gap: 8px; }
-    .fa button, .fi button { font: 700 10.5px/14px Oxanium, "Segoe UI", Inter, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;
+    .fi button { font: 700 10.5px/14px Oxanium, "Segoe UI", Inter, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;
       padding: 6px 12px; border-radius: 5px; border: 1px solid rgba(255,255,255,.16); background: rgba(10, 11, 15, .72); color: #a1a1aa; cursor: pointer; }
-    .fa button:hover, .fi button:hover { color: #fff; border-color: rgba(255,255,255,.35); }
-    .fa .go { background: #16b4dc; border-color: #16b4dc; color: #041318; }
-    .fa .go:hover { background: #3cc8ea; border-color: #3cc8ea; color: #041318; }
+    .fi button:hover { color: #fff; border-color: rgba(255,255,255,.35); }
+    .fi .go { background: #16b4dc; border-color: #16b4dc; color: #041318; }
+    .fi .go:hover { background: #3cc8ea; border-color: #3cc8ea; color: #041318; }
     .fi .back { color: #ff6b6b; border-color: rgba(239,68,68,.65); background: rgba(239,68,68,.12); }
     .fi .back:hover { color: #fff; border-color: #ef4444; background: rgba(239,68,68,.32); }
-    .fa .no, .fi .stay { color: #4ade80; border-color: rgba(34,197,94,.65); background: rgba(34,197,94,.12); }
-    .fa .no:hover, .fi .stay:hover { color: #fff; border-color: #22c55e; background: rgba(34,197,94,.32); }
-    .fa button:focus-visible, .fi button:focus-visible { outline: 2px solid #67e8f9; outline-offset: 2px; }
+    .fi .stay { color: #4ade80; border-color: rgba(34,197,94,.65); background: rgba(34,197,94,.12); }
+    .fi .stay:hover { color: #fff; border-color: #22c55e; background: rgba(34,197,94,.32); }
+    .fi button:focus-visible { outline: 2px solid #67e8f9; outline-offset: 2px; }
     .sv { --lc: #8a8b96; display: inline-flex; align-items: center; gap: .22em; font: inherit; line-height: inherit; min-height: 1lh; }
     .sv .hx { width: .62em; height: .68em; margin-right: .06em; }
     /* Level 10 / Ultimate hexes glow like the popup's level list and the friend lists (v3.8.9), glows
@@ -8583,36 +8580,9 @@
     return `${name}: Primary ${ROLE_LOOK[a.role][0]} (${a.maps} maps)` + (b ? ` · Secondary ${ROLE_LOOK[b.role][0]} (${b.maps} maps)` : "")
       + ` · last ${got.maps} maps, as on the Combat tab of their profile · Karasu Elo Estimator`;
   }
-  // v7.0.7 (Miroslav): the old page asks "Try out the new queue page" / "Keep current" where the Roles button was
-  // (Display Roles stays in the popup). Only Keep current hides it; after Revert it asks again (v7.0.9: 7.0.7 hid it then too, key fancyAsked). The popup's Fancy Queue Page switch stays. Since v7.4.4 the fancy page is the default, so only players who went back see this.
+  // v7.0.7 (Miroslav): the normal page asks "Try out the new queue page" / "Keep current design" (Display Roles stays in
+  // the popup). Only Keep current hides it; after Revert it asks again (v7.0.9). Under the Queue row since v7.4.8 (fancyAsk).
   const setSync = (o) => { Object.assign(settings, o); try { chrome.storage.sync.set(o); } catch { /* reloaded */ } decorateQueue(); };
-  function fancyPrompt(slots) {
-    const strip = slots[0]?.parentElement?.parentElement;
-    let host = document.querySelector(`[${QBOX}="fask"]`);
-    if (!strip || settings.featFancyQueue === true || settings.fancyKeep === true) { host?.remove(); return; }
-    if (host && host.parentElement !== strip) { host.remove(); host = null; }
-    if (!host) {
-      host = shadowHost("div", "fask", "", () => {
-        const box = h("div", "fa");
-        const yes = h("button", "go", "Try out the new queue page"), no = h("button", "no", "Keep current design");
-        yes.type = no.type = "button";
-        yes.title = "Switch to the Fancy Queue Page. You can go back at any time.";
-        no.title = "Hide this question. The switch stays in the extension's Settings (Fancy Queue Page).";
-        yes.addEventListener("click", () => setSync({ featFancyQueue: true, fancyKeep: false, fancyStay: false }));
-        no.addEventListener("click", () => setSync({ fancyKeep: true }));
-        box.append(yes, no);
-        return box;
-      });
-      strip.append(host);
-    }
-    if (getComputedStyle(strip).position === "static") strip.style.position = "relative";
-    // Above the right end of the party cards, clear of the captain's crown.
-    const last = slots.filter((w) => w.offsetWidth).at(-1);
-    if (!last) return;
-    const sr = strip.getBoundingClientRect(), lr = last.getBoundingClientRect();
-    host.style.right = `${Math.max(0, Math.round(sr.right - lr.right))}px`;
-    host.style.top = `${Math.max(0, Math.round(lr.top - sr.top - (document.querySelector("[data-kee-parties]")?.offsetHeight ? 46 : 62)))}px`;
-  }
   // Inside the card (v5.1.5, Miroslav picked from mockups): the card's lower half tinted in the main role's
   // colour, the role names over a split bar (widths = maps per role) along the bottom, and round role
   // emblems on the avatar (main role bottom-right, second role smaller bottom-left).
@@ -8805,6 +8775,8 @@
   // next to the Queue button. Sizes are in --kee-u (a flag is 224 of them wide), set from the room there is.
   // Too narrow (phones): the normal page. Switch: featFancyQueue (popup), or the buttons on the page.
   const FQ = "data-kee-fancy";
+  // On both designs (v7.4.8, Miroslav): our Queue row instead of Karasu's stat bar (Elo, players, elapsed, form).
+  const QBAR = "data-kee-qbar";
   const FLAG = { w: 224, h: 556, own: 584, notch: 40, gap: 20 };
   const fancyHtml = () => document.documentElement;
   const isFancy = () => fancyHtml().hasAttribute(FQ);
@@ -8814,19 +8786,28 @@
     const n = slots.length;
     const pcs = party && getComputedStyle(party);
     const room = party ? party.clientWidth - parseFloat(pcs.paddingLeft) - parseFloat(pcs.paddingRight) : 0;
-    const on = settings.featFancyQueue === true && n > 0 && room >= 640 && !!document.querySelector(".queue-actions");
+    const row = n > 0 && room >= 640 && !!document.querySelector(".queue-actions"), on = row && settings.featFancyQueue === true;
+    if (!row) { html.removeAttribute(QBAR); playTime(""); } // too narrow: Karasu's own row and stat bar (fancyInfo cleans up)
     if (!on) {
-      html.removeAttribute(FQ); playTime("");
-      document.querySelectorAll(`[${QBOX}="fan"], [${QBOX}="finfo"], [${QBOX}="fback"]`).forEach((x) => x.remove());
+      html.removeAttribute(FQ);
+      document.querySelectorAll(`[${QBOX}="fan"]`).forEach((x) => x.remove());
       document.querySelectorAll("[data-kee-fslot]").forEach((w) => { w.removeAttribute("data-kee-fslot"); w.removeAttribute("data-kee-fban"); ["--kee-az", "--kee-nf", "--kee-fc"].forEach((k) => w.style.removeProperty(k)); });
     }
-    // Watched while the switch is on, also when it was too narrow: opening or closing a sidebar changes the room.
-    if (settings.featFancyQueue === true && party && fancyAt !== party) {
+    // Watched on both designs, also when it was too narrow: opening or closing a sidebar changes the room.
+    if (party && fancyAt !== party) {
       fancyRO?.disconnect();
       fancyRO = new ResizeObserver(() => { if (alive()) requestAnimationFrame(() => alive() && decorateQueue()); });
       fancyRO.observe(party.parentElement); fancyAt = party; fancyStrip = null;
-    } else if (settings.featFancyQueue !== true && fancyRO) { fancyRO.disconnect(); fancyRO = null; fancyAt = 0; fancyStrip = null; }
-    if (!on) return false;
+    } else if (!party && fancyRO) { fancyRO.disconnect(); fancyRO = null; fancyAt = 0; fancyStrip = null; }
+    if (!row) return false;
+    const set = (k, v) => { if (html.style.getPropertyValue(k) !== v) html.style.setProperty(k, v); };
+    // The Queue row and the Level Bar: a little wider than the flags or cards.
+    const setRow = (w) => { set("--kee-fw", `${Math.round(Math.max(w, Math.min(room, Math.max(860, w * 1.08))))}px`); html.setAttribute(QBAR, ""); };
+    if (!on) {
+      const rs = slots.map((w) => w.getBoundingClientRect()).filter((r) => r.width);
+      setRow(rs.length ? Math.min(room, Math.max(...rs.map((r) => r.right)) - Math.min(...rs.map((r) => r.left))) : 0);
+      return false;
+    }
     // The width for all the flags, and the height so that the Queue button stays on screen.
     // The outermost scroll box is the visible page; the inner ones on /play are as tall as their content.
     let sc = null;
@@ -8843,19 +8824,18 @@
     // Never more than about half the window (v7.0.8, Miroslav: "the flags are huge").
     const u = Math.max(0.5, Math.min(0.8, byW, tall * 0.48 / FLAG.own, Math.max(0.56, byH), byQ));
     const flags = u * (n * FLAG.w + (n - 1) * FLAG.gap);
-    const set = (k, v) => { if (html.style.getPropertyValue(k) !== v) html.style.setProperty(k, v); };
     set("--kee-u", `${u.toFixed(3)}px`);
-    set("--kee-fw", `${Math.round(Math.max(flags, Math.min(room, Math.max(860, flags * 1.08))))}px`);
+    setRow(flags);
     html.setAttribute(FQ, "");
     return true;
   }
   const FU = (n) => `calc(var(--kee-u) * ${n})`;
-  const FH = `html[${FQ}]`, FS = `${FH} [data-kee-fslot]`;
+  const QH = `html[${QBAR}]`, FH = `html[${FQ}]`, FS = `${FH} [data-kee-fslot]`;
   const FSHAPE = `polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - ${FU(FLAG.notch)}), 0 100%)`;
   const FTIER = [':not([data-kee-ult]):not([data-kee-fslot="free"])', ...["warm", "hot", "ultra"].map((t) => `:not([data-kee-qform="${t}"])`)].join("");
   const FDASH = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 556" preserveAspectRatio="none"><path d="M1.500 1.500H222.500V553.500L112 514L1.500 553.500Z" fill="#0b0e14" fill-opacity=".55" stroke="#fff" stroke-opacity=".28" stroke-width="2" stroke-dasharray="9 8"/></svg>')}")`;
   const FANCY_CSS = `
-    ${FH} dl.queue-stats { display: none !important; }
+    ${QH} dl.queue-stats { display: none !important; }
     ${FH} .party-slots { grid-template-columns: repeat(var(--party-slot-count, 5), ${FU(FLAG.w)}) !important; gap: ${FU(FLAG.gap)} !important; align-items: start !important;
       min-width: 0 !important; padding: 16px 0 ${FU(47)} !important; }
     ${FH} .party-slots:has(.party-captain-crown) { padding-top: 34px !important; }
@@ -8904,25 +8884,25 @@
     ${FH} [${QBOX}="syn"] { left: 0; right: 0; top: calc(100% - ${FU(27)}); transform: none; }
     ${FH} [${QBOX}="ladder"] { margin: -10px auto 0 !important; }
     /* Controls: mode and maps on the left, Queue in the middle, the numbers on the right. */
-    ${FH} .queue-actions { max-width: var(--kee-fw); grid-template-columns: minmax(0, 1fr) minmax(0, 34%) minmax(0, 1fr) !important; align-items: start !important; padding-top: 14px !important; gap: 0 !important; }
-    ${FH} .queue-actions > * { grid-row: 1; min-width: 0; }
-    ${FH} .queue-actions > .queue-mode-bar { grid-column: 1; justify-self: start !important; margin: 16px 0 0 !important; }
-    ${FH} .queue-actions > .queue-map-modes { grid-column: 1; justify-self: start !important; margin: 16px 0 0 calc(var(--kee-fw) * .155 + 8px) !important; }
-    ${FH} .queue-actions .queue-control-select { width: calc(var(--kee-fw) * .155); padding-inline: 10px 26px; }
-    ${FH} .queue-actions .queue-control-select > svg { right: 10px; }
-    ${FH} .queue-actions > .queue-play-action { grid-column: 2; padding: 0 !important; }
-    ${FH} .queue-play-button { clip-path: none !important; min-height: 64px; padding: 8px 12px !important; border-radius: 0; font: 700 25px/1.15 Quantico, Oxanium, sans-serif !important; }
+    ${QH} .queue-actions { max-width: var(--kee-fw); grid-template-columns: minmax(0, 1fr) minmax(0, 34%) minmax(0, 1fr) !important; align-items: start !important; padding-top: 14px !important; gap: 0 !important; }
+    ${QH} .queue-actions > * { grid-row: 1; min-width: 0; }
+    ${QH} .queue-actions > .queue-mode-bar { grid-column: 1; justify-self: start !important; margin: 16px 0 0 !important; }
+    ${QH} .queue-actions > .queue-map-modes { grid-column: 1; justify-self: start !important; margin: 16px 0 0 calc(var(--kee-fw) * .155 + 8px) !important; }
+    ${QH} .queue-actions .queue-control-select { width: calc(var(--kee-fw) * .155); padding-inline: 10px 26px; }
+    ${QH} .queue-actions .queue-control-select > svg { right: 10px; }
+    ${QH} .queue-actions > .queue-play-action { grid-column: 2; padding: 0 !important; }
+    ${QH} .queue-play-button { clip-path: none !important; min-height: 64px; padding: 8px 12px !important; border-radius: 0; font: 700 25px/1.15 Quantico, Oxanium, sans-serif !important; }
     /* Searching: Karasu's own label small on top, the time big under it, inside the button (v7.1.1). */
-    ${FH} .queue-play-button[data-kee-time] { position: relative !important; height: 64px !important; padding: 9px 12px 35px !important; font-size: 13px !important; line-height: 1.2 !important; letter-spacing: .08em; }
-    ${FH} .queue-play-button[data-kee-time] * { font-size: inherit !important; }
-    ${FH} .queue-play-button[data-kee-time] svg { width: 13px !important; height: 13px !important; }
-    ${FH} .queue-play-button[data-kee-time]::after { content: attr(data-kee-time) !important; position: absolute !important; inset: auto 0 8px 0 !important; width: auto !important; height: auto !important; display: block !important; opacity: 1 !important;
+    ${QH} .queue-play-button[data-kee-time] { position: relative !important; height: 64px !important; padding: 9px 12px 35px !important; font-size: 13px !important; line-height: 1.2 !important; letter-spacing: .08em; }
+    ${QH} .queue-play-button[data-kee-time] * { font-size: inherit !important; }
+    ${QH} .queue-play-button[data-kee-time] svg { width: 13px !important; height: 13px !important; }
+    ${QH} .queue-play-button[data-kee-time]::after { content: attr(data-kee-time) !important; position: absolute !important; inset: auto 0 8px 0 !important; width: auto !important; height: auto !important; display: block !important; opacity: 1 !important;
       background: none !important; transform: none !important; animation: none !important; text-align: center; font: 700 27px/1 Quantico, Oxanium, sans-serif; letter-spacing: .02em; font-variant-numeric: tabular-nums; pointer-events: none; }
-    ${FH} [${QBOX}="finfo"] { grid-column: 3; justify-self: end; width: calc(100% - 20px); }
+    ${QH} [${QBOX}="finfo"] { grid-column: 3; justify-self: end; width: calc(100% - 20px); }
     /* Revert / Keep current: a row of their own under all of it, half each. Karasu Match Alerts (the bell link that
-       offers Karasu's own alert extension) is not shown on this page (v7.4.6, Miroslav). */
-    ${FH} .queue-actions > [${QBOX}="fback"] { grid-row: 2; grid-column: 1 / -1; }
-    ${FH} .queue-play-action > button:has(.lucide-bell-ring) { display: none !important; }`;
+       offers Karasu's own alert extension) is not shown here (v7.4.6, Miroslav; normal page too since v7.4.8). */
+    ${QH} .queue-actions > [${QBOX}="fback"] { grid-row: 2; grid-column: 1 / -1; }
+    ${QH} .queue-play-action > button:has(.lucide-bell-ring) { display: none !important; }`;
   // Inside the flag, over Karasu's card: role, Elo, XP rank and the gold tail.
   const FAN_CSS = `
     :host { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
@@ -9050,38 +9030,41 @@
     .s b { font: 700 25px/1 Quantico, Oxanium, sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
     .s span { display: flex; align-items: center; gap: 5px; font-size: 11.5px; line-height: 1.1; font-weight: 600; color: #b4bdc9; }
     .s i { width: 7px; height: 7px; border-radius: 50%; background: #ef4444; }`;
-  // Revert / Keep current, side by side under the Queue row (v7.4.6; next to Karasu Match Alerts before).
+  // Side by side under the Queue row: Revert / Keep current on the fancy page (v7.4.6), Try out / Keep current on the
+  // normal page (v7.4.8, above the cards before).
   function fancyAsk(act) {
+    const fancy = isFancy(), kind = fancy ? "fancy" : "normal";
     let host = document.querySelector(`[${QBOX}="fback"]`);
-    if (host && host.parentElement !== act) { host.remove(); host = null; }
+    if (host && (host.parentElement !== act || host.dataset.kind !== kind)) { host.remove(); host = null; }
     if (!host) {
       host = shadowHost("div", "fback", "", () => {
-        const box = h("div", "fi");
-        const back = h("button", "back", "Revert back to Karasu design");
-        back.type = "button";
-        back.addEventListener("click", () => setSync({ featFancyQueue: false, fancyKeep: false }));
-        // Keep current (v7.2.4, Miroslav): hides both buttons; the popup's Fancy Queue Page switch still goes back.
+        const box = h("div", "fi"), row = h("div", "br");
+        const go = fancy ? h("button", "back", "Revert back to Karasu design") : h("button", "go", "Try out the new queue page");
+        go.type = "button";
+        if (!fancy) go.title = "Switch to the Fancy Queue Page. You can go back at any time.";
+        go.addEventListener("click", () => setSync(fancy ? { featFancyQueue: false, fancyKeep: false } : { featFancyQueue: true, fancyKeep: false, fancyStay: false }));
+        // Keep current (v7.2.4, Miroslav): hides both buttons; the popup's Fancy Queue Page switch still changes it.
         const stay = h("button", "stay", "Keep current design");
         stay.type = "button";
-        stay.title = "Hide these buttons. The old design stays in the extension's Settings (Fancy Queue Page).";
-        stay.addEventListener("click", () => setSync({ fancyStay: true }));
-        const row = h("div", "br");
-        row.append(back, stay);
+        stay.title = `Hide these buttons. The ${fancy ? "old" : "new"} design stays in the extension's Settings (Fancy Queue Page).`;
+        stay.addEventListener("click", () => setSync(fancy ? { fancyStay: true } : { fancyKeep: true }));
+        row.append(go, stay);
         box.append(row);
         return box;
       });
       const st = document.createElement("style");
       st.textContent = FINFO_CSS;
       host.shadowRoot.append(st);
+      host.dataset.kind = kind;
       act.append(host);
     }
-    const br = host.shadowRoot.querySelector(".br"), stay = settings.fancyStay === true;
+    const br = host.shadowRoot.querySelector(".br"), stay = (fancy ? settings.fancyStay : settings.fancyKeep) === true;
     if (br.hidden !== stay) br.hidden = stay;
   }
   function fancyInfo(bar) {
     const act = document.querySelector(".queue-actions");
     let host = document.querySelector(`[${QBOX}="finfo"]`);
-    if (!isFancy() || !act) { host?.remove(); document.querySelector(`[${QBOX}="fback"]`)?.remove(); playTime(""); return; }
+    if (!fancyHtml().hasAttribute(QBAR) || !act) { host?.remove(); document.querySelector(`[${QBOX}="fback"]`)?.remove(); playTime(""); return; }
     if (host && host.parentElement !== act) { host.remove(); host = null; }
     if (!host) {
       host = shadowHost("div", "finfo", "", () => {
@@ -9233,7 +9216,6 @@
     decorateRoles(players);
     decorateFan(players);
     fancyInfo(bar);
-    fancyPrompt(slots);
 
     // The stat bar: "Your form". (A "Party form" column was tried in v2.6.4–2.7.0 and removed in
     // v2.7.1: Miroslav found it too much text for too little information.)
@@ -9373,7 +9355,7 @@
     if (!alive()) return;
     const bar = document.querySelector("dl.queue-stats");
     const secs = bar ? queueSecs(bar) : null;
-    const ok = bar && new Date().getMonth() === 11 && feat("featQueue") && !isFancy() && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const ok = bar && new Date().getMonth() === 11 && feat("featQueue") && !fancyHtml().hasAttribute(QBAR) && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (secs !== null) xmQueue(secs);
     if (xm) {
       // Karasu wrote a new value (a game ended) or the figure went away: just leave.
@@ -10226,8 +10208,8 @@
     const sl = [...party.querySelectorAll(".party-slots > div")].map((x) => x.getBoundingClientRect()).filter((r) => r.width);
     // As wide as the stat bar above (Your ELO … Your form), or the row of cards if that is wider (v3.6.5).
     const cardsW = sl.length ? Math.max(...sl.map((r) => r.right)) - Math.min(...sl.map((r) => r.left)) : 0;
-    // Fancy page (v7.1.2, Miroslav): a little wider than the flags, in line with the Queue row under it.
-    const width = isFancy() ? Math.max(cardsW, parseFloat(fancyHtml().style.getPropertyValue("--kee-fw")) || 0) : Math.max(cardsW, document.querySelector("dl.queue-stats")?.getBoundingClientRect().width || 0);
+    // With our Queue row (fancy page v7.1.2, both since v7.4.8): a little wider than the cards, in line with that row.
+    const width = fancyHtml().hasAttribute(QBAR) ? Math.max(cardsW, parseFloat(fancyHtml().style.getPropertyValue("--kee-fw")) || 0) : Math.max(cardsW, document.querySelector("dl.queue-stats")?.getBoundingClientRect().width || 0);
     if (old && old.dataset.key === key) {
       const mw = `${Math.round(width)}px`;
       if (width && old.style.maxWidth !== mw) { old.style.maxWidth = mw; requestAnimationFrame(() => ladderSpread(old.shadowRoot)); }

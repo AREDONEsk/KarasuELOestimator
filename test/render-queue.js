@@ -164,7 +164,7 @@ Object.keys(KPS).forEach((n, i) => { P[n] ||= [`7656119800000010${i}`, 1.1, 1.1]
   // What is on screen: bottoms of the rows against the page's visible box.
   console.log("FIT", JSON.stringify(await page.evaluate(() => { const b = (q) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r?.height ? [Math.round(r.top), Math.round(r.bottom)] : null; };
     return { page: b(".page")[1], strip: b("[data-kee-queue=result]"), parties: b("[data-kee-parties]"), flags: b(".party-slots > .party-card-own"), ladder: b("[data-kee-queue=ladder]"), queue: b(".queue-play-button"), sponsor: b(".partner-strip"), u: document.documentElement.style.getPropertyValue("--kee-u") }; })));
-  // TICK=1 (with FANCY=1): the search starts, ticks and stops; the button shows the time only meanwhile.
+  // TICK=1 (with or without FANCY=1): the search starts, ticks and stops; the button shows the time only meanwhile.
   if (process.env.TICK) {
     const tick = (t) => page.evaluate((t) => { document.querySelectorAll(".queue-stat-value")[2].firstChild.nodeValue = t; }, t);
     const got = [];
@@ -173,20 +173,22 @@ Object.keys(KPS).forEach((n, i) => { P[n] ||= [`7656119800000010${i}`, 1.1, 1.1]
   }
   // TOGGLE=1: clicks "Try out the new queue page", then "Revert back to Karasu design": the page must be back as it was.
   if (process.env.TOGGLE) {
-    const look = () => page.evaluate(() => JSON.stringify({ fancy: document.documentElement.hasAttribute("data-kee-fancy"), left: document.querySelectorAll('[data-kee-queue="fan"], [data-kee-queue="finfo"], [data-kee-queue="fback"], [data-kee-fslot]').length,
-      ask: !!document.querySelector('[data-kee-queue="fask"]'), stats: getComputedStyle(document.querySelector("dl.queue-stats")).display,
+    const look = () => page.evaluate(() => JSON.stringify({ fancy: document.documentElement.hasAttribute("data-kee-fancy"), left: document.querySelectorAll('[data-kee-queue="fan"], [data-kee-fslot]').length, row: document.querySelectorAll('[data-kee-queue="finfo"], [data-kee-queue="fback"]').length,
+      ask: !!document.querySelector('[data-kee-queue="fback"]')?.shadowRoot.querySelector(".go"), stats: getComputedStyle(document.querySelector("dl.queue-stats")).display,
       cards: [...document.querySelectorAll(".party-slots > div, .queue-play-button, [data-kee-queue=ladder]")].map((x) => { const r = x.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(","); }) }));
     const click = (kind, sel) => page.evaluate(([k, s]) => document.querySelector(`[data-kee-queue="${k}"]`).shadowRoot.querySelector(s).click(), [kind, sel]);
-    const a = JSON.parse(await look()); await click("fask", ".go"); await page.waitForTimeout(700);
+    const a = JSON.parse(await look()); await click("fback", ".go"); await page.waitForTimeout(700);
     const b = JSON.parse(await look()); await page.setViewportSize({ width: 860, height: 700 }); await page.waitForTimeout(900);
     const n = JSON.parse(await look()); await page.setViewportSize({ width: +process.env.W || 1480, height: +process.env.H || 720 }); await page.waitForTimeout(900);
     const row = () => page.evaluate(() => document.querySelector('[data-kee-queue="fback"]').shadowRoot.querySelector(".br").offsetHeight);
     const b2 = JSON.parse(await look()), r1 = await row(); await click("fback", ".stay"); await page.waitForTimeout(300);
     const r2 = await row(), s2 = JSON.parse(await look()); await click("fback", ".back"); await page.waitForTimeout(700);
     const c = JSON.parse(await look());
-    const ok = r1 > 0 && r2 === 0 && s2.fancy && !a.fancy && a.ask && b.fancy && !b.ask && b.left > 5 && b.stats === "none" && !n.fancy && !n.left && b2.fancy && !c.fancy && !c.left && c.ask && String(a.cards) === String(c.cards);
+    const ok = r1 > 0 && r2 === 0 && s2.fancy && !a.fancy && a.ask && b.fancy && !b.ask && b.left > 5 && a.stats === "none" && b.stats === "none" && !n.fancy && !n.left && !n.row && n.stats !== "none" && a.row === 2 && c.row === 2 && b2.fancy && !c.fancy && !c.left && c.ask && String(a.cards) === String(c.cards);
     console.log("TOGGLE", ok ? "PASS" : "FAIL", JSON.stringify({ a, b, n, b2, c }));
   }
+  // TIME=02:41: a search is running, for a still.
+  if (process.env.TIME) { await page.evaluate((t) => { document.querySelectorAll(".queue-stat-value")[2].firstChild.nodeValue = t; }, process.env.TIME); await page.waitForTimeout(700); }
   // BOLTS=on: freeze Unstoppable's lightning mid-strike so a still shows it.
   if (process.env.BOLTS === "on") await page.addStyleTag({ content: '[data-kee-queue="bolts"] .kb { animation: none !important; opacity: 1 !important; }' });
   await page.screenshot({ path: path.join(__dirname, TILT ? "queue-tilt.png" : ULT ? "queue-ult.png" : process.env.SHOT ? `${process.env.SHOT}.png` : RESULT ? "queue-result.png" : process.env.FANCY ? "queue-fancy.png" : "queue.png") });
