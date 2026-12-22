@@ -194,18 +194,22 @@ $("acceptDelay").addEventListener("change", (e) => {
 // Defaults (v4.5.1): every switch starts on, FACEIT Elo and the tilt warning included; a saved choice is kept. Every other feature is always on.
 const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featTilt: true, featSynergy: true, featHidePromos: true, featNemeses: true, featSanctions: true, queueRoles: true };
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
+// Fancy Queue Page (v7.0.7): off unless chosen here, on the queue page or with the Fancy preset (v7.1.5).
+const fancyBox = document.querySelector('[data-opt="featFancyQueue"]');
+const presetBoxes = [...featBoxes, fancyBox];
+const boxKey = (b) => b.dataset.feat || b.dataset.opt;
 // Presets (v4.8.6): one click sets every feature switch (auto-accept is left alone). The button
 // whose set matches the switches lights up; after changing a switch by hand none does (custom).
 const PRESETS = {
   minimal: { on: ["featHideWL", "featMatches", "featMaps", "featHidePromos", "featProfile", "featSynergy"],
-    tip: "The match room (hide last-5, compact stats, map estimates), profile outlook, teammate synergy and no sidebar promos. No FACEIT Elo, session tracker, tilt warning, sanctions, nemeses or Level Bar." },
-  standard: { on: ["featHideWL", "featMatches", "featMaps", "featHidePromos", "featSession", "featTilt", "featLadder", "featProfile", "featSynergy", "queueRoles"],
-    tip: "Everything except FACEIT Elo, nemeses and sanctions." },
-  fancy: { on: Object.keys(FEATS), tip: "Every feature switch on (the default)." },
+    tip: "The match room (hide last-5, compact stats, map estimates), profile outlook, teammate synergy and no sidebar promos. No FACEIT Elo, session tracker, tilt warning, sanctions, nemeses, Level Bar or Fancy Queue Page." },
+  standard: { on: ["featHideWL", "featMatches", "featMaps", "featFaceit", "queueRoles", "featHidePromos", "featLadder", "featProfile", "featSynergy", "featSanctions"],
+    tip: "Everything except the session tracker, tilt warning, nemeses and the Fancy Queue Page." },
+  fancy: { on: [...Object.keys(FEATS), "featFancyQueue"], tip: "Every feature switch on, the Fancy Queue Page included." },
 };
 const presetBtns = [...document.querySelectorAll("[data-preset]")];
 function markPreset() {
-  const on = new Set(featBoxes.filter((b) => b.checked).map((b) => b.dataset.feat));
+  const on = new Set(presetBoxes.filter((b) => b.checked).map(boxKey));
   for (const btn of presetBtns) {
     const want = PRESETS[btn.dataset.preset].on;
     const match = want.length === on.size && want.every((f) => on.has(f));
@@ -218,7 +222,7 @@ for (const btn of presetBtns) {
   btn.addEventListener("click", () => {
     const want = new Set(PRESETS[btn.dataset.preset].on);
     const set = {};
-    for (const b of featBoxes) { b.checked = want.has(b.dataset.feat); set[b.dataset.feat] = b.checked; }
+    for (const b of presetBoxes) { b.checked = want.has(boxKey(b)); set[boxKey(b)] = b.checked; }
     chrome.storage.sync.set(set);
     countFeats();
   });
@@ -253,8 +257,6 @@ for (const b of featBoxes) {
   });
 }
 
-// Fancy Queue Page (v7.0.7): off unless chosen here or on the queue page, and not part of the presets (a layout choice).
-const fancyBox = document.querySelector('[data-opt="featFancyQueue"]');
 chrome.storage.sync.get({ featFancyQueue: false }, (v) => { fancyBox.checked = v.featFancyQueue === true; countFeats(); });
 fancyBox.addEventListener("change", () => { chrome.storage.sync.set({ featFancyQueue: fancyBox.checked }); countFeats(); });
 chrome.storage.onChanged.addListener((c, area) => { if (area === "sync" && c.featFancyQueue) { fancyBox.checked = c.featFancyQueue.newValue === true; countFeats(); } });
