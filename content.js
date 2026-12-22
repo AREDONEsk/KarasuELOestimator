@@ -6442,11 +6442,21 @@
   ];
   const BEH_LIFTED = 2; // an anti-cheat flag Karasu already lifted: a flat 2, no fade (10 in v6.7.6, 2 since v6.7.7, Miroslav)
   const BEH_TIERS = [[90, "Trusted", "#34d399"], [75, "Good", "#e4e4e7"], [50, "Sketchy", "#fb7a3c"], [25, "Problematic", "#f05252"], [0, "Toxic", "#c026d3"]]; // Toxic: purple→red combo (v6.5.7, .bh.tox)
+  // The rank as shown, the same on the profile card, hover card and Compare (v7.3.4): [rank, word, colour].
+  // Special words sit below Toxic (rank 0). An "Account under review" sanction, lifted or not, reads Flagged (Miroslav);
+  // a lifted anti-cheat flag on its own doesn't.
+  function behRank(b) {
+    const [min, word, col] = BEH_TIERS.find((t) => b.score >= t[0]);
+    if (b.cheat) return b.flag ? [-1, "Flagged", "#ff2d2d"] : [-4, "Cheating", "#ff2d2d"];
+    if (b.acct) return b.perm ? [-3, "Banned", col] : [-2, "Unsportsmanlike", col]; // permanent account ban reads Banned (v6.5.6, Miroslav)
+    if (b.review) return [-1, "Flagged", "#ff2d2d"];
+    return [min, word, col];
+  }
   const behaviours = new Map(); // steam -> result, null while loading, { failed }
   const behTitle = (s) => s.trim().replace(/\s+/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
   function behaviourOf(rows) {
     const now = Date.now();
-    let pts = 0, cap = false, cheat = false, perm = false, acct = false, flag = true, lifted = 0;
+    let pts = 0, cap = false, cheat = false, perm = false, acct = false, flag = true, review = false, lifted = 0;
     const chips = new Map(); // label -> { n, kind, dates }
     let active = null;
     for (const x of rows) {
@@ -6468,6 +6478,7 @@
       }
       if (x.type === "warn" && kind !== "cap") p = Math.max(p, 15);
       if (kind === "cap") cap = true;
+      if (/under review/.test(reason)) review = true;
       // Cheating bans and anti-cheat flags (Mercurial, AI aim assist) read "Cheating" instead of Toxic (v6.5.1).
       // Anti-cheat flags alone (Mercurial high/extreme suspicion, AI aim assist) read "Flagged" (v6.7.5, Miroslav);
       // a staff cheating ban still reads "Cheating".
@@ -6487,7 +6498,7 @@
     if (cap) score = Math.min(10, score);
     if (cheat || perm) score = 0; // a cheating ban or anti-cheat flag is 0 / 100 (v6.5.2, Miroslav)
     const order = { bad: 0, rev: 0, mid: 1, min: 2 };
-    return { score, n: rows.length, active, cheat, flag: cheat && flag, acct, perm, chips: [...chips].map(([label, c]) => ({ ...c, label: c.name || label })).sort((a, b) => order[a.kind] - order[b.kind] || b.n - a.n) };
+    return { score, n: rows.length, active, cheat, flag: cheat && flag, acct, perm, review, chips: [...chips].map(([label, c]) => ({ ...c, label: c.name || label })).sort((a, b) => order[a.kind] - order[b.kind] || b.n - a.n) };
   }
   async function loadBehaviour(steam, re) {
     if (!re) behaviours.set(steam, null);
@@ -6558,7 +6569,7 @@
     const b = behaviours.get(steam);
     // Under Plays like, where the Level outlook was (v6.0.9); above the nemeses card.
     const after = card.querySelector(`:scope > [${PBOX}]`);
-    const key = `${steam}|${b ? `${b.score}|${b.n}|${b.active?.until}|${b.cheat}|${b.flag}|${b.acct}|${b.perm}` : "…"}`;
+    const key = `${steam}|${b ? `${b.score}|${b.n}|${b.active?.until}|${b.cheat}|${b.flag}|${b.acct}|${b.perm}|${b.review}` : "…"}`;
     const host0 = old[0];
     const rv = card.querySelector(`:scope > [${RIVAL_BOX}]`);
     if (key === behKey && old.length === 1 && host0.parentElement === card && (after ? host0.previousElementSibling === after : !rv || host0.nextElementSibling === rv)) return;
@@ -6566,9 +6577,7 @@
     behKey = key;
     if (b == null) { const sk = skeleton(BEH_BOX, [34, 90]); if (after) after.after(sk); else if (rv) rv.before(sk); else card.append(sk); return; } // still loading (v6.2.1)
     if (!b || b.failed) return;
-    let [, word, col] = BEH_TIERS.find((t) => b.score >= t[0]);
-    if (b.cheat) { word = b.flag ? "Flagged" : "Cheating"; col = "#ff2d2d"; }
-    else if (b.acct) word = b.perm ? "Banned" : "Unsportsmanlike"; // permanent account ban reads Banned (v6.5.6, Miroslav)
+    const [rank, word, col] = behRank(b);
     const you = onMyProfile();
     const host = document.createElement("div");
     host.setAttribute(BEH_BOX, "");
@@ -6577,17 +6586,17 @@
     st.textContent = BEH_CSS;
     const box = h("div", "bh");
     box.style.setProperty("--c", col);
-    if (b.cheat) box.classList.add("cheat");
+    if (word === "Cheating" || word === "Flagged") box.classList.add("cheat");
     else if (word === "Toxic") box.classList.add("tox");
     const top = h("div", "top");
-    top.innerHTML = behShield(col, b.score >= 75, box.classList.contains("tox"));
+    top.innerHTML = behShield(col, rank >= 75, box.classList.contains("tox"));
     top.title = `Behavior: ${word}`;
     const mid = h("div", "mid");
     const line = h("div", "line");
     const info = h("span", "info", "i");
     info.title = `How well ${you ? "you have" : "this player has"} behaved in the last ${BEH_DAYS} days, from Karasu's sanctions. Everyone starts at Trusted and drops from there: Good, Sketchy, Problematic, Toxic.`
       + " Missed accepts barely count. Dodges (not joining) and warnings count more, abandoning a match and team damage more still, and toxicity, griefing, ghosting or hate speech the most."
-      + " Older sanctions count a bit less. A smurf or account sharing sanction shows as Unsportsmanlike (Banned if permanent), a cheating ban as Cheating and an anti-cheat flag as Flagged. An anti-cheat flag Karasu has already lifted barely counts.";
+      + " Older sanctions count a bit less. A smurf or account sharing sanction shows as Unsportsmanlike (Banned if permanent), a cheating ban as Cheating, and an anti-cheat flag or an account under review as Flagged. An anti-cheat flag Karasu has already lifted barely counts.";
     const ttl = h("span", "ttl");
     ttl.append("Behavior", info);
     const sc = h("span", "sc");
@@ -7384,6 +7393,7 @@
     .ti { position: relative; overflow: hidden; min-height: 80px; padding: 8px 8px 7px; border-radius: 9px; background: #131317; border: 1px solid #1f1f24; box-sizing: border-box; }
     .ti .v { font-size: 19px; font-weight: 800; margin-top: 6px; line-height: 1; font-variant-numeric: tabular-nums; }
     .ti .v.wd { font-size: 12.5px; line-height: 19px; white-space: nowrap; }
+    .ti .v.wd.long { font-size: 9.5px; letter-spacing: -.02em; } /* Unsportsmanlike */
     .ti .s { font-size: 10.5px; font-weight: 700; margin-top: 5px; }
     .ti .none { font-size: 11px; color: #6b6b74; margin-top: 8px; line-height: 1.35; }
     .ti svg.ic { position: absolute; right: 7px; top: 23px; width: 26px; height: 26px; }
@@ -7488,11 +7498,11 @@
     const bt = h("div", "ti beh");
     bt.append(h("div", "k", "Behavior"));
     if (d.beh) {
-      const [, word, col] = BEH_TIERS.find((t) => d.beh.score >= t[0]);
-      const v = h("div", "v wd", word); v.style.color = col; // the rank only, no score (v7.1.3)
-      const s = h("div", "s", d.beh.active ? (d.beh.active.until === null ? "Banned" : "Restricted") : "");
+      const [rank, word, col] = behRank(d.beh);
+      const v = h("div", `v wd${word.length > 11 ? " long" : ""}`, word); v.style.color = col; // the rank only, no score (v7.1.3)
+      const s = h("div", "s", d.beh.active ? (d.beh.active.until !== null ? "Restricted" : word === "Banned" ? "" : "Banned") : "");
       s.style.color = "#f05252";
-      const ok = d.beh.score >= 75;
+      const ok = rank >= 75;
       bt.insertAdjacentHTML("beforeend", `<svg class="ic" viewBox="0 0 40 40"><path d="M20 4 33 9v10c0 9-6 15-13 17C13 34 7 28 7 19V9Z" fill="${col}" fill-opacity=".14" stroke="${col}" stroke-width="2"/>`
         + (ok ? `<path d="m14 20 4 4 8-9" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
           : `<path d="M20 13v9" stroke="${col}" stroke-width="2.8" stroke-linecap="round"/><circle cx="20" cy="27" r="1.7" fill="${col}"/>`) + "</svg>");
@@ -7964,7 +7974,7 @@
       kast: [g(a, (d) => d.con?.mt != null ? Math.round(d.con.mt * 10) / 10 : null), g(b, (d) => d.con?.mt != null ? Math.round(d.con.mt * 10) / 10 : null)],
       con: [g(a, (d) => d.con?.score), g(b, (d) => d.con?.score)],
       imp: [g(a, (d) => d.imp?.score), g(b, (d) => d.imp?.score)],
-      beh: [g(a, (d) => d.beh?.score), g(b, (d) => d.beh?.score)],
+      beh: [a?.beh ? behRank(a.beh) : null, b?.beh ? behRank(b.beh) : null],
     };
     const who = (d, name, right) => {
       const hx = d?.elo != null ? cmpHex(d.elo) : "";
@@ -8007,9 +8017,8 @@
     }
     o += `<div class="sec">BEHAVIOR</div>`;
     // Compared by rank, not score: no "+N" lead, and the same rank on both sides is even (v7.1.3).
-    const behT = (v) => BEH_TIERS.find((x) => v >= x[0]), behR = (v) => (v == null ? null : behT(v)[0]);
-    const bA = behR(S.beh[0]), bB = behR(S.beh[1]);
-    o += cmpRow("Behavior", bA, bB, cmpShield, (v) => behT(v).slice(1), them, bA != null && bA === bB ? "even" : "");
+    const [rA, rB] = S.beh, bA = rA?.[0] ?? null, bB = rB?.[0] ?? null;
+    o += cmpRow("Behavior", bA, bB, cmpShield, (v) => (v === bA ? rA : rB).slice(1), them, bA != null && bA === bB ? "even" : "");
     const bmA = a?.bm?.best, bmB = b?.bm?.best;
     if (bmA || bmB) {
       const m = (x) => (x ? `${cmpEsc(x.label)}<small>${Math.round(x.wr * 100)}% won</small>` : `<span class="na">—</span>`);
