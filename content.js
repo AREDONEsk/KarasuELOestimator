@@ -3420,7 +3420,7 @@
     .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 9px; background: var(--xc); box-shadow: 0 0 6px var(--xc); }
     .bar u { position: absolute; top: 0; bottom: 0; width: 1px; background: #0a0a0c; }
     .kp { flex: none; display: flex; align-items: center; gap: 6px; }
-    .cr { position: relative; flex: none; width: 28px; height: 28px; }
+    .cr { position: relative; flex: none; width: 38px; height: 38px; margin: -5px 0; } /* v7.1.7 (Miroslav): bigger badge, same bar height */
     .cr span { position: absolute; inset: 0; }
     .cr .ic { -webkit-mask: url("${XP_PLUS}") center / contain no-repeat; mask: url("${XP_PLUS}") center / contain no-repeat; }
     .cr .hf { -webkit-mask: url("${XP_HEPT}") center / contain no-repeat; mask: url("${XP_HEPT}") center / contain no-repeat;
