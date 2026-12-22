@@ -2,7 +2,7 @@
 // Behaviour and Best map (v5.3.3) sections show.
 // Impact (v5.4.2): IMP=play|avg|bot picks the fixture; HOVER_IMP=1 hovers the Clutch row.
 // FAV=1: the big-ADR games were stomps as a clear favourite (80%), so they should count less.
-// Usage: FAV=1 DOG=1 BEH=clean|shaky|none|cheat|smurf BM_OPEN=1 IMP=avg node test/render-consistency.js [steady|average|streaky|few]
+// Usage: FAV=1 DOG=1 BEH=clean|shaky|none|cheat|smurf|review BM_OPEN=1 IMP=avg node test/render-consistency.js [steady|average|streaky|few]
 // TM_MODES=1: some Wingman games so the mode chips show under Total matches played (v5.8.9).
 // Saves test/consistency.png (middle card) and test/bestmap.png (right card).
 const { chromium } = require("playwright");
@@ -46,6 +46,8 @@ const SANC = { none: [], clean: [{ type: "queue_restriction", reason: "Did not a
     { type: "queue_restriction", reason: "Team damage", created_at: ago(10), remove_sanction_date: ago(10) },
     { type: "queue_restriction", reason: "Did not accept a match", created_at: ago(18), remove_sanction_date: ago(18) },
     { type: "queue_restriction", reason: "Did not accept a match", created_at: ago(20), remove_sanction_date: ago(20) }],
+  review: [{ type: "queue_restriction", reason: "Left a match before it ended", created_at: ago(3), remove_sanction_date: ago(2) }, { type: "queue_restriction", reason: "Did not join a match", created_at: ago(5), remove_sanction_date: ago(4) },
+    { type: "ban", reason: "Account under review", created_at: ago(6), remove_sanction_date: ago(5) }],
   smurf: [{ type: "ban", reason: "Smurf", created_at: ago(2), remove_sanction_date: null }], cheat: [{ type: "ban", reason: "Cheating", created_at: ago(2), remove_sanction_date: null }] }[process.env.BEH || "clean"];
 const MAPS = [["de_mirage", 4, 1, 1.47], ["de_inferno", 4, 1, 1.21], ["de_anubis", 3, 0, 1.16], ["de_dust2", 3, 1, 1.19], ["de_nuke", 2, 1, 1.26],
   ["de_cache", 2, 2, 1.14], ["de_train", 2, 4, 1.29, "OG Train"], ["de_ancient", 1, 0, 0.88]];

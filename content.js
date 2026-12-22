@@ -6388,7 +6388,7 @@
   const BEH_DAYS = 45; // 45-day window since v6.6.2 (Miroslav): days 31–45 count half
   const BEH_QUERY = `query ($s: bigint!, $d: timestamptz!) { player_sanctions(where: { player_steam_id: { _eq: $s }, created_at: { _gte: $d } },
     order_by: { created_at: desc }) { type reason created_at remove_sanction_date } }`;
-  // [match, chip label, points, kind]; the first match wins. kind: min (grey), mid (orange), bad (red), cap.
+  // [match, chip label, points, kind]; the first match wins. kind: min (grey), mid (orange), bad (red), rev (purple→red), cap.
   const BEH_RULES = [
     [/cheat|aim assist|mercurial|smurf|account shar|multiple acc/, null, 0, "cap"],
     [/toxic|hate|grief|ghost|unsports|harass|discrim/, null, 30, "bad"],
@@ -6396,6 +6396,7 @@
     [/left a match/, "Abandoned", 20, "bad"],
     [/did not join/, "Dodged", 15, "mid"],
     [/did not accept/, "Missed accept", 1, "min"], // 1 since v6.6.5 (Miroslav: not that harsh)
+    [/under review/, null, 8, "rev"], // purple→red chip, same cost as other reasons (v7.0.6, Miroslav)
   ];
   const BEH_LIFTED = 2; // an anti-cheat flag Karasu already lifted: a flat 2, no fade (10 in v6.7.6, 2 since v6.7.7, Miroslav)
   const BEH_TIERS = [[90, "Trusted", "#34d399"], [75, "Good", "#e4e4e7"], [50, "Sketchy", "#fb7a3c"], [25, "Problematic", "#f05252"], [0, "Toxic", "#c026d3"]]; // Toxic: purple→red combo (v6.5.7, .bh.tox)
@@ -6443,7 +6444,7 @@
     let score = Math.max(0, Math.round(100 - pts - lifted));
     if (cap) score = Math.min(10, score);
     if (cheat || perm) score = 0; // a cheating ban or anti-cheat flag is 0 / 100 (v6.5.2, Miroslav)
-    const order = { bad: 0, mid: 1, min: 2 };
+    const order = { bad: 0, rev: 0, mid: 1, min: 2 };
     return { score, n: rows.length, active, cheat, flag: cheat && flag, acct, perm, chips: [...chips].map(([label, c]) => ({ ...c, label: c.name || label })).sort((a, b) => order[a.kind] - order[b.kind] || b.n - a.n) };
   }
   async function loadBehaviour(steam, re) {
@@ -6485,6 +6486,7 @@
     .chip b { color: #fff; margin-left: 2px; }
     .chip.mid { border-color: rgba(251,122,60,.4); color: #fdba74; background: rgba(251,122,60,.07); }
     .chip.bad { border-color: rgba(240,82,82,.45); color: #fca5a5; background: rgba(240,82,82,.08); }
+    .chip.rev { border-color: rgba(192,38,211,.55); color: #f0abfc; background: linear-gradient(90deg, rgba(168,85,247,.24), rgba(239,68,68,.22)); }
     .chip.lifted s { text-decoration: line-through; text-decoration-thickness: 1.5px; }
     .chip.ok { border-color: rgba(52,211,153,.3); color: #6ee7b7; background: rgba(52,211,153,.06); }
     .chip.now { border-color: rgba(240,82,82,.6); color: #fff; background: rgba(240,82,82,.18); }
