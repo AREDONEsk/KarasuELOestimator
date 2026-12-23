@@ -29,7 +29,7 @@ const steam = (json, extra) => ({ ok: true, status: 200, url: "https://steamcomm
     const page = await browser.newPage({ viewport: { width: 1000, height: 900 }, deviceScaleFactor: 2 });
     page.on("pageerror", (e) => { bad++; console.error("page error:", e.message); });
     const asked = [];
-    await page.route("https://karasu.live/**", (x) => x.fulfill({ contentType: "text/html", body: fs.readFileSync(path.join(__dirname, "friends.html"), "utf8") }));
+    await page.route("https://karasu.live/**", (x) => x.fulfill({ contentType: "text/html", body: fs.readFileSync(path.join(__dirname, "friends-panel.html"), "utf8") }));
     await page.route("https://api.karasu.live/**", (x) => {
       const s = JSON.parse(x.request().postData()).variables.s; asked.push(...s);
       const P = [[id(1), "stanly", 524], [id(20), "kite", 1740], [id(21), "nova", 2210], [id(22), "a_very_long_player_name_here", 905], [id(23), "mls", 3150]];
@@ -54,11 +54,15 @@ const steam = (json, extra) => ({ ok: true, status: 200, url: "https://steamcomm
   const names = await ok.host.locator(".nm").allInnerTexts();
   check("online first, then by Elo, Karasu friends left out", String(names) === "a_very_long_player_name_here,mls,nova,kite", names);
   check("one lookup, one Steam read", ok.asked.length === 6 && (await ok.page.evaluate(() => sent)) === 1, ok.asked);
-  check("under Karasu's list", await ok.page.evaluate(() => document.querySelector("#soc").nextElementSibling?.hasAttribute("data-kee-steam")));
-  await ok.page.locator(".hub").screenshot({ path: path.join(__dirname, "steam.png") });
+  check("under Karasu's groups", await ok.page.evaluate(() => document.querySelector(".box").lastElementChild.hasAttribute("data-kee-steam")));
+  check("button on top while off", await off.page.evaluate(() => document.querySelector(".party").nextElementSibling.hasAttribute("data-kee-steam")));
+  await ok.page.locator(".friends-panel").screenshot({ path: path.join(__dirname, "steam.png") });
+  await ok.page.locator("input").fill("NOV"); await ok.page.waitForTimeout(1700);
+  check("Karasu's search box filters it", String(await ok.host.locator(".nm").allInnerTexts()) === "nova");
+  await ok.page.locator("input").fill(""); await ok.page.waitForTimeout(1700);
   await ok.host.locator(".hd").click(); check("folds", (await ok.host.locator(".rw").count()) === 0);
   await ok.page.evaluate(() => chrome.storage.sync.set({ featSteamFriends: false })); check("back to the button when switched off", (await ok.host.locator(".rw").count()) === 0 && (await ok.host.locator(".go").count()) === 1);
-  await ok.page.locator(".hub").screenshot({ path: path.join(__dirname, "steam-button.png") });
+  await ok.page.locator(".friends-panel").screenshot({ path: path.join(__dirname, "steam-button.png") });
   check("asks to sign in to Steam", /Sign in to Steam/.test(await login.host.locator(".em").innerText()));
   check("off: only the button, no requests", (await off.host.locator(".of").innerText()).replace(/\s+/g, " ").trim() === "Show Steam friends ×" && !off.asked.length && (await off.page.evaluate(() => sent)) === 0);
   await off.host.locator(".x").click(); await off.page.waitForTimeout(1700);
