@@ -114,7 +114,7 @@
   }
 
   // Karasu's Friends panel (redesigned December 2026): .friends-panel > … > header with the [role=tablist], then one
-  // [role=tabpanel] per tab. Our tab sits last in that tab list and our list next to its tab panels. While ours is
+  // [role=tabpanel] per tab. Our tab sits before the last one in that tab list and our list next to its tab panels. While ours is
   // picked, a mark on .friends-panel hides Karasu's panels; its own tabs stay as they were underneath.
   const PAGE_CSS = `
     .friends-panel[data-kee-steam-on] [role=tabpanel], .friends-panel[data-kee-steam-on] [role=tablist] > div:not([role]) { display: none !important; }
@@ -134,14 +134,14 @@
     if (!document.getElementById("kee-steam-css")) { const st = h("style", "", PAGE_CSS); st.id = "kee-steam-css"; document.head.append(st); }
     if (!tab || tab.parentElement !== tabs) {
       tab?.remove();
-      const like = [...tabs.querySelectorAll("[role=tab]")].at(-1);
+      const like = [...tabs.querySelectorAll("[role=tab]")].at(-1); // Find players: ours goes in front of it (v7.5.7)
       tab = h("button", like.className); // same look as Karasu's tabs, including its scoped styles
       for (const a of like.attributes) if (a.name.startsWith("data-v-")) tab.setAttribute(a.name, "");
       tab.type = "button"; tab.setAttribute("role", "tab"); tab.setAttribute("data-kee-steam-tab", "");
       tab.title = "Steam friends who play on Karasu";
       tab.append(h("span", "truncate", "STEAM"));
       tab.addEventListener("click", () => setPicked(true));
-      tabs.append(tab);
+      like.before(tab);
       if (!tabs.hasAttribute("data-kee-steam-tabs")) {
         tabs.setAttribute("data-kee-steam-tabs", "");
         // Any of Karasu's own tabs, also by keyboard, goes back to Karasu's panels.
