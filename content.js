@@ -4164,9 +4164,21 @@
     return vr;
   }
   const fcTitle = (v) => `FACEIT${v.nick ? ` (${v.nick})` : ""}: ${v.elo.toLocaleString()} Elo${v.lvl ? ` · level ${v.lvl}` : ""}`;
+  // v7.6.0: a live room's team chat opens beside the teams after the rows are drawn, which narrows them with no
+  // window resize and no change inside the rows. Watch each team's width and fit the FACEIT block again.
+  const fcTeamW = new WeakMap(); // team article -> its last seen width
+  const fcRO = new ResizeObserver((entries) => {
+    if (!alive()) return;
+    let changed = false;
+    for (const { target, contentRect } of entries) {
+      if (Math.abs(contentRect.width - (fcTeamW.get(target) || 0)) > 1) { fcTeamW.set(target, contentRect.width); changed = true; }
+    }
+    if (changed && feat("featFaceit")) requestAnimationFrame(() => alive() && decorateFaceit());
+  });
   function decorateFaceit(rows) {
     rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
     if (!feat("featFaceit")) { document.querySelectorAll(`[${RBOX}="fc"]`).forEach((x) => x.remove()); return; }
+    document.querySelectorAll("article.match-overview__team").forEach((t) => { if (!fcTeamW.has(t)) { fcTeamW.set(t, 0); fcRO.observe(t); } });
     for (const t of document.querySelectorAll(".match-overview__team[data-kee-tight]")) {
       if (Math.abs(t.getBoundingClientRect().width - Number(t.dataset.keeTight)) > 1) t.removeAttribute("data-kee-tight");
     }

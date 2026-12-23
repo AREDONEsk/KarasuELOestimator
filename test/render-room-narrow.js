@@ -71,6 +71,18 @@ const lineup = { matches_by_pk: { lineup_1: team(["rdo1337", "AREDONE", "Hrdina"
       if (bad.length) fails.push(w);
       if (!strip) await page.locator(".match-overview__team").first().screenshot({ path: path.join(__dirname, `room-narrow-${w}.png`) });
     }
+    // The live room's team chat opens beside the teams after the rows are drawn: the columns get narrower (and
+    // wider again when it closes) with no window resize and no change inside the rows.
+    for (const w of [640, 500, 640, 516, 560]) {
+      await page.evaluate((w) => { document.querySelector(".match-overview").style.width = `${w}px`; }, w);
+      await page.waitForTimeout(400);
+      const r = await page.evaluate(() => { const lis = [...document.querySelectorAll(".match-overview__player")];
+        return { own: lis.filter((li) => { const f = li.querySelector('[data-kee-row="fc"]').getBoundingClientRect(), k = li.querySelector('[data-kee-row="form"]').getBoundingClientRect(); return f.left < k.right || f.top > k.bottom - 6; }).length,
+          tight: document.querySelectorAll("[data-kee-tight]").length, h: [...new Set(lis.map((li) => Math.round(li.getBoundingClientRect().height)))] }; });
+      const ok = !r.own && (w < 620 || !r.tight);
+      console.log(`${ok ? "ok  " : "FAIL"} strip ${strip ? "on " : "off"} chat resizes the roster to ${w}px: heights ${r.h}, FACEIT on its own line in ${r.own} rows, teams without the word FORM ${r.tight}`);
+      if (!ok) fails.push(`chat ${w}`);
+    }
     await page.close();
   }
   await browser.close();
