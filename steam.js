@@ -104,8 +104,8 @@
   }
   function row(p) {
     const is = online.has(p.id), a = h("a", is ? "rw on" : "rw"); a.href = `/players/${p.id}`;
-    const av = h("span", "av", p.name.slice(0, 2).toUpperCase());
-    if (/^https:\/\//.test(p.avatar)) { const i = h("img"); i.alt = ""; i.src = p.avatar; i.addEventListener("error", () => i.remove()); av.append(i); }
+    const av = h("span", "av"), ini = h("span", "", p.name.slice(0, 2).toUpperCase()); av.append(ini);
+    if (/^https:\/\//.test(p.avatar)) { const i = h("img"); i.alt = ""; i.src = p.avatar; i.addEventListener("load", () => ini.remove()); i.addEventListener("error", () => i.remove()); av.append(i); }
     const dot = h("i"); dot.title = is ? "Online" : "Offline"; av.append(dot);
     const nm = h("span", "nm", p.name); nm.title = p.name;
     a.append(av, nm);

@@ -10129,8 +10129,12 @@
   function decorateFriendRows() {
     const mains = document.querySelectorAll(".friend-row .friend-row__main");
     if (!mains.length) return;
+    // Karasu keeps room for one or two hover buttons after the row: line the Elo up as if every row had the widest.
+    const room = (m) => m.parentElement.querySelector(".friend-row__tools")?.offsetWidth || 0;
+    const rooms = [...mains].map(room), widest = Math.max(...rooms);
     if (Date.now() - friendEloAt > 5000) { friendEloAt = Date.now(); window.postMessage({ keeAsk: "friendElo" }, location.origin); }
-    for (const main of mains) {
+    for (const [i, main] of [...mains].entries()) {
+      const pad = `${widest - rooms[i]}px`;
       const name = main.querySelector(".friend-row__name")?.textContent.trim();
       const src = main.querySelector(".friend-row__avatar img")?.getAttribute("src") || "";
       // The row carries no Steam ID: two friends with the same name are told apart by their picture, or left out.
@@ -10139,11 +10143,13 @@
       let eh = main.querySelector(`:scope > [${FBOX}="elo"]`);
       if (!f?.elo) { eh?.remove(); continue; }
       const lv = M.level(f.elo), key = `${lv.label}|${f.elo}`;
+      if (eh && eh.style.marginRight !== pad) eh.style.marginRight = pad;
       if (eh?.dataset.key === key) { snapPx(eh.shadowRoot.querySelector("canvas")); continue; }
       eh?.remove();
       eh = document.createElement("span");
       eh.setAttribute(FBOX, "elo");
       eh.dataset.key = key;
+      eh.style.marginRight = pad;
       const root = eh.attachShadow({ mode: "open" }), style = document.createElement("style");
       style.textContent = FCSS + `
         :host { display: inline-flex; align-items: center; gap: 5px; flex: none; margin: 0 0 0 auto; font-size: 12px; }
