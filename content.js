@@ -2790,11 +2790,11 @@
     .hx { --lc: #8a8b96; position: relative; width: 17px; height: 19px; flex: none; }
     .hx svg { display: block; width: 100%; height: 100%; }
     .hx path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3.5; }
-    .f { --lc: #8a8b96; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 7px; border-radius: 6px; white-space: nowrap;
+    .f { --lc: #8a8b96; display: inline-flex; align-items: center; gap: 5px; padding: var(--kee-fpad, 2px 8px 2px 7px); border-radius: 6px; white-space: nowrap;
       background: none; /* no tint (v2.5.8) and no outline (v2.5.7) */
       border: 1px solid transparent; /* keeps the same size so the Form column stays aligned */
       font-size: 11px; font-weight: 600; color: #8a8b96; font-variant-numeric: tabular-nums; line-height: 1.5; }
-    .f .fl { font-size: 8.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: color-mix(in srgb, var(--lc) 70%, #fff); }
+    .f .fl { display: var(--kee-fl, inline); font-size: 8.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: color-mix(in srgb, var(--lc) 70%, #fff); }
     .f b { font-weight: 800; font-size: 13px; }
     .f .hx { width: 16px; height: 18px; margin: -1px 0 -1px -2px; } .f .u { color: #4ade80; } .f .d { color: #f87171; }
     .tr { font-weight: 800; font-size: 1.2em; line-height: 1; cursor: help; }
@@ -4124,7 +4124,7 @@
     }
   }
   const FCCSS = `
-    :host { display: inline-flex; margin-left: auto; padding-left: 8px; align-self: center; font-family: inherit; }
+    :host { display: inline-flex; margin-left: auto; padding-left: var(--kee-fcpl, 8px); align-self: center; font-family: inherit; }
     .fc { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .tx { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
     .lb { font-size: 8.5px; font-weight: 800; letter-spacing: .12em; color: #8a8b96; }
@@ -4167,6 +4167,9 @@
   function decorateFaceit(rows) {
     rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
     if (!feat("featFaceit")) { document.querySelectorAll(`[${RBOX}="fc"]`).forEach((x) => x.remove()); return; }
+    for (const t of document.querySelectorAll(".match-overview__team[data-kee-tight]")) {
+      if (Math.abs(t.getBoundingClientRect().width - Number(t.dataset.keeTight)) > 1) t.removeAttribute("data-kee-tight");
+    }
     for (const li of new Set(rows)) {
       const meta = li.querySelector(".match-overview__meta");
       const name = li.querySelector(".match-overview__player-name")?.textContent.trim();
@@ -4218,6 +4221,13 @@
     const rank = li.querySelector(".match-overview__rank")?.getBoundingClientRect();
     const hb = host.getBoundingClientRect();
     const wrapped = !!rank && rank.height > 0 && hb.top - cur >= rank.bottom - 2;
+    // v7.5.9: no room beside the stat tiles. Drop the word FORM for the whole team (COMPACT_CSS) and measure
+    // again; it stays dropped until the team's width changes, so it can't flip back and forth.
+    const team = li.closest(".match-overview__team");
+    if (wrapped && beside && team && !team.hasAttribute("data-kee-tight") && document.getElementById("kee-compact")) {
+      team.setAttribute("data-kee-tight", String(Math.round(team.getBoundingClientRect().width)));
+      return fcAlign(li, host);
+    }
     if (wrapped !== host.hasAttribute("data-wrap")) host.toggleAttribute("data-wrap", wrapped);
     const want = beside && !wrapped ? dy : 0;
     // v5.8.5: while the FACEIT block is lifted next to the name line, that line must stop short of
@@ -4296,6 +4306,9 @@
   // so each player is one line; on a narrow roster (chat open) they keep their own line.
   // v4.6.0: tiles hug their content (no 62px minimum, Miroslav found them too big) and the
   // one-line cutoff is 500px, because Windows display scaling made his roster ~530 CSS px.
+  // v7.5.9: between 500 and 620px the Role tile (v5.2.5) left too little room for Elo + FORM + FACEIT, so
+  // FACEIT dropped onto a line of its own and every row grew. Gaps and paddings are tighter there, and if
+  // that still isn't enough fcAlign sets data-kee-tight on the team, which drops the word FORM.
   const COMPACT_CSS = `
     .match-overview__team .match-overview__history { grid-template-columns: repeat(4, max-content) !important; justify-content: end !important; column-gap: 4px !important; }
     .match-overview__team .match-overview__history > div:not(.match-overview__rating):not([${RBOX}]):not(:is([title="Matches"], [data-karasu-title="Matches"])):not(:is([title="Win rate"], [data-karasu-title="Win rate"])):not(:is([title="ADR"], [data-karasu-title="ADR"])) { display: none !important; }
@@ -4307,6 +4320,12 @@
     @container roster (min-width: 500px) {
       .match-overview__team .match-overview__history { grid-area: 1 / 3 !important; align-self: center !important; }
       .match-overview__team .match-overview__markers:empty { display: none !important; }
+    }
+    @container roster (min-width: 500px) and (max-width: 619.98px) {
+      .match-overview__team .match-overview__history { column-gap: 3px !important; }
+      .match-overview__team .match-overview__history > div:not([${RBOX}="role"]) { padding: 3px 4px !important; }
+      .match-overview__team .match-overview__meta { column-gap: 5px !important; --kee-fpad: 2px 2px 2px 3px; --kee-fcpl: 2px; }
+      .match-overview__team[data-kee-tight] .match-overview__meta { --kee-fl: none; }
     }
   `;
   function compactStats() {
