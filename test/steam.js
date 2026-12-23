@@ -90,6 +90,8 @@ const steam = (json, extra) => ({ ok: true, status: 200, url: "https://steamcomm
   await p.waitForTimeout(3000);
   const elos = await p.evaluate(() => [...document.querySelectorAll(".friend-row")].map((r) => r.querySelector(".friend-row__name").textContent + " " + (r.querySelector("[data-kee-friend=elo]")?.shadowRoot.querySelector("b").textContent || "-")));
   check("Elo on every friend, none where the name is ambiguous", String(elos) === "Radex 871,stanly 524,ervin 1258,YnoX 3300,Levii -", elos);
+  const rights = await p.evaluate(() => [...new Set([...document.querySelectorAll("[data-kee-friend=elo]")].map((e) => Math.round(e.getBoundingClientRect().right)))]);
+  check("Elo lined up on every row", rights.length === 1, rights);
   check("no API request for it", api === 0, api);
   await p.locator(".friends-panel").screenshot({ path: path.join(__dirname, "friends-elo.png") });
   await browser.close();
