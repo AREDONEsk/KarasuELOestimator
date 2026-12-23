@@ -7,6 +7,7 @@
 // Since v7.3.8 it also serves the queue page's saved parties (parties.js): "party" returns your accepted friends
 // and current party (Steam ID, name, avatar, online), and "invite" calls Karasu's own party invite for the
 // players of the saved party you clicked, the same function its "Invite friends" window uses.
+// "friendElo" gives content.js your friends' names, avatars and Elo for the Friends panel's rows, and
 // "online" tells steam.js which of the Steam friends it lists are online on Karasu, from the same store.
 (() => {
   "use strict";
@@ -75,7 +76,13 @@
   }
   window.addEventListener("message", async (e) => {
     if (e.source !== window || !e.data) return;
-    if (e.data.keeAsk === "online") { // steam.js: which of these players are online
+    if (e.data.keeAsk === "friendElo") { // content.js: the Elo Karasu's friend list already holds, for the Friends panel's rows
+      let list = [];
+      try {
+        list = (pinia()?._s?.get("matchmaking")?.friends || []).filter((f) => f?.name).map((f) => ({ name: String(f.name), avatar: String(f.avatar_url || ""), elo: Number(f.elo?.competitive ?? f.elo) || null }));
+      } catch { /* Karasu changed its store: no Elo shown */ }
+      window.postMessage({ keeFriendElo: true, list }, location.origin);
+    } else if (e.data.keeAsk === "online") { // steam.js: which of these players are online
       let ids = [];
       try {
         const now = new Set((pinia()?._s?.get("matchmaking")?.onlinePlayerSteamIds || []).map(String));
