@@ -1,25 +1,32 @@
-// Steam friends: a section under Karasu's own groups in its Friends panel with your Steam friends who play on
+// Steam friends: a STEAM tab next to Karasu's own tabs in its Friends panel (v7.5.6) with your Steam friends who play on
 // Karasu but aren't in your Karasu friend list. Off until you turn it on in the popup's Tools tab or with the
-// "Show Steam friends" button shown here until then (steam.html); either asks Chrome for access to steamcommunity.com. background.js reads the list from Steam; one public request (per 250
-// friends) to Karasu's stats API finds who plays. The result is kept 30 minutes in storage.local "steamFriends".
+// "Show Steam friends" button in the tab (steam.html); either asks Chrome for access to steamcommunity.com.
+// background.js reads the list from Steam; one public request (per 250 friends) to Karasu's stats API finds who
+// plays. The result is kept 30 minutes in storage.local "steamFriends".
 (() => {
   "use strict";
   const M = globalThis.KarasuEloModel;
-  const ATTR = "data-kee-steam", KEY = "steamFriends", TTL = 30 * 60e3, CHUNK = 250, FIRST = 10;
+  const ATTR = "data-kee-steam", KEY = "steamFriends", TTL = 30 * 60e3, CHUNK = 250;
   const HEX = "M21 2 39 12.5v21L21 44 3 33.5v-21Z";
   const QUERY = "query ($s: [bigint!]) { players(where: { steam_id: { _in: $s } }) { steam_id name avatar_url custom_avatar_url elo } }";
   const alive = () => { try { return !!chrome.runtime?.id; } catch { return false; } };
   const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
-  let on = false, ready = false, hidden = false, busy = false, data = null, err = "", retryAt = 0, open = true, all = false;
-  let karasu = null, online = new Set(), me = null, askedAt = 0, host = null, drawn = "";
+  let on = false, ready = false, hidden = false, busy = false, data = null, err = "", retryAt = 0, picked = false, query = "";
+  const shut = new Set(); // groups you folded
+  let karasu = null, online = new Set(), me = null, askedAt = 0, host = null, tab = null, body = null, drawn = "";
 
   // Sizes and colours copied from Karasu's own Friends panel (.fp-section, .friend-row; v7.5.5).
   const CSS = `
-    :host { display: block; padding-top: 10px; font-family: inherit; color: #f4f3ef; }
+    :host { font-family: inherit; color: #f4f3ef; }
+    [hidden] { display: none !important; }
+    .sb { padding: 12px 16px 8px; }
+    .sb input { width: 100%; height: 36px; padding: 4px 12px; border: 1px solid rgba(255,255,255,.08); border-radius: 8px; background: rgba(23,23,26,.2); color: #f4f3ef; font: 400 12px Arial, Helvetica, sans-serif; }
+    .sb input:focus-visible { outline: 1px solid #16b4dc; } .sb input::placeholder { color: #8f8c84; }
+    .bd { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 16px; scrollbar-width: thin; scrollbar-color: #3f3f46 transparent; }
     * { box-sizing: border-box; }
     button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
     button:focus-visible, a:focus-visible { outline: 2px solid #67e8f9; outline-offset: 1px; }
-    .hd { display: flex; align-items: center; gap: 6px; width: 100%; padding: 2px 8px; margin: 0 0 4px; border-radius: 4px; color: #8f8c84;
+    .hd { display: flex; align-items: center; gap: 6px; width: 100%; padding: 2px 8px; margin: 10px 0 4px; border-radius: 4px; color: #8f8c84;
       font-size: 11px; font-weight: 700; line-height: 16.5px; letter-spacing: .44px; text-transform: uppercase; text-align: left; }
     .hd:hover { color: #f4f3ef; }
     .hd svg { width: 12px; height: 12px; transition: transform .15s; } .hd[aria-expanded=true] svg { transform: rotate(90deg); }
@@ -34,11 +41,11 @@
     .nm { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; line-height: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .rw:not(.on) .nm { color: rgba(244,243,239,.72); }
     .el { display: flex; align-items: center; gap: 5px; flex: none; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; } .el svg { width: 14px; height: 15px; }
-    .em { padding: 4px 8px 8px; font-size: 12px; line-height: 1.4; color: #8f8c84; } .em a, .em button { color: #67e8f9; text-decoration: underline; padding: 0; }
-    .of { display: flex; gap: 4px; padding: 0 8px; }
-    .go { flex: 1; height: 32px; border: 1px dashed rgba(255,255,255,.28); border-radius: 6px; font-size: 12px; font-weight: 600; color: #a1a1aa; }
-    .go:hover { color: #fff; border-color: #16b4dc; } .x { width: 28px; font-size: 16px; color: #8f8c84; } .x:hover { color: #fff; }
-    .all { width: 100%; padding: 8px; font-size: 12px; color: #8f8c84; } .all:hover { color: #fff; }`;
+    .em { font-size: 12px; line-height: 1.4; color: #8f8c84; } .em a, .em button { color: #67e8f9; text-decoration: underline; padding: 0; }
+    .em, .of { padding: 16px 8px; }
+    .of p { margin: 0 0 12px; font-size: 12px; line-height: 1.45; color: #a1a1aa; }
+    .go { display: block; width: 100%; height: 34px; border-radius: 6px; background: #16b4dc; color: #041318; font-size: 13px; font-weight: 700; } .go:hover { background: #3cc8ea; }
+    .lk { display: block; margin: 10px auto 0; font-size: 12px; color: #8f8c84; } .lk:hover { color: #fff; text-decoration: underline; }`;
   const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
 
   const ask = () => { askedAt = Date.now(); window.postMessage({ keeAsk: "party" }, location.origin); };
@@ -106,65 +113,104 @@
     return a;
   }
 
-  // The scrolling list of Karasu's Friends panel (redesigned December 2026): .fp-section per group ("In a match",
-  // "Offline"…), after the .party block. Not there on the panel's "Find players" tab.
-  const list = () => document.querySelector(".friends-panel .fp-section, .friends-panel .party")?.parentElement || null;
-  const typed = () => (document.querySelector(".friends-panel input")?.value || "").trim().toLowerCase();
-  const drop = () => { host?.remove(); host = null; drawn = ""; };
-  // The button goes on top, where it's seen; the list goes under Karasu's own groups.
-  function mount(box, top) {
-    if (!host?.isConnected) { host = h("div"); host.setAttribute(ATTR, ""); host.attachShadow({ mode: "open" }); drawn = ""; }
-    const party = top && box.querySelector(":scope > .party");
-    if (top) { if (party ? party.nextElementSibling !== host : box.firstElementChild !== host) party ? party.after(host) : box.prepend(host); }
-    else if (box.lastElementChild !== host) box.append(host);
+  // Karasu's Friends panel (redesigned December 2026): .friends-panel > … > header with the [role=tablist], then one
+  // [role=tabpanel] per tab. Our tab sits last in that tab list and our list next to its tab panels. While ours is
+  // picked, a mark on .friends-panel hides Karasu's panels; its own tabs stay as they were underneath.
+  const PAGE_CSS = `
+    .friends-panel[data-kee-steam-on] [role=tabpanel], .friends-panel[data-kee-steam-on] [role=tablist] > div:not([role]) { display: none !important; }
+    .friends-panel[data-kee-steam-on] [role=tab]:not([data-kee-steam-tab]) { color: rgb(143,140,132) !important; }
+    .friends-panel [data-kee-steam-tab] { cursor: pointer; }
+    .friends-panel[data-kee-steam-on] [data-kee-steam-tab] { color: rgb(244,243,239) !important; background: rgba(244,243,239,.075) !important; box-shadow: 0 1px 2px rgba(7,7,8,.2); }
+    .friends-panel [data-kee-steam-tab] small { margin-left: 4px; font-size: 11px; font-weight: 400; color: rgb(143,140,132); font-variant-numeric: tabular-nums; }`;
+  function setPicked(v) {
+    picked = v;
+    draw();
   }
-  // While it's off (or Steam access was taken back in Chrome): one quiet button, with an × that hides it for good.
-  function offer(box) {
-    if (hidden || typed()) return drop();
-    mount(box, true);
-    if (drawn === "offer") return;
-    drawn = "offer";
-    const r = h("div", "of"), go = h("button", "go", "Show Steam friends"), x = h("button", "x", "×");
-    go.type = x.type = "button"; x.title = "Hide this button"; x.setAttribute("aria-label", "Hide this button");
-    go.addEventListener("click", () => { try { chrome.runtime.sendMessage({ type: "kee-steam-open" }); } catch { /* reloaded */ } });
-    x.addEventListener("click", () => { hidden = true; try { chrome.storage.sync.set({ steamOfferHidden: true }); } catch { /* reloaded */ } draw(); });
-    r.append(go, x);
-    host.shadowRoot.replaceChildren(h("style", "", CSS), r);
+  function drop() {
+    host?.remove(); tab?.remove(); host = tab = body = null; drawn = "";
+    document.querySelector("[data-kee-steam-on]")?.removeAttribute("data-kee-steam-on");
   }
-  function draw() {
-    const box = ready && list();
-    if (!box) return drop();
-    if (!on || err === "off") return offer(box);
-    if (Date.now() - askedAt > 15000) ask();
-    if (!karasu) return; // Karasu's own list isn't loaded yet, so we can't tell who is already on it
-    if (!data || data.me !== me || Date.now() - data.t > TTL) load();
-    const q = typed(); // Karasu's own search box filters our list too
-    const rows = (data?.rows || []).filter((p) => p.id !== me && !karasu.has(p.id) && p.name.toLowerCase().includes(q))
-      .sort((a, b) => online.has(b.id) - online.has(a.id) || (b.elo || 0) - (a.elo || 0));
-    const key = JSON.stringify([rows.map((p) => [p.id, p.name, p.elo, online.has(p.id)]), !!data, err, open, all, !!q]);
-    if (q && !rows.length) return drop();
-    mount(box);
-    if (key === drawn) return;
-    drawn = key;
-    const out = [h("style", "", CSS)];
-    const hd = h("button", "hd"); hd.type = "button"; hd.setAttribute("aria-expanded", String(open));
-    hd.innerHTML = CHEV; hd.append(h("span", "", "Steam friends on Karasu"));
-    if (data) hd.append(h("span", "ct", String(rows.length)));
-    hd.addEventListener("click", () => { open = !open; draw(); });
-    out.push(hd);
-    if (open) {
-      if (data) {
-        if (!rows.length) out.push(h("div", "em", "No other Steam friends play on Karasu yet."));
-        out.push(...(all ? rows : rows.slice(0, FIRST)).map(row));
-        if (rows.length > FIRST) { const b = h("button", "all", all ? "Show fewer" : `Show all ${rows.length}`); b.type = "button"; b.addEventListener("click", () => { all = !all; draw(); }); out.push(b); }
-      } else {
-        const em = h("div", "em", err === "login" ? "Sign in to Steam in this browser to see them here: " : err ? "Steam or Karasu didn't answer. " : "Loading…");
-        if (err === "login") { const a = h("a", "", "open Steam"); a.href = "https://steamcommunity.com/login/home/"; a.target = "_blank"; a.rel = "noopener"; em.append(a, " "); }
-        if (err) { const b = h("button", "", "Try again"); b.type = "button"; b.addEventListener("click", () => { retryAt = 0; err = ""; draw(); }); em.append(b); }
-        out.push(em);
+  function mount(panel, tabs) {
+    if (!document.getElementById("kee-steam-css")) { const st = h("style", "", PAGE_CSS); st.id = "kee-steam-css"; document.head.append(st); }
+    if (!tab || tab.parentElement !== tabs) {
+      tab?.remove();
+      const like = [...tabs.querySelectorAll("[role=tab]")].at(-1);
+      tab = h("button", like.className); // same look as Karasu's tabs, including its scoped styles
+      for (const a of like.attributes) if (a.name.startsWith("data-v-")) tab.setAttribute(a.name, "");
+      tab.type = "button"; tab.setAttribute("role", "tab"); tab.setAttribute("data-kee-steam-tab", "");
+      tab.title = "Steam friends who play on Karasu";
+      tab.append(h("span", "truncate", "STEAM"));
+      tab.addEventListener("click", () => setPicked(true));
+      tabs.append(tab);
+      if (!tabs.hasAttribute("data-kee-steam-tabs")) {
+        tabs.setAttribute("data-kee-steam-tabs", "");
+        // Any of Karasu's own tabs, also by keyboard, goes back to Karasu's panels.
+        tabs.addEventListener("click", (e) => { const t = e.target.closest?.("[role=tab]"); if (alive() && t && t !== tab && picked) setPicked(false); }, true);
       }
     }
-    host.shadowRoot.replaceChildren(...out);
+    const last = [...panel.querySelectorAll(`[role=tabpanel]:not([${ATTR}])`)].at(-1);
+    if (!host || host.parentElement !== last.parentElement) {
+      host?.remove();
+      host = h("div"); host.setAttribute(ATTR, ""); host.setAttribute("role", "tabpanel"); host.setAttribute("aria-label", "Steam friends");
+      host.style.cssText = "display:flex!important;flex:1;flex-direction:column;min-height:0";
+      const root = host.attachShadow({ mode: "open" }), sb = h("div", "sb"), inp = h("input");
+      inp.type = "search"; inp.placeholder = "Search Steam friends…"; inp.setAttribute("aria-label", "Search Steam friends"); inp.value = query;
+      inp.addEventListener("input", () => { query = inp.value; draw(); });
+      for (const ev of ["keydown", "keyup", "keypress"]) inp.addEventListener(ev, (e) => e.stopPropagation()); // no page shortcuts while typing
+      sb.append(inp); body = h("div", "bd"); root.append(h("style", "", CSS), sb, body); drawn = "";
+      last.after(host);
+    }
+  }
+  // Off (or Steam access was taken back in Chrome): what it does, and a button that asks for access.
+  function offer() {
+    const r = h("div", "of"), go = h("button", "go", "Show Steam friends"), x = h("button", "lk", "Hide this tab");
+    go.type = x.type = "button";
+    go.addEventListener("click", () => { try { chrome.runtime.sendMessage({ type: "kee-steam-open" }); } catch { /* reloaded */ } });
+    x.addEventListener("click", () => { hidden = true; picked = false; try { chrome.storage.sync.set({ steamOfferHidden: true }); } catch { /* reloaded */ } draw(); });
+    r.append(h("p", "", "See which of your Steam friends play on Karasu. Chrome will ask to allow Steam access."), go, x);
+    return [r];
+  }
+  function problem() {
+    const em = h("div", "em", err === "login" ? "Sign in to Steam in this browser to see them here: " : err ? "Steam or Karasu didn't answer. " : "Loading…");
+    if (err === "login") { const a = h("a", "", "open Steam"); a.href = "https://steamcommunity.com/login/home/"; a.target = "_blank"; a.rel = "noopener"; em.append(a, " "); }
+    if (err) { const b = h("button", "", "Try again"); b.type = "button"; b.addEventListener("click", () => { retryAt = 0; err = ""; draw(); }); em.append(b); }
+    return [em];
+  }
+  function groups(rows) {
+    const out = [];
+    for (const [name, is] of [["Online", true], ["Offline", false]]) {
+      const g = rows.filter((p) => online.has(p.id) === is);
+      if (!g.length) continue;
+      const hd = h("button", "hd"); hd.type = "button"; hd.setAttribute("aria-expanded", String(!shut.has(name)));
+      hd.innerHTML = CHEV; hd.append(h("span", "", name), h("span", "ct", String(g.length)));
+      hd.addEventListener("click", () => { if (!shut.delete(name)) shut.add(name); draw(); });
+      out.push(hd, ...(shut.has(name) ? [] : g.map(row)));
+    }
+    return out;
+  }
+  function draw() {
+    const panel = ready && document.querySelector(".friends-panel"), tabs = panel && panel.querySelector("[role=tablist]");
+    if (!tabs || !panel.querySelector("[role=tabpanel]") || !tabs.querySelector("[role=tab]:not([data-kee-steam-tab])")) return drop();
+    const off = !on || err === "off";
+    if (off && hidden) return drop();
+    mount(panel, tabs);
+    panel.toggleAttribute("data-kee-steam-on", picked);
+    host.style.setProperty("display", picked ? "flex" : "none", "important");
+    tab.setAttribute("aria-selected", String(picked));
+    if (!off) {
+      if (Date.now() - askedAt > 15000) ask();
+      if (karasu && (!data || data.me !== me || Date.now() - data.t > TTL)) load(); // Karasu's own list first: it says who to leave out
+    }
+    const mine = off || !data || !karasu ? null : data.rows.filter((p) => p.id !== me && !karasu.has(p.id)).sort((a, b) => (b.elo || 0) - (a.elo || 0));
+    const q = query.trim().toLowerCase(), rows = (mine || []).filter((p) => p.name.toLowerCase().includes(q));
+    const key = JSON.stringify([off, mine && mine.map((p) => [p.id, p.name, p.elo, online.has(p.id)]), err, q, [...shut]]);
+    if (key === drawn) return;
+    drawn = key;
+    if (!mine) tab.firstElementChild.textContent = "STEAM";
+    else tab.firstElementChild.replaceChildren("STEAM ", h("small", "", `${mine.filter((p) => online.has(p.id)).length}/${mine.length}`));
+    host.shadowRoot.querySelector(".sb").hidden = !mine?.length;
+    body.replaceChildren(...(off ? offer() : !mine ? problem() : rows.length ? groups(rows)
+      : [h("div", "em", q ? "No Steam friend with that name." : "All your Steam friends on Karasu are already in your Karasu friends list.")]));
   }
 
   const setOn = (v) => { on = v === true; data = null; err = ""; retryAt = 0; if (on) ask(); draw(); };

@@ -2,7 +2,11 @@
 <!-- Karasu's Friends panel as read from the live site on 2026-12-23 (structure and sizes), with made-up players. Used by steam.js. -->
 <html><head><meta charset="utf-8"><title>Karasu friends panel</title><style>
   body { margin: 0; background: #0b0b0c; color: #f4f3ef; font: 16px/24px Arial, Helvetica, sans-serif; }
-  .friends-panel { width: 342px; height: 700px; } .box { height: 660px; overflow-y: auto; padding: 0 8px 16px; } input { margin: 8px; }
+  .friends-panel { width: 342px; height: 700px; } .in { display: flex; flex-direction: column; height: 100%; } header { padding: 12px 16px; }
+  [role=tablist] { position: relative; display: flex; gap: 4px; padding: 4px; border: 1px solid rgba(26,26,29,.6); border-radius: 8px; background: rgba(23,23,26,.25); }
+  .tb[data-v-1] { position: relative; flex: 1; min-width: 0; padding: 6px 8px; border: 0; border-radius: 5px; background: none; color: rgb(143,140,132); font: 600 12px/20px Arial; white-space: nowrap; } .tb[data-state=active] { color: #f4f3ef; } .tb small { font-size: 11px; font-weight: 400; }
+  .ind { position: absolute; left: 4px; top: 4px; width: 100px; height: 32px; border-radius: 5px; background: rgba(244,243,239,.075); }
+  .box { height: 560px; overflow-y: auto; padding: 0 8px 16px; } input { margin: 8px; }
   .fp-section { display: flex; flex-direction: column; gap: 1px; padding: 10px 0 0; }
   .fp-label { display: flex; align-items: center; gap: 6px; padding: 2px 8px; margin: 0 0 4px; border: 0; background: none; color: #8f8c84; font: 700 11px/16.5px Arial; letter-spacing: .44px; text-transform: uppercase; }
   .fp-label svg { width: 12px; height: 12px; } .fp-count { display: flex; flex: 1; align-items: center; gap: 6px; font-weight: 500; } .fp-count::before { content: ""; flex: 1; height: 1px; background: rgba(244,243,239,.08); }
@@ -10,8 +14,10 @@
   .friend-row__avatar { position: relative; width: 32px; height: 32px; border-radius: 7px; background: #445; }
   .friend-row__dot { position: absolute; right: -2px; bottom: -2px; width: 10px; height: 10px; border-radius: 50%; background: #55545a; box-shadow: 0 0 0 2px #0b0b0c; }
   .friend-row__name { display: block; font: 600 13px/17px Arial; } .friend-row--offline .friend-row__name { color: rgba(244,243,239,.72); }
-</style></head><body><div class="friends-panel"><input placeholder="Search friends and chats…"><div class="box"><div class="party"></div></div></div><script>
+</style></head><body><div class="friends-panel"><div class="in"><header><div role="tablist"><div class="ind"></div><button class="tb" role="tab" data-state="active" data-v-1>Friends <small>3/21</small></button><button class="tb" role="tab" data-state="inactive" data-v-1><span class="truncate">Find players</span></button></div></header>
+  <div role="tabpanel" id="pf"><input placeholder="Search friends and chats…"><div class="box"><div class="party"></div></div></div><div role="tabpanel" id="pp" hidden>find</div></div></div><script>
   const row = (n, off) => `<div class="friend-row${off ? " friend-row--offline" : ""}"><button class="friend-row__main"><span class="friend-row__avatar"><span class="friend-row__dot"></span></span><span><span class="friend-row__name" title="${n}">${n}</span></span></button></div>`;
   const sec = (t, ns, off) => `<section class="fp-section"><button class="fp-label fp-label--toggle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg> ${t} <span class="fp-count">${ns.length}</span></button>${ns.map((n) => row(n, off)).join("")}</section>`;
   document.querySelector(".box").insertAdjacentHTML("beforeend", sec("In a lobby", ["Radex"]) + sec("Offline", ["stanly", "ervin", "YnoX", "Levii"], true));
+  document.querySelectorAll(".tb").forEach((b, i, all) => b.addEventListener("click", () => { all.forEach((x) => { x.dataset.state = x === b ? "active" : "inactive"; }); pf.hidden = i !== 0; pp.hidden = i !== 1; }));
 </script></body></html>

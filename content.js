@@ -10030,10 +10030,11 @@
   }
 
   // ---------- Friend lists: level badge (v3.7.7, trimmed in v3.8.1, Level 10 / Ultimate glow v3.8.5) ----------
-  // The queue page's "Invite friends" dialog (li.invite-friend, Elo in .invite-friend-meta) and the
-  // Social side panel (.friend-card, Elo in .friend-meta): the level hexagon for each friend's Elo goes
-  // in front of the Elo. Worked out from the Elo on the row alone, so no API calls. (v3.7.7 also showed
-  // their Form pill and HLTV; Miroslav dropped those in v3.8.1 so the lists don't call the API.)
+  // The queue page's "Invite friends" dialog (li.invite-friend, Elo in .invite-friend-meta): the level hexagon
+  // for each friend's Elo goes in front of the Elo. Worked out from the Elo on the row alone, so no API calls.
+  // (v3.7.7 also showed their Form pill and HLTV; Miroslav dropped those in v3.8.1 so the lists don't call the API.)
+  // Karasu's redesigned Friends panel (.friend-row) shows no Elo any more: since v7.5.6 level and Elo are added at the
+  // end of each row, from the friend list the page already holds (page-bridge.js), so still no API calls.
   const FBOX = "data-kee-friend";
   const FCSS = RCSS + `
     :host { margin: 0 -2px 0 0; font-family: inherit; line-height: 1; }
@@ -10119,14 +10120,49 @@
     });
   }
 
+  let friendElo = [], friendEloAt = 0;
+  window.addEventListener("message", (e) => {
+    if (e.source !== window || e.data?.keeFriendElo !== true || !Array.isArray(e.data.list) || !alive()) return;
+    friendElo = e.data.list;
+    decorateFriendRows();
+  });
+  function decorateFriendRows() {
+    const mains = document.querySelectorAll(".friend-row .friend-row__main");
+    if (!mains.length) return;
+    if (Date.now() - friendEloAt > 5000) { friendEloAt = Date.now(); window.postMessage({ keeAsk: "friendElo" }, location.origin); }
+    for (const main of mains) {
+      const name = main.querySelector(".friend-row__name")?.textContent.trim();
+      const src = main.querySelector(".friend-row__avatar img")?.getAttribute("src") || "";
+      // The row carries no Steam ID: two friends with the same name are told apart by their picture, or left out.
+      const same = friendElo.filter((f) => f.name.trim() === name);
+      const f = same.length > 1 ? same.find((x) => x.avatar && x.avatar === src) : same[0];
+      let eh = main.querySelector(`:scope > [${FBOX}="elo"]`);
+      if (!f?.elo) { eh?.remove(); continue; }
+      const lv = M.level(f.elo), key = `${lv.label}|${f.elo}`;
+      if (eh?.dataset.key === key) { snapPx(eh.shadowRoot.querySelector("canvas")); continue; }
+      eh?.remove();
+      eh = document.createElement("span");
+      eh.setAttribute(FBOX, "elo");
+      eh.dataset.key = key;
+      const root = eh.attachShadow({ mode: "open" }), style = document.createElement("style");
+      style.textContent = FCSS + `
+        :host { display: inline-flex; align-items: center; gap: 5px; flex: none; margin: 0 0 0 auto; font-size: 12px; }
+        b { font-weight: 700; font-variant-numeric: tabular-nums; }`;
+      const x = h("span", "lvx" + glowCls(lv)), hx = h("span", "hx"), cv = hexCanvas(lv, 14, 15), b = h("b", "", String(f.elo));
+      x.style.setProperty("--lc", lv.color); hx.style.setProperty("--lc", lv.color); b.style.color = lv.color;
+      hx.append(cv); x.append(hx); root.append(style, x, b);
+      eh.title = `${lv.label} · ${f.elo.toLocaleString()} Elo · Karasu Elo Estimator`;
+      main.append(eh);
+      snapPx(cv);
+    }
+  }
+
   function decorateFriends() {
     const rows = [];
     for (const meta of document.querySelectorAll("li.invite-friend .invite-friend-meta")) {
       rows.push([meta, [...meta.children].find((c) => !c.hasAttribute(FBOX) && /^elo$/i.test(c.lastElementChild?.textContent.trim() || ""))]);
     }
-    for (const meta of document.querySelectorAll(".friend-card .friend-meta")) {
-      rows.push([meta, [...meta.children].find((c) => !c.hasAttribute(FBOX) && c.classList.contains("shrink-0"))]);
-    }
+    decorateFriendRows();
     for (const [meta, eloEl] of rows) {
       const elo = eloOf(eloEl);
       let lh = meta.querySelector(`:scope > [${FBOX}="lv"]`);
