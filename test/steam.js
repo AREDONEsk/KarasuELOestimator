@@ -53,6 +53,7 @@ const steam = (json, extra) => ({ ok: true, status: 200, url: "https://steamcomm
   const [ok, login, off] = await Promise.all(["ok", "login", "off"].map(open));
   const tab = (o) => o.page.locator("[data-kee-steam-tab]"), shown = (o, q) => o.page.locator(q).isVisible();
   check("tab with online count", (await tab(ok).innerText()).replace(/\s+/g, " ").trim() === "STEAM 1/4", await tab(ok).innerText());
+  check("between Friends and Find players", (await ok.page.locator("[role=tablist] [role=tab]").allInnerTexts()).map((t) => t.split(/\s/)[0]).join() === "Friends,STEAM,Find");
   check("Karasu's list until it's clicked", await shown(ok, "#pf") && !(await ok.host.isVisible()));
   await tab(ok).click();
   check("click shows ours, hides Karasu's", !(await shown(ok, "#pf")) && await ok.host.isVisible());
