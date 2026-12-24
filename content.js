@@ -9273,8 +9273,8 @@
     qs.classList.toggle("many", many);
     qs.classList.toggle("few", few);
     if (qn.title !== tip) qn.title = tip;
-    // The "i" with the estimated wait (v7.8.3, queue-wait.js). 5v5 only: the other modes start too few matches to say anything.
-    globalThis.KeeQueueWait?.mount(qs.querySelector("span"), {
+    // The estimated wait in a row of its own (v7.8.4, queue-wait.js). 5v5 only: the other modes start too few matches to say anything.
+    globalThis.KeeQueueWait?.mount(host.shadowRoot.querySelector(".p"), {
       elo: () => partyElo,
       on: () => !/[12]v[12]/i.test(el?.querySelector(".queue-stat-detail")?.textContent || ""),
     });

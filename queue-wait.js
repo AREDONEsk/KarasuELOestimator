@@ -1,4 +1,5 @@
-// Estimated queue wait: the small "i" next to "players in queue" on the play page opens a bubble with a rough range.
+// Estimated queue wait: a row under "players in queue / matches live" on the play page with a rough range (v7.8.4; an "i"
+// next to "players in queue" in v7.8.3). Pointing at it opens a bubble with what the range is based on.
 // Karasu publishes no wait times and doesn't say who is queueing, only how many. So the estimate uses:
 //   1. how often Competitive matches start (the public stats API, the newest matches),
 //   2. how many players are queueing now: a match takes 10, so more than 10 means more than one match's worth ahead,
@@ -6,7 +7,7 @@
 //      in the page and passes back only the counts). In 4 weeks of matches Elo made little difference below 1600 and
 //      about doubled the time at 1600+, which is where few players are near you,
 //   4. your own last queue times against what was estimated then (kept on this computer, storage.local "queueWaits").
-// The matches are only asked for when the bubble is opened or a search starts, at most once a minute.
+// The matches are asked for at most once a minute, while the play page is in view, and when a search starts.
 (() => {
   const API = "https://api.karasu.live/v1/graphql", KEY = "queueWaits", KEEP = 20, NEAR = 400, MIN = 60e3;
   const LP = "{ lineup_players { steam_id } }";
@@ -90,12 +91,17 @@
     window.postMessage({ keeAsk: "queueWatch" }, location.origin);
   }, 3000);
 
-  // ---------- The "i" and its bubble ----------
+  // ---------- The row and its bubble ----------
   const CSS = `
-    .fi .s .wi { all: unset; box-sizing: border-box; width: 14px; height: 14px; flex: none; border: 1px solid #7d8896; border-radius: 50%; position: relative;
-      display: inline-grid; place-items: center; font: 700 9.5px/1 Georgia, serif; color: #b4bdc9; cursor: help; }
-    .fi .s .wi::after { content: ""; position: absolute; inset: -8px; }
-    .fi .s .wi:is(:hover, :focus-visible, [aria-expanded="true"]) { border-color: #22d3ee; color: #22d3ee; }
+    .p.haswait { flex-wrap: wrap; }
+    .p.haswait .s { height: 39px; gap: 2px; }
+    .p.haswait .s b { font-size: 20px; }
+    .p.haswait .s span { font-size: 11px; }
+    .fi .p .w { all: unset; box-sizing: border-box; flex: 0 0 100%; height: 23px; display: flex; align-items: center; justify-content: center; gap: 7px; border-top: 1px solid rgba(255,255,255,.12);
+      border-radius: 0 0 7px 7px; background: rgba(34,211,238,.09); color: #b4bdc9; font: 600 11.5px/1 Oxanium, "Segoe UI", Inter, system-ui, sans-serif; white-space: nowrap; cursor: help; }
+    .fi .p .w[hidden] { display: none; }
+    .fi .p .w:is(:hover, :focus-visible, [aria-expanded="true"]) { background: rgba(34,211,238,.18); }
+    .fi .p .w strong { font: 700 14px/1 Quantico, Oxanium, sans-serif; color: #67e8f9; }
     .wb { position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: 250px; padding: 12px 14px; border: 1px solid rgba(255,255,255,.18); border-radius: 8px;
       background: #0d1118; box-shadow: 0 10px 30px rgba(0,0,0,.6); color: #b4bdc9; font: 500 12px/1.45 Oxanium, "Segoe UI", Inter, system-ui, sans-serif; white-space: normal; text-align: left; }
     .wb p { margin: 0; }
@@ -115,33 +121,45 @@
     if (est.near != null) add("", `${est.near} free ${est.near === 1 ? "player" : "players"} online within ${NEAR} Elo of you.`);
     add("n", est.waits ? `Rough guide, adjusted with your last ${est.waits === 1 ? "queue" : `${est.waits} queues`}.` : "Rough guide. It adjusts to your own queue times.");
   }
-  // label: the "players in queue" line inside the extension's own shadow root. c.elo(): your party's Elo, c.on(): 5v5 is selected.
-  function mount(label, c) {
+  // p: the "players in queue / matches live" box inside the extension's own shadow root. c.elo(): your party's Elo, c.on(): 5v5 is selected.
+  const EVERY = 15e3; // the queue moves; the matches behind it are asked for once a minute at most
+  function mount(p, c) {
     ctx = c;
-    let b = label.querySelector(".wi");
-    if (b) { if (b.hidden === c.on()) { b.hidden = !c.on(); b.style.display = b.hidden ? "none" : ""; } return; }
+    if (p.keeWait) { p.keeWait(); return; }
     const st = el("style"); st.textContent = CSS;
-    b = el("button", "wi", "i"); b.type = "button";
-    b.setAttribute("aria-label", "Estimated queue wait"); b.setAttribute("aria-expanded", "false");
-    const box = el("div", "wb"); box.setAttribute("role", "status"); box.setAttribute("popover", "manual"); // top layer: Karasu's scroll boxes can't cut it off
-    label.append(b);
-    label.getRootNode().append(st, box);
-    let open = false, run = 0, off = 0, tick = 0;
+    const b = el("button", "w"), v = el("strong", "", "…"); b.type = "button";
+    b.append("estimated wait", v);
+    b.setAttribute("aria-expanded", "false");
+    const box = el("div", "wb"); box.setAttribute("role", "tooltip"); box.setAttribute("popover", "manual"); // top layer: Karasu's scroll boxes can't cut it off
+    p.append(b);
+    p.getRootNode().append(st, box);
+    let open = false, off = 0, est, busy = false, at = 0;
     const place = () => {
-      const r = b.getBoundingClientRect(), row = (b.closest(".p") || b).getBoundingClientRect(), w = box.offsetWidth, hh = box.offsetHeight;
+      const r = p.getBoundingClientRect(), w = box.offsetWidth, hh = box.offsetHeight;
       box.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)))}px`;
-      box.style.top = `${Math.round(row.top - hh - 8 >= 8 ? row.top - hh - 8 : row.bottom + 8)}px`;
+      box.style.top = `${Math.round(r.top - hh - 8 >= 8 ? r.top - hh - 8 : r.bottom + 8)}px`;
     };
-    const draw = async () => {
-      const n = ++run;
-      const est = await estimate(ctx.elo()).catch(() => null);
-      if (!open || n !== run) return;
-      fill(box, est); place();
+    const update = async () => {
+      if (busy) return;
+      busy = true; at = Date.now();
+      est = await estimate(ctx.elo()).catch(() => null);
+      busy = false;
+      const t = est ? range(est.min) : "unknown";
+      if (v.textContent !== t) v.textContent = t;
+      if (open) { fill(box, est); place(); }
+    };
+    // Called again by every redraw of the queue row (about twice a second) and by the timer below.
+    const sync = () => {
+      const on = ctx.on();
+      if (b.hidden === on) b.hidden = !on;
+      p.classList.toggle("haswait", on);
+      if (!on) hide();
+      else if (!document.hidden && Date.now() - at > EVERY) update();
     };
     const hide = () => {
-      clearTimeout(off); clearInterval(tick);
+      clearTimeout(off);
       if (!open) return;
-      open = false; run++;
+      open = false;
       b.setAttribute("aria-expanded", "false");
       if (box.isConnected) box.hidePopover();
       window.removeEventListener("scroll", hide, true); window.removeEventListener("resize", hide);
@@ -151,16 +169,16 @@
       if (open || !alive()) return;
       open = true;
       b.setAttribute("aria-expanded", "true");
-      fill(box); box.showPopover(); place();
-      draw();
-      tick = setInterval(() => { if (!alive() || !b.isConnected) hide(); else draw(); }, 5000); // the queue moves; matches are cached for a minute
+      fill(box, est); box.showPopover(); place();
       window.addEventListener("scroll", hide, true); window.addEventListener("resize", hide);
     };
     const later = () => { clearTimeout(off); off = setTimeout(hide, 150); };
     for (const x of [b, box]) { x.addEventListener("mouseenter", show); x.addEventListener("mouseleave", later); }
     b.addEventListener("focus", show); b.addEventListener("blur", later); b.addEventListener("click", show);
     b.addEventListener("keydown", (e) => { if (e.key === "Escape") hide(); });
-    if (!c.on()) { b.hidden = true; b.style.display = "none"; }
+    const beat = setInterval(() => { if (!alive() || !p.isConnected) { hide(); clearInterval(beat); } else sync(); }, 5000);
+    p.keeWait = sync;
+    sync();
   }
   globalThis.KeeQueueWait = { mount, pace, eloFactor, tuning, minutes, range };
 })();
