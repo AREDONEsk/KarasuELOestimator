@@ -81,6 +81,8 @@ Object.keys(KPS).forEach((n, i) => { P[n] ||= [`7656119800000010${i}`, 1.1, 1.1]
     // Win-streak bonus (v7.0.7 flags): AREDONE 4 wins in a row above average (×1.2), Kowal 2 (×1.15), the rest none.
     else if (/ h0: v_player_elo/.test(body.query)) for (const [k, v] of Object.entries(body.variables || {})) {
       const n = { [P.AREDONE[0]]: 4, [P.Kowal[0]]: 2 }[v] || 0;
+      // Loss-streak penalty (v7.6.3): vex 5 losses in a row below average (×0.55).
+      if (v === "76561198000000002") { data[k] = Array(5).fill({ match_result: "loss", performance_multiplier: 0.8 }); continue; }
       data[k] = [...Array(n).fill({ match_result: "win", performance_multiplier: 1.1 }), { match_result: "loss", performance_multiplier: 1 }];
     }
     else if (/ s0: matches\(/.test(body.query)) for (const [k, v] of Object.entries(body.variables || {})) {

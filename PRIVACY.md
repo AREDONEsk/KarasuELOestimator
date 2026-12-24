@@ -1,6 +1,6 @@
 # Karasu ELO Estimator – Privacy Policy
 
-Last updated: 22 December 2026
+Last updated: 24 December 2026
 
 Karasu ELO Estimator is an unofficial browser extension for karasu.live. It is not affiliated with, endorsed by, or made by Karasu.
 
@@ -59,7 +59,7 @@ Apart from the party invites described under Saved parties, the Steam friends li
 - **Elo changes in the Match overview panel.** When you open the quick "Match overview" panel on the Matches page, each player's public Elo change for that match, using the match ID. For each winner who played above their team's average, their 3 public games before it (Steam ID and the match time), to tell whether the win-streak bonus applied. Once per match while the page is open, or at most every 30 seconds while the match has no Elo changes yet. Only kept in the short-lived lookup cache.
 - **Your party on the play page.** On the play (queue) page, the public Steam IDs that belong to your party members' names, and if a name is shared, those players' latest Elo to tell them apart. This is used to show your party's form. Steam IDs are only kept in the short-lived lookup cache (an hour).
 - **Player roles.** On the play (queue) page and in match rooms, unless roles are switched off ("Display Roles" in Settings), each player's role (Sniper, Entry, Support or Rifler) and rounds played in their last 30 finished Karasu maps, using their public Steam IDs, to show their main and second role the same way their Karasu profile's Combat tab does. One request for your party, one for a match's 10 players. Only kept in the short-lived lookup cache.
-- **Win-streak bonus on the Fancy Queue Page.** Only while you use the Fancy Queue Page, the results of each party member's last 5 Competitive matches and Karasu's own performance multiplier for them, using their public Steam IDs, to show who gets the win-streak Elo bonus next. One request for the whole party; the answers are kept in memory only.
+- **Win-streak bonus on the Fancy Queue Page.** Only while you use the Fancy Queue Page, the results of each party member's last 6 Competitive matches and Karasu's own performance multiplier for them, using their public Steam IDs, to show who gets the win-streak Elo bonus or the loss-streak penalty next. One request for the whole party; the answers are kept in memory only.
 - **Teammate synergy.** On the play (queue) page, unless you turn off "Teammate synergy" in Settings, the results of up to 200 recent finished matches where you and each party member were on the same team, using both public Steam IDs. One request for the whole party, used to show your win–loss record with each of them. Only kept in the short-lived lookup cache.
 
 Hover cards also have a link to the player's public Steam profile (steamcommunity.com). It is only a link: that page is not contacted unless you click it, and then it opens in a new tab like any other link.
