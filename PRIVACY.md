@@ -19,7 +19,7 @@ On karasu.live pages, the extension reads what karasu.live already shows you:
 - in the Matches page's "Match overview" panel, the players listed for that match
 - your signed-in player record that karasu.live itself keeps in this browser (the "karasu:me" entry), or the address of your own profile, to learn your own public Steam ID and, for the country leaderboard picker, your country
 - when you open the Friends leaderboard, the public Steam IDs of your accepted Karasu friends from the friend list karasu.live's own page already holds (read by a small script inside the page)
-- when karasu.live's Friends panel is open, your friends' names, avatar addresses and Elo from the friend list karasu.live's own page already holds, to show each friend's level and Elo in their row
+- when karasu.live's Friends panel is open, your friends' names, public Steam IDs, avatar addresses and Elo from the friend list karasu.live's own page already holds, to show each friend's level and Elo in their row and to open the right player's hover card
 - on the play (queue) page, for saved parties: your accepted Karasu friends and the players in your current party (name, public Steam ID, avatar address, whether they are online), and whether you are searching for a match, from the lists karasu.live's own page already holds
 
 It uses this only to calculate win chances, estimated Elo gain or loss, level estimates and form, and shows the result on the same page or in the extension's popup. On match pages it compares the players' public Steam IDs with your saved Steam ID to tell which player is you, for example when karasu.live does not show your name in the sidebar. That comparison happens only in your browser.
