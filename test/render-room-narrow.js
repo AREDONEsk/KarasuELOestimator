@@ -58,7 +58,7 @@ const lineup = { matches_by_pk: { lineup_1: team(["rdo1337", "AREDONE", "Hrdina"
     const cell = (t, v) => `<div title="${t}"><dt>${t}</dt><dd>${v}</dd></div>`;
     const html = fs.readFileSync(path.join(__dirname, "match-finished.html"), "utf8")
       .replace(/<div title="K\/D">.*?<\/div>/g, cell("Matches", 147) + cell("Win rate", "47%") + cell("K/D", "1.20") + cell("ADR", 102))
-      .replace(/(<li class="match-overview__player">)/g, '$1<span class="av"></span><div class="match-overview__markers"><span class="match-overview__ready"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/></svg>Ready</span></div>')
+      .replace(/(<li class="match-overview__player">)/g, '$1<span class="av"></span><div class="match-overview__markers"><span class="match-overview__ready"><svg viewBox="0 0 24 24"><path d="M4 12l6 6L20 6" fill="none" stroke="currentColor" stroke-width="3"/></svg>Ready</span></div>')
       .replace('<li class="match-overview__player">', '<li class="match-overview__player is-mvp">')
       .replace(/<span>\d{3} <span>Elo/g, "<span>1,771 <span>Elo");
     await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: html }));
@@ -93,7 +93,8 @@ const lineup = { matches_by_pk: { lineup_1: team(["rdo1337", "AREDONE", "Hrdina"
           || (r.right > fb.left + 1 && r.left < fb.right && r.bottom > fb.top + 2.5 && r.top < fb.bottom)) || line.querySelector(".match-overview__player-name").clientWidth < 24;
         // Karasu's "Ready" mark (before the match starts) never lands on the stat tiles or FACEIT.
         const mk = R(".match-overview__markers"), hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
-        return { nameBad: nameBad || hit(mk, hist) || hit(mk, f), h: Math.round(li.getBoundingClientRect().height), own: fc.hasAttribute("data-wrap"), stacked: hist.top > rank.bottom - 2,
+        const av = R(".av"), inAv = mk.left >= av.left - 1 && mk.right <= av.right + 1 && mk.top >= av.top - 1 && mk.bottom <= av.bottom + 1; // v7.6.8: inside the avatar
+        return { nameBad: nameBad || !inAv || hit(mk, hist) || hit(mk, f), h: Math.round(li.getBoundingClientRect().height), own: fc.hasAttribute("data-wrap"), stacked: hist.top > rank.bottom - 2,
           gapForm: Math.round(f.left - form.right), gapTiles: Math.round(hist.left - f.right), spill: li.scrollWidth > li.clientWidth + 1 };
       }));
       const bad = rows.filter((r) => r.own || r.spill || r.nameBad || r.gapForm < 0 || (!r.stacked && r.gapTiles < 0));

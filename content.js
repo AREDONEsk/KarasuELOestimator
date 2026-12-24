@@ -4297,6 +4297,15 @@
   // Karasu's country flag goes in front of the nickname (between avatar and name), via CSS order,
   // and the Elo labels get one width so the Form pills form a column.
   // inside its flex row, so Karasu's own DOM is left as it is.
+  // v7.6.8 (Miroslav): Karasu's green "Ready" mark is a small check inside the avatar's bottom right corner at every
+  // size, without the word, so it takes no room in the row and never lands on our tiles. The avatar is 36px, 8px in.
+  const READY_CSS = `
+    .match-overview__markers:has(> .match-overview__ready) { position: absolute !important; left: 29px; top: calc(50% + 2px); margin: 0 !important; z-index: 3; pointer-events: none; }
+    .match-overview__markers > .match-overview__ready { font-size: 0 !important; gap: 0 !important; padding: 1px; border-radius: 50%; background: #0b0c10; }
+    .match-overview__markers > .match-overview__ready svg { width: 13px !important; height: 13px !important; }
+    @container roster (max-width: 719.98px) { /* the avatar sits in the first grid row here, not in the middle of the whole row */
+      .match-overview__markers:has(> .match-overview__ready) { grid-area: 1 / 1 !important; align-self: center; justify-self: end; margin: 21px 0 0 !important; position: relative !important; left: auto; top: auto; }
+    }`;
   function rowLayoutCss() {
     let st = document.getElementById("kee-row-css");
     if (!feat("featRows")) { st?.remove(); return; }
@@ -4304,7 +4313,7 @@
     st = document.createElement("style");
     st.id = "kee-row-css";
     // Same width for every Elo label ("505 Elo" and "1 507 Elo"), so the Form pills line up.
-    st.textContent = ".match-overview__name > .timezone-flag { order: -1; } .match-overview__rank { min-width: 4.4em; }";
+    st.textContent = ".match-overview__name > .timezone-flag { order: -1; } .match-overview__rank { min-width: 4.4em; }" + READY_CSS;
     document.head.append(st);
   }
   // When the last-5 strip is shown (v3.1.2): it gets a line of its own under Elo / Form, inside
@@ -4381,12 +4390,6 @@
     @container roster (min-width: 500px) {
       .match-overview__team .match-overview__history { grid-area: 1 / 3 !important; align-self: center !important; }
       .match-overview__team .match-overview__markers:empty { display: none !important; }
-    }
-    /* v7.6.1: Karasu puts its green "Ready" mark in the cell our tiles take, right on top of them. It sits on the
-       avatar's corner as a check instead, so no row moves when players ready up. */
-    @container roster (max-width: 719.98px) {
-      .match-overview__team .match-overview__markers:has(> .match-overview__ready) { grid-area: 1 / 1 !important; align-self: center; justify-self: end; margin: 26px -5px 0 0; z-index: 3; pointer-events: none; }
-      .match-overview__team .match-overview__markers > .match-overview__ready { font-size: 0 !important; gap: 0 !important; padding: 1px; border-radius: 50%; background: #0b0c10; }
     }
     @container roster (min-width: 500px) and (max-width: 619.98px) {
       .match-overview__team .match-overview__history { column-gap: 3px !important; }
