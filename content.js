@@ -4156,6 +4156,7 @@
   const FCCSS = `
     :host { display: inline-flex; margin-left: auto; padding-left: var(--kee-fcpl, 8px); align-self: center; font-family: inherit; }
     .fc { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .fc.off { opacity: .35; } /* v7.6.9 (Miroslav): no FACEIT account linked, so it steps back */
     .tx { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
     .lb { font-size: 8.5px; font-weight: 800; letter-spacing: .12em; color: #8a8b96; }
     .el { display: inline-block; min-width: 4.6ch; text-align: right; font-size: 13px; font-weight: 800; color: #e5e7eb; } /* fixed width so the rings line up (v2.8.1) */
@@ -4243,6 +4244,7 @@
       const tx = h("span", "tx");
       if (!v) {
         tx.append(h("span", "lb", "FACEIT"), h("span", "none", "–"));
+        fc.classList.add("off");
         fc.append(tx);
         fc.title = "No FACEIT account linked on Karasu";
       } else {
