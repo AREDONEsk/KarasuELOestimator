@@ -9051,13 +9051,14 @@
     .next.cut, .bon.cut { -webkit-text-stroke: 2px #000; paint-order: stroke fill; }
     .bon.cut svg { filter: drop-shadow(1px 0 #000) drop-shadow(-1px 0 #000) drop-shadow(0 1px #000) drop-shadow(0 -1px #000); overflow: visible; }
     .bon svg { width: ${FU(24)}; height: ${FU(24)}; }
-    .bon span { pointer-events: auto; display: inline-flex; align-items: center; gap: inherit; }`;
+    .bon span { pointer-events: auto; display: inline-flex; align-items: center; gap: inherit; }
+    .bon i { font-style: normal; font-size: max(9.5px, ${FU(18)}); align-self: flex-end; line-height: 1.25; }`;
   const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5.5 12.5L12 19l6.5-6.5" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-6 1-10z" fill="currentColor"/></svg>';
   // The streak hem at the end of a flag of height H (v7.7.0, Miroslav's pick from mockups, was a plain gold or striped
   // red tail): a stitched black and gold band for the win-streak bonus, a red one with a torn end for the
   // loss-streak penalty. The tear is deeper the longer the streak; it stays shallow in the middle, under the number.
-  const TEAR = [[224, 8], [215, 0], [208, 30], [199, 8], [193, 14], [186, 44], [177, 12], [163, 2], [155, 22], [147, 5], [134, 0], [127, 11], [118, 3], [106, 0], [98, 12], [89, 4], [76, 0], [68, 24], [60, 7], [49, 2], [40, 42], [33, 18], [24, 6], [16, 32], [8, 0], [0, 12]];
+  const TEAR = [[224, 8], [215, 0], [208, 30], [199, 8], [196, 14], [190, 34], [177, 12], [163, 2], [155, 22], [147, 5], [134, 0], [127, 11], [118, 3], [106, 0], [98, 12], [89, 4], [76, 0], [68, 24], [60, 7], [49, 2], [36, 34], [30, 16], [24, 6], [16, 32], [8, 0], [0, 12]];
   const HEM = 88;
   function tearPoints(H, cold) {
     const k = 0.55 + 0.15 * Math.min(3, cold - 2);
@@ -9158,8 +9159,10 @@
         root.append(t.firstChild);
         const b = h("span", "q");
         b.innerHTML = cx ? DOWN : FLAME;
-        b.append(`×${cx || x}`);
-        b.title = cx ? `Loss streak: ${own ? "you" : "they"} lost the last ${cold >= 6 ? "6 or more" : cold} games playing below the team's average, so ${own ? "your" : "their"} next win gives only ×${cx} Elo` : `Win-streak bonus: ${own ? "your" : "their"} next win above the team's average gets ×${x} Elo · ${hot}${hot >= 5 ? "+" : ""} such wins in a row`;
+        // In plain words (v7.7.9, Miroslav): "+20% ELO" instead of "×1.2".
+        const pc = Math.round(((cx || x) - 1) * 100), off = Math.abs(pc);
+        b.append(`${pc < 0 ? "−" : "+"}${off}%`, h("i", "", "ELO"));
+        b.title = cx ? `Loss streak: ${own ? "you" : "they"} lost the last ${cold >= 6 ? "6 or more" : cold} games playing below the team's average, so ${own ? "your" : "their"} next win gives ${off}% less Elo` : `Win-streak bonus: ${own ? "your" : "their"} next win above the team's average gives ${off}% more Elo · ${hot}${hot >= 5 ? "+" : ""} such wins in a row`;
         row(cx ? "next cut" : "next", "NEXT WIN");
         row(cx ? "bon cut" : "bon", b);
       }
