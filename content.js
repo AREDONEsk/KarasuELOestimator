@@ -9021,11 +9021,11 @@
     @keyframes shine { 0% { transform: translateX(-160px); } 9%, 100% { transform: translateX(300px); } }
     @keyframes burn { 0%, 16%, 100% { opacity: .15; } 8% { opacity: .5; } }
     @media (prefers-reduced-motion: reduce) { .tail .shine, .tail .burn { animation: none; } }
-    .next { bottom: ${FU(84)}; font-size: max(8.5px, ${FU(14.5)}); line-height: ${FU(18)}; font-weight: 700; letter-spacing: .07em; color: #4a2c02; }
+    .next { bottom: ${FU(84)}; font-size: max(8.5px, ${FU(14.5)}); line-height: ${FU(18)}; font-weight: 700; letter-spacing: .07em; color: #f3dc9f; }
     .next.cut { color: #fecaca; }
-    .bon { bottom: ${FU(52)}; display: flex; align-items: center; justify-content: center; gap: ${FU(5)}; font-size: ${FU(29)}; line-height: 1; color: #1a1204; }
+    .bon { bottom: ${FU(52)}; display: flex; align-items: center; justify-content: center; gap: ${FU(5)}; font-size: ${FU(29)}; line-height: 1; color: #fcd34d; }
     .bon.cut { color: #fff1f1; }
-    /* 1px black outline on the red hem's light text (v7.7.2, Miroslav); the stroke is painted under the letters. None on gold: he tried a white one. */
+    /* 1px black outline on the red hem's light text (v7.7.2, Miroslav); the stroke is painted under the letters. */
     .next.cut, .bon.cut { -webkit-text-stroke: 2px #000; paint-order: stroke fill; }
     .bon.cut svg { filter: drop-shadow(1px 0 #000) drop-shadow(-1px 0 #000) drop-shadow(0 1px #000) drop-shadow(0 -1px #000); overflow: visible; }
     .bon svg { width: ${FU(24)}; height: ${FU(24)}; }
@@ -9033,7 +9033,7 @@
   const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5.5 12.5L12 19l6.5-6.5" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-6 1-10z" fill="currentColor"/></svg>';
   // The streak hem at the end of a flag of height H (v7.7.0, Miroslav's pick from mockups, was a plain gold or striped
-  // red tail): a stitched gold band for the win-streak bonus, the same band in red with a torn end for the
+  // red tail): a stitched black and gold band for the win-streak bonus, a red one with a torn end for the
   // loss-streak penalty. The tear is deeper the longer the streak; it stays shallow in the middle, under the number.
   const TEAR = [[224, 8], [215, 0], [208, 30], [199, 8], [193, 14], [186, 44], [177, 12], [163, 2], [155, 22], [147, 5], [134, 0], [127, 11], [118, 3], [106, 0], [98, 12], [89, 4], [76, 0], [68, 24], [60, 7], [49, 2], [40, 42], [33, 18], [24, 6], [16, 32], [8, 0], [0, 12]];
   const HEM = 88;
@@ -9045,24 +9045,27 @@
   const tearClip = (H, pts, o) => `polygon(${[[o, o], [224 - o, o], ...pts.map(([x, y]) => [Math.max(o, Math.min(224 - o, x)), y])]
     .map(([x, y]) => `${(x / 2.24).toFixed(2)}% ${((y / H) * 100).toFixed(2)}%`).join(", ")})`;
   function hemSvg(H, pts) {
-    const A = H - FLAG.notch, cut = !!pts, c = cut ? "#ef4444" : "#fbbf24", [c1, c2] = cut ? ["#7f1d1d", "#a32020"] : ["#d98a0b", "#fcc53a"];
+    const A = H - FLAG.notch, cut = !!pts, c = cut ? "#ef4444" : "#fbbf24";
+    // Gold (v7.7.6, Miroslav): dark behind the text, brighter towards the left and right, a gold outline all round.
+    const cloth = (cut ? [[0, "#7f1d1d"], [0.5, "#a32020"], [1, "#7f1d1d"]] : [[0, "#745417"], [0.27, "#3d2e0e"], [0.73, "#3d2e0e"], [1, "#745417"]])
+      .map(([o, f]) => `<stop offset="${o}" stop-color="${f}"/>`).join("");
     const band = (o, k) => `M-.5 ${H - o}L112 ${A - o}L224.5 ${H - o}V${H - o - k}L112 ${A - o - k}L-.5 ${H - o - k}Z`; // half a unit over the edge: no hairline of the border
     const line = cut ? `M${pts.map(([x, y]) => `${Math.max(2, Math.min(222, x))} ${y.toFixed(1)}`).join("L")}` : "";
     const shape = cut ? `M-.5 0H224.5L${pts.map(([x, y]) => `${x === 224 ? 224.5 : x || -0.5} ${y.toFixed(1)}`).join("L")}Z` : `M-.5 0H224.5V${H}L112 ${A}L-.5 ${H}Z`;
-    const stitch = `M8 ${H - HEM + 7}L112 ${A - HEM + 10}L216 ${H - HEM + 7}${cut ? "" : `M8 ${H - 9}L112 ${A - 6}L216 ${H - 9}`}`;
+    const stitch = `M8 ${H - HEM + 7}L112 ${A - HEM + 10}L216 ${H - HEM + 7}${cut ? "" : `M10 ${H - 13}L112 ${A - 10}L214 ${H - 13}`}`;
     return `<svg class="tail" viewBox="0 0 224 ${H}" preserveAspectRatio="none" aria-hidden="true"><defs>
       <clipPath id="c"><path d="${shape}"/></clipPath><clipPath id="m"><path d="${band(0, HEM)}"/></clipPath>
-      <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="${c1}"/><stop offset=".5" stop-color="${c2}"/><stop offset="1" stop-color="${c1}"/></linearGradient>
+      <linearGradient id="g" x1="0" x2="1">${cloth}</linearGradient>
       <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="0"/><stop offset="1" stop-color="${c}"/></linearGradient>
-      <linearGradient id="w" x1="0" x2="1"><stop offset="0" stop-color="#fff6d2" stop-opacity="0"/><stop offset=".5" stop-color="#fff6d2" stop-opacity=".9"/><stop offset="1" stop-color="#fff6d2" stop-opacity="0"/></linearGradient>
+      <linearGradient id="w" x1="0" x2="1"><stop offset="0" stop-color="#ffe49a" stop-opacity="0"/><stop offset=".5" stop-color="#ffe49a" stop-opacity=".5"/><stop offset="1" stop-color="#ffe49a" stop-opacity="0"/></linearGradient>
       <filter id="b" x="-20%" y="-80%" width="140%" height="260%"><feGaussianBlur stdDeviation="7"/></filter></defs>
       <g clip-path="url(#c)"><path d="${band(HEM - 12, 20)}" fill="${c}" filter="url(#b)" opacity=".5"/>
         <path d="M0 ${H - HEM - 90}H4.5V${H - HEM + 4}H0ZM219.5 ${H - HEM - 90}H224V${H - HEM + 4}H219.5Z" fill="url(#s)"/>
-        <path d="${band(-2, HEM + 2)}" fill="url(#g)"/><path d="${band(HEM - 3, 3)}" fill="${cut ? "#fca5a5" : "#fff0b3"}"/>
-        <path d="${stitch}" fill="none" stroke="${cut ? "#3b0a0d" : "#7a4a05"}" stroke-width="2" stroke-dasharray="8 5" opacity=".8"/>
+        <path d="${band(-2, HEM + 2)}" fill="url(#g)"/>${cut ? `<path d="${band(HEM - 3, 3)}" fill="#fca5a5"/>` : ""}
+        <path d="${stitch}" fill="none" stroke="${cut ? "#3b0a0d" : "#d9a02a"}" stroke-width="2" stroke-dasharray="8 5" opacity=".8"/>
         ${cut ? `<path class="burn" d="${line}" fill="none" stroke="#ff6b4a" stroke-width="16" filter="url(#b)"/>` : ""}</g>
       ${cut ? `<path d="${line}" fill="none" stroke="#ef4444" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>`
-        : `<g clip-path="url(#m)"><g class="shine"><path d="M40 ${H - 140}H110L70 ${H}H0Z" fill="url(#w)"/></g></g>`}</svg>`;
+        : `<g clip-path="url(#m)"><path d="${band(0, HEM)}" fill="none" stroke="#fbbf24" stroke-width="9"/><g class="shine"><path d="M40 ${H - 140}H110L70 ${H}H0Z" fill="url(#w)"/></g></g>`}</svg>`;
   }
   // Each player's win-streak bonus going into their next game: Competitive wins in a row above their team's
   // average (hotStreak's rule). Asked again when their Elo changes or after 3 minutes; one request a party.
