@@ -9021,12 +9021,12 @@
     @keyframes shine { 0% { transform: translateX(-160px); } 9%, 100% { transform: translateX(300px); } }
     @keyframes burn { 0%, 16%, 100% { opacity: .15; } 8% { opacity: .5; } }
     @media (prefers-reduced-motion: reduce) { .tail .shine, .tail .burn { animation: none; } }
-    .next { bottom: ${FU(84)}; font-size: max(8.5px, ${FU(14.5)}); line-height: ${FU(18)}; font-weight: 700; letter-spacing: .07em; color: #4a2c02; }
+    .next { bottom: ${FU(84)}; font-size: max(8.5px, ${FU(14.5)}); line-height: ${FU(18)}; font-weight: 700; letter-spacing: .07em; color: #241400; }
     .next.cut { color: #fecaca; }
     .bon { bottom: ${FU(52)}; display: flex; align-items: center; justify-content: center; gap: ${FU(5)}; font-size: ${FU(29)}; line-height: 1; color: #1a1204; }
     .bon.cut { color: #fff1f1; }
-    /* 1px outline on the hem's text and icon (Miroslav): white on gold (v7.7.3), black on red (v7.7.2). The stroke is painted under the letters. */
-    .next, .bon { --o: #fff; -webkit-text-stroke: 2px var(--o); paint-order: stroke fill; }
+    /* 1px outline on the hem's text and icon (Miroslav): white on gold (v7.7.3; not the small label since v7.7.4, which also made the gold a quarter darker), black on red (v7.7.2). The stroke is painted under the letters. */
+    .bon, .next.cut { --o: #fff; -webkit-text-stroke: 2px var(--o); paint-order: stroke fill; }
     .next.cut, .bon.cut { --o: #000; }
     .bon svg { filter: drop-shadow(1px 0 var(--o)) drop-shadow(-1px 0 var(--o)) drop-shadow(0 1px var(--o)) drop-shadow(0 -1px var(--o)); overflow: visible; }
     .bon svg { width: ${FU(24)}; height: ${FU(24)}; }
@@ -9046,7 +9046,7 @@
   const tearClip = (H, pts, o) => `polygon(${[[o, o], [224 - o, o], ...pts.map(([x, y]) => [Math.max(o, Math.min(224 - o, x)), y])]
     .map(([x, y]) => `${(x / 2.24).toFixed(2)}% ${((y / H) * 100).toFixed(2)}%`).join(", ")})`;
   function hemSvg(H, pts) {
-    const A = H - FLAG.notch, cut = !!pts, c = cut ? "#ef4444" : "#fbbf24", [c1, c2] = cut ? ["#7f1d1d", "#a32020"] : ["#d98a0b", "#fcc53a"];
+    const A = H - FLAG.notch, cut = !!pts, c = cut ? "#ef4444" : "#fbbf24", [c1, c2] = cut ? ["#7f1d1d", "#a32020"] : ["#9c6107", "#c48f1d"];
     const band = (o, k) => `M-.5 ${H - o}L112 ${A - o}L224.5 ${H - o}V${H - o - k}L112 ${A - o - k}L-.5 ${H - o - k}Z`; // half a unit over the edge: no hairline of the border
     const line = cut ? `M${pts.map(([x, y]) => `${Math.max(2, Math.min(222, x))} ${y.toFixed(1)}`).join("L")}` : "";
     const shape = cut ? `M-.5 0H224.5L${pts.map(([x, y]) => `${x === 224 ? 224.5 : x || -0.5} ${y.toFixed(1)}`).join("L")}Z` : `M-.5 0H224.5V${H}L112 ${A}L-.5 ${H}Z`;
@@ -9055,12 +9055,12 @@
       <clipPath id="c"><path d="${shape}"/></clipPath><clipPath id="m"><path d="${band(0, HEM)}"/></clipPath>
       <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="${c1}"/><stop offset=".5" stop-color="${c2}"/><stop offset="1" stop-color="${c1}"/></linearGradient>
       <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="0"/><stop offset="1" stop-color="${c}"/></linearGradient>
-      <linearGradient id="w" x1="0" x2="1"><stop offset="0" stop-color="#fff6d2" stop-opacity="0"/><stop offset=".5" stop-color="#fff6d2" stop-opacity=".9"/><stop offset="1" stop-color="#fff6d2" stop-opacity="0"/></linearGradient>
+      <linearGradient id="w" x1="0" x2="1"><stop offset="0" stop-color="#fff6d2" stop-opacity="0"/><stop offset=".5" stop-color="#fff6d2" stop-opacity=".6"/><stop offset="1" stop-color="#fff6d2" stop-opacity="0"/></linearGradient>
       <filter id="b" x="-20%" y="-80%" width="140%" height="260%"><feGaussianBlur stdDeviation="7"/></filter></defs>
-      <g clip-path="url(#c)"><path d="${band(HEM - 12, 20)}" fill="${c}" filter="url(#b)" opacity=".5"/>
+      <g clip-path="url(#c)"><path d="${band(HEM - 12, 20)}" fill="${c}" filter="url(#b)" opacity="${cut ? ".5" : ".35"}"/>
         <path d="M0 ${H - HEM - 90}H4.5V${H - HEM + 4}H0ZM219.5 ${H - HEM - 90}H224V${H - HEM + 4}H219.5Z" fill="url(#s)"/>
-        <path d="${band(-2, HEM + 2)}" fill="url(#g)"/><path d="${band(HEM - 3, 3)}" fill="${cut ? "#fca5a5" : "#fff0b3"}"/>
-        <path d="${stitch}" fill="none" stroke="${cut ? "#3b0a0d" : "#7a4a05"}" stroke-width="2" stroke-dasharray="8 5" opacity=".8"/>
+        <path d="${band(-2, HEM + 2)}" fill="url(#g)"/><path d="${band(HEM - 3, 3)}" fill="${cut ? "#fca5a5" : "#f0cf78"}"/>
+        <path d="${stitch}" fill="none" stroke="${cut ? "#3b0a0d" : "#5c3703"}" stroke-width="2" stroke-dasharray="8 5" opacity=".8"/>
         ${cut ? `<path class="burn" d="${line}" fill="none" stroke="#ff6b4a" stroke-width="16" filter="url(#b)"/>` : ""}</g>
       ${cut ? `<path d="${line}" fill="none" stroke="#ef4444" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>`
         : `<g clip-path="url(#m)"><g class="shine"><path d="M40 ${H - 140}H110L70 ${H}H0Z" fill="url(#w)"/></g></g>`}</svg>`;
