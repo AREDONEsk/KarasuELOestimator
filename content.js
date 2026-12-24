@@ -2975,6 +2975,7 @@
     decorateSanctions(rows);
     decorateBroke(rows);
     decorateRowRoles(rows);
+    fitNamesSoon();
   }
 
   // ---------- Karasu's "Left match" pill, compact (v5.8.5) ----------
@@ -2988,6 +2989,7 @@
     html[data-kee-rows-on] .match-overview__name > [data-kee-left="row"] { display: none !important; } /* v5.8.8: shown under the row instead */
     [data-kee-left]::after { content: "ABANDONED"; font-size: 8.5px; font-weight: 800; letter-spacing: .1em; line-height: 1; }
     .match-overview__name { max-width: calc(100% - var(--kee-fcw, 0px)); }
+    .match-overview__name[data-kee-close] { gap: 2px; }
     .match-overview__name > .match-overview__player-name { min-width: 3ch; flex-shrink: 1; }
     .match-overview__name > [data-kee-row="tier"] { position: relative; z-index: 5; } /* its hover label overlays, it never pushes */
     .match-scoreboard-row .match-player-compact > div:has([data-kee-left]),
@@ -3011,11 +3013,49 @@
     // BROKE STREAK line under the row (decorateBroke), so the badges keep their words.
     const rowsOn = feat("featRows");
     if (rowsOn !== document.documentElement.hasAttribute("data-kee-rows-on")) document.documentElement.toggleAttribute("data-kee-rows-on", rowsOn);
-    // v5.8.6: Verified / PC checked go icon-only on a row whose pill is still on the name line.
-    for (const vb of document.querySelectorAll(`.match-overview__name > [${RBOX}="vb"]`)) {
-      const short = !rowsOn && !!vb.parentElement.querySelector(":scope > [data-kee-left]");
-      if (short !== vb.hasAttribute("data-short")) vb.toggleAttribute("data-short", short);
+    fitNameLines();
+  }
+  // v7.6.1: the name line must hold the name, the flag and up to six badges beside FACEIT. When they don't all fit
+  // (lobby chat open, small window), the badges give way before the name does: Verified / PC checked go icon-only
+  // first, then the MVP pill keeps only its trophy, then the gaps close up. Hover still explains each one. Everything
+  // comes back as soon as there is room. Widths are worked out from the text, not from a badge that is still sliding.
+  const NAME_WANT = 120; // px: a longer name may be cut with "…" before the badges lose their words
+  function fitNameLines() {
+    if (!alive()) return;
+    const rowsOn = feat("featRows");
+    for (const line of document.querySelectorAll("article.match-overview__team .match-overview__name")) {
+      const btn = line.querySelector(".match-overview__player-name");
+      if (!btn || !line.clientWidth) continue;
+      const vb = line.querySelector(`:scope > [${RBOX}="vb"]`), mvp = line.querySelector(`:scope > [${RBOX}="mvp"]`);
+      const set = (el, name, on) => { if (el && el.hasAttribute(name) !== on) el.toggleAttribute(name, on); };
+      const shortMvp = !!mvp?.hasAttribute("data-short");
+      if (shortMvp) mvp.removeAttribute("data-short");
+      const mvpW = mvp ? mvp.getBoundingClientRect().width : 0;
+      const pills = vb ? [...vb.shadowRoot.querySelectorAll(".kp")] : [];
+      const vbShort = pills.length * 20 + Math.max(0, pills.length - 1) * 4;
+      const vbFull = vbShort + pills.reduce((t, x) => t + x.querySelector(".lb").scrollWidth + 5, 0);
+      const others = [...line.children].filter((c) => c !== btn && c !== vb && c !== mvp && c.getBoundingClientRect().width);
+      const n = others.length + (vb ? 1 : 0) + (mvp ? 1 : 0);
+      const gap = 6;
+      const base = Math.min(btn.scrollWidth, NAME_WANT) + n * gap + others.reduce((t, c) => t + c.getBoundingClientRect().width, 0);
+      const room = line.clientWidth + 0.5;
+      // v5.8.6: always icon-only on a row whose "Left match" pill is still on the name line.
+      const left = !rowsOn && !!line.querySelector(":scope > [data-kee-left]");
+      const s1 = left || base + vbFull + mvpW > room;
+      const s2 = s1 && base + vbShort + mvpW > room;
+      const s3 = s2 && base + vbShort + (mvp ? 18 : 0) > room;
+      set(vb, "data-short", s1);
+      set(mvp, "data-short", s2);
+      set(line, "data-kee-close", s3);
+      if (line.style.getPropertyValue("--kee-nw")) xpBrushWidth(line, btn);
     }
+  }
+  let fitAsked = false;
+  // One fit per frame however many badges arrive.
+  function fitNamesSoon() {
+    if (fitAsked) return;
+    fitAsked = true;
+    requestAnimationFrame(() => { fitAsked = false; fitNameLines(); });
   }
 
   // ---------- Our form tier as a text pill after the name (v5.8.5) ----------
@@ -3192,6 +3232,8 @@
     @media (prefers-reduced-motion: reduce) { .m { animation: none; } }
     .m svg { width: 10px; height: 10px; flex: none; }
     .m b { font-size: 10px; letter-spacing: 0; font-variant-numeric: tabular-nums; padding-left: 4px; border-left: 1px solid rgba(42,23,0,.3); }
+    :host([data-short]) .m { padding: 0 4px; }
+    :host([data-short]) :is(.w, b) { display: none; }
   `;
   const TROPHY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 17.75 7 20 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 17.75 17 20 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>';
   function decorateMvp(rows) {
@@ -3218,7 +3260,7 @@
       st.textContent = MVPCSS;
       const m = h("span", "m");
       m.innerHTML = TROPHY_SVG;
-      m.append("MVP");
+      m.append(h("span", "w", "MVP"));
       if (key) m.append(h("b", "", key));
       m.title = "MVP: the best scoreboard rating on the server (Karasu's pick, from KAST, kills, deaths, assists and damage)"
         + (key ? ` · HLTV ${key} this match` : "");
@@ -3365,10 +3407,12 @@
       if (av && (av.getAttribute("data-kee-xpring") || null) !== ring) { if (ring) av.setAttribute("data-kee-xpring", ring); else av.removeAttribute("data-kee-xpring"); }
       // Brush width: from the start of the name line (the country flag sits before the name) to the end of the name.
       const nb = li.querySelector(".match-overview__name");
-      const nr = nameBtn.getBoundingClientRect();
-      const nw = `${Math.round(nb ? nr.right - nb.getBoundingClientRect().left : nr.width)}px`;
-      if (nb && nb.style.getPropertyValue("--kee-nw") !== nw) nb.style.setProperty("--kee-nw", nw);
+      if (nb) xpBrushWidth(nb, nameBtn);
     }
+  }
+  function xpBrushWidth(line, btn) {
+    const nw = `${Math.round(btn.getBoundingClientRect().right - line.getBoundingClientRect().left)}px`;
+    if (line.style.getPropertyValue("--kee-nw") !== nw) line.style.setProperty("--kee-nw", nw);
   }
 
   // v6.9.1 (Miroslav): the same XP ring on the queue page party card avatars (round, 64px), from the
@@ -3586,6 +3630,7 @@
       if (b.pc) root.append(vbPill("pc", PC_SVG, "PC checked", b.pc, "Verified by Karasu Staff"));
       anchor.after(host);
     }
+    fitNamesSoon();
   }
 
   // ---------- Archenemy (profile Nemeses card) ----------
@@ -4173,12 +4218,22 @@
     for (const { target, contentRect } of entries) {
       if (Math.abs(contentRect.width - (fcTeamW.get(target) || 0)) > 1) { fcTeamW.set(target, contentRect.width); changed = true; }
     }
-    if (changed && feat("featFaceit")) requestAnimationFrame(() => alive() && decorateFaceit());
+    if (!changed) return;
+    if (feat("featFaceit")) requestAnimationFrame(() => alive() && decorateFaceit());
+    fitNamesSoon();
   });
+  const fcWatch = (t) => { if (!fcTeamW.has(t)) { fcTeamW.set(t, 0); fcRO.observe(t); } };
   function decorateFaceit(rows) {
     rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
-    if (!feat("featFaceit")) { document.querySelectorAll(`[${RBOX}="fc"]`).forEach((x) => x.remove()); return; }
-    document.querySelectorAll("article.match-overview__team").forEach((t) => { if (!fcTeamW.has(t)) { fcTeamW.set(t, 0); fcRO.observe(t); } });
+    const teams = document.querySelectorAll("article.match-overview__team");
+    if (!feat("featFaceit")) {
+      document.querySelectorAll(`[${RBOX}="fc"]`).forEach((x) => x.remove());
+      // v7.6.1: give the name line back the room it kept free for FACEIT.
+      for (const li of new Set(rows)) if (li.style.getPropertyValue("--kee-fcw")) li.style.removeProperty("--kee-fcw");
+      teams.forEach((t) => { t.removeAttribute("data-kee-tight"); fcWatch(t); });
+      return;
+    }
+    teams.forEach(fcWatch);
     for (const t of document.querySelectorAll(".match-overview__team[data-kee-tight]")) {
       if (Math.abs(t.getBoundingClientRect().width - Number(t.dataset.keeTight)) > 1) t.removeAttribute("data-kee-tight");
     }
