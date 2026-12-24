@@ -62,7 +62,7 @@ const ME = "76561198082306844";
     await page.locator(".w").hover(); await page.waitForTimeout(700);
     const b = await bubble(page);
     assert(b.open, name); assert.equal(await page.locator(".w").innerText().then((t) => t.replace(/\s+/g, " ")), "estimated wait ~2–6 min");
-    assert.equal(await inFo(page, (r) => r.querySelector(".p").offsetHeight), 64); assert.match(b.text, /~2–6 min/); assert.match(b.text, /10 in queue, a match starts about every 3 min/); assert.match(b.text, /30 free players online within 400 Elo/);
+    assert.equal(await inFo(page, (r) => r.querySelector(".p").offsetHeight), 86); assert.match(b.text, /~2–6 min/); assert.match(b.text, /10 in queue, a match starts about every 3 min/); assert.match(b.text, /30 free players online within 400 Elo/);
     assert(b.box[0] >= 0 && b.box[1] >= 0 && b.box[2] <= b.win[0] && b.box[3] <= b.win[1], `${name} inside the window: ${b.box}`);
     await page.screenshot({ path: path.join(__dirname, `queue-wait-${name}.png`) });
     await page.mouse.move(5, 5); await page.waitForTimeout(400);
