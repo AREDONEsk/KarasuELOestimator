@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Opened by "Show Steam friends" in Karasu's friends list (steam.js): Chrome only lets an extension page with a
+<!-- Opened by "Show Steam friends" in Karasu's friends list (steam.js) and by the popup's Steam friends switch (popup.js): Chrome only lets an extension page with a
      click ask for access to a site, so the question is asked here. Closes itself once allowed. -->
 <html lang="en"><head><meta charset="utf-8"><title>Show Steam friends</title>
 <link rel="icon" href="icons/32.png">
@@ -14,7 +14,8 @@
 </style></head><body><main>
   <h1>Show Steam friends on Karasu</h1>
   <p>See which of your Steam friends play on Karasu, right in Karasu's friends list.</p>
-  <p>Chrome will ask to allow steamcommunity.com. The extension only reads your friends list there, then looks up those Steam IDs on Karasu. Be signed in to Steam in this browser. You can turn it off in the popup's Tools tab.</p>
-  <button type="button" id="go">Allow Steam access</button>
+  <p>Chrome will ask to allow steamcommunity.com. The extension reads only your friends list there (Steam IDs), using the Steam sign-in in this browser, and sends those Steam IDs to Karasu's public stats service to find who plays. The result stays in this browser for 30 minutes. Nothing goes to the extension's developer.</p>
+  <p>Be signed in to Steam in this browser. You can turn it off in the popup's Tools tab.</p>
+  <button type="button" id="go">Agree and allow Steam access</button>
   <p id="msg" role="status"></p>
 </main><script src="steam-access.js"></script></body></html>

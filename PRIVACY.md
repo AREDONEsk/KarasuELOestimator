@@ -6,7 +6,7 @@ Karasu ELO Estimator is an unofficial browser extension for karasu.live. It is n
 
 ## Summary
 
-The extension does not collect, sell, or share any personal data. It does not send any data to the developer or to any third party. Everything it does happens inside your own browser, apart from read-only requests to karasu.live's own public stats service, reading your Steam friends list from Steam (only if you turn on Steam friends), loading profile pictures (your own when you make a share card, your friends' on the Friends and country leaderboards and in the saved parties row) and, when you click a saved party, party invites sent through karasu.live itself, all described below.
+The extension never sends anything to its developer, and it does not sell your data or use it for advertising. What leaves your browser goes only to karasu.live's own services and, for pictures and Steam friends, to Steam: read-only requests to karasu.live's public stats service, which name players by their public Steam ID (your own, the players on the page and, only if you turn on Steam friends, your Steam friends), reading your Steam friends list from Steam (only if you turn on Steam friends), loading profile pictures (your own when you make a share card, your friends' on the Friends and country leaderboards and in the saved parties row) and, when you click a saved party, party invites sent through karasu.live itself, all described below.
 
 ## What the extension reads
 
@@ -88,11 +88,11 @@ This data stays in your Chrome profile. If you are signed in to Chrome with sync
 
 ## What the extension does not do
 
-- It does not send any data to the developer or to any third party.
-- It makes no network requests other than the karasu.live and api.karasu.live requests, the party invites and the profile pictures described on this page. (Auto-Join opens steam:// links, which Chrome passes to the Steam app on your computer; the extension itself sends nothing.) The saved stream overlay file, once you open it yourself in OBS or a browser, only reads your own public player card from api.karasu.live, as described above.
+- It does not send any data to the developer, to advertisers, to analytics services or to data brokers. The only services it contacts are karasu.live's and, as described on this page, Steam's.
+- It makes no network requests other than the karasu.live and api.karasu.live requests, the party invites, the profile pictures and, if you turn on Steam friends, the friends list request to steamcommunity.com, all described on this page. (Auto-Join opens steam:// links, which Chrome passes to the Steam app on your computer; the extension itself sends nothing.) The saved stream overlay file, once you open it yourself in OBS or a browser, only reads your own public player card from api.karasu.live, as described above.
 - It does not read your karasu.live login, passwords, or account details.
-- It does not track your browsing; it only runs on karasu.live. The badge legend page opens inside the extension itself and loads nothing from the internet.
-- It does not use analytics, advertising, or cookies.
+- It does not track your browsing; it only runs on karasu.live pages (and, with Steam friends on, asks steamcommunity.com for your friends list in the background). The badge legend page opens inside the extension itself and loads nothing from the internet.
+- It does not use analytics, advertising, or cookies of its own. (The Steam friends request is made with the Steam sign-in your browser already has; the extension cannot see that cookie.)
 
 ## Auto-accept
 
@@ -112,7 +112,7 @@ The play (queue) page has a row of parties you saved yourself. When you click on
 
 ## Steam friends
 
-Steam friends is off until you turn it on with the "Show Steam friends" button in the STEAM tab of karasu.live's Friends panel (you can hide the tab) or in the popup's Tools tab. Chrome then asks you to allow access to steamcommunity.com; without that, nothing is read. While it is on and karasu.live's friend list is open, the extension reads your own friends list (Steam IDs only) from steamcommunity.com, using the Steam sign-in your browser already has, at most about once every 30 minutes. It never sees your Steam password and does not read or store your Steam cookies. It then sends those public Steam IDs to karasu.live's public stats API to find which of them play on Karasu, with their public name, picture address and Elo, and leaves out the ones already on your Karasu friend list. Whether they are online comes from the list karasu.live's own page already holds. The players found are kept in this browser for 30 minutes and then replaced; turning the switch off deletes them and gives the steamcommunity.com access back. Nothing is changed on Steam, and nothing goes to the developer.
+Steam friends is off until you turn it on with the "Show Steam friends" button in the STEAM tab of karasu.live's Friends panel (you can hide the tab) or in the popup's Tools tab. Both open a page that says what is read and where it is sent, before Chrome asks you to allow access to steamcommunity.com; without your yes, nothing is read. While it is on and karasu.live's friend list is open, the extension reads your own friends list (Steam IDs only) from steamcommunity.com, using the Steam sign-in your browser already has, at most about once every 30 minutes. It never sees your Steam password and does not read or store your Steam cookies. It then sends those public Steam IDs to karasu.live's public stats API to find which of them play on Karasu, with their public name, picture address and Elo, and leaves out the ones already on your Karasu friend list. Whether they are online comes from the list karasu.live's own page already holds. The players found are kept in this browser for 30 minutes and then replaced; turning the switch off deletes them and gives the steamcommunity.com access back. Nothing is changed on Steam, and nothing goes to the developer.
 
 ## Match found alert
 
@@ -129,6 +129,10 @@ The Fancy Queue Page (on by default; turn it off with "Revert back to Karasu des
 With Launcher mode (off until you turn it on in the Tools tab), most of karasu.live's left menu moves into a "More" menu.
 
 The extension never gets around logins or paywalls.
+
+## Limited Use
+
+The extension's use of the information it receives complies with the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq), including the Limited Use requirements. It is used only for the features described on this page, is sent only to the services named here to make those features work, is never sold or used for advertising or credit decisions, and is never read by the developer.
 
 ## Removing your data
 

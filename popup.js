@@ -332,20 +332,20 @@ $("perfMode").addEventListener("change", () => chrome.storage.sync.set({ perfMod
 // shimmers but keeps colours.
 chrome.storage.sync.get({ featMuteAnim: false }, (v) => { $("featMuteAnim").checked = v.featMuteAnim === true; });
 $("featMuteAnim").addEventListener("change", () => chrome.storage.sync.set({ featMuteAnim: $("featMuteAnim").checked }));
-// Steam friends (sync featSteamFriends, off unless turned on): needs Chrome's access to steamcommunity.com, asked for
-// here and given back when it's turned off. The switch is saved before the prompt, because the prompt can close the
-// popup; without the access the switch shows off and nothing is read.
+// Steam friends (sync featSteamFriends, off unless turned on): needs Chrome's access to steamcommunity.com. Turning it on
+// opens steam.html, which says what is read and where it goes before it asks (v7.6.5, Chrome Web Store disclosure
+// rules); turning it off gives the access back.
 {
   const STEAM = { origins: ["https://steamcommunity.com/*"] }, box = $("featSteamFriends");
   chrome.storage.sync.get({ featSteamFriends: false }, async (v) => {
     box.checked = v.featSteamFriends === true && await chrome.permissions.contains(STEAM);
   });
-  box.addEventListener("change", async () => {
-    chrome.storage.sync.set({ featSteamFriends: box.checked });
+  box.addEventListener("change", () => {
     if (box.checked) {
-      const ok = await chrome.permissions.request(STEAM).catch(() => false);
-      if (!ok) { box.checked = false; chrome.storage.sync.set({ featSteamFriends: false }); }
+      box.checked = false; // on once you agree on that page
+      chrome.tabs.create({ url: chrome.runtime.getURL("steam.html") });
     } else {
+      chrome.storage.sync.set({ featSteamFriends: false });
       chrome.storage.local.remove("steamFriends");
       chrome.permissions.remove(STEAM).catch(() => {});
     }
