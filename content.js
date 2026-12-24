@@ -8886,7 +8886,7 @@
     if (!on) {
       html.removeAttribute(FQ);
       document.querySelectorAll(`[${QBOX}="fan"]`).forEach((x) => x.remove());
-      document.querySelectorAll("[data-kee-fslot]").forEach((w) => { w.removeAttribute("data-kee-fslot"); w.removeAttribute("data-kee-fban"); ["--kee-az", "--kee-nf", "--kee-fc"].forEach((k) => w.style.removeProperty(k)); });
+      document.querySelectorAll("[data-kee-fslot]").forEach((w) => { w.removeAttribute("data-kee-fslot"); w.removeAttribute("data-kee-fban"); w.removeAttribute("data-kee-ftorn"); ["--kee-az", "--kee-nf", "--kee-fc", "--kee-to", "--kee-ti"].forEach((k) => w.style.removeProperty(k)); });
     }
     // Watched on both designs, also when it was too narrow: opening or closing a sidebar changes the room.
     if (party && fancyAt !== party) {
@@ -8945,6 +8945,9 @@
       background: linear-gradient(180deg, color-mix(in srgb, var(--kee-fc, #52525b) 36%, transparent), color-mix(in srgb, var(--kee-fc, #52525b) 26%, transparent) 30%,
         color-mix(in srgb, var(--kee-fc, #52525b) 14%, transparent) 45%, color-mix(in srgb, var(--kee-fc, #52525b) 3%, transparent) 58%,
         color-mix(in srgb, var(--kee-fc, #52525b) 2%, transparent) 74%, color-mix(in srgb, var(--kee-fc, #52525b) 12%, transparent)), #0b0e14 !important; }
+    /* A loss-streak penalty: the end of the flag is torn (v7.7.0). */
+    ${FS}[data-kee-ftorn] > .party-card { clip-path: var(--kee-to) !important; }
+    ${FS}[data-kee-ftorn] > .party-card > .party-card-surface { clip-path: var(--kee-ti) !important; }
     /* Karasu's banner and its shade: plain cloth instead. */
     ${FS} .party-card-surface > span.absolute.inset-0, ${FS} [${QBOX}="rtint"], ${FS} [${QBOX}="rbar"], ${FS} [${QBOX}="remb"].r2 { display: none !important; }
     ${FS}[data-kee-ult] > .party-card::after { clip-path: ${FSHAPE} !important; }
@@ -9011,16 +9014,56 @@
     .xp { top: ${FU(383)}; display: flex; align-items: baseline; justify-content: center; gap: ${FU(7)}; font-size: max(9.5px, ${FU(14)}); font-weight: 700; color: #c3cad4; }
     .xp b { font-size: ${FU(18)}; color: color-mix(in srgb, var(--xc) 82%, #fff); }
     .xp b.max { background: linear-gradient(90deg, #22d3ee, #a78bfa, #e879f9, #fb7185, #e4ae39); -webkit-background-clip: text; background-clip: text; color: transparent; }
-    .tail { position: absolute; inset: 0; width: 100%; height: 100%; }
-    .bon { bottom: ${FU(48)}; display: flex; align-items: center; justify-content: center; gap: ${FU(5)}; font-size: ${FU(28)}; line-height: 1; color: #1a1204; }
-    .bon.cut { color: #fecaca; }
+    .tail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    /* The streak hem moves only now and then (v7.7.0, Miroslav: not distracting): a shine over the gold one, the torn end flares up. */
+    .tail .shine { transform: translateX(-160px); animation: shine 14s linear 2s infinite; }
+    .tail .burn { opacity: .3; animation: burn 14s ease-in-out 2s infinite; }
+    @keyframes shine { 0% { transform: translateX(-160px); } 9%, 100% { transform: translateX(300px); } }
+    @keyframes burn { 0%, 16%, 100% { opacity: .3; } 8% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .tail .shine, .tail .burn { animation: none; } }
+    .next { bottom: ${FU(84)}; font-size: max(8.5px, ${FU(14.5)}); line-height: ${FU(18)}; font-weight: 700; letter-spacing: .07em; color: #4a2c02; }
+    .next.cut { color: #fecaca; }
+    .bon { bottom: ${FU(52)}; display: flex; align-items: center; justify-content: center; gap: ${FU(5)}; font-size: ${FU(29)}; line-height: 1; color: #1a1204; }
+    .bon.cut { color: #fff1f1; }
     .bon svg { width: ${FU(24)}; height: ${FU(24)}; }
     .bon span { pointer-events: auto; display: inline-flex; align-items: center; gap: inherit; }`;
   const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5.5 12.5L12 19l6.5-6.5" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-6 1-10z" fill="currentColor"/></svg>';
+  // The streak hem at the end of a flag of height H (v7.7.0, Miroslav's pick from mockups, was a plain gold or striped
+  // red tail): a stitched gold band for the win-streak bonus, the same band in red with a torn end for the
+  // loss-streak penalty. The tear is deeper the longer the streak; it stays shallow in the middle, under the number.
+  const TEAR = [[224, 8], [215, 0], [208, 30], [199, 8], [193, 14], [186, 44], [177, 12], [163, 2], [155, 22], [147, 5], [134, 0], [127, 11], [118, 3], [106, 0], [98, 12], [89, 4], [76, 0], [68, 24], [60, 7], [49, 2], [40, 42], [33, 18], [24, 6], [16, 32], [8, 0], [0, 12]];
+  const HEM = 88;
+  function tearPoints(H, cold) {
+    const k = 0.55 + 0.15 * Math.min(3, cold - 2);
+    return TEAR.map(([x, d]) => [x, H - FLAG.notch * (1 - Math.abs(x - 112) / 112) - d * k]);
+  }
+  // The flag's clip path with the torn end; o: inset of the level-colour border.
+  const tearClip = (H, pts, o) => `polygon(${[[o, o], [224 - o, o], ...pts.map(([x, y]) => [Math.max(o, Math.min(224 - o, x)), y])]
+    .map(([x, y]) => `${(x / 2.24).toFixed(2)}% ${((y / H) * 100).toFixed(2)}%`).join(", ")})`;
+  function hemSvg(H, pts) {
+    const A = H - FLAG.notch, cut = !!pts, c = cut ? "#ef4444" : "#fbbf24", [c1, c2] = cut ? ["#7f1d1d", "#a32020"] : ["#d98a0b", "#fcc53a"];
+    const band = (o, k) => `M-.5 ${H - o}L112 ${A - o}L224.5 ${H - o}V${H - o - k}L112 ${A - o - k}L-.5 ${H - o - k}Z`; // half a unit over the edge: no hairline of the border
+    const line = cut ? `M${pts.map(([x, y]) => `${Math.max(2, Math.min(222, x))} ${y.toFixed(1)}`).join("L")}` : "";
+    const shape = cut ? `M-.5 0H224.5L${pts.map(([x, y]) => `${x === 224 ? 224.5 : x || -0.5} ${y.toFixed(1)}`).join("L")}Z` : `M-.5 0H224.5V${H}L112 ${A}L-.5 ${H}Z`;
+    const stitch = `M8 ${H - HEM + 7}L112 ${A - HEM + 10}L216 ${H - HEM + 7}${cut ? "" : `M8 ${H - 9}L112 ${A - 6}L216 ${H - 9}`}`;
+    return `<svg class="tail" viewBox="0 0 224 ${H}" preserveAspectRatio="none" aria-hidden="true"><defs>
+      <clipPath id="c"><path d="${shape}"/></clipPath><clipPath id="m"><path d="${band(0, HEM)}"/></clipPath>
+      <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="${c1}"/><stop offset=".5" stop-color="${c2}"/><stop offset="1" stop-color="${c1}"/></linearGradient>
+      <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="0"/><stop offset="1" stop-color="${c}"/></linearGradient>
+      <linearGradient id="w" x1="0" x2="1"><stop offset="0" stop-color="#fff6d2" stop-opacity="0"/><stop offset=".5" stop-color="#fff6d2" stop-opacity=".9"/><stop offset="1" stop-color="#fff6d2" stop-opacity="0"/></linearGradient>
+      <filter id="b" x="-20%" y="-80%" width="140%" height="260%"><feGaussianBlur stdDeviation="7"/></filter></defs>
+      <g clip-path="url(#c)"><path d="${band(HEM - 12, 20)}" fill="${c}" filter="url(#b)" opacity=".5"/>
+        <path d="M0 ${H - HEM - 90}H4.5V${H - HEM + 4}H0ZM219.5 ${H - HEM - 90}H224V${H - HEM + 4}H219.5Z" fill="url(#s)"/>
+        <path d="${band(-2, HEM + 2)}" fill="url(#g)"/><path d="${band(HEM - 3, 3)}" fill="${cut ? "#fca5a5" : "#fff0b3"}"/>
+        <path d="${stitch}" fill="none" stroke="${cut ? "#3b0a0d" : "#7a4a05"}" stroke-width="2" stroke-dasharray="8 5" opacity=".8"/>
+        ${cut ? `<path class="burn" d="${line}" fill="none" stroke="#ff6b4a" stroke-width="16" filter="url(#b)"/>` : ""}</g>
+      ${cut ? `<path d="${line}" fill="none" stroke="#ef4444" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>`
+        : `<g clip-path="url(#m)"><g class="shine"><path d="M40 ${H - 140}H110L70 ${H}H0Z" fill="url(#w)"/></g></g>`}</svg>`;
+  }
   // Each player's win-streak bonus going into their next game: Competitive wins in a row above their team's
   // average (hotStreak's rule). Asked again when their Elo changes or after 3 minutes; one request a party.
-  // v7.6.3: also their loss-streak penalty (cold), a red striped tail instead of the gold one.
+  // v7.6.3: also their loss-streak penalty (cold).
   const fanHot = new Map(); // "steam|elo" -> { hot, cold, at } | { at } while loading
   async function loadFanHot(list) {
     const now = Date.now();
@@ -9051,7 +9094,7 @@
       const known = Number.isFinite(elo);
       w.toggleAttribute("data-kee-felo", !!name && known);
       w.toggleAttribute("data-kee-fban", !!name && !!card.querySelector('.party-card-surface > span.absolute.inset-0[style*="url("]'));
-      if (!name) { host?.remove(); ["--kee-az", "--kee-nf", "--kee-fc"].forEach((k) => w.style.removeProperty(k)); continue; }
+      if (!name) { host?.remove(); w.removeAttribute("data-kee-ftorn"); ["--kee-az", "--kee-nf", "--kee-fc", "--kee-to", "--kee-ti"].forEach((k) => w.style.removeProperty(k)); continue; }
       const lv = known ? M.level(elo) : null;
       if (lv) put("--kee-fc", lv.color); else w.style.removeProperty("--kee-fc");
       const u = parseFloat(fancyHtml().style.getPropertyValue("--kee-u")) || 1;
@@ -9068,7 +9111,8 @@
       const x = hot >= 2 ? String(+M.streakBonus(hot, 9).toFixed(2)) : "";
       const cold = hk ? fanHot.get(hk)?.cold || 0 : 0;
       const cx = cold >= 3 ? String(M.lossPenalty(cold)) : "";
-      const key = [kind, elo, got ? role || "none" : "", xp, x, hot, cx].join("|");
+      w.toggleAttribute("data-kee-ftorn", !!cx);
+      const key = [kind, elo, got ? role || "none" : "", xp, x, hot, cx, cold].join("|");
       if (host?.dataset.key === key) continue;
       host?.remove();
       host = document.createElement("div");
@@ -9080,19 +9124,15 @@
       root.append(st);
       const row = (cls, ...kids) => { const d = h("div", `r ${cls}`); d.append(...kids); root.append(d); return d; };
       if (x || cx) {
-        const H = own ? FLAG.own : FLAG.h, N = FLAG.notch, B = 66;
-        const band = (o, k) => `M0 ${H - B - o}L112 ${H - N - B - o}L224 ${H - B - o}V${H - B - o - k}L112 ${H - N - B - o - k}L0 ${H - B - o - k}Z`;
-        const t = h("div"), edge = cx ? "#f87171" : "#fbbf24";
-        t.innerHTML = `<svg class="tail" viewBox="0 0 224 ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="${H - N - B}" x2="0" y2="${H}">
-          <stop offset="0" stop-color="#ffdf80"/><stop offset=".5" stop-color="#fbbf24"/><stop offset="1" stop-color="#e08c0b"/></linearGradient>
-          <pattern id="p" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H14V14H0Z" fill="#5b1a20"/><path d="M0 0H7V14H0Z" fill="#7f1d1d"/></pattern>
-          <clipPath id="c"><path d="M4 4H220V${H - 5.7}L112 ${H - N - 4.3}L4 ${H - 5.7}Z"/></clipPath></defs>
-          <g clip-path="url(#c)"><path d="M0 ${H - B}L112 ${H - N - B}L224 ${H - B}V${H}H0Z" fill="url(#${cx ? "p" : "g"})"/><path d="${band(5, 8)}" fill="${edge}" opacity=".6"/><path d="${band(18, 6)}" fill="${edge}" opacity=".28"/></g></svg>`;
+        const H = own ? FLAG.own : FLAG.h, pts = cx ? tearPoints(H, cold) : null, t = h("div");
+        t.innerHTML = hemSvg(H, pts);
+        if (pts) { put("--kee-to", tearClip(H, pts, 0)); put("--kee-ti", tearClip(H, pts, 4.5)); }
         root.append(t.firstChild);
         const b = h("span", "q");
         b.innerHTML = cx ? DOWN : FLAME;
         b.append(`×${cx || x}`);
         b.title = cx ? `Loss streak: ${own ? "you" : "they"} lost the last ${cold >= 6 ? "6 or more" : cold} games playing below the team's average, so ${own ? "your" : "their"} next win gives only ×${cx} Elo` : `Win-streak bonus: ${own ? "your" : "their"} next win above the team's average gets ×${x} Elo · ${hot}${hot >= 5 ? "+" : ""} such wins in a row`;
+        row(cx ? "next cut" : "next", "NEXT WIN");
         row(cx ? "bon cut" : "bon", b);
       }
       if (got) {

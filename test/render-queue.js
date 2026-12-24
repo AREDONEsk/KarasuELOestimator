@@ -5,12 +5,12 @@
 //   ultimate: that game took your Elo to Ultimate for the first time; saves frames of the Ultimate moment,
 //   test/queue-ult-1-charge.png … -4-after.png)
 //   FANCY=1: the Fancy Queue Page (v7.0.7), saves test/queue-fancy.png; ASKED=1: "Keep current" already chosen; CAPTAIN=1: crown + Kick;
-//   PARTY='[["AREDONE",785,true],null,null,null,null]': who is in; W= H=: window size; WAITING=1: searching; STRIP=90: a sponsor strip of that height above the page, as Karasu has it; STAY=1: "Keep current" chosen on the fancy page; BANNERS=name=file.jpg,…: Karasu+ card pictures; SHOT=name: file name; KPDONE=1 (with KP=…): the moment was already played; PARTIES=1: the saved parties row with 3 parties (parties.js, Karasu's store faked); XP=off: XP rank visuals switched off; KPLUS=60: XP level of the Karasu+ player (Kowal).
+//   PARTY='[["AREDONE",785,true],null,null,null,null]': who is in; W= H=: window size; WAITING=1: searching; STRIP=90: a sponsor strip of that height above the page, as Karasu has it; MUTE=1: Mute animations on; STAY=1: "Keep current" chosen on the fancy page; BANNERS=name=file.jpg,…: Karasu+ card pictures; SHOT=name: file name; KPDONE=1 (with KP=…): the moment was already played; PARTIES=1: the saved parties row with 3 parties (parties.js, Karasu's store faked); XP=off: XP rank visuals switched off; KPLUS=60: XP level of the Karasu+ player (Kowal).
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
 // name -> [steam, last-30 HLTV, last-10 HLTV]
-const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3], Kowal: ["76561198000000001", 1.75, 1.8], vex: ["76561198000000002", 1.55, 1.5], mls: ["76561198000000003", 1.42, 1.4] };
+const P = { AREDONE: ["76561198082306844", +(process.env.ME_HLTV || 1.32), 1.3], Kowal: ["76561198000000001", 1.75, 1.8], vex: ["76561198000000002", 1.55, 1.5], mls: ["76561198000000003", 1.42, 1.4], nova: ["76561198000000005", 1.2, 1.2] };
 // KPS=nova:60,kite:350,…: these players are Karasu+ at those XP levels (name them in PARTY too).
 const KPS = Object.fromEntries((process.env.KPS || "").split(",").filter(Boolean).map((x) => { const [n, l] = x.split(":"); return [n, +l]; }));
 Object.keys(KPS).forEach((n, i) => { P[n] ||= [`7656119800000010${i}`, 1.1, 1.1]; });
@@ -38,9 +38,9 @@ Object.keys(KPS).forEach((n, i) => { P[n] ||= [`7656119800000010${i}`, 1.1, 1.1]
       : { k: "1", from: 1394, to: 1415, at: now - 60e3, id: "m0", ff: 1588, ft: 1636, fs: "ok", floatDone: true, queueDone: false, closed: false, ...ranks };
     // KP=150 (v7.0.1): that game took your XP level over a free Karasu+ week step (KP=1000: max level).
     if (result && kp) Object.assign(local.lastResult, { xf: kp - 2, kp: { from: kp - 2, to: kp + 1 > 1000 ? 1000 : kp + 1, at: kp }, kpDone: fq.kpdone });
-    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844", queueRoles: roles, featFancyQueue: fq.on, featXp: fq.xp, fancyKeep: fq.asked, fancyStay: fq.stay }), local: area(local), onChanged: { addListener() {} } } };
+    window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true, mySteam: "76561198082306844", queueRoles: roles, featFancyQueue: fq.on, featMuteAnim: fq.mute, featXp: fq.xp, fancyKeep: fq.asked, fancyStay: fq.stay }), local: area(local), onChanged: { addListener() {} } } };
   }, [TILT, RESULT, ULT, ranks, process.env.ROLES !== "off", +process.env.KP || 0,
-    { on: !!process.env.FANCY, kpdone: !!process.env.KPDONE, kps: Object.keys(KPS), xp: process.env.XP !== "off", asked: !!process.env.ASKED, party: process.env.PARTY || "", captain: !!process.env.CAPTAIN, stay: !!process.env.STAY, banners: Object.fromEntries((process.env.BANNERS || "").split(",").filter(Boolean).map((x) => { const [n, f] = x.split("="); return [n, `data:image/jpeg;base64,${fs.readFileSync(f).toString("base64")}`]; })) }]);
+    { on: !!process.env.FANCY, mute: !!process.env.MUTE, kpdone: !!process.env.KPDONE, kps: Object.keys(KPS), xp: process.env.XP !== "off", asked: !!process.env.ASKED, party: process.env.PARTY || "", captain: !!process.env.CAPTAIN, stay: !!process.env.STAY, banners: Object.fromEntries((process.env.BANNERS || "").split(",").filter(Boolean).map((x) => { const [n, f] = x.split("="); return [n, `data:image/jpeg;base64,${fs.readFileSync(f).toString("base64")}`]; })) }]);
   // Leaderboard (Queue Ladder Chase bar, v3.6.5): AREDONE (785) is #57 with #58 just behind and #54–56 ahead.
   // LADDER=off leaves AREDONE out of the top 100.
   const LB = [];
@@ -82,6 +82,8 @@ Object.keys(KPS).forEach((n, i) => { P[n] ||= [`7656119800000010${i}`, 1.1, 1.1]
     else if (/ h0: v_player_elo/.test(body.query)) for (const [k, v] of Object.entries(body.variables || {})) {
       const n = { [P.AREDONE[0]]: 4, [P.Kowal[0]]: 2 }[v] || 0;
       // Loss-streak penalty (v7.6.3): vex 5 losses in a row below average (×0.55).
+      // nova (name them in PARTY): 3 such losses (×0.85).
+      if (v === P.nova[0]) { data[k] = [...Array(3).fill({ match_result: "loss", performance_multiplier: 0.8 }), { match_result: "win", performance_multiplier: 1.1 }]; continue; }
       if (v === "76561198000000002") { data[k] = Array(5).fill({ match_result: "loss", performance_multiplier: 0.8 }); continue; }
       data[k] = [...Array(n).fill({ match_result: "win", performance_multiplier: 1.1 }), { match_result: "loss", performance_multiplier: 1 }];
     }
@@ -191,6 +193,8 @@ Object.keys(KPS).forEach((n, i) => { P[n] ||= [`7656119800000010${i}`, 1.1, 1.1]
   }
   // TIME=02:41: a search is running, for a still.
   if (process.env.TIME) { await page.evaluate((t) => { document.querySelectorAll(".queue-stat-value")[2].firstChild.nodeValue = t; }, process.env.TIME); await page.waitForTimeout(700); }
+  // HEM=<ms>: the streak hems at that moment of their animation (about 3100: burn at its peak, 2500: shine in the middle).
+  if (process.env.HEM) await page.evaluate((ms) => document.querySelectorAll('[data-kee-queue="fan"]').forEach((f) => f.shadowRoot.querySelectorAll(".shine, .burn").forEach((e) => e.getAnimations().forEach((a) => { a.pause(); a.currentTime = ms; }))), +process.env.HEM);
   // BOLTS=on: freeze Unstoppable's lightning mid-strike so a still shows it.
   if (process.env.BOLTS === "on") await page.addStyleTag({ content: '[data-kee-queue="bolts"] .kb { animation: none !important; opacity: 1 !important; }' });
   await page.screenshot({ path: path.join(__dirname, TILT ? "queue-tilt.png" : ULT ? "queue-ult.png" : process.env.SHOT ? `${process.env.SHOT}.png` : RESULT ? "queue-result.png" : process.env.FANCY ? "queue-fancy.png" : "queue.png") });
