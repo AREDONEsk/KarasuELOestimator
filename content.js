@@ -9229,6 +9229,7 @@
     const br = host.shadowRoot.querySelector(".br"), stay = (fancy ? settings.fancyStay : settings.fancyKeep) === true;
     if (br.hidden !== stay) br.hidden = stay;
   }
+  let partyElo; // your party's average Elo on the play page, for the wait estimate
   function fancyInfo(bar) {
     const act = document.querySelector(".queue-actions");
     let host = document.querySelector(`[${QBOX}="finfo"]`);
@@ -9268,10 +9269,15 @@
     // Players queuing against players in matches, 10 to a match (v7.5.0, Miroslav): over 17% green, under 10% red (v7.8.1; 20% and amber before).
     const num = (k) => { const s = host.shadowRoot.querySelector(`.s.${k}`); return s.hidden ? NaN : toInt(s.querySelector("b").textContent); };
     const q = num("q"), inPlay = num("m") * 10, many = q > inPlay * 0.17, few = q < inPlay * 0.1;
-    const qs = host.shadowRoot.querySelector(".s.q"), tip = many || few ? `${many ? "Busy" : "Quiet"} queue: ${many ? "more than 17%" : "less than 10%"} as many players queuing as playing (10 per live match)` : "";
+    const qs = host.shadowRoot.querySelector(".s.q"), qn = qs.querySelector("b"), tip = many || few ? `${many ? "Busy" : "Quiet"} queue: ${many ? "more than 17%" : "less than 10%"} as many players queuing as playing (10 per live match)` : "";
     qs.classList.toggle("many", many);
     qs.classList.toggle("few", few);
-    if (qs.title !== tip) qs.title = tip;
+    if (qn.title !== tip) qn.title = tip;
+    // The "i" with the estimated wait (v7.8.3, queue-wait.js). 5v5 only: the other modes start too few matches to say anything.
+    globalThis.KeeQueueWait?.mount(qs.querySelector("span"), {
+      elo: () => partyElo,
+      on: () => !/[12]v[12]/i.test(el?.querySelector(".queue-stat-detail")?.textContent || ""),
+    });
     playTime(/\d/.test(time) ? time : "");
     const one = host.shadowRoot.querySelector(".s.m span").lastChild, word = host.shadowRoot.querySelector(".s.m b").textContent === "1" ? "match live" : "matches live";
     if (one.nodeValue !== word) one.nodeValue = word;
@@ -9391,6 +9397,8 @@
     decorateSynergy(players);
     decorateRoles(players);
     decorateFan(players);
+    const inParty = players.filter((p) => !p.invited && Number.isFinite(p.real)).map((p) => p.real);
+    partyElo = inParty.length ? inParty.reduce((a, b) => a + b, 0) / inParty.length : undefined;
     fancyInfo(bar);
 
     // The stat bar: "Your form". (A "Party form" column was tried in v2.6.4–2.7.0 and removed in
