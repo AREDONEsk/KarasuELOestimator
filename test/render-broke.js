@@ -1,11 +1,6 @@
-// Renders test/match-finished.html with a mocked API and checks the BROKE STREAK row (v5.2.7: wash + gold bottom line + tiny text under Elo / FORM) (v5.2.0 trigger:
-// the end of Karasu's win-streak bonus):
-//   steam 1 (rdo1337): 3 bonus wins going in, lost -> stamp + "×1.2 BONUS LOST"
-//   steam 2 (AREDONE): 2 bonus wins going in, won below team average (×0.90) -> stamp + "×1.15 BONUS LOST"
-//   steam 3 (Hrdina): 2 bonus wins going in, won above average (×1.10) -> nothing
-//   steam 4 (Killua): 3 plain wins (below average, no bonus), lost -> nothing
-//   steam 5 (Vlasticekk): 1 bonus win going in, lost -> nothing
-//   steam 6..10: no bonus going in -> nothing
+// Renders test/match-finished.html with a mocked API where steam 1 (3 bonus wins, then lost) and steam 2 (2 bonus wins, then won
+// below the team's average) both broke a win streak, and checks the match room rows say nothing about it and don't ask Karasu
+// for the players' earlier games (v7.6.4, Miroslav: clutter). Profiles still show the stamp.
 // Usage: node test/render-broke.js
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -42,11 +37,13 @@ const RES = { 1: ["loss", 1.0], 2: ["win", 0.9], 3: ["win", 1.1], 4: ["loss", 0.
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area(sync), local: area({}), onChanged: { addListener() {} } } };
   });
   await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: fs.readFileSync(path.join(__dirname, "match-finished.html")) }));
+  let asked = false;
   await page.route("https://api.karasu.live/**", (r) => {
     const req = JSON.parse(r.request().postData() || "{}"), q = req.query || "", v = req.variables || {};
     let data = {};
     if (q.includes("matches_by_pk")) data = lineup.data;
     else if (q.includes("match_created_at: { _lt: $t }") && /\bg0\s*:/.test(q)) {
+      asked = true;
       Object.keys(v).filter((x) => /^p\d+$/.test(x)).forEach((x) => { data["g" + x.slice(1)] = before[v[x]] || [L]; });
     } else if (q.includes("v_player_elo(where: { match_id")) data = { v_player_elo: Array.from({ length: 10 }, (_, i) => ({ player_steam_id: String(i + 1), match_result: RES[i + 1][0], performance_multiplier: String(RES[i + 1][1]), match_created_at: T })) };
     else if (q.includes("total_matches")) data = { players: (v.s || []).map((id) => ({ steam_id: id, total_matches: 100 })) };
@@ -74,8 +71,7 @@ const RES = { 1: ["loss", 1.0], 2: ["win", 0.9], 3: ["win", 1.1], 4: ["loss", 0.
   console.log(res.filter((r) => r.title).map((r) => `${r.name}: ${r.title}`).join("\n"));
   await page.screenshot({ path: path.join(__dirname, "broke.png") });
   await browser.close();
-  const want = { rdo1337: "BROKE STREAK ·  ×1.2 BONUS LOST", AREDONE: "BROKE STREAK ·  ×1.15 BONUS LOST" };
-  const bad = res.filter((r) => (want[r.name] || "") !== r.text || (want[r.name] && !r.shown) || r.overlap || r.place);
-  if (bad.length) { console.error("FAIL", bad); process.exit(1); }
+  const bad = res.filter((r) => r.text || r.shown);
+  if (res.length !== 10 || bad.length || asked) { console.error("FAIL", bad); process.exit(1); }
   console.log("OK");
 })();

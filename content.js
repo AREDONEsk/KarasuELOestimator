@@ -1011,12 +1011,6 @@
     }
     const tw = tile("w", `If ${nm} win${who ? "s" : ""}`, "+", now.win, bad.win, great.win, range && { lo: lo.win, hi: hi.win }, flame, streak, cut);
     const tl = tile("l", `If ${nm} lose${who ? "s" : ""}`, "−", now.loss, bad.loss, great.loss, range && { lo: lo.loss, hi: hi.loss });
-    if (streak) {
-      const ends = tl.querySelector(".ends");
-      const x = h("span", "sbl", "breaks streak");
-      x.title = `A loss ends the ${hot}-win streak: the next wins go back to normal until ${who ? "they win" : "you win"} 2 in a row above the team's average again.`;
-      ends.insertBefore(x, ends.lastElementChild);
-    }
     if (who) [tw, tl].forEach((t) => t.querySelector("b").title = `At ${who.name}'s ${r.toFixed(2)} average`);
     if (elo !== null && !finished) { tw.append(proj(elo, now.win)); tl.append(proj(elo, -now.loss)); }
     tiles.append(tw, tl);
@@ -3017,7 +3011,7 @@
     decorateVerified(rows);
     decorateXp(rows);
     decorateSanctions(rows);
-    decorateBroke(rows);
+    decorateLeft(rows);
     decorateRowRoles(rows);
     fitNamesSoon();
   }
@@ -3054,7 +3048,7 @@
       sp.title = "Abandoned: this player left the match";
     }
     // v5.8.8: with "Match rows" on, the match room's pill is hidden and ABANDONED sits on the
-    // BROKE STREAK line under the row (decorateBroke), so the badges keep their words.
+    // its own line under the row (decorateLeft), so the badges keep their words.
     const rowsOn = feat("featRows");
     if (rowsOn !== document.documentElement.hasAttribute("data-kee-rows-on")) document.documentElement.toggleAttribute("data-kee-rows-on", rowsOn);
     fitNameLines();
@@ -3696,40 +3690,13 @@
       return sessionStorage.getItem("kee-as");
     } catch { return m && m[1] !== "off" ? m[1] : null; }
   }
-  // ---------- BROKE STREAK stamp on finished match rows (v5.1.4; trigger changed v5.2.0) ----------
+  // ---------- BROKE STREAK stamp (v5.1.4; trigger changed v5.2.0) ----------
   // Miroslav picked mockup 3a (2026-12-10): a faint tilted outline stamp in the free space of a
   // player's row, plus a small gold "×1.15 BONUS LOST" (×1.2 at 3+) line. v5.2.0 (Miroslav): it marks
   // the end of Karasu's win-streak bonus. Shown when the player went in with the bonus (2+ Competitive
   // wins in a row above their team's average, the same count as hotStreak) and this match ended it:
   // a loss, or a win below their team's average (performance_multiplier < 1).
-  // Two requests per finished match, both cached for good (a finished match's past never changes);
-  // the second only for players whose match could have ended a streak.
-  const bsCache = new Map(); // match ID -> Map(steam -> { hot, wins, win, pm }) | null while loading
-  async function loadBroke(id, re) {
-    if (!re) bsCache.set(id, null);
-    try {
-      const a = await lq(`query ($m: uuid!) { v_player_elo(where: { match_id: { _eq: $m } }) { player_steam_id match_result performance_multiplier match_created_at } }`,
-        { m: id }, TTL.done, (x) => x.v_player_elo?.length >= 10);
-      const pl = (a?.v_player_elo || []).filter((p) => p.player_steam_id != null
-        && (p.match_result === "loss" || (p.match_result === "win" && Number(p.performance_multiplier) < 1)));
-      const t = a?.v_player_elo?.[0]?.match_created_at;
-      if (!t) throw new Error("no data");
-      const out = new Map();
-      if (pl.length) {
-        const ids = pl.map((p) => String(p.player_steam_id));
-        const vars = ids.map((_, i) => `$p${i}: bigint!`).join(", ");
-        const parts = ids.map((_, i) => `g${i}: v_player_elo(where: { player_steam_id: { _eq: $p${i} }, match_created_at: { _lt: $t }, type: { _eq: "Competitive" } },
-          order_by: { match_created_at: desc }, limit: 10) { match_result performance_multiplier }`).join("\n");
-        const v = { t };
-        ids.forEach((s, i) => (v["p" + i] = s));
-        const b = await lq(`query ($t: timestamptz!, ${vars}) { ${parts} }`, v, TTL.done);
-        if (!b) throw new Error("no data");
-        ids.forEach((s, i) => out.set(s, { ...streakBefore(b["g" + i] || []), win: pl[i].match_result === "win", pm: Number(pl[i].performance_multiplier) }));
-      }
-      bsCache.set(id, out);
-      if (alive()) decorateRows();
-    } catch { if (!re) setTimeout(() => bsCache.delete(id), 60000); }
-  }
+  // v7.6.4 (Miroslav: clutter): only on profiles now. Match room rows keep just the ABANDONED line.
   // games: the Competitive games before the match, newest first ({ match_result | win, performance_multiplier | pm }).
   function streakBefore(games) {
     let hot = 0, wins = 0, cold = 0;
@@ -3752,53 +3719,31 @@
     .xs .w { color: rgba(248,113,113,.55); -webkit-text-stroke: 0; font-size: 7px; font-weight: 800; letter-spacing: .04em; }
     .sm .b { font-size: 6.5px; letter-spacing: .12em; }
   `;
-  // Match room look (v5.2.7, Miroslav's pick "3" for compact rows, where the stamp had no room): a faint red / gold
-  // wash behind the row, a gold line along its bottom, and a tiny "BROKE STREAK · ×1.15 BONUS LOST" line under
-  // the Elo / FORM line, just above the gold one. Nothing needs free space, so it shows at every width.
+  // Match room (v5.8.8, Miroslav): the player abandoned the match. Karasu's "Left match" pill moves off the
+  // name line into a tiny ABANDONED line under the Elo / FORM line, with a faint red wash behind the row.
   const BS_ROW_CSS = `
     :host { position: absolute; inset: 3px; z-index: -1; pointer-events: none; border-radius: 10px; overflow: hidden; font-family: inherit; }
-    .wash { position: absolute; inset: 0; border-radius: inherit;
-      background: linear-gradient(90deg, rgba(239,68,68,.07), rgba(239,68,68,.05) 30%, rgba(251,191,36,.06) 60%, transparent);
-      box-shadow: inset 0 -1.5px 0 rgba(251,191,36,.38); }
+    .wash { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, rgba(239,68,68,.09), rgba(239,68,68,.04) 40%, transparent);
+      box-shadow: inset 0 -1.5px 0 rgba(239,68,68,.45); }
     .t { position: absolute; bottom: 3px; display: flex; gap: 5px; white-space: nowrap; font-size: 7px; font-weight: 800; line-height: 1;
       letter-spacing: .14em; pointer-events: auto; cursor: help; }
-    .w { color: rgba(248,113,113,.6); }
-    .b { color: rgba(251,191,36,.6); }
-    .ab { color: rgba(248,113,113,.95); }
-    .sep { color: rgba(248,113,113,.4); }
-    .ab-only .wash { background: linear-gradient(90deg, rgba(239,68,68,.09), rgba(239,68,68,.04) 40%, transparent);
-      box-shadow: inset 0 -1.5px 0 rgba(239,68,68,.45); }`;
-  // b: the broke-streak result or null; ab (v5.8.8, Miroslav): the player abandoned the match. Karasu's
-  // "Left match" pill moves off the name line into this line as ABANDONED, in front of BROKE STREAK.
-  function brokeRowHost(b, ab) {
+    .ab { color: rgba(248,113,113,.95); }`;
+  function leftRowHost() {
     const host = document.createElement("span");
     host.setAttribute(RBOX, "bs");
-    host.dataset.key = `${b ? b.key : "-"}|${ab ? "ab" : ""}|row`;
     const root = host.attachShadow({ mode: "open" });
     const st = document.createElement("style");
     st.textContent = BS_ROW_CSS;
-    const t = h("span", "t");
-    if (ab) {
-      const a = h("span", "ab", "ABANDONED");
-      a.title = "Abandoned: this player left the match";
-      t.append(a);
-      if (b) t.append(h("span", "sep", "·"));
-    }
-    if (b) {
-      const w = h("span", "w", "BROKE STREAK");
-      w.title = b.title;
-      t.append(w);
-      if (b.bonus) { const x = h("span", "b", `·  ×${b.bonus} BONUS LOST`); x.title = b.title; t.append(x); }
-    }
-    const wrap = h("span", ab && !b ? "ab-only" : "");
-    wrap.append(h("span", "wash"), t);
-    root.append(st, wrap);
+    const t = h("span", "t"), a = h("span", "ab", "ABANDONED");
+    a.title = "Abandoned: this player left the match";
+    t.append(a);
+    root.append(st, h("span", "wash"), t);
     return host;
   }
   // Karasu's "Left match" pill on a match room row (also once it is restyled or hidden by us).
   const leftPillOf = (li) => [...li.querySelectorAll(".match-overview__name > span.text-destructive")].find((x) => x.textContent.trim().toLowerCase() === "left match") || null;
   // The text line starts under the Elo / FORM line (the identity column).
-  function placeBroke(li, host) {
+  function placeLeft(li, host) {
     const t = host.shadowRoot?.querySelector(".t");
     const id = li.querySelector(".match-overview__meta") || li.querySelector(".match-overview__identity");
     if (!t || !id) return;
@@ -3811,13 +3756,13 @@
     li.dataset.keeBsPad ??= String(cur);
     if (gap < 2) li.style.paddingBottom = `${Math.ceil(cur + 2 - gap)}px`;
   }
-  function unBroke(li) {
+  function unLeft(li) {
     li.querySelector(`[${RBOX}="bs"]`)?.remove();
     if (li.dataset.keeBsPad == null) return;
     li.style.paddingBottom = "";
     delete li.dataset.keeBsPad;
   }
-  // The trigger, shared by the match room and the profile (v5.1.5; v5.2.0 bonus streaks only).
+  // The trigger (v5.1.5; v5.2.0 bonus streaks only).
   // p: { hot, wins } before the match, win, pm (their performance multiplier in it). Returns { key, bonus, title } or null.
   function brokeCheck(p) {
     if (!p || p.hot < 2 || (p.win && !(p.pm < 1))) return null;
@@ -3828,7 +3773,7 @@
     return { key: `${bonus}|${p.hot}|${p.win ? p.pm.toFixed(2) : "L"}`, bonus, title };
   }
   // The stamp element: data-kee-row="bs", shadow DOM. small: the profile's Recent matches card.
-  // size: "" (match room, wide Matches tab), "sm" (small), "xs" (v5.2.3: tiny two-line BROKE / STREAK, the
+  // size: "" (wide Matches tab), "sm" (small), "xs" (v5.2.3: tiny two-line BROKE / STREAK, the
   // bonus only in the hover text, for the narrow Recent matches card with Windows display scaling).
   function brokeHost(b, size = "") {
     const host = document.createElement("span");
@@ -3845,28 +3790,19 @@
     root.append(st, s);
     return host;
   }
-  function decorateBroke(rows) {
+  function decorateLeft(rows) {
     rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
-    const id = pageMatchId();
-    const done = !!id && isFinished();
-    let res = done ? bsCache.get(id) : null;
-    if (done && res === undefined) loadBroke(id);
     for (const li of new Set(rows)) {
       let host = li.querySelector(`[${RBOX}="bs"]`);
-      const name = li.querySelector(".match-overview__player-name")?.textContent.trim();
-      const steam = name ? lineupInfo(name)?.steam : null;
-      const p = res && steam ? res.get(String(steam)) : null;
-      const b = brokeCheck(p);
-      const ab = !!leftPillOf(li);
-      if (!b && !ab) { if (host || li.dataset.keeBsPad != null) unBroke(li); continue; }
-      if (!host || host.dataset.key !== `${b ? b.key : "-"}|${ab ? "ab" : ""}|row` || host.parentElement !== li) {
+      if (!leftPillOf(li)) { if (host || li.dataset.keeBsPad != null) unLeft(li); continue; }
+      if (!host || host.parentElement !== li) {
         host?.remove();
-        host = brokeRowHost(b, ab);
+        host = leftRowHost();
         if (getComputedStyle(li).position === "static") li.style.position = "relative";
         li.style.isolation = "isolate";
         li.append(host);
       }
-      placeBroke(li, host);
+      placeLeft(li, host);
     }
   }
 
@@ -8250,7 +8186,7 @@
   }
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && cmpThem) cmpClose(); });
   addEventListener("popstate", () => { if (cmpThem) cmpClose(); });
-  addEventListener("resize", () => { if (!alive()) return; if (feat("featFaceit")) decorateFaceit(); if (feat("featRows")) { decorateBroke(); decorateProfileBroke(); } });
+  addEventListener("resize", () => { if (!alive()) return; if (feat("featFaceit")) decorateFaceit(); if (feat("featRows")) { decorateLeft(); decorateProfileBroke(); } });
 
   // ---------- Elo change in the Match overview drawer ----------
   // The Matches page opens a quick "Match overview" drawer (div.overview-drawer) with a scoreboard
