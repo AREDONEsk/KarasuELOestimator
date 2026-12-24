@@ -93,15 +93,14 @@
 
   // ---------- The row and its bubble ----------
   const CSS = `
-    .p.haswait { flex-wrap: wrap; }
-    .p.haswait .s { height: 39px; gap: 2px; }
-    .p.haswait .s b { font-size: 20px; }
-    .p.haswait .s span { font-size: 11px; }
-    .fi .p .w { all: unset; box-sizing: border-box; flex: 0 0 100%; height: 23px; display: flex; align-items: center; justify-content: center; gap: 7px; border-top: 1px solid rgba(255,255,255,.12);
-      border-radius: 0 0 7px 7px; background: rgba(34,211,238,.09); color: #b4bdc9; font: 600 11.5px/1 Oxanium, "Segoe UI", Inter, system-ui, sans-serif; white-space: nowrap; cursor: help; }
+    /* 63 px for the numbers, as without the row, and 21 for the wait (v7.8.5, Miroslav). */
+    .p.haswait { flex-wrap: wrap; height: 86px; }
+    .p.haswait .s { height: 63px; }
+    .fi .p .w { all: unset; box-sizing: border-box; flex: 0 0 100%; height: 21px; display: flex; align-items: center; justify-content: center; gap: 7px; border-top: 1px solid rgba(255,255,255,.12);
+      border-radius: 0 0 7px 7px; background: rgba(34,211,238,.09); color: #b4bdc9; font: 600 10.5px/1 Oxanium, "Segoe UI", Inter, system-ui, sans-serif; white-space: nowrap; cursor: help; }
     .fi .p .w[hidden] { display: none; }
     .fi .p .w:is(:hover, :focus-visible, [aria-expanded="true"]) { background: rgba(34,211,238,.18); }
-    .fi .p .w strong { font: 700 14px/1 Quantico, Oxanium, sans-serif; color: #67e8f9; }
+    .fi .p .w strong { font: 700 12px/1 Quantico, Oxanium, sans-serif; color: #67e8f9; }
     .wb { position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: 250px; padding: 12px 14px; border: 1px solid rgba(255,255,255,.18); border-radius: 8px;
       background: #0d1118; box-shadow: 0 10px 30px rgba(0,0,0,.6); color: #b4bdc9; font: 500 12px/1.45 Oxanium, "Segoe UI", Inter, system-ui, sans-serif; white-space: normal; text-align: left; }
     .wb p { margin: 0; }
