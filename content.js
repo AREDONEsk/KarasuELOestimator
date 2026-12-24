@@ -9047,7 +9047,7 @@
   function hemSvg(H, pts) {
     const A = H - FLAG.notch, cut = !!pts, c = cut ? "#ef4444" : "#fbbf24";
     // Gold (v7.7.6, Miroslav): dark behind the text, brighter towards the left and right, a gold outline all round.
-    const cloth = (cut ? [[0, "#7f1d1d"], [0.5, "#a32020"], [1, "#7f1d1d"]] : [[0, "#745417"], [0.27, "#3d2e0e"], [0.73, "#3d2e0e"], [1, "#745417"]])
+    const cloth = (cut ? [[0, "#7f1d1d"], [0.5, "#a32020"], [1, "#7f1d1d"]] : [[0, "#594011"], [0.27, "#2d220a"], [0.73, "#2d220a"], [1, "#594011"]])
       .map(([o, f]) => `<stop offset="${o}" stop-color="${f}"/>`).join("");
     const band = (o, k) => `M-.5 ${H - o}L112 ${A - o}L224.5 ${H - o}V${H - o - k}L112 ${A - o - k}L-.5 ${H - o - k}Z`; // half a unit over the edge: no hairline of the border
     const line = cut ? `M${pts.map(([x, y]) => `${Math.max(2, Math.min(222, x))} ${y.toFixed(1)}`).join("L")}` : "";
