@@ -9196,7 +9196,7 @@
     .s[hidden] { display: none; }
     .s b { font: 700 25px/1 Quantico, Oxanium, sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
     .s.many b { color: #4ade80; }
-    .s.few b { color: #fbbf24; }
+    .s.few b { color: #f87171; }
     .s span { display: flex; align-items: center; gap: 5px; font-size: 11.5px; line-height: 1.1; font-weight: 600; color: #b4bdc9; }
     .s i { width: 7px; height: 7px; border-radius: 50%; background: #ef4444; }`;
   // Side by side under the Queue row: Revert / Keep current on the fancy page (v7.4.6), Try out / Keep current on the
@@ -9266,10 +9266,10 @@
     };
     put("q", (pq?.querySelector(".queue-stat-value")?.textContent || "").trim());
     put("m", (pq?.querySelector(".queue-stat-detail")?.textContent.match(/\d[\d.,]*/) || [""])[0]);
-    // Players queuing against players in matches, 10 to a match (v7.5.0, Miroslav): over 20% green, under 10% amber.
+    // Players queuing against players in matches, 10 to a match (v7.5.0, Miroslav): over 17% green, under 10% red (v7.8.1; 20% and amber before).
     const num = (k) => { const s = host.shadowRoot.querySelector(`.s.${k}`); return s.hidden ? NaN : toInt(s.querySelector("b").textContent); };
-    const q = num("q"), inPlay = num("m") * 10, many = q > inPlay * 0.2, few = q < inPlay * 0.1;
-    const qs = host.shadowRoot.querySelector(".s.q"), tip = many || few ? `${many ? "Busy" : "Quiet"} queue: ${many ? "more than 20%" : "less than 10%"} as many players queuing as playing (10 per live match)` : "";
+    const q = num("q"), inPlay = num("m") * 10, many = q > inPlay * 0.17, few = q < inPlay * 0.1;
+    const qs = host.shadowRoot.querySelector(".s.q"), tip = many || few ? `${many ? "Busy" : "Quiet"} queue: ${many ? "more than 17%" : "less than 10%"} as many players queuing as playing (10 per live match)` : "";
     qs.classList.toggle("many", many);
     qs.classList.toggle("few", few);
     if (qs.title !== tip) qs.title = tip;
