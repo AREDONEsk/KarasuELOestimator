@@ -8,7 +8,6 @@ const path = require("path");
 const ID = "ae894e7f-0000-4000-8000-000000000001";
 const html = fs.readFileSync(path.join(__dirname, "match-finished.html"), "utf8")
   .replace('match-room__panel-context">Finished', 'match-room__panel-context">Live')
-  .replace(/<table class="match-scoreboard[\s\S]*?<\/table>/, "")
   .replace("</body>", `<div class="min-w-0" style="position:fixed;left:10px;bottom:10px"><div class="truncate min-w-0"><span>AREDONE</span></div>
     <button aria-label="ELO, primary Level 3 830"><span>830</span></button></div></body>`);
 const team = (names, parties) => ({ lineup_players: names.map((name, i) => ({ party_id: parties[i], player: { name, country: "SK", steam_id: String(i) } })) });

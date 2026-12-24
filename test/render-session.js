@@ -55,6 +55,8 @@ const shot = async (tag, { pin = false, games, extra, width = 1440, height = 800
 const tiltGames = [[21, 1.32], [18, 1.25], [-19, 1.21], [22, 1.18], [-20, 0.92], [-21, 0.84], [-18, 0.78]];
 const goodGames = [[21, 1.18], [-11, 1.04], [21, 1.05], [12, 1.41]];
 // v5.1.1: only the highlighted expand button (.hint) opens the drawer on hover.
+// v7.8.2: with the sidebar collapsed or hidden the card is a small tile that opens the card on hover.
+const peek = async (p) => { const [x, y] = await p.evaluate(() => { const m = document.querySelector("[data-kee-session]").shadowRoot.querySelector(".mn"); const r = m.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await p.mouse.move(x, y); await p.waitForTimeout(400); };
 const hintAt = (p) => p.evaluate(() => { const r = document.querySelector("[data-kee-session]").shadowRoot.querySelector(".det").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
 const hover = async (p) => { const [x, y] = await hintAt(p); await p.mouse.move(x, y); await p.waitForTimeout(600); };
 (async () => {
@@ -72,12 +74,12 @@ const hover = async (p) => { const [x, y] = await hintAt(p); await p.mouse.move(
   check("moving from the button into the panel keeps it open", bd.open, bd);
   const c = await shot("hover-tilt", { games: tiltGames, extra: hover });
   check("tilt, red band", c.open && /TILT WARNING/.test(c.text) && /band dn/.test(c.band), c);
-  const d = await shot("narrow", { games: tiltGames, width: 820, height: 760, sidebar: false, extra: hover });
-  check("no sidebar: floats bottom left, panel still fits", d.left === 16 && d.bottom === 16 && d.open && d.dwRight <= 820, d);
+  const d = await shot("narrow", { games: tiltGames, width: 820, height: 760, sidebar: false, extra: async (p) => { await peek(p); await hover(p); } });
+  check("no sidebar: small tile bottom left, panel still fits", d.left === 8 && d.width === 46 && d.bottom === 16 && d.open && d.dwRight <= 820, d);
   const rl = await shot("collapsed", { games: goodGames, extra: async (p) => {
     await p.evaluate(() => { const c = document.querySelector('[data-side="left"] > div'); c.style.width = "56px"; c.setAttribute("data-sidebar", "sidebar"); document.querySelector("main").style.marginLeft = "56px"; dispatchEvent(new Event("resize")); });
     await p.waitForTimeout(400); } });
-  check("collapsed sidebar: card sits just right of the icon rail (v5.9.6)", rl.left === 56 + 12 && rl.bottom === 16 && rl.gapH === null, rl);
+  check("collapsed sidebar: small tile inside the icon rail, over its gap (v7.8.2)", rl.left === 8 && rl.left + rl.width <= 56 && rl.gapH === rl.cardH && rl.aboveMe === 8 && !rl.open, rl);
   const e = await shot("old-pin", { games: goodGames, pin: true });
   check("an old saved pin is ignored and cleared (v5.9.3)", !e.open, e);
   const ec = await shot("click-leave", { games: goodGames, extra: async (p) => { const [x, y] = await hintAt(p); await p.mouse.click(x, y); await p.waitForTimeout(300); await p.mouse.move(700, 100); await p.waitForTimeout(600); } });

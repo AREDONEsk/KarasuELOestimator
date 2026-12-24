@@ -22,11 +22,13 @@ const DELAY = 2500;
   const LINEUP_QUERY = content.match(/const LINEUP_QUERY = `([\s\S]*?)`;/)[1];
   const MAP_STATE = content.match(/const MAP_STATE = `([\s\S]*?)`;/)[1];
   const MAP_REC_QUERY = content.match(/const MAP_REC_QUERY = `([\s\S]*?)`;/)[1].replace("${MAP_STATE}", MAP_STATE);
+  const PRE_QUERY = content.match(/const PRE_QUERY = `([\s\S]*?)`;/)[1];
   const t = Date.now() - 20 * 60000; // fetched 20 minutes ago: past every short TTL
   const stale = (d) => ({ t, x: t + 60000, d });
   const local = {
     ["lc:" + hash(JSON.stringify([LINEUP_QUERY, { m: MATCH_ID }]))]: stale(lineup),
     ["lc:" + hash(JSON.stringify([MAP_REC_QUERY, { s: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"], m: MATCH_ID }]))]: stale({ w: [], l: [], h: [], s: { match_maps: [], map_veto_picks: [], options: { map_pool: { maps: [] } } } }),
+    ["lc:" + hash(JSON.stringify([PRE_QUERY, { m: MATCH_ID }]))]: stale({ v_player_elo: Array.from({ length: 10 }, (_, i) => ({ player_steam_id: i + 1, current_elo: 1000 + i })) }),
     ["lc:" + hash("GET https://api.karasu.live/identity/badges/players/1")]: stale(badge(["verified"])),
   };
   const browser = await chromium.launch();

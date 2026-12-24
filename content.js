@@ -183,8 +183,6 @@
   // ---------- reading the page ----------
   const ELO_INLINE = /^(\d{1,3}(?:[ ,.'\u00a0\u2009\u202f]?\d{3})*)\s*elo$/i;
   const toInt = (s) => parseInt(s.replace(/\D/g, ""), 10);
-  // A player's Elo change in Karasu's scoreboard, e.g. "+44" or "-19".
-  const DELTA = /^([+\-−])\s?(\d{1,3})$/;
 
   // Karasu keeps hidden copies of some Elo text in the page; only read what's actually on screen.
   const visible = (el) => (el.checkVisibility
@@ -256,62 +254,40 @@
     return names;
   }
 
-  // Finished match. The overview cards show each player's Elo as it is *now*, which drifts as
-  // they play more games. The scoreboard (a separate view on Karasu) has their Elo right after
-  // this match plus the change ("+44"), so pre-match Elo = that Elo - change. The scoreboard and
-  // the overview are never on screen together, so rows are saved per match when the scoreboard
-  // is open and used once you're back on the overview.
-  const SB_KEY = "scoreboards";
-  const SB_KEEP = 50;
-  let saved = {};
-  const matchId = () => location.pathname;
-
-  // Each scoreboard row: its text (holds the player's name) and that player's pre-match Elo.
-  function readScoreboardRows() {
-    const rows = [];
-    for (const tr of document.querySelectorAll("table.match-scoreboard tr")) {
-      const badge = [...tr.querySelectorAll("span")]
-        .find((sp) => !sp.children.length && DELTA.test(sp.textContent.trim()));
-      if (!badge) continue;
-      const m = badge.textContent.trim().match(DELTA);
-      const delta = (m[1] === "+" ? 1 : -1) * Number(m[2]);
-      const elo = elosIn(tr)[0];
-      if (elo === undefined) continue;
-      rows.push({ text: tr.textContent.replace(/\s+/g, " ").trim().slice(0, 80), pre: elo - delta });
-    }
-    return rows;
+  // Finished match. The overview cards show each player's Elo as it is *now*, which drifts as they
+  // play more games. Karasu's public Elo history has the Elo each player started this match with, so
+  // the panel uses that: one small request per finished match (v7.8.2; before, it was worked out from
+  // the Match Stats tab, which has since switched to showing the pre-match Elo itself).
+  const PRE_QUERY = `query ($m: uuid!) { v_player_elo(where: { match_id: { _eq: $m } }) { player_steam_id current_elo } }`;
+  const preElos = new Map(); // match ID -> Map(steam -> Elo before the match), null while loading
+  async function loadPreElo(id) {
+    preElos.set(id, null);
+    const again = () => setTimeout(() => { preElos.delete(id); if (alive() && pageMatchId() === id) refresh(false); }, MIN);
+    try {
+      const d = await lq(PRE_QUERY, { m: id }, TTL.done, (x) => x.v_player_elo?.length > 0);
+      const map = new Map();
+      for (const x of d?.v_player_elo || []) if (x.player_steam_id != null && x.current_elo != null) map.set(String(x.player_steam_id), Number(x.current_elo));
+      preElos.set(id, map);
+      if (!map.size) again(); // just finished: Karasu hasn't recorded the Elo yet
+    } catch { preElos.set(id, new Map()); again(); }
+    if (alive() && pageMatchId() === id) refresh(true);
   }
-
-  function rememberScoreboard() {
-    const rows = readScoreboardRows();
-    if (!rows.length) return;
-    const id = matchId();
-    if (JSON.stringify(saved[id]?.rows) === JSON.stringify(rows)) return;
-    saved[id] = { at: Date.now(), rows };
-    const ids = Object.keys(saved).sort((a, b) => saved[b].at - saved[a].at);
-    for (const old of ids.slice(SB_KEEP)) delete saved[old];
-    save("local", { [SB_KEY]: saved });
-  }
-
-  // { avg: [avgTeam0, avgTeam1], byName: Map(player name -> pre-match Elo) } from the live or saved
-  // scoreboard, matched to teams by player name, or null if this match's scoreboard hasn't been seen yet.
-  function scoreboardPre(teams) {
-    const live = readScoreboardRows();
-    const rows = live.length ? live : saved[matchId()]?.rows;
-    if (!rows) return null;
-    const names = teams.map((t) => namesIn(t.card));
-    const pre = [[], []];
+  // { avg: [avgTeam0, avgTeam1], byName: Map(player name -> pre-match Elo) }, or null until every
+  // player's pre-match Elo is known.
+  function preMatch(teams) {
+    const id = pageMatchId();
+    if (!id) return null;
+    if (!preElos.has(id)) loadPreElo(id);
+    const got = preElos.get(id);
+    if (!got?.size) return null;
     const byName = new Map();
-    for (const row of rows) {
-      // The team whose longest player name appears in this row (longest, so "mls" can't steal a longer name's row).
-      let best = -1, bestLen = 0, bestName = "";
-      names.forEach((list, i) => list.forEach((n) => {
-        if (n.length > bestLen && row.text.includes(n)) { best = i; bestLen = n.length; bestName = n; }
-      }));
-      if (best >= 0) { pre[best].push(row.pre); byName.set(bestName, row.pre); }
+    for (const p of teams.flatMap((t) => t.players)) {
+      const v = got.get(String(lineupInfo(p.name)?.steam));
+      if (!Number.isFinite(v)) return null;
+      byName.set(p.name, v);
     }
-    if (pre.some((p) => !p.length)) return null;
-    return { avg: pre.map((p) => p.reduce((a, b) => a + b, 0) / p.length), byName };
+    if (teams.some((t) => !t.players.length)) return null;
+    return { avg: teams.map((t) => t.players.reduce((a, p) => a + byName.get(p.name), 0) / t.players.length), byName };
   }
 
   // Each player in one overview card: name, shown Elo, and Karasu's own last-30 HLTV rating with
@@ -1165,7 +1141,7 @@
       card.append(legend);
     }
     card.append(foot);
-    if (approx) card.append(h("div", "note", "Match finished: approximate, using players' current Elo. Open the Scoreboard once, then come back here for the exact pre-match numbers."));
+    if (approx) card.append(h("div", "note", "Match finished: approximate, using players' current Elo."));
     else if (finished) card.append(h("div", "note", "Match finished: using each player's Elo from before the match."));
     return card;
   }
@@ -1345,7 +1321,7 @@
 
     card.append(side(0), ctr, side(1));
     mark();
-    if (approx) card.append(h("div", "note", "Match finished: approximate, using players' current Elo. Open the Scoreboard once, then come back here for the exact pre-match numbers."));
+    if (approx) card.append(h("div", "note", "Match finished: approximate, using players' current Elo."));
     else if (finished) card.append(h("div", "note", "Match finished: using each player's Elo from before the match."));
     if (!finished && meIn && myTeam >= 0 && hasForm) saveLiveMatch(avg[myTeam], avg[1 - myTeam], pcts[myTeam]);
     const wrap = h("div", "wwrap");
@@ -1466,7 +1442,7 @@
   }
 
   // HLTV form for both teams, or null when Karasu shows no ratings at all.
-  // Each player's Elo is their pre-match Elo when the scoreboard gave it; otherwise their shown Elo,
+  // Each player's Elo is their pre-match Elo when it is known; otherwise their shown Elo,
   // shifted so the team still averages `avg`. Team form average = avg + the mean form bonus.
   function teamForms(teams, avg, sb) {
     if (!teams.some((t) => t.players.some((p) => Number.isFinite(p.rating)))) return null;
@@ -1519,7 +1495,7 @@
     // Your hot streak changes your win/lose tiles: start it now so the first draw has it.
     const steam = settings.mySteam ? String(settings.mySteam) : null;
     if (steam && !playerHot.has(hotKey(steam))) loadHot(steam).then((got) => got && alive() && refresh(true));
-    const waiting = lu === null
+    const waiting = lu === null || preElos.get(id) === null
       || (lu && lu.size && feat("featMaps") && mapData.get(id) === null)
       || (steam && playerHot.get(hotKey(steam)) === null);
     if (!waiting) return false;
@@ -1579,7 +1555,6 @@
     decorateMapPrefs();
     const dropVeto = () => document.querySelectorAll(`[${VBOX}]`).forEach((x) => x.remove());
     if (!feat("featPanel")) { old.forEach((b) => b.remove()); panelHost = null; dropVeto(); lastKey = ""; return; }
-    rememberScoreboard();
     const { teams, finished } = readTeams();
     // A match room going from Live to Finished: a game just ended, ask for your games now (this is
     // how the result card notices the game when your sidebar is hidden).
@@ -1589,10 +1564,10 @@
     // so the page doesn't get shorter (v5.0.3). It goes only when you leave the match.
     if (teams.length !== 2 && old.length && location.pathname === panelPath) { dropVeto(); return; }
     if (teams.length !== 2) { old.forEach((b) => b.remove()); panelHost = null; dropVeto(); lastKey = ""; holdFor = ""; return; }
-    // Finished match: rebuild pre-match Elo from the scoreboard. If it can't be read, fall back
+    // Finished match: each player's Elo from before it. If Karasu doesn't give it, fall back
     // to the overview's (current) Elo and mark the estimate approximate.
     const shownAvg = (t) => t.elos.reduce((a, b) => a + b, 0) / t.elos.length;
-    const sb = finished ? scoreboardPre(teams) : null;
+    const sb = finished ? preMatch(teams) : null;
     const exact = !!sb;
     const avg = sb ? sb.avg : teams.map(shownAvg);
     const approx = finished && !exact;
@@ -1626,6 +1601,11 @@
     }
     const meMap = rated ? forms.flatMap((f) => f.players).find((p) => p.name === myName()) : null;
     myMapRating = meMap ? r2(meMap.rating) : null;
+    // Your average isn't known until you've opened My Stats once: use the one Karasu shows in your row.
+    if (!meMap && !settings.ratingAuto && settings.rating === 1) {
+      const row = teams.flatMap((t) => t.players).find((p) => p.name && p.name === myName());
+      if (Number.isFinite(row?.rating)) myMapRating = r2(row.rating);
+    }
     loadLineup();
     loadMaps();
     const me = myName();
@@ -2138,7 +2118,7 @@
       lineups.set(id, map);
       if (map.size && alive()) refresh(true);
       if (map.size) loadFades(id, [...map.values()].map((p) => p.steam).filter(Boolean).map(String));
-    } catch { if (!reId) lineups.delete(id); }
+    } catch { if (!reId) setTimeout(() => { lineups.delete(id); if (alive() && pageMatchId() === id) refresh(false); }, 15000); } // Karasu is down: not again on every redraw
   }
 
   // ---------- map records ----------
@@ -2196,7 +2176,7 @@
       const now = mapData.get(id);
       if (!now.state.map) setTimeout(() => { if (alive() && pageMatchId() === id) refresh(false); }, now.t ? MAP_POLL + 200 : 50);
       if (alive()) refresh(false);
-    } catch { if (cur) mapData.set(id, { recs: cur.recs, state: cur.state, t: Date.now() }); else mapData.delete(id); }
+    } catch { if (cur) mapData.set(id, { recs: cur.recs, state: cur.state, t: Date.now() }); else setTimeout(() => mapData.delete(id), 15000); }
   }
   function mapRecs(d) {
     const recs = new Map(); // Steam ID -> Map(map name -> { w, l, hs, hn })
@@ -2486,14 +2466,14 @@
       top.append(row);
       // v5.7.1 (Miroslav): tiny YOU / THEM caps above the two win rates, "vs" centred between them.
       const rec = h("div", "wr");
-      rec.append(h("i", "lab", "You"), h("i", "lab"), h("i", "lab", "Them"));
+      rec.append(h("i", "lab", meIn ? "You" : "Team 1"), h("i", "lab"), h("i", "lab", meIn ? "Them" : "Team 2"));
       it.e.recs.forEach((r, i) => {
         if (i) rec.append(h("i", "vs", "vs"));
         const c = h("span", "", r.pct === null ? "–" : `${Math.round(r.pct)}%`);
         if (r.n >= MAP_MIN && r.pct !== null) { const t = winTone(r.pct); if (t) c.classList.add(t); }
         rec.append(c);
       });
-      rec.title = "Win rate on this map: your team vs the enemy";
+      rec.title = meIn ? "Win rate on this map: your team vs the enemy" : `Win rate on this map: ${teams.map((t) => t.name).join(" vs ")}`;
       top.append(rec);
       root.append(h("style", "", VETO_CSS), frame, top);
       it.btn.append(host);
@@ -2559,7 +2539,7 @@
       const recent = rows.map((r) => Number(r.hltv_rating)).filter(Number.isFinite); // newest first
       const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
       if (recent.length) playerTrends.set(steam, M.formTrend(mean(recent.slice(0, 10)), mean(recent), recent.length));
-      if (recent.length) playerFades.set(steam, { r: Math.round(M.fadeAvg(recent) * 100) / 100, n: recent.length });
+      if (recent.length) playerFades.set(steam, { r: Math.round(M.fadeAvg(recent) * 1000) / 1000, n: recent.length });
       const xs = [...recent].sort((a, b) => a - b);
       if (xs.length < 5) return recent.length > 0;
       playerRanges.set(steam, [r2(pctl(xs, 0.1)), r2(pctl(xs, 0.9))]);
@@ -2875,7 +2855,7 @@
       });
       matchFades.set(id, out);
       if (alive() && pageMatchId() === id) { refresh(true); decorateRows(); }
-    } catch { if (!re) setTimeout(() => matchFades.delete(id), 60000); }
+    } catch { if (!re) setTimeout(() => { matchFades.delete(id); if (alive() && pageMatchId() === id) loadFades(id, steams); }, MIN); }
   }
   // Put (or keep) one decoration of `kind` right after `anchor`; rebuilt only when `key` changes.
   function rowDeco(li, anchor, kind, key, build) {
@@ -3520,7 +3500,7 @@
     @media (prefers-reduced-motion: reduce) { .lc.max i::before { animation: none; } }
     .mid { flex: 1; min-width: 0; }
     .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-    .yk { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 8.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #a1a1aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .yk { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 8px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: #a1a1aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
     .big { font-size: 17px; font-weight: 700; line-height: 1.1; margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .big b { color: var(--xc); text-shadow: 0 0 10px color-mix(in srgb, var(--xc) 50%, transparent); }
     .big span { color: #71717a; font-size: 11px; font-weight: 600; }
@@ -4458,6 +4438,7 @@
     button:hover, button:focus-visible, button[aria-expanded="true"] { background: rgba(255,255,255,.07); opacity: 1; }
     svg { flex: none; width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; fill: none; }
     :host([data-c]) .lbl { display: none; }
+    :host([data-c]) button { justify-content: center; padding-left: 0; padding-right: 0; }
   `;
   const LAUNCH_POP_CSS = `
     :host { position: fixed; z-index: 2147483000; }
@@ -4467,12 +4448,19 @@
     .gl { padding: 8px 8px 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #71717a; }
     .it { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px; border-radius: 6px; cursor: pointer; }
     .it:hover, .it:focus-visible { background: rgba(255,255,255,.07); }
-    .it svg { flex: none; width: 16px; height: 16px; }
+    .it svg, .it img { flex: none; width: 16px; height: 16px; object-fit: contain; }
     .it .ic { flex: none; width: 16px; height: 16px; display: grid; place-items: center; }
   `;
   const MENU_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>`;
   let launchPop = null; // the open ☰ menu's host, or null
   const launchText = (e) => e.textContent.replace(/\s+/g, " ").trim();
+  // The same with a space between separate parts ("Versuz" over "Karasu+ hosting"), for the ☰ menu.
+  function launchLabel(e) {
+    const tw = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    let out = "";
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) { const t = n.textContent.trim(); if (t) out += (out && /^[\p{L}\d]/u.test(t) ? " " : "") + t; }
+    return out.replace(/\s+/g, " ");
+  }
   // True in an app window: an installed Karasu app, "Open as window", or a popup window (no address bar).
   // The Tools tab's "Open app window" adds ?kee-app=1; the window remembers it for its lifetime (sessionStorage)
   // and the address is put back without it.
@@ -4619,9 +4607,9 @@
       const it = document.createElement("button");
       it.type = "button"; it.className = "it"; it.setAttribute("role", "menuitem");
       const ic = document.createElement("span"); ic.className = "ic";
-      const svg = x.btn.querySelector("svg");
+      const svg = x.btn.querySelector("svg, img");
       if (svg) ic.append(svg.cloneNode(true));
-      const tx = document.createElement("span"); tx.textContent = launchText(x.btn);
+      const tx = document.createElement("span"); tx.textContent = x.btn.getAttribute("aria-label") || launchLabel(x.btn);
       it.append(ic, tx);
       it.addEventListener("click", () => { launchClose(); x.btn.click(); });
       pop.append(it);
@@ -5304,7 +5292,7 @@
       const host = h("span");
       const root = host.attachShadow({ mode: "open" });
       const st = h("style");
-      st.textContent = FCCSS + `:host { margin-left: 0; padding-left: 0; } .vr { min-width: 70px; } .wait { color: #4b4c55; font-weight: 600; font-size: 13px; }`;
+      st.textContent = FCCSS + `:host { margin-left: 0; padding-left: 0; vertical-align: middle; } .vr { min-width: 70px; } .wait { color: #4b4c55; font-weight: 600; font-size: 13px; }`;
       if (!v) root.append(st, h("span", "wait", "…"));
       else if (v.none) { root.append(st, h("span", "none", "–")); td.title = "No FACEIT account linked on Karasu"; }
       else { root.append(st, fcValue(v)); td.title = fcTitle(v); }
@@ -5974,7 +5962,7 @@
   const rivals = new Map(); // steam -> { r: { games, nems } | null while loading, t }
   let rivalKey = "";
   async function loadRivals(steam, re) {
-    if (!re) rivals.set(steam, { r: null, t: Date.now() });
+    if (!re) rivals.set(steam, { r: rivals.get(steam)?.r?.nems ? rivals.get(steam).r : null, t: Date.now() }); // refreshing: the old card stays
     try {
       const data = await lq(RIVAL_QUERY, { p: steam }, 5 * MIN, null, null, () => loadRivals(steam, true));
       if (!data?.m) throw new Error("no data");
@@ -6303,6 +6291,11 @@
     const score = Math.round(Object.keys(CON_W).reduce((s, x) => s + CON_W[x] * part[x], 0));
     return { games: g.length, score, part, mr, ma, mk, kn, mt, st, sa, sk, favUp, bad, dogBad, badShown: Math.round(badW), usual };
   }
+  // A profile card whose request failed stays away and is asked for again a minute later (v7.8.2).
+  function failedCard(map, steam, draw) {
+    map.set(steam, { failed: true });
+    setTimeout(() => { if (map.get(steam)?.failed) map.delete(steam); if (alive() && location.pathname.startsWith(`/players/${steam}`)) draw(); }, MIN);
+  }
   const consistencies = new Map(); // steam -> result, null while loading, { failed } on error
   // The score as it stood after each of the last CON_TREND games (oldest first), each over the 30 games up to it.
   const CON_TREND = 30;
@@ -6324,7 +6317,7 @@
       const res = consistencyOf(data.v_player_match_map_hltv, data.v_player_elo);
       res.trend = conTrend(data.v_player_match_map_hltv, data.v_player_elo);
       consistencies.set(steam, res);
-    } catch { if (!re) consistencies.set(steam, { failed: true }); }
+    } catch { if (!re) failedCard(consistencies, steam, decorateConsistency); }
     if (alive()) decorateConsistency();
   }
   const CMP_ICO = {
@@ -6609,7 +6602,7 @@
       // The query starts at midnight; keep only the real last BEH_DAYS days.
       const from = Date.now() - BEH_DAYS * 86400000;
       behaviours.set(steam, behaviourOf(data.player_sanctions.filter((x) => new Date(x.created_at).getTime() >= from)));
-    } catch { if (!re) behaviours.set(steam, { failed: true }); }
+    } catch { if (!re) failedCard(behaviours, steam, decorateBehaviour); }
     if (alive()) decorateBehaviour();
   }
   const BEH_CSS = `
@@ -6858,7 +6851,7 @@
   }
   async function loadImpact(steam, re) {
     if (!re) impacts.set(steam, null);
-    try { impacts.set(steam, await impactLoad(steam, re)); } catch { if (!re) impacts.set(steam, { failed: true }); }
+    try { impacts.set(steam, await impactLoad(steam, re)); } catch { if (!re) failedCard(impacts, steam, decorateImpact); }
     if (alive()) decorateImpact();
   }
   // Plain words for a part's numbers (shown when its row is hovered).
@@ -7064,7 +7057,7 @@
       const data = await lq(BM_QUERY, { s: steam }, TTL.profile, null, null, () => loadBestMap(steam, true));
       if (!data?.w) throw new Error("no data");
       bestMaps.set(steam, bestMapOf(data));
-    } catch { if (!re) bestMaps.set(steam, { failed: true }); }
+    } catch { if (!re) failedCard(bestMaps, steam, decorateBestMap); }
     if (alive()) decorateBestMap();
   }
   const BM_CSS = `
@@ -7212,7 +7205,7 @@
       const p = d?.players?.[0];
       if (!p || !Number.isFinite(p.total_matches)) throw new Error("no data");
       totalMatches.set(steam, p);
-    } catch { if (!re) totalMatches.set(steam, { failed: true }); }
+    } catch { if (!re) failedCard(totalMatches, steam, decorateTotalMatches); }
     if (alive()) { decorateTotalMatches(); decorateBestMap(); }
   }
   const TM_CSS = `
@@ -7342,7 +7335,7 @@
     const elo = Number(e?.v_player_elo?.[0]?.updated_elo);
     const recent = (f?.v_player_match_map_hltv || []).map((r) => Number(r.hltv_rating)).filter(Number.isFinite);
     const out = { elo: Number.isFinite(elo) ? Math.round(elo) : null, n: recent.length, name: w?.players?.[0]?.name || null };
-    if (recent.length) out.r = Math.round(M.fadeAvg(recent) * 100) / 100;
+    if (recent.length) out.r = Math.round(M.fadeAvg(recent) * 1000) / 1000;
     if (out.elo !== null && recent.length) out.fe = Math.max(0, Math.round(M.formElo(out.elo, out.r, recent.length)));
     if (out.elo !== null && recent.length) {
       const mean = (a) => a.reduce((p, q) => p + q, 0) / a.length;
@@ -7388,9 +7381,11 @@
   }
   // The first bit of text in the element: the name, without the Elo or badges next to it.
   function hcNameOf(el) {
-    const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    for (let n = tw.nextNode(); n; n = tw.nextNode()) { const t = n.textContent.trim(); if (t && !/^[\d\s,.]+$/.test(t)) return t.slice(0, 32); }
-    return "";
+    const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), got = [];
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) { const t = n.textContent.trim(); if (t && !/^[\d\s,.]+$/.test(t)) got.push(t); }
+    // Without a picture the avatar shows the name's first letters: skip those for the name itself.
+    const init = got[0]?.length <= 2 ? got.slice(1).find((t) => t.toLowerCase().startsWith(got[0].toLowerCase())) : null;
+    return (init || got[0] || "").slice(0, 32);
   }
   const hcSteamIn = (a) => a?.getAttribute("href")?.match(/\/players\/(\d{6,})/)?.[1] || null;
   // What the pointer is on: { el: the element the card hangs from, steam } or { el, name, elo }, or null.
@@ -7775,7 +7770,7 @@
 
   async function loadClashes(me, them, re) {
     const k = `${me}|${them}`;
-    if (!re) clashes.set(k, { list: null, t: Date.now() });
+    if (!re) clashes.set(k, { list: clashes.get(k)?.failed ? null : clashes.get(k)?.list || null, t: Date.now() }); // refreshing: the old list stays
     try {
       const data = await lq(CLASH_QUERY, { a: me, b: them }, 5 * MIN, null, null, () => loadClashes(me, them, true));
       if (!data?.m) throw new Error("no data");
@@ -8195,6 +8190,7 @@
   `;
   function decorateCompareBtn() {
     const them = location.pathname.match(/^\/players\/(\d+)/)?.[1];
+    if (cmpThem && cmpThem !== them) cmpClose(); // moved to another page with the panel open
     const me = settings.mySteam ? String(settings.mySteam) : null;
     const head = profileFormCard()?.querySelector(":scope > .profile-rating-range");
     const old = document.querySelector(`[${KBTN}]`);
@@ -8427,6 +8423,9 @@
     [${QBOX}="rtint"] { position: absolute; inset: 0; pointer-events: none;
       background: linear-gradient(180deg, transparent 38%, color-mix(in srgb, var(--rc) 14%, transparent) 76%, color-mix(in srgb, var(--rc) 24%, transparent) 100%); }
     [data-kee-qrole] .bottom-0.text-center { padding-bottom: 30px !important; }
+    /* Small windows have shorter cards: the picture steps up and shrinks so it isn't under the name (v7.8.2). */
+    @media (max-width: 639px) { html:not([data-kee-fancy]) [data-kee-qrole] .party-card-surface > .top-1\\/2 { top: 33% !important; scale: .78; } }
+    @media (min-width: 640px) and (max-width: 1023px) { html:not([data-kee-fancy]) [data-kee-qrole] .party-card-surface > .top-1\\/2 { top: 27% !important; scale: .6; } }
     [${QBOX}="rbar"] { position: absolute; left: 16px; right: 16px; bottom: 12px; z-index: 21; pointer-events: auto; }
     [${QBOX}="rbar"] .lb { display: flex; justify-content: space-between; margin-bottom: 4px; white-space: nowrap;
       font: 700 8.5px/1 Oxanium, "Segoe UI", Inter, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
@@ -11573,7 +11572,7 @@
   addEventListener("resize", () => { if (swHost) placeSession(); });
 
   const SW_CSS = `
-    :host { all: initial; position: fixed; left: 16px; bottom: 16px; width: 220px; z-index: 2147482990; display: block;
+    :host { all: initial; position: fixed; left: 16px; bottom: 16px; width: 220px; z-index: 39; display: block; /* over the page, under Karasu's chat dock (40), dialogs and drawers (50) */
       font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea; font-variant-numeric: tabular-nums; }
     * { box-sizing: border-box; }
     button { all: unset; cursor: pointer; }
@@ -11586,6 +11585,18 @@
     .rt.hl-gold, .rt.hl-ult { justify-self: end; }
     .live { width: 6px; height: 6px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 6px #38bdf8; flex: none; animation: pulse 1.8s ease-in-out infinite; }
     @keyframes pulse { 50% { opacity: .35; } }
+    :host(.open), :host(.peek) { z-index: 2147482990; }
+    /* Sidebar collapsed or hidden (v7.8.2): a small tile with the net Elo, so nothing of the page is
+       covered; the card slides out next to it on hover, focus or tap. */
+    .mn { display: none; }
+    :host(.mini) .mn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%; height: 38px; border-radius: 8px;
+      border: 1px solid #262833; background: linear-gradient(180deg, #2a2d38, #1a1b22); font: 800 12px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; }
+    :host(.mini) .mn.up { background: linear-gradient(180deg, #14532d, #0f2a1c); } :host(.mini) .mn.dn { background: linear-gradient(180deg, #7f1d1d, #2a1212); }
+    .mn small { font-size: 8px; font-weight: 700; letter-spacing: .1em; color: #a1a1aa; }
+    .mn:focus-visible { outline: 2px solid #67e8f9; outline-offset: 1px; }
+    :host(.mini) .cd { position: absolute; left: calc(100% + 8px); bottom: 0; width: 220px; opacity: 0; visibility: hidden; transform: translateX(-6px); transition: opacity .15s, transform .15s, visibility 0s .15s; }
+    :host(.mini.peek) .cd, :host(.mini.open) .cd { opacity: 1; visibility: visible; transform: none; transition: opacity .15s, transform .15s; }
+    :host(.mini) .dw { left: calc(100% + 240px); }
     /* The card (v5.9.2, Miroslav's pick "A"): a band coloured by the net Elo, then the numbers. */
     .cd { border-radius: 10px; background: #16171e; border: 1px solid #262833; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,.35);
       font: 600 12px/1.2 Oxanium, "Segoe UI", system-ui, sans-serif; }
@@ -11671,11 +11682,6 @@
     .gh2 .nx { font-weight: 700; margin-right: 10px; }
     .gr .lvl { stroke-width: 1; stroke-dasharray: 4 4; opacity: .45; vector-effect: non-scaling-stroke; }
     .gr .lvt { position: absolute; left: 4px; transform: translateY(-115%); font: 700 8.5px/1 Oxanium, "Segoe UI", system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
-    .im { display: inline-flex; align-items: center; gap: 7px; padding: 3px 9px; border-radius: 6px; border: 1px solid rgba(248,113,113,.35); background: rgba(248,113,113,.07); }
-    .imd { width: 7px; height: 7px; border-radius: 50%; background: #f87171; box-shadow: 0 0 6px #f87171; animation: pulse 1.2s ease-in-out infinite; }
-    .imk { font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: #fca5a5; }
-    .rng { font-size: 10px; font-weight: 600; opacity: .7; margin-left: -2px; padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,.05); }
-    .imm { color: #e7e7ea; margin-right: 4px; } .im .u { margin: 0 0 0 4px; } .imc { color: #8a8b96; font-weight: 600; font-size: 10.5px; margin-left: 6px; } .imh { font-size: 10px; }
     .gr .dt.f { width: 6px; height: 6px; margin: -3px 0 0 -3px; }
     .st > div.hot { border-color: rgba(251,191,36,.45); background: rgba(251,191,36,.06); box-shadow: inset 0 0 12px rgba(251,191,36,.08); }
     .st b em.wsb { display: inline; padding: 0; background: none; border: 0; color: #fbbf24; font-size: 11px; text-shadow: 0 0 8px rgba(251,191,36,.55); margin-left: 5px; }
@@ -11958,6 +11964,7 @@
     swKey = key;
     const focused = swHost?.shadowRoot?.activeElement?.classList?.[0] || "";
     const keepDw = swHost?.shadowRoot?.querySelector(".dw")?.scrollTop || 0;
+    const swPeek = !!swHost?.classList.contains("peek") && swHost.matches(":hover");
     swHost?.remove();
     const host = document.createElement("div");
     host.setAttribute(SWBOX, "");
@@ -12083,7 +12090,6 @@
     const det = h("button", "det" + (swPin ? " on" : ""));
     det.setAttribute("aria-expanded", String(swOpen || swPin));
     det.setAttribute("aria-label", `${title}: ${signed(s.net)} Elo, ${s.w} wins ${s.l} losses${t ? ", tilt warning" : ""}. Show the session details`);
-    det.title = "Hover for the session details";
     const ch = swSvg("svg", { viewBox: "0 0 10 10", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" });
     ch.append(swSvg("path", { d: "M2 6.5 5 3.5 8 6.5" }));
     det.append(document.createTextNode("Details"), ch);
@@ -12100,7 +12106,18 @@
     lvb.title = `${s.start.toLocaleString()} → ${s.end.toLocaleString()} Elo · ${L.next ? `${L.next.toGo} to ${L.next.label}` : L.label}`;
     cd.append(bd, lvb);
 
-    root.append(cd, dw);
+    const mn = h("button", `mn ${dir}`);
+    mn.setAttribute("aria-label", `${title}: ${signed(s.net)} Elo. Show the session card`);
+    mn.append(h("b", dir === "up" ? "pos" : dir === "dn" ? "neg" : "", signed(s.net)), h("small", "", "ELO"));
+    root.append(mn, cd, dw);
+    let peekT = 0;
+    const peek = (on) => { clearTimeout(peekT); if (on) host.classList.add("peek"); else peekT = setTimeout(() => host.classList.remove("peek"), 250); };
+    host.addEventListener("mouseenter", () => peek(true));
+    host.addEventListener("mouseleave", () => peek(false));
+    mn.addEventListener("click", () => peek(true));
+    host.addEventListener("focusin", () => peek(true));
+    host.addEventListener("focusout", () => { if (!host.matches(":hover")) peek(false); });
+    if (swPeek) host.classList.add("peek");
     // Only the DETAILS button opens the panel on hover; once open, the panel itself keeps it open, so
     // you can move across into it.
     const swIn = () => { clearTimeout(swT); swT = setTimeout(() => { swOpen = true; placeSession(); swSync(); det.setAttribute("aria-expanded", "true"); }, 120); };
@@ -12129,7 +12146,7 @@
     const f = document.querySelector('[data-side="left"] [data-sidebar="footer"]') || document.querySelector('[data-sidebar="footer"]');
     if (!f) return null;
     const b = f.getBoundingClientRect();
-    return b.width >= 150 && b.left < 40 && b.bottom > 0 && getComputedStyle(f).visibility !== "hidden" ? f : null;
+    return b.width > 24 && b.left < 40 && b.right > 24 && b.bottom > 0 && getComputedStyle(f).visibility !== "hidden" ? f : null;
   }
   // Puts the card over its gap in the sidebar footer (the gap is made as tall as the card), or at the
   // bottom left when there's no open sidebar; then sizes the panel to the room right of the card.
@@ -12138,6 +12155,8 @@
     if (!host?.isConnected) return;
     const foot = swFoot();
     swWatch(foot);
+    const mini = !foot || foot.getBoundingClientRect().width < 150;
+    host.classList.toggle("mini", mini);
     if (foot) {
       let gap = foot.querySelector(`:scope > [${SW_GAP}]`);
       // v5.9.4: right above your profile block (the footer's last child), under Discord / Install App.
@@ -12153,20 +12172,20 @@
       host.style.bottom = `${Math.round(innerHeight - gb.bottom)}px`;
     } else {
       swGapRemove();
-      // v5.9.6 (Miroslav): with the sidebar collapsed to its icon rail, sit just right of the rail
-      // instead of over its icons.
-      const any = document.querySelector('[data-side="left"] [data-sidebar="sidebar"]') || document.querySelector('[data-side="left"] [data-sidebar="footer"]');
-      const rb = any?.getBoundingClientRect();
-      const rail = rb && rb.width > 0 && rb.width < 150 && rb.left < 40 && rb.height > innerHeight * 0.5 && getComputedStyle(any).visibility !== "hidden" ? rb : null;
-      host.style.left = `${rail ? Math.round(rail.right) + 12 : 16}px`;
+      host.style.left = "8px";
       host.style.bottom = "16px";
-      host.style.width = "220px";
+      host.style.width = "46px";
     }
     const hb = host.getBoundingClientRect();
     const dw = host.shadowRoot?.querySelector(".dw");
     if (dw) {
-      dw.style.width = `${Math.max(320, Math.min(1180, innerWidth - hb.right - 12 - 72))}px`;
-      dw.style.maxHeight = `${Math.max(200, hb.bottom - 16)}px`;
+      const room = innerWidth - hb.right - (mini ? 240 : 12) - 16;
+      const above = mini && room < 320; // a narrow window: over the card instead of next to it
+      const cdH = above ? host.shadowRoot.querySelector(".cd").offsetHeight + 8 : 0;
+      dw.style.left = above ? "0" : "";
+      dw.style.bottom = `${cdH}px`;
+      dw.style.width = `${above ? innerWidth - hb.left - 16 : Math.max(320, Math.min(1180, room - 56))}px`;
+      dw.style.maxHeight = `${Math.max(200, hb.bottom - 16 - cdH)}px`;
     }
   }
   // Follow the footer when the sidebar collapses / opens or its contents change size (no DOM nodes
@@ -12177,9 +12196,6 @@
     swRO.disconnect(); swWatched = el;
     if (el) swRO.observe(el);
   }
-  // The post-match card floats at the bottom right; the session card no longer sits there.
-  const sessionTop = () => 20;
-  const sessionRight = () => 20;
 
   // ---------- The Ultimate moment (v3.4.5) ----------
   // Reaching Ultimate (4,500 Elo) for real, on the queue strip: the count slows to single points as a
@@ -12797,7 +12813,7 @@
     if (!alive()) { watcher.disconnect(); return; }
     keepPanel(); // before the next frame, so a dropped panel never shows as a gap
     // Ignore changes inside our own boxes and the row decorations being added or removed.
-    const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX) || n.hasAttribute(PFBOX) || n.hasAttribute(DBOX) || n.hasAttribute(QBOX) || n.hasAttribute(XBOX) || n.hasAttribute(FBOX) || n.hasAttribute(SWBOX));
+    const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX) || n.hasAttribute(PFBOX) || n.hasAttribute(DBOX) || n.hasAttribute(QBOX) || n.hasAttribute(XBOX) || n.hasAttribute(FBOX) || n.hasAttribute(SWBOX) || n.hasAttribute(SW_GAP) || n.hasAttribute(KBOX) || n.hasAttribute("data-kee-hc"));
     if (records.every((r) => (r.target.closest && r.target.closest(`[${BOX}]`))
       || ((r.addedNodes.length || r.removedNodes.length) && [...r.addedNodes, ...r.removedNodes].every(ours)))) return;
     if (pending) return;
@@ -12806,9 +12822,10 @@
   });
   watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
 
-  chrome.storage.local.get({ [SB_KEY]: {}, [LB_KEY]: {}, [LB_SORT]: false, [LB_SORT_FC]: false, [FOLD_KEY]: {} }, (v) => { saved = v[SB_KEY] || {}; lbCache = v[LB_KEY] || {}; lbSort = !!v[LB_SORT]; lbSortFc = !lbSort && !!v[LB_SORT_FC];
+  chrome.storage.local.get({ [LB_KEY]: {}, [LB_SORT]: false, [LB_SORT_FC]: false, [FOLD_KEY]: {} }, (v) => { lbCache = v[LB_KEY] || {}; lbSort = !!v[LB_SORT]; lbSortFc = !lbSort && !!v[LB_SORT_FC];
     const f = v[FOLD_KEY] || {}; conGraph = f.conGraph === true; bmOpen = f.bmOpen === true;
     booting--; refresh(true); });
+  try { chrome.storage.local.remove?.("scoreboards"); } catch { /* reloaded */ } // saved scoreboard rows, not used since v7.8.2
   // featMatches (v4.0.5) is on until it is set (v4.3.8; before that it started as the last-5 switch was).
   // featNemeses (v4.0.8) starts as the opposite of v4.0.6's "Hide nemeses" (featHideNemeses).
   chrome.storage.sync.get({ ...FEATURES, featMatches: null, featNemeses: null, featHideNemeses: false, featLegacy: false, queueRoles: true, featFancyQueue: null, fancyAsked: false, fancyKeep: false, fancyStay: false, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null, perfMode: false, featMuteAnim: false, featLauncher: false, launcherApp: true }, (v) => {

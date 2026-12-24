@@ -38,7 +38,10 @@
     if (!on) { if (baseTitle !== null && document.title.startsWith("⚡")) document.title = baseTitle; baseTitle = null; return; }
     baseTitle = document.title.startsWith("⚡") ? baseTitle ?? "Karasu" : document.title;
     let n = 0;
-    const tick = () => { document.title = n++ % 2 ? baseTitle : "⚡ MATCH FOUND ⚡"; };
+    const tick = () => {
+      if (!document.title.startsWith("⚡")) baseTitle = document.title; // Karasu changed it meanwhile (another page)
+      document.title = n++ % 2 ? baseTitle : "⚡ MATCH FOUND ⚡";
+    };
     tick();
     flashT = setInterval(tick, 900);
   }

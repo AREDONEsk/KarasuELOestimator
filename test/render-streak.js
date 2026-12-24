@@ -21,7 +21,6 @@ const path = require("path");
   await page.route("https://karasu.live/**", (r) => (r.request().resourceType() === "document"
     ? r.fulfill({ path: path.join(__dirname, "match-finished.html"), contentType: "text/html" }) : r.abort()));
   await page.goto("https://karasu.live/matches/0b516974-f452-4d2d-8a32-0bdae9993bf9");
-  if (process.argv[2] === "noscoreboard") await page.evaluate(() => document.querySelector("table.match-scoreboard").remove());
   await page.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
   const box = page.locator("[data-kee-box]");
@@ -31,6 +30,6 @@ const path = require("path");
     .map((c) => c.querySelector(".pct").textContent + " " + (c.querySelector(".sub")?.textContent || "") + " | "
       + [...c.querySelectorAll(".chip")].map((x) => x.querySelector(".nm").textContent + " " + x.querySelector(".ce").textContent).join(", ")).join("\n")));
   console.log("win tiles:", await page.evaluate(() => [...document.querySelector("[data-kee-box]").shadowRoot.querySelectorAll(".tile.w")].map((t) => t.innerText.replace(/\s+/g, " ")).join(" | ")));
-  await box.screenshot({ path: path.join(__dirname, process.argv[2] === "noscoreboard" ? "chips-approx.png" : cold ? "loss-streak.png" : "streak.png") });
+  await box.screenshot({ path: path.join(__dirname, cold ? "loss-streak.png" : "streak.png") });
   await browser.close();
 })();
