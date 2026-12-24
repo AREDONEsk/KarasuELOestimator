@@ -45,12 +45,22 @@ globalThis.KarasuEloModel = (() => {
   const streakBonus = (hot, rating) =>
     hot >= 2 && 0.87 * rating >= 1 ? STREAK_BONUS[hot >= 3 ? 4 : 3] : 1;
 
+  // Loss-streak penalty (v7.6.3), found on 20,779 wins (Dec 13 - 24, 2026): when a player's last three or
+  // more Competitive games were all losses below their team's average (performance multiplier under
+  // 1.0), their next win is multiplied BEFORE the 40 cap: x0.85 after three, x0.70 after four, x0.55
+  // after five, x0.40 from six. How they play in the win itself doesn't matter, and one loss at or
+  // above the team's average resets the count. 783 of 792 such wins land within ±1 Elo with it,
+  // 32 without. Losses are not changed.
+  const LOSS_PENALTY = [1, 1, 1, 0.85, 0.7, 0.55, 0.4]; // by cold streak length, the last one for 6+
+  const lossPenalty = (cold) => LOSS_PENALTY[Math.min(cold || 0, LOSS_PENALTY.length - 1)];
+
   // elo (optional): the player's own pre-match Elo. Karasu never takes Elo below 0, so the loss is
   // capped at what the player has (a player on 0 Elo loses nothing). v4.0.0.
   // hot (optional): the player's hot streak going in (see streakBonus).
-  function estimate(ownAvg, enemyAvg, rating, elo, hot = 0) {
+  // cold (optional): the player's cold streak going in (see lossPenalty).
+  function estimate(ownAvg, enemyAvg, rating, elo, hot = 0, cold = 0) {
     const chance = winChance(ownAvg, enemyAvg);
-    const win = Math.min(WIN_CAP, K * (1 - chance) * perf(0.87 * rating));
+    const win = Math.min(WIN_CAP, K * (1 - chance) * perf(0.87 * rating) * lossPenalty(cold));
     let loss = atLeastMin(Math.min(LOSS_CAP, K * chance * perf(1.98 - 0.84 * rating)));
     if (Number.isFinite(elo)) loss = Math.min(loss, Math.max(0, Math.round(elo)));
     // The bonus multiplies the capped win before the +3 floor (v4.2.8): a lopsided win stays +3.
@@ -163,5 +173,5 @@ globalThis.KarasuEloModel = (() => {
     return { dir: d >= TREND_STEP ? "up" : d <= -TREND_STEP ? "down" : "flat", d, last10, last30 };
   }
 
-  return { estimate, streakBonus, winChance, shownChance, ELO_SCALE, preMatchAvg, level, levels: LEVELS, FLAME_RATING, FORM_FULL_GAMES, FORM_CENTER, formRating, formElo, formTrend, fadeAvg, FORM_GAMES };
+  return { estimate, streakBonus, lossPenalty, winChance, shownChance, ELO_SCALE, preMatchAvg, level, levels: LEVELS, FLAME_RATING, FORM_FULL_GAMES, FORM_CENTER, formRating, formElo, formTrend, fadeAvg, FORM_GAMES };
 })();

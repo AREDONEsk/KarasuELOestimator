@@ -493,6 +493,10 @@
     .w .meter i.sb { background: linear-gradient(90deg, #4ade80, #fbbf24 22%, #fbbf24 70%, #fde68a); border-radius: 0 4px 4px 0;
       box-shadow: 0 0 10px rgba(251,191,36,.5); margin-left: -1px; padding-left: 1px; }
     .w .meter i.sb.fade { background: linear-gradient(90deg, rgba(74,222,128,.55), #fbbf24 65%, #fde68a); }
+    /* Loss streak (v7.6.3): a win that pays less. Pale, drained green number, lost Elo striped red. */
+    .w.cut .big { color: #a9c7b0; }
+    .w .meter i.lost { background: repeating-linear-gradient(135deg, #f87171 0 3px, #4a1d22 3px 6px); border-radius: 0 4px 4px 0; box-shadow: none; }
+    .ends .was { color: #f87171; opacity: .7; text-decoration: line-through; }
     .ends .sbl { color: #f87171; opacity: .8; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: .9em; }
     .ends .sbx { color: #fbbf24; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: .9em; }
     .streak { margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: 9px; letter-spacing: .04em; color: #fbbf24;
@@ -754,8 +758,12 @@
   // streak (win tile only, v5.0.6): { x, hi } — the streak multiplier and the top of the usual range
   // WITHOUT it. The range in the big number stays the plain one; the extra the streak adds on a strong
   // game is a gold piece of the bar past it, and the right end turns gold.
-  function tile(kind, label, sign, at, worst, best, usual, flame, streak) {
-    const t = h("div", `tile ${kind}`);
+  function tile(kind, label, sign, at, worst, best, usual, flame, streak, cut) {
+    const t = h("div", `tile ${kind}${cut ? " cut" : ""}`);
+    // Loss-streak penalty (v7.6.3): the bar keeps its uncut length, and the Elo the penalty takes away is
+    // the red striped part at its end (the reverse of the gold streak part).
+    const top = best;
+    if (cut) best = cut.best;
     const big = h("div", "big");
     const m = h("div", "meter");
     if (usual) {
@@ -791,6 +799,19 @@
         m.append(g); // the meter keeps its normal green fade underneath (v5.0.7)
       }
     }
+    if (cut) {
+      const from = usual ? usual.hi : top, to = usual ? cut.hi : best;
+      if (to > from) {
+        const g = h("i", "lost");
+        const p1 = pos(from, worst, best), p2 = pos(to, worst, best);
+        g.style.left = `${p1}%`;
+        g.style.width = `${Math.max(p2 - p1, 2)}%`;
+        g.title = `Loss streak ×${cut.x}: ${sign}${to} becomes ${sign}${from}`;
+        if (usual) m.querySelector("i").classList.add("to-sb"); // square end, so the stripes carry straight on
+        m.append(g);
+      }
+      big.title = cut.title;
+    }
     // Equal tiles (v5.0.4): the label text shortens with "…" so the 🔥 and Streak pill never widen one tile.
     const lbl = h("div", "lbl");
     lbl.append(h("span", "lt", label));
@@ -811,6 +832,11 @@
       const e = h("span", "sbe", `${sign}${best}`);
       e.title = streak.title;
       ends.append(h("span", "", `${sign}${worst}`), sx, e);
+    } else if (cut) {
+      const cx = h("span", "sbl", `loss streak ×${cut.x}`), e = h("span", "was", `${sign}${best}`);
+      cx.title = cut.title;
+      e.title = `Without the loss streak a great game would give ${sign}${best}; now ${sign}${top}`;
+      ends.append(h("span", "", `${sign}${worst}`), cx, e);
     } else ends.append(h("span", "", `${sign}${worst}`), h("span", "", `${sign}${best}`));
     t.append(m, ends);
     return t;
@@ -947,7 +973,8 @@
     if (steam && !playerHot.has(hotKey(String(steam)))) loadHot(String(steam)).then((got) => got && alive() && refresh(true));
     if (who && steam && !playerRanges.has(String(steam))) loadPlayerRange(String(steam)).then((got) => got && alive() && refresh(true));
     const hot = steam ? hotStreak(String(steam)) : 0;
-    const est = (a, b, x) => M.estimate(a, b, x, capElo ?? undefined, hot);
+    const cold = steam ? coldStreak(String(steam)) : 0; // v7.6.3: Karasu's loss-streak penalty on the next win
+    const est = (a, b, x) => M.estimate(a, b, x, capElo ?? undefined, hot, cold);
     const now = est(ownAvg, enemyAvg, r);
     const theirs = who && playerRanges.get(lineupInfo(who.name)?.steam);
     const range = who ? (theirs && Number.isFinite(who.rating) ? [Math.min(theirs[0], r), Math.max(theirs[1], r)] : null) : usualRange();
@@ -974,7 +1001,15 @@
       streak = { x, hi: plain(range ? range[1] : highR), at: plain(r),
         title: `${who ? who.name : "You"} won the last ${hot} games above the team's average. Karasu multiplies a win by ×${x} (after the 40 cap) when this game is above the team's average too, about HLTV 1.15+. Below that the win is normal.` };
     }
-    const tw = tile("w", `If ${nm} win${who ? "s" : ""}`, "+", now.win, bad.win, great.win, range && { lo: lo.win, hi: hi.win }, flame, streak);
+    // Loss streak (v7.6.3): the same tile the other way round, a pale number and the lost Elo striped red.
+    let cut = null;
+    if (cold >= 3) {
+      const x = M.lossPenalty(cold);
+      const plain = (rr) => M.estimate(ownAvg, enemyAvg, rr, capElo ?? undefined, 0).win;
+      cut = { x, hi: plain(range ? range[1] : highR), best: plain(highR),
+        title: `${who ? who.name : "You"} lost the last ${cold >= 6 ? "6 or more" : cold} games playing below the team's average. Karasu cuts the next win to ×${x}, however well this game goes. The Elo shown already counts it.` };
+    }
+    const tw = tile("w", `If ${nm} win${who ? "s" : ""}`, "+", now.win, bad.win, great.win, range && { lo: lo.win, hi: hi.win }, flame, streak, cut);
     const tl = tile("l", `If ${nm} lose${who ? "s" : ""}`, "−", now.loss, bad.loss, great.loss, range && { lo: lo.loss, hi: hi.loss });
     if (streak) {
       const ends = tl.querySelector(".ends");
@@ -1012,7 +1047,7 @@
   }
 
   // v4.8.0: your live match, for the session bar on every Karasu page / tab: the same Elo numbers as
-  // your own "If you win / lose" tiles (your HLTV average, usual range, Elo floor and win-streak bonus),
+  // your own "If you win / lose" tiles (your HLTV average, usual range, Elo floor, win-streak bonus and loss-streak penalty),
   // the map once picked, and the win chance. Written only when it changes; cleared when the match
   // room sees it finished.
   let liveKey = "";
@@ -1022,11 +1057,12 @@
     const r = myMapRating ?? settings.rating;
     const hot = settings.mySteam ? hotStreak(String(settings.mySteam)) : 0;
     const elo = myElo();
-    const est = (x) => M.estimate(ownAvg, enemyAvg, x, elo ?? undefined, hot);
+    const cold = settings.mySteam ? coldStreak(String(settings.mySteam)) : 0;
+    const est = (x) => M.estimate(ownAvg, enemyAvg, x, elo ?? undefined, hot, cold);
     const now = est(r), range = usualRange();
     const lo = range && est(range[0]), hi = range && est(range[1]);
     const map = mapData.get(id)?.state.map?.label || null;
-    const m = { id, map, win: now.win, loss: now.loss, chance, hot, rating: r,
+    const m = { id, map, win: now.win, loss: now.loss, chance, hot, cold, rating: r,
       winLo: lo ? lo.win : null, winHi: hi ? hi.win : null, lossLo: hi ? hi.loss : null, lossHi: lo ? lo.loss : null };
     const k = JSON.stringify(m);
     if (k === liveKey) return;
@@ -2479,13 +2515,13 @@
     order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { hltv_rating } }`;
   // (Until v6.0.8 it also fetched the last 15 results for the profile's Level outlook, now removed.)
   // Hot streak (v4.2.7; v4.2.9 per match): their Competitive games just before this match, newest
-  // first, for M.streakBonus. Keyed by Steam ID + match, so an old match uses the games before it.
+  // first, for M.streakBonus and M.lossPenalty. Keyed by Steam ID + match, so an old match uses the games before it.
   const playerHot = new Map(); // "steam|match" -> [{ win, pm }], or null while loading
   const matchTimes = new Map(); // match ID -> its start time (ISO), or now while it has no result
   const hotKey = (steam) => `${steam}|${pageMatchId() || ""}`;
   const HOT_QUERY = `query ($s: bigint!, $t: timestamptz!) { v_player_elo(where: { player_steam_id: { _eq: $s },
-    match_created_at: { _lt: $t }, type: { _eq: "Competitive" } }, order_by: { match_created_at: desc }, limit: 5) {
-    match_result performance_multiplier } }`;
+    match_created_at: { _lt: $t }, type: { _eq: "Competitive" } }, order_by: { match_created_at: desc }, limit: 6) {
+    match_result performance_multiplier } }`; // 6: the loss-streak penalty bottoms out there
   async function loadHot(steam, re) {
     const key = hotKey(steam), mid = pageMatchId();
     if (!re && playerHot.has(key)) return false;
@@ -2501,7 +2537,8 @@
       // A finished match's "games before it" never change; a live one's are the player's latest games.
       const d = await lq(HOT_QUERY, { s: steam, t }, live ? TTL.player : TTL.done, null, live ? `hot|${steam}|${mid || ""}|live` : null,
         () => { if (hotKey(steam) === key) loadHot(steam, true).then((g) => g && freshRedraw()); });
-      playerHot.set(key, (d.v_player_elo || []).map((r) => ({ win: r.match_result === "win", pm: Number(r.performance_multiplier) })));
+      playerHot.set(key, (d.v_player_elo || []).map((r) => ({ win: r.match_result === "win", loss: r.match_result === "loss",
+        pm: r.performance_multiplier == null ? NaN : Number(r.performance_multiplier) })));
       return true;
     } catch { if (!re) playerHot.delete(key); return false; }
   }
@@ -2509,6 +2546,13 @@
   function hotStreak(steam) {
     let k = 0;
     for (const x of playerHot.get(hotKey(steam)) || []) { if (x.win && x.pm >= 1) k++; else break; }
+    return k;
+  }
+  // How many Competitive losses in a row, each below their team's average, they had before this match
+  // (v7.6.3, M.lossPenalty). A game without a multiplier ends the count.
+  function coldStreak(steam) {
+    let k = 0;
+    for (const x of playerHot.get(hotKey(steam)) || []) { if (x.loss && x.pm < 1) k++; else break; }
     return k;
   }
   async function loadPlayerRange(steam, re) {
@@ -3688,11 +3732,12 @@
   }
   // games: the Competitive games before the match, newest first ({ match_result | win, performance_multiplier | pm }).
   function streakBefore(games) {
-    let hot = 0, wins = 0;
-    const w = (x) => x.win ?? x.match_result === "win", pm = (x) => Number(x.pm ?? x.performance_multiplier);
+    let hot = 0, wins = 0, cold = 0;
+    const w = (x) => x.win ?? x.match_result === "win", pm = (x) => Number(x.pm ?? x.performance_multiplier ?? NaN);
     for (const x of games) { if (w(x) && pm(x) >= 1) hot++; else break; }
+    for (const x of games) { if (!w(x) && pm(x) < 1) cold++; else break; } // v7.6.3: M.lossPenalty
     for (const x of games) { if (w(x)) wins++; else break; }
-    return { hot, wins };
+    return { hot, wins, cold };
   }
   const BSCSS = `
     :host { position: absolute; top: 50%; left: 0; z-index: 0; pointer-events: none; font-family: inherit; visibility: hidden; }
@@ -9022,12 +9067,15 @@
     .xp b.max { background: linear-gradient(90deg, #22d3ee, #a78bfa, #e879f9, #fb7185, #e4ae39); -webkit-background-clip: text; background-clip: text; color: transparent; }
     .tail { position: absolute; inset: 0; width: 100%; height: 100%; }
     .bon { bottom: ${FU(48)}; display: flex; align-items: center; justify-content: center; gap: ${FU(5)}; font-size: ${FU(28)}; line-height: 1; color: #1a1204; }
+    .bon.cut { color: #fecaca; }
     .bon svg { width: ${FU(24)}; height: ${FU(24)}; }
     .bon span { pointer-events: auto; display: inline-flex; align-items: center; gap: inherit; }`;
+  const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5.5 12.5L12 19l6.5-6.5" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-6 1-10z" fill="currentColor"/></svg>';
   // Each player's win-streak bonus going into their next game: Competitive wins in a row above their team's
   // average (hotStreak's rule). Asked again when their Elo changes or after 3 minutes; one request a party.
-  const fanHot = new Map(); // "steam|elo" -> { hot, at } | { at } while loading
+  // v7.6.3: also their loss-streak penalty (cold), a red striped tail instead of the gold one.
+  const fanHot = new Map(); // "steam|elo" -> { hot, cold, at } | { at } while loading
   async function loadFanHot(list) {
     const now = Date.now();
     const want = list.filter((k) => { const g = fanHot.get(k); return !g || now - g.at > TTL.player; }).slice(0, 5);
@@ -9036,9 +9084,9 @@
     try {
       const d = await api(`query (${want.map((_, i) => `$h${i}: bigint!`).join(", ")}) {`
         + want.map((_, i) => ` h${i}: v_player_elo(where: { player_steam_id: { _eq: $h${i} }, type: { _eq: "Competitive" } },`
-          + ` order_by: { match_created_at: desc }, limit: 5) { match_result performance_multiplier }`).join("") + " }",
+          + ` order_by: { match_created_at: desc }, limit: 6) { match_result performance_multiplier }`).join("") + " }",
         Object.fromEntries(want.map((k, i) => [`h${i}`, k.split("|")[0]])));
-      want.forEach((k, i) => fanHot.set(k, { hot: streakBefore(d[`h${i}`] || []).hot, at: now }));
+      want.forEach((k, i) => { const { hot, cold } = streakBefore(d[`h${i}`] || []); fanHot.set(k, { hot, cold, at: now }); });
     } catch { /* asked again in 3 minutes */ }
     if (alive()) decorateFan();
   }
@@ -9072,7 +9120,9 @@
       if (hk) ask.push(hk);
       const hot = hk ? fanHot.get(hk)?.hot || 0 : 0;
       const x = hot >= 2 ? String(+M.streakBonus(hot, 9).toFixed(2)) : "";
-      const key = [kind, elo, got ? role || "none" : "", xp, x, hot].join("|");
+      const cold = hk ? fanHot.get(hk)?.cold || 0 : 0;
+      const cx = cold >= 3 ? String(M.lossPenalty(cold)) : "";
+      const key = [kind, elo, got ? role || "none" : "", xp, x, hot, cx].join("|");
       if (host?.dataset.key === key) continue;
       host?.remove();
       host = document.createElement("div");
@@ -9083,20 +9133,21 @@
       st.textContent = FAN_CSS;
       root.append(st);
       const row = (cls, ...kids) => { const d = h("div", `r ${cls}`); d.append(...kids); root.append(d); return d; };
-      if (x) {
+      if (x || cx) {
         const H = own ? FLAG.own : FLAG.h, N = FLAG.notch, B = 66;
         const band = (o, k) => `M0 ${H - B - o}L112 ${H - N - B - o}L224 ${H - B - o}V${H - B - o - k}L112 ${H - N - B - o - k}L0 ${H - B - o - k}Z`;
-        const t = h("div");
+        const t = h("div"), edge = cx ? "#f87171" : "#fbbf24";
         t.innerHTML = `<svg class="tail" viewBox="0 0 224 ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="${H - N - B}" x2="0" y2="${H}">
           <stop offset="0" stop-color="#ffdf80"/><stop offset=".5" stop-color="#fbbf24"/><stop offset="1" stop-color="#e08c0b"/></linearGradient>
+          <pattern id="p" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H14V14H0Z" fill="#5b1a20"/><path d="M0 0H7V14H0Z" fill="#7f1d1d"/></pattern>
           <clipPath id="c"><path d="M4 4H220V${H - 5.7}L112 ${H - N - 4.3}L4 ${H - 5.7}Z"/></clipPath></defs>
-          <g clip-path="url(#c)"><path d="M0 ${H - B}L112 ${H - N - B}L224 ${H - B}V${H}H0Z" fill="url(#g)"/><path d="${band(5, 8)}" fill="#fbbf24" opacity=".6"/><path d="${band(18, 6)}" fill="#fbbf24" opacity=".28"/></g></svg>`;
+          <g clip-path="url(#c)"><path d="M0 ${H - B}L112 ${H - N - B}L224 ${H - B}V${H}H0Z" fill="url(#${cx ? "p" : "g"})"/><path d="${band(5, 8)}" fill="${edge}" opacity=".6"/><path d="${band(18, 6)}" fill="${edge}" opacity=".28"/></g></svg>`;
         root.append(t.firstChild);
         const b = h("span", "q");
-        b.innerHTML = FLAME;
-        b.append(`×${x}`);
-        b.title = `Win-streak bonus: ${own ? "your" : "their"} next win above the team's average gets ×${x} Elo · ${hot}${hot >= 5 ? "+" : ""} such wins in a row`;
-        row("bon", b);
+        b.innerHTML = cx ? DOWN : FLAME;
+        b.append(`×${cx || x}`);
+        b.title = cx ? `Loss streak: ${own ? "you" : "they"} lost the last ${cold >= 6 ? "6 or more" : cold} games playing below the team's average, so ${own ? "your" : "their"} next win gives only ×${cx} Elo` : `Win-streak bonus: ${own ? "your" : "their"} next win above the team's average gets ×${x} Elo · ${hot}${hot >= 5 ? "+" : ""} such wins in a row`;
+        row(cx ? "bon cut" : "bon", b);
       }
       if (got) {
         const s = h("span", "", role ? ROLE_LOOK[role][0] : "No role yet");
@@ -11552,6 +11603,7 @@
     .wsb.up { --bb: #0f2a1c; } .wsb.dn { --bb: #2a1212; }
     .wsb span { color: #fbbf24; -webkit-text-fill-color: transparent; background: linear-gradient(90deg, #f59e0b, #fde68a, #fbbf24, #f59e0b) 0 0 / 250% 100%;
       -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 6px rgba(251,191,36,.45)); animation: wsShine 3.2s ease-in-out infinite; }
+    .wsb.cut span { color: #f87171; -webkit-text-fill-color: currentColor; background: none; animation: none; }
     @keyframes wsShine { 0% { background-position: 100% 0; } 100% { background-position: -150% 0; } }
     /* In a live match the level bar makes way for the match: map, Elo for a win / a loss, win chance. */
     .im { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; border-radius: 7px; border: 1px solid rgba(248,113,113,.35); background: rgba(248,113,113,.07); font-size: 11px; }
@@ -11610,7 +11662,8 @@
     .imm { color: #e7e7ea; margin-right: 4px; } .im .u { margin: 0 0 0 4px; } .imc { color: #8a8b96; font-weight: 600; font-size: 10.5px; margin-left: 6px; } .imh { font-size: 10px; }
     .gr .dt.f { width: 6px; height: 6px; margin: -3px 0 0 -3px; }
     .st > div.hot { border-color: rgba(251,191,36,.45); background: rgba(251,191,36,.06); box-shadow: inset 0 0 12px rgba(251,191,36,.08); }
-    .st b em.wsb { color: #fbbf24; font-size: 11px; text-shadow: 0 0 8px rgba(251,191,36,.55); margin-left: 5px; }
+    .st b em.wsb { display: inline; padding: 0; background: none; border: 0; color: #fbbf24; font-size: 11px; text-shadow: 0 0 8px rgba(251,191,36,.55); margin-left: 5px; }
+    .st b em.wsb.cut { color: #f87171; text-shadow: none; }
     .st > div.hot small { color: #fbbf24; opacity: .85; }
     .gr svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
     .gr .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
@@ -11817,7 +11870,11 @@
       sb.append(h("em", "wsb", `🔥 ×${hot >= 3 ? "1.2" : "1.15"}`));
       sb.parentTitle = `Win-streak bonus: your next win above your team's average gets ×${hot >= 3 ? "1.20" : "1.15"} Elo`;
     }
+    // v7.6.3: with Karasu's loss-streak penalty on (3+ losses in a row below your team's average): "5L ×0.55".
+    const cold = globalThis.KarasuSession?.coldStreak ? KarasuSession.coldStreak([...all].sort((a, b) => b.t - a.t)) : 0;
+    if (cold >= 3) sb.append(h("em", "wsb cut", `×${M.lossPenalty(cold)}`));
     cell(sb, "Streak");
+    if (cold >= 3) st.lastChild.title = `${TIPS.Streak}\nLoss streak: your next win gives only ×${M.lossPenalty(cold)} Elo`;
     if (hot >= 2) { st.lastChild.classList.add("hot"); st.lastChild.title = `${TIPS.Streak}\n${sb.parentTitle}`; }
     const lb = h("b", ""); lb.append(h("span", "pos", `${bestW}W`), h("i", "", "/"), h("span", "neg", `${worstL}L`));
     cell(lb, "Longest");
@@ -11958,6 +12015,14 @@
       ws.title = `${hot} wins in a row above your team's average: your next win like that gets Karasu's ×${hot >= 3 ? "1.20" : "1.15"} Elo bonus`;
       cd.append(ws);
     }
+    // v7.6.3: the loss-streak penalty in the same place, in plain red.
+    const cold = S.coldStreak ? S.coldStreak([...c.games].sort((a, b) => b.t - a.t)) : 0;
+    if (cold >= 3) {
+      const ws = h("div", "wsb cut " + dir);
+      ws.append(h("span", "", `Loss streak: win ×${M.lossPenalty(cold)}`));
+      ws.title = `You lost the last ${cold >= 6 ? "6 or more" : cold} games playing below your team's average, so Karasu cuts your next win to ×${M.lossPenalty(cold)}. One loss at or above the team's average, or a win, clears it.`;
+      cd.append(ws);
+    }
     const bd = h("div", "bd");
     const r1 = h("div", "r1");
     const wl = h("span", ""); wl.append(h("span", "pos", String(s.w)), h("span", "u", "W"), h("span", "mu", " – "), h("span", "neg", String(s.l)), h("span", "u", "L"));
@@ -11988,7 +12053,8 @@
       if (lm.chance != null) im.append(h("div", "imc", `${lm.chance}% win chance`));
       im.title = `Live match: +${lm.win} if you win, −${lm.loss} if you lose at your ${lm.rating?.toFixed(2) ?? ""} HLTV average`
         + (lm.winLo != null ? `; from +${lm.winLo} to +${lm.winHi} for a win and −${lm.lossLo} to −${lm.lossHi} for a loss across your usual HLTV range` : "")
-        + (lm.hot >= 2 ? `. Win-streak bonus on: a win above your team's average gets ×${lm.hot >= 3 ? "1.20" : "1.15"}` : "") + ".";
+        + (lm.hot >= 2 ? `. Win-streak bonus on: a win above your team's average gets ×${lm.hot >= 3 ? "1.20" : "1.15"}` : "")
+        + (lm.cold >= 3 ? `. Loss-streak penalty on: this win is cut to ×${M.lossPenalty(lm.cold)}` : "") + ".";
       bd.append(im);
     } else {
       // v5.9.4 (Miroslav: smaller): the last results sit at the end of the W–L / HLTV row.

@@ -95,6 +95,17 @@
     return k;
   }
 
+  // Loss-streak penalty (v7.6.3): Competitive losses in a row, newest first, each below your team's average.
+  // 3+ means Karasu cuts your next win, see model.js lossPenalty.
+  function coldStreak(games) {
+    let k = 0;
+    for (const g of games || []) {
+      if (g.ty && g.ty !== "Competitive") continue;
+      if (!g.win && g.pm != null && g.pm < 1) k++; else break;
+    }
+    return k;
+  }
+
   // Cached games, refreshed when older than FRESH (or when force is set). Calls back once with the
   // cache (if any) and again after a successful fetch. Failing fetches keep the cache.
   function load(steam, cb, force) {
@@ -112,5 +123,5 @@
     }); } catch { cb(null); }
   }
 
-  globalThis.KarasuSession = { fetchGames, session, tilt, hotStreak, load, KEY, GAP, FRESH };
+  globalThis.KarasuSession = { fetchGames, session, tilt, hotStreak, coldStreak, load, KEY, GAP, FRESH };
 })();
