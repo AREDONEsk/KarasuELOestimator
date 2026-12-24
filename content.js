@@ -9025,6 +9025,9 @@
     .next.cut { color: #fecaca; }
     .bon { bottom: ${FU(52)}; display: flex; align-items: center; justify-content: center; gap: ${FU(5)}; font-size: ${FU(29)}; line-height: 1; color: #1a1204; }
     .bon.cut { color: #fff1f1; }
+    /* 1px black outline on the red hem's light text (v7.7.2, Miroslav); the stroke is painted under the letters. */
+    .next.cut, .bon.cut { -webkit-text-stroke: 2px #000; paint-order: stroke fill; }
+    .bon.cut svg { filter: drop-shadow(1px 0 #000) drop-shadow(-1px 0 #000) drop-shadow(0 1px #000) drop-shadow(0 -1px #000); overflow: visible; }
     .bon svg { width: ${FU(24)}; height: ${FU(24)}; }
     .bon span { pointer-events: auto; display: inline-flex; align-items: center; gap: inherit; }`;
   const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5.5 12.5L12 19l6.5-6.5" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
