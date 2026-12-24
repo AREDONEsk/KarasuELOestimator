@@ -4403,6 +4403,10 @@
       .match-overview__team .match-overview__history > div:not([${RBOX}="role"]) { padding: 3px 4px !important; }
       .match-overview__team .match-overview__meta { column-gap: 5px !important; --kee-fpad: 2px 2px 2px 3px; --kee-fcpl: 2px; }
       .match-overview__team[data-kee-tight] .match-overview__meta { --kee-fl: none; }
+      /* v7.6.2 (Miroslav): Matches and Win rate are only as wide as their numbers here; the hover title keeps the full words. */
+      .match-overview__team .match-overview__history > :is([title="Matches"], [data-karasu-title="Matches"], [title="Win rate"], [data-karasu-title="Win rate"]) dt { font-size: 0 !important; gap: 0 !important; }
+      .match-overview__team .match-overview__history > :is([title="Matches"], [data-karasu-title="Matches"], [title="Win rate"], [data-karasu-title="Win rate"]) dt::after { font-size: 10px; content: "MP"; }
+      .match-overview__team .match-overview__history > :is([title="Win rate"], [data-karasu-title="Win rate"]) dt::after { content: "Win%"; }
     }
     @container roster (max-width: 359.98px) { /* v7.6.1: a phone-sized window */
       .match-overview__team .match-overview__meta { column-gap: 5px !important; --kee-fpad: 2px 2px 2px 3px; --kee-fcpl: 2px; --kee-fl: none; }
