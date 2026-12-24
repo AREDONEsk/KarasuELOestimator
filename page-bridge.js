@@ -8,6 +8,8 @@
 // and current party (Steam ID, name, avatar, online), and "invite" calls Karasu's own party invite for the
 // players of the saved party you clicked, the same function its "Invite friends" window uses.
 // "friendElo" gives content.js your friends' names, Steam IDs, avatars and Elo for the Friends panel's rows and hover cards, and
+// "queueMix" gives queue-wait.js three counts for the wait estimate (players in queue, players online and not in a match, and
+// how many of those are near your Elo), and "queueWatch" tells it when your own search starts and when a match is found.
 // "online" tells steam.js which of the Steam friends it lists are online on Karasu, from the same store.
 (() => {
   "use strict";
@@ -74,9 +76,52 @@
     }
     return res;
   }
+  // ---------- Queue wait estimate (v7.8.3) ----------
+  function queueMix(busy, elo, near) {
+    const out = { keeQueueMix: true, ok: false, queued: 0, free: 0, near: 0 };
+    try {
+      const mm = pinia()?._s?.get("matchmaking"), me = String(pinia()?.state?.value?.auth?.me?.steam_id || "");
+      const n = Number(mm?.queuedPlayers?.Competitive);
+      if (!Number.isFinite(n)) return out;
+      const skip = new Set((Array.isArray(busy) ? busy : []).map(String));
+      const free = (mm.playersOnline || []).filter((p) => p?.steam_id && String(p.steam_id) !== me && !skip.has(String(p.steam_id)));
+      out.queued = n;
+      out.free = free.length;
+      out.near = free.filter((p) => p.elo?.competitive != null && Math.abs(Number(p.elo.competitive) - elo) <= near).length;
+      out.ok = true;
+    } catch { /* Karasu changed its store: no estimate */ }
+    return out;
+  }
+  // Your own searches: a message when one starts and when its match is found. Follows the store's changes, so it also
+  // works in a background tab, where timers hardly run. A search already running when the page loads isn't timed.
+  let watching = false, search = null, lastFound = null;
+  function queueWatch() {
+    if (watching) return true;
+    const mm = pinia()?._s?.get("matchmaking");
+    if (typeof mm?.$subscribe !== "function") return false;
+    const look = () => {
+      try {
+        const j = mm.joinedMatchmakingQueues, d = j?.details, id = j?.confirmation?.confirmationId;
+        if (id && id !== lastFound) {
+          lastFound = id;
+          if (search?.at) window.postMessage({ keeQueueFound: true, id: String(id), secs: (Date.now() - search.at) / 1000 }, location.origin);
+          search = {}; // back in the queue after a missed accept: not timed
+        } else if (d && !search) {
+          const age = Math.abs(Date.now() - new Date(d.joinedAt).getTime());
+          search = age < 60000 ? { at: Date.now() } : {};
+          if (search.at) window.postMessage({ keeQueueStart: true, type: String(d.type || "") }, location.origin);
+        } else if (!d && !id) search = null;
+      } catch { /* Karasu changed its store */ }
+    };
+    mm.$subscribe(look, { detached: true });
+    look();
+    return (watching = true);
+  }
   window.addEventListener("message", async (e) => {
     if (e.source !== window || !e.data) return;
-    if (e.data.keeAsk === "friendElo") { // content.js: the Elo Karasu's friend list already holds, for the Friends panel's rows
+    if (e.data.keeAsk === "queueMix") window.postMessage(queueMix(e.data.busy, Number(e.data.elo), Number(e.data.near)), location.origin);
+    else if (e.data.keeAsk === "queueWatch") { if (queueWatch()) window.postMessage({ keeQueueWatching: true }, location.origin); }
+    else if (e.data.keeAsk === "friendElo") { // content.js: the Elo Karasu's friend list already holds, for the Friends panel's rows
       let list = [];
       try {
         list = (pinia()?._s?.get("matchmaking")?.friends || []).filter((f) => f?.name).map((f) => ({ id: f.steam_id ? String(f.steam_id) : null, name: String(f.name), avatar: String(f.avatar_url || ""), elo: Number(f.elo?.competitive ?? f.elo) || null }));
