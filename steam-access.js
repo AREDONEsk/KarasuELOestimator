@@ -1,4 +1,4 @@
-// The "Allow Steam access" button of steam.html: the same switch and access as Steam friends in the popup's Tools tab.
+// The "Agree and allow Steam access" button of steam.html: the same switch and access as Steam friends in the popup's Tools tab.
 document.getElementById("go").addEventListener("click", async () => {
   const msg = document.getElementById("msg");
   const ok = await chrome.permissions.request({ origins: ["https://steamcommunity.com/*"] }).catch(() => false);
