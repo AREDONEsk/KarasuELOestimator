@@ -1,6 +1,6 @@
 // Renders the team cards (content.js) on test/match-finished.html, a trimmed copy of a real finished
-// Karasu match, and saves test/chips.png. Pass "noscoreboard" to test the approximate path.
-// Usage: node test/render-chips.js [noscoreboard]
+// Karasu match, and saves test/chips.png. No API here, so it uses the approximate path; test/pre-elo.js checks the exact one.
+// Usage: node test/render-chips.js
 const { chromium } = require("playwright");
 const path = require("path");
 (async () => {
@@ -14,7 +14,6 @@ const path = require("path");
   });
   page.on("pageerror", (e) => console.error("page error:", e.message));
   await page.goto("file://" + path.join(__dirname, "match-finished.html"));
-  if (process.argv[2] === "noscoreboard") await page.evaluate(() => document.querySelector("table.match-scoreboard").remove());
   await page.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
   const box = page.locator("[data-kee-box]");
@@ -23,6 +22,6 @@ const path = require("path");
   console.log(await page.evaluate(() => [...document.querySelector("[data-kee-box]").shadowRoot.querySelectorAll(".card")]
     .map((c) => c.querySelector(".pct").textContent + " " + (c.querySelector(".sub")?.textContent || "") + " | "
       + [...c.querySelectorAll(".chip")].map((x) => x.querySelector(".nm").textContent + " " + x.querySelector(".ce").textContent).join(", ")).join("\n")));
-  await box.screenshot({ path: path.join(__dirname, process.argv[2] === "noscoreboard" ? "chips-approx.png" : "chips.png") });
+  await box.screenshot({ path: path.join(__dirname, "chips.png") });
   await browser.close();
 })();

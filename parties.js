@@ -231,8 +231,11 @@
     // Normal page: the row uses the empty band Karasu keeps above the cards (72 px, the captain's crown at its bottom),
     // so it doesn't push the Queue button down (v7.4.4).
     const old = !!st && !document.documentElement.hasAttribute("data-kee-fancy");
+    // On a small window that band is lower than the row, so the row takes only what is free above the first card label (v7.8.2).
+    const tops = old ? [...strip.querySelectorAll("[data-kee-queue]")].map((e) => e.getBoundingClientRect()).filter((r) => r.height).map((r) => r.top) : [];
+    const free = tops.length ? Math.max(0, Math.min(32, Math.round(Math.min(...tops) - strip.getBoundingClientRect().top - 4))) : 32;
     const lift = !old ? 0 : document.querySelector(".party-captain-crown") ? 6 : 0;
-    const css = `position:relative;z-index:3;${old ? `margin-bottom:${lift - 32}px;` : ""}`;
+    const css = `position:relative;z-index:3;${old ? `margin-bottom:${Math.max(lift - 32, -free)}px;` : ""}`;
     if (host.dataset.css !== css) { host.dataset.css = css; host.style.cssText = css; }
     if (!document.hidden && Date.now() - askedAt > (st?.loaded ? 3000 : 700)) ask();
   }

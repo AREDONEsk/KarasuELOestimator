@@ -11,7 +11,6 @@ const XP = [1000, 12, 620, process.env.KPLUS_MAX ? 1000 : +(process.env.KPLUS ??
 const PLUS = new Set(["Killua", "xBUGx"]);
 let i = 0;
 const html = fs.readFileSync(path.join(__dirname, "match-finished.html"), "utf8")
-  .replace(/<table class="match-scoreboard[\s\S]*?<\/table>/, "")
   // Karasu puts the country flag before the name (the brush must cover both, v6.9.8).
   .replace(/class="match-overview__name"><button/g, 'class="match-overview__name"><span class="flag" style="display:inline-block;width:18px;height:12px;background:linear-gradient(#fff 33%,#0052b4 33% 66%,#d80027 66%);border-radius:2px"></span><button')
   .replace(/<li class="match-overview__player"><div class="match-overview__identity">/g, () => {
