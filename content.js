@@ -3037,7 +3037,11 @@
       const others = [...line.children].filter((c) => c !== btn && c !== vb && c !== mvp && c.getBoundingClientRect().width);
       const n = others.length + (vb ? 1 : 0) + (mvp ? 1 : 0);
       const gap = 6;
-      const base = Math.min(btn.scrollWidth, NAME_WANT) + n * gap + others.reduce((t, c) => t + c.getBoundingClientRect().width, 0);
+      const base = Math.min(btn.scrollWidth, NAME_WANT) + n * gap + [...others, vb, mvp].reduce((t, c) => {
+        if (!c) return t;
+        const cs = getComputedStyle(c);
+        return t + (c === vb || c === mvp ? 0 : c.getBoundingClientRect().width) + (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.marginRight) || 0);
+      }, 0);
       const room = line.clientWidth + 0.5;
       // v5.8.6: always icon-only on a row whose "Left match" pill is still on the name line.
       const left = !rowsOn && !!line.querySelector(":scope > [data-kee-left]");
