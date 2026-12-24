@@ -4394,6 +4394,9 @@
       .match-overview__team .match-overview__meta { column-gap: 5px !important; --kee-fpad: 2px 2px 2px 3px; --kee-fcpl: 2px; }
       .match-overview__team[data-kee-tight] .match-overview__meta { --kee-fl: none; }
     }
+    @container roster (max-width: 359.98px) { /* v7.6.1: a phone-sized window */
+      .match-overview__team .match-overview__meta { column-gap: 5px !important; --kee-fpad: 2px 2px 2px 3px; --kee-fcpl: 2px; --kee-fl: none; }
+    }
   `;
   function compactStats() {
     // v4.4.3/4.4.4's cloned Avg kills cells, if a page still has them.
