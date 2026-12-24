@@ -9017,9 +9017,9 @@
     .tail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
     /* The streak hem moves only now and then (v7.7.0, Miroslav: not distracting): a shine over the gold one, the torn end flares up. */
     .tail .shine { transform: translateX(-160px); animation: shine 14s linear 2s infinite; }
-    .tail .burn { opacity: .3; animation: burn 14s ease-in-out 2s infinite; }
+    .tail .burn { opacity: .15; animation: burn 14s ease-in-out 2s infinite; }
     @keyframes shine { 0% { transform: translateX(-160px); } 9%, 100% { transform: translateX(300px); } }
-    @keyframes burn { 0%, 16%, 100% { opacity: .3; } 8% { opacity: 1; } }
+    @keyframes burn { 0%, 16%, 100% { opacity: .15; } 8% { opacity: .5; } }
     @media (prefers-reduced-motion: reduce) { .tail .shine, .tail .burn { animation: none; } }
     .next { bottom: ${FU(84)}; font-size: max(8.5px, ${FU(14.5)}); line-height: ${FU(18)}; font-weight: 700; letter-spacing: .07em; color: #4a2c02; }
     .next.cut { color: #fecaca; }
