@@ -4361,6 +4361,7 @@
   // v7.5.9: between 500 and 620px the Role tile (v5.2.5) left too little room for Elo + FORM + FACEIT, so
   // FACEIT dropped onto a line of its own and every row grew. Gaps and paddings are tighter there, and if
   // that still isn't enough fcAlign sets data-kee-tight on the team, which drops the word FORM.
+  const PAD_ICON = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6C2.6 9.4 2 14.5 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.4-1.4a2 2 0 0 1 1.4-.6h4.4a2 2 0 0 1 1.4.6L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.500-.6-6.600-.7-7.300A4 4 0 0 0 17.300 5z"/></svg>');
   const COMPACT_CSS = `
     .match-overview__team .match-overview__history { grid-template-columns: repeat(4, max-content) !important; justify-content: end !important; column-gap: 4px !important; }
     .match-overview__team .match-overview__history > div:not(.match-overview__rating):not([${RBOX}]):not(:is([title="Matches"], [data-karasu-title="Matches"])):not(:is([title="Win rate"], [data-karasu-title="Win rate"])):not(:is([title="ADR"], [data-karasu-title="ADR"])) { display: none !important; }
@@ -4369,6 +4370,12 @@
     .match-overview__team .match-overview__history > :is([title="ADR"], [data-karasu-title="ADR"]) { order: 2; }
     .match-overview__team .match-overview__history > .match-overview__rating { order: 3; }
     .match-overview__team .match-overview__history > :is([title="Win rate"], [data-karasu-title="Win rate"]) { order: 4; }
+    /* v7.6.6 (Miroslav): at every size a gamepad stands for "Matches" and "Win %" for "Win rate", so the tiles are about as wide as their numbers; the hover title keeps the full words. */
+    .match-overview__team .match-overview__history > :is([title="Matches"], [data-karasu-title="Matches"], [title="Win rate"], [data-karasu-title="Win rate"]) dt { font-size: 0 !important; gap: 0 !important; }
+    .match-overview__team .match-overview__history > :is([title="Matches"], [data-karasu-title="Matches"], [title="Win rate"], [data-karasu-title="Win rate"]) dt > * { display: none !important; }
+    .match-overview__team .match-overview__history > :is([title="Win rate"], [data-karasu-title="Win rate"]) dt::after { content: "Win %"; font-size: 10px; }
+    .match-overview__team .match-overview__history > :is([title="Matches"], [data-karasu-title="Matches"]) dt::after { content: ""; width: 14px; height: 14px; background: currentColor;
+      -webkit-mask: url("${PAD_ICON}") center / contain no-repeat; mask: url("${PAD_ICON}") center / contain no-repeat; }
     @container roster (min-width: 500px) {
       .match-overview__team .match-overview__history { grid-area: 1 / 3 !important; align-self: center !important; }
       .match-overview__team .match-overview__markers:empty { display: none !important; }
@@ -4384,10 +4391,6 @@
       .match-overview__team .match-overview__history > div:not([${RBOX}="role"]) { padding: 3px 4px !important; }
       .match-overview__team .match-overview__meta { column-gap: 5px !important; --kee-fpad: 2px 2px 2px 3px; --kee-fcpl: 2px; }
       .match-overview__team[data-kee-tight] .match-overview__meta { --kee-fl: none; }
-      /* v7.6.2 (Miroslav): Matches and Win rate are only as wide as their numbers here; the hover title keeps the full words. */
-      .match-overview__team .match-overview__history > :is([title="Matches"], [data-karasu-title="Matches"], [title="Win rate"], [data-karasu-title="Win rate"]) dt { font-size: 0 !important; gap: 0 !important; }
-      .match-overview__team .match-overview__history > :is([title="Matches"], [data-karasu-title="Matches"], [title="Win rate"], [data-karasu-title="Win rate"]) dt::after { font-size: 10px; content: "MP"; }
-      .match-overview__team .match-overview__history > :is([title="Win rate"], [data-karasu-title="Win rate"]) dt::after { content: "Win%"; }
     }
     @container roster (max-width: 359.98px) { /* v7.6.1: a phone-sized window */
       .match-overview__team .match-overview__meta { column-gap: 5px !important; --kee-fpad: 2px 2px 2px 3px; --kee-fcpl: 2px; --kee-fl: none; }
