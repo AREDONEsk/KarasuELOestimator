@@ -1,5 +1,5 @@
-// Estimated wait: the "i" next to "players in queue" (queue-wait.js + page-bridge.js + content.js on test/queue.html, API and store faked).
-// Checks the estimate's steps, the bubble on both queue designs (opens, inside the window, closes), no "i" outside 5v5,
+// Estimated wait: the row under "players in queue" (queue-wait.js + page-bridge.js + content.js on test/queue.html, API and store faked).
+// Checks the estimate's steps, the bubble on both queue designs (opens, inside the window, closes), no row outside 5v5,
 // and that a search is timed and saved once. Saves test/queue-wait-*.png. Usage: node test/queue-wait.js
 const { chromium } = require("playwright");
 const fs = require("fs"), path = require("path"), assert = require("assert");
@@ -58,18 +58,18 @@ const ME = "76561198082306844";
   assert.deepEqual(n.min, [3, 3, 6]); assert.deepEqual(n.range, ["~1–2 min", "~2–6 min", "~7–21 min", "30+ min"]);
 
   // ---------- The bubble, both designs ----------
-  assert.equal(calls.length, 0, "nothing is asked before the bubble opens");
   const look = async (page, name) => {
-    await page.locator(".wi").hover(); await page.waitForTimeout(700);
+    await page.locator(".w").hover(); await page.waitForTimeout(700);
     const b = await bubble(page);
-    assert(b.open, name); assert.match(b.text, /~2–6 min/); assert.match(b.text, /10 in queue, a match starts about every 3 min/); assert.match(b.text, /30 free players online within 400 Elo/);
+    assert(b.open, name); assert.equal(await page.locator(".w").innerText().then((t) => t.replace(/\s+/g, " ")), "estimated wait ~2–6 min");
+    assert.equal(await inFo(page, (r) => r.querySelector(".p").offsetHeight), 64); assert.match(b.text, /~2–6 min/); assert.match(b.text, /10 in queue, a match starts about every 3 min/); assert.match(b.text, /30 free players online within 400 Elo/);
     assert(b.box[0] >= 0 && b.box[1] >= 0 && b.box[2] <= b.win[0] && b.box[3] <= b.win[1], `${name} inside the window: ${b.box}`);
     await page.screenshot({ path: path.join(__dirname, `queue-wait-${name}.png`) });
     await page.mouse.move(5, 5); await page.waitForTimeout(400);
     assert.equal((await bubble(page)).open, false, `${name} closes`);
   };
   await look(page, "fancy");
-  await page.locator(".wi").focus(); await page.waitForTimeout(300); assert((await bubble(page)).open, "opens with the keyboard");
+  await page.locator(".w").focus(); await page.waitForTimeout(300); assert((await bubble(page)).open, "opens with the keyboard");
   await page.keyboard.press("Escape"); assert.equal((await bubble(page)).open, false);
   assert.equal(calls.length, 1, "matches asked for once a minute at most");
 
@@ -87,17 +87,18 @@ const ME = "76561198082306844";
   await page.evaluate(() => { __q({ confirmation: { confirmationId: "c3" } }); __q({}); __q({ details: { type: "Competitive", joinedAt: new Date(Date.now() - 300e3).toISOString() } }); __q({ confirmation: { confirmationId: "c4" } }); });
   await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => window.__local.queueWaits.length), 1);
-  await page.locator(".wi").hover(); await page.waitForTimeout(500);
+  await page.waitForTimeout(16000); // the row looks again every 15 s
+  await page.locator(".w").hover(); await page.waitForTimeout(500);
   assert.match((await bubble(page)).text, /adjusted with your last queue\./);
-  // 2v2 picked: no "i".
+  // 2v2 picked: no row.
   await page.evaluate(() => { document.querySelectorAll(".queue-stat-detail").forEach((x) => { if (x.textContent === "5v5") x.textContent = "2v2"; }); });
   await page.waitForTimeout(700);
-  assert.equal(await page.locator(".wi").isVisible(), false);
+  assert.equal(await page.locator(".w").isVisible(), false);
   await page.close();
 
   await Promise.all([[{ fancy: false }, "normal"], [{ w: 1170, h: 660 }, "small"]].map(async ([o, name]) => { const { page } = await open(o); await look(page, name); await page.close(); }));
   ({ page } = await open({ api: false }));
-  await page.locator(".wi").hover(); await page.waitForTimeout(600);
+  await page.locator(".w").hover(); await page.waitForTimeout(600);
   assert.match((await bubble(page)).text, /Unknown/);
   await browser.close();
   console.log("ok");
