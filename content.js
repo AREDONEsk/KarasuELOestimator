@@ -7397,9 +7397,18 @@
   function hcTarget(t) {
     if (t && t.nodeType === 3) t = t.parentElement;
     if (!t || t.nodeType !== 1 || t.closest("[data-kee-hc]")) return null;
+    // Friends panel (v7.7.8): Karasu's friend rows carry no Steam ID, so it comes from the page's own friend list.
+    const fr = t.closest(".friend-row__main");
+    if (fr) {
+      const name = fr.querySelector(".friend-row__name")?.textContent.trim(), f = friendOf(fr);
+      if (!name || f === null) return null; // two friends share this name and can't be told apart
+      return { el: fr, steam: f?.id || null, name, elo: f?.elo ?? null, beside: fr.closest(".friends-panel") };
+    }
     const a = t.closest('a[href*="/players/"]');
     if (a) {
       const steam = hcSteamIn(a);
+      const mine = a.getRootNode().host; // a row of our STEAM tab (steam.js)
+      if (steam && mine?.hasAttribute?.("data-kee-steam")) return { el: a, steam, name: a.querySelector(".nm")?.textContent || "", beside: mine.closest(".friends-panel") };
       // Not a link to the profile you're already on, and not a big block (a whole card or row) that merely links.
       if (!steam || location.pathname.startsWith(`/players/${steam}`)) return null;
       const r = a.getBoundingClientRect();
@@ -7434,11 +7443,6 @@
       const row = inv.closest("li.invite-friend");
       const meta = row?.querySelector(".invite-friend-meta");
       return { el: inv, steam: cardSteam(row), name: inv.textContent.trim(), elo: meta ? elosIn(meta)[0] ?? null : null };
-    }
-    const fp = t.closest(".friend-card .friend-player .text-left > div:first-child");
-    if (fp) {
-      const meta = fp.parentElement.querySelector(".friend-meta");
-      return { el: fp, steam: cardSteam(fp.closest(".friend-card")), name: fp.textContent.trim(), elo: meta ? elosIn(meta)[0] ?? null : null };
     }
     return null;
   }
@@ -7522,16 +7526,24 @@
       animation: hcSk 1.1s linear infinite; margin-top: 8px; }
     @keyframes hcSk { to { background-position: -200% 0; } }
     ${HL_CSS}`;
-  let hcHost = null, hcFor = null, hcShowT = 0, hcHideT = 0, hcSeq = 0;
+  let hcHost = null, hcFor = null, hcShowT = 0, hcHideT = 0, hcSeq = 0, hcShut = null; // hcShut: the name you clicked, no card on it until you leave it
   function hcClose() {
     clearTimeout(hcShowT); clearTimeout(hcHideT);
     hcSeq++;
     hcHost?.remove(); hcHost = null; hcFor = null;
   }
-  function hcPlace(anchor) {
+  function hcPlace({ el: anchor, beside }) {
     if (!hcHost) return;
     const r = anchor.getBoundingClientRect(), c = hcHost.shadowRoot.querySelector(".c");
     const w = c.offsetWidth, ht = c.offsetHeight, vw = innerWidth, vh = innerHeight;
+    // A narrow list (the Friends panel): next to it, so the card doesn't cover the other rows and their buttons.
+    const p = beside?.getBoundingClientRect();
+    const x = !p ? -1 : p.left - 8 - w >= 8 ? p.left - 8 - w : p.right + 8 + w <= vw - 8 ? p.right + 8 : -1;
+    if (x >= 0) {
+      hcHost.style.top = `${Math.round(Math.max(8, Math.min(vh - ht - 8, r.top)))}px`;
+      hcHost.style.left = `${Math.round(x)}px`;
+      return;
+    }
     const below = r.bottom + 8 + ht <= vh - 8 || r.top - 8 - ht < 8;
     const top = below ? r.bottom + 8 : r.top - 8 - ht;
     const left = Math.max(8, Math.min(vw - w - 8, r.left));
@@ -7700,7 +7712,10 @@
     hcHost.addEventListener("mouseleave", () => { clearTimeout(hcHideT); hcHideT = setTimeout(hcClose, HC_HIDE); });
     document.body.append(hcHost);
     hcFill(c, tg, null);
-    hcPlace(tg.el);
+    hcPlace(tg);
+    // Scrolling inside our own shadow roots (the STEAM tab) never reaches the document's scroll listener.
+    const within = tg.el.getRootNode();
+    if (within !== document) within.addEventListener("scroll", hcClose, { passive: true, capture: true, once: true });
     let steam = tg.steam;
     if (!steam && tg.name) steam = await hcSteamByName(tg.name, tg.elo);
     if (seq !== hcSeq) return;
@@ -7710,7 +7725,7 @@
     else { try { d = await hcGet(steam); } catch { d = { failed: true }; } }
     if (seq !== hcSeq || !hcHost) return;
     hcFill(c, tg, d);
-    hcPlace(tg.el);
+    hcPlace(tg);
   }
   function hcOver(e) {
     if (!alive()) return; // hover cards are always on (v5.6.5, no switch)
@@ -7719,13 +7734,20 @@
     const tg = hcTarget(e.composedPath?.()[0] || e.target);
     if (tg && tg.el === hcFor) { clearTimeout(hcHideT); return; }
     clearTimeout(hcShowT);
+    if (tg && tg.el === hcShut) return;
+    hcShut = null;
     if (!tg) { if (hcHost) { clearTimeout(hcHideT); hcHideT = setTimeout(hcClose, HC_HIDE); } return; }
     if (hcHost) { clearTimeout(hcHideT); hcHideT = setTimeout(hcClose, HC_HIDE); }
     hcShowT = setTimeout(() => { if (tg.el.isConnected && tg.el.matches(":hover")) hcOpen(tg); }, HC_DELAY);
   }
   document.addEventListener("mouseover", hcOver, { passive: true });
   document.addEventListener("scroll", () => { if (hcHost) hcClose(); }, { passive: true, capture: true });
-  document.addEventListener("pointerdown", (e) => { if (hcHost && !(e.composedPath?.() || []).includes(hcHost)) hcClose(); }, true);
+  document.addEventListener("pointerdown", (e) => {
+    const path = e.composedPath?.() || [];
+    if (hcHost && path.includes(hcHost)) return;
+    hcClose();
+    hcShut = hcTarget(path[0])?.el || null;
+  }, true);
   addEventListener("popstate", hcClose);
 
 
@@ -10272,6 +10294,14 @@
     friendElo = e.data.list;
     decorateFriendRows();
   });
+  // The friend a row shows: undefined when not in the list, null when friends share the name and the picture
+  // doesn't tell them apart (the row carries no Steam ID).
+  function friendOf(main) {
+    const name = main.querySelector(".friend-row__name")?.textContent.trim();
+    const src = main.querySelector(".friend-row__avatar img")?.getAttribute("src") || "";
+    const same = friendElo.filter((f) => f.name.trim() === name);
+    return same.length > 1 ? same.find((x) => x.avatar && x.avatar === src) || null : same[0];
+  }
   function decorateFriendRows() {
     const mains = document.querySelectorAll(".friend-row .friend-row__main");
     if (!mains.length) return;
@@ -10281,11 +10311,7 @@
     if (Date.now() - friendEloAt > 5000) { friendEloAt = Date.now(); window.postMessage({ keeAsk: "friendElo" }, location.origin); }
     for (const [i, main] of [...mains].entries()) {
       const pad = `${widest - rooms[i]}px`;
-      const name = main.querySelector(".friend-row__name")?.textContent.trim();
-      const src = main.querySelector(".friend-row__avatar img")?.getAttribute("src") || "";
-      // The row carries no Steam ID: two friends with the same name are told apart by their picture, or left out.
-      const same = friendElo.filter((f) => f.name.trim() === name);
-      const f = same.length > 1 ? same.find((x) => x.avatar && x.avatar === src) : same[0];
+      const f = friendOf(main);
       let eh = main.querySelector(`:scope > [${FBOX}="elo"]`);
       if (!f?.elo) { eh?.remove(); continue; }
       const lv = M.level(f.elo), key = `${lv.label}|${f.elo}`;
