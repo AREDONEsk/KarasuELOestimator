@@ -25,7 +25,11 @@ const CSS = `
   .match-overview__history dt { display: flex; font-size: 10px; justify-content: flex-end; margin-bottom: 2px; }
   .match-overview__history dd { margin: 0; font-weight: 600; }
   .match-overview__rating { padding-inline: 7px; }
+  .match-overview__markers { align-items: center; display: flex; flex-shrink: 0; gap: 4px; order: 9; }
+  .match-overview__ready { align-items: center; color: #4ade80; display: inline-flex; font-size: 11px; gap: 5px; }
+  .match-overview__ready svg { height: 14px; width: 14px; }
   @container roster (max-width: 719px) {
+    .match-overview__markers { grid-area: 1 / 3; }
     .match-overview__player { display: grid; gap: 4px 9px; grid-template-columns: 36px minmax(0, 1fr) auto; padding-block: 7px; }
     .match-overview__player > .av { grid-area: 1 / 1; }
     .match-overview__identity { grid-area: 1 / 2; }
@@ -54,7 +58,7 @@ const lineup = { matches_by_pk: { lineup_1: team(["rdo1337", "AREDONE", "Hrdina"
     const cell = (t, v) => `<div title="${t}"><dt>${t}</dt><dd>${v}</dd></div>`;
     const html = fs.readFileSync(path.join(__dirname, "match-finished.html"), "utf8")
       .replace(/<div title="K\/D">.*?<\/div>/g, cell("Matches", 147) + cell("Win rate", "47%") + cell("K/D", "1.20") + cell("ADR", 102))
-      .replace(/(<li class="match-overview__player">)/g, '$1<span class="av"></span>')
+      .replace(/(<li class="match-overview__player">)/g, '$1<span class="av"></span><div class="match-overview__markers"><span class="match-overview__ready"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/></svg>Ready</span></div>')
       .replace('<li class="match-overview__player">', '<li class="match-overview__player is-mvp">')
       .replace(/<span>\d{3} <span>Elo/g, "<span>1,771 <span>Elo");
     await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: html }));
@@ -87,11 +91,13 @@ const lineup = { matches_by_pk: { lineup_1: team(["rdo1337", "AREDONE", "Hrdina"
         const fb = fc.shadowRoot.querySelector(".fc").getBoundingClientRect();
         const nameBad = parts.some((r, i) => r.right > line.getBoundingClientRect().right + 1 || (parts[i + 1] && r.right > parts[i + 1].left + 1)
           || (r.right > fb.left + 1 && r.left < fb.right && r.bottom > fb.top + 2.5 && r.top < fb.bottom)) || line.querySelector(".match-overview__player-name").clientWidth < 24;
-        return { nameBad, h: Math.round(li.getBoundingClientRect().height), own: fc.hasAttribute("data-wrap"), stacked: hist.top > rank.bottom - 2,
+        // Karasu's "Ready" mark (before the match starts) never lands on the stat tiles or FACEIT.
+        const mk = R(".match-overview__markers"), hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+        return { nameBad: nameBad || hit(mk, hist) || hit(mk, f), h: Math.round(li.getBoundingClientRect().height), own: fc.hasAttribute("data-wrap"), stacked: hist.top > rank.bottom - 2,
           gapForm: Math.round(f.left - form.right), gapTiles: Math.round(hist.left - f.right), spill: li.scrollWidth > li.clientWidth + 1 };
       }));
       const bad = rows.filter((r) => r.own || r.spill || r.nameBad || r.gapForm < 0 || (!r.stacked && r.gapTiles < 0));
-      console.log(`${bad.length ? "FAIL" : "ok  "} strip ${strip ? "on " : "off"} roster ${w}px: heights ${[...new Set(rows.map((r) => r.h))]}, FACEIT on its own line in ${rows.filter((r) => r.own).length} rows, gap to FORM ${Math.min(...rows.map((r) => r.gapForm))}, to tiles ${Math.min(...rows.map((r) => r.gapTiles))}, bad name lines ${rows.filter((r) => r.nameBad).length}${rows[0].stacked ? " (tiles below)" : ""}`);
+      console.log(`${bad.length ? "FAIL" : "ok  "} strip ${strip ? "on " : "off"} roster ${w}px: heights ${[...new Set(rows.map((r) => r.h))]}, FACEIT on its own line in ${rows.filter((r) => r.own).length} rows, gap to FORM ${Math.min(...rows.map((r) => r.gapForm))}, to tiles ${Math.min(...rows.map((r) => r.gapTiles))}, overlaps ${rows.filter((r) => r.nameBad).length}${rows[0].stacked ? " (tiles below)" : ""}`);
       if (bad.length) fails.push(w);
       if (!strip) await page.locator(".match-overview__team").first().screenshot({ path: path.join(__dirname, `room-narrow-${w}.png`) });
     }

@@ -4388,6 +4388,12 @@
       .match-overview__team .match-overview__history { grid-area: 1 / 3 !important; align-self: center !important; }
       .match-overview__team .match-overview__markers:empty { display: none !important; }
     }
+    /* v7.6.1: Karasu puts its green "Ready" mark in the cell our tiles take, right on top of them. While the tiles are
+       up there it sits on the avatar's corner as a check instead, so no row moves when players ready up. */
+    @container roster (min-width: 500px) and (max-width: 719.98px) {
+      .match-overview__team .match-overview__markers:has(> .match-overview__ready) { grid-area: 1 / 1 !important; align-self: center; justify-self: end; margin: 26px -5px 0 0; z-index: 3; pointer-events: none; }
+      .match-overview__team .match-overview__markers > .match-overview__ready { font-size: 0 !important; gap: 0 !important; padding: 1px; border-radius: 50%; background: #0b0c10; }
+    }
     @container roster (min-width: 500px) and (max-width: 619.98px) {
       .match-overview__team .match-overview__history { column-gap: 3px !important; }
       .match-overview__team .match-overview__history > div:not([${RBOX}="role"]) { padding: 3px 4px !important; }
