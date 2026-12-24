@@ -3588,9 +3588,9 @@
     /* v5.8.6 (Miroslav): on a row with Karasu's Abandoned pill the badges are icon-only; hover shows the word. */
     .lb { display: inline-block; max-width: 80px; overflow: hidden; }
     :host([data-short]) .kp { padding: 2px 3px; gap: 0; }
-    :host([data-short]) .lb { max-width: 0; opacity: 0; transition: max-width .25s ease, opacity .2s ease, margin-left .25s ease; }
+    :host([data-short]) .lb { max-width: 0; opacity: 0; } /* v7.6.1: only the hover slides, so the name gets its room at once */
     :host([data-short]) .kp:hover { padding: 2px 5px 2px 3px; }
-    :host([data-short]) .kp:hover .lb { max-width: 80px; opacity: 1; margin-left: 3px; }
+    :host([data-short]) .kp:hover .lb { max-width: 80px; opacity: 1; margin-left: 3px; transition: max-width .25s ease, opacity .2s ease, margin-left .25s ease; }
     @media (prefers-reduced-motion: reduce) { .lb { transition: none !important; } }
   `;
   // Karasu's own Verified badge shape (heptagon + check), shrunk; and a small monitor with a check.
@@ -4219,8 +4219,8 @@
       if (Math.abs(contentRect.width - (fcTeamW.get(target) || 0)) > 1) { fcTeamW.set(target, contentRect.width); changed = true; }
     }
     if (!changed) return;
-    if (feat("featFaceit")) requestAnimationFrame(() => alive() && decorateFaceit());
-    fitNamesSoon();
+    // FACEIT first: it decides how much room the name line has.
+    requestAnimationFrame(() => { if (!alive()) return; if (feat("featFaceit")) decorateFaceit(); fitNameLines(); });
   });
   const fcWatch = (t) => { if (!fcTeamW.has(t)) { fcTeamW.set(t, 0); fcRO.observe(t); } };
   function decorateFaceit(rows) {
