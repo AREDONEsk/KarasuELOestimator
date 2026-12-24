@@ -4373,6 +4373,8 @@
     /* v7.6.6 (Miroslav): at every size a gamepad stands for "Matches" and "Win %" for "Win rate", so the tiles are about as wide as their numbers; the hover title keeps the full words. */
     .match-overview__team .match-overview__history > :is([title="Matches"], [data-karasu-title="Matches"], [title="Win rate"], [data-karasu-title="Win rate"]) dt { font-size: 0 !important; gap: 0 !important; }
     .match-overview__team .match-overview__history > :is([title="Matches"], [data-karasu-title="Matches"], [title="Win rate"], [data-karasu-title="Win rate"]) dt > * { display: none !important; }
+    /* v7.6.7 (Miroslav): a barely there Ultimate cyan behind the gamepad tile. */
+    .match-overview__team .match-overview__history > div:is([title="Matches"], [data-karasu-title="Matches"]) { background: rgba(34, 211, 238, .09) !important; }
     .match-overview__team .match-overview__history > :is([title="Win rate"], [data-karasu-title="Win rate"]) dt::after { content: "Win %"; font-size: 10px; }
     .match-overview__team .match-overview__history > :is([title="Matches"], [data-karasu-title="Matches"]) dt::after { content: ""; width: 14px; height: 14px; background: currentColor;
       -webkit-mask: url("${PAD_ICON}") center / contain no-repeat; mask: url("${PAD_ICON}") center / contain no-repeat; }
