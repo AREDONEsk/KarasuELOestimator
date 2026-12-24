@@ -9047,14 +9047,10 @@
     .next.cut { color: #fecaca; }
     .bon { bottom: ${FU(52)}; display: flex; align-items: center; justify-content: center; gap: ${FU(5)}; font-size: ${FU(29)}; line-height: 1; color: #fcd34d; }
     .bon.cut { color: #fff1f1; }
-    /* 1px black outline on the red hem's light text (v7.7.2, Miroslav); the stroke is painted under the letters. */
+    /* 1px black outline on the red hem's light text (v7.7.2, Miroslav; no icons since v7.8.0); the stroke is painted under the letters. */
     .next.cut, .bon.cut { -webkit-text-stroke: 2px #000; paint-order: stroke fill; }
-    .bon.cut svg { filter: drop-shadow(1px 0 #000) drop-shadow(-1px 0 #000) drop-shadow(0 1px #000) drop-shadow(0 -1px #000); overflow: visible; }
-    .bon svg { width: ${FU(24)}; height: ${FU(24)}; }
     .bon span { pointer-events: auto; display: inline-flex; align-items: center; gap: inherit; }
     .bon i { font-style: normal; font-size: max(9.5px, ${FU(18)}); align-self: flex-end; line-height: 1.25; }`;
-  const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5.5 12.5L12 19l6.5-6.5" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-6 1-10z" fill="currentColor"/></svg>';
   // The streak hem at the end of a flag of height H (v7.7.0, Miroslav's pick from mockups, was a plain gold or striped
   // red tail): a stitched black and gold band for the win-streak bonus, a red one with a torn end for the
   // loss-streak penalty. The tear is deeper the longer the streak; it stays shallow in the middle, under the number.
@@ -9158,7 +9154,6 @@
         if (pts) { put("--kee-to", tearClip(H, pts, 0)); put("--kee-ti", tearClip(H, pts, 4.5)); }
         root.append(t.firstChild);
         const b = h("span", "q");
-        b.innerHTML = cx ? DOWN : FLAME;
         // In plain words (v7.7.9, Miroslav): "+20% ELO" instead of "×1.2".
         const pc = Math.round(((cx || x) - 1) * 100), off = Math.abs(pc);
         b.append(`${pc < 0 ? "−" : "+"}${off}%`, h("i", "", "ELO"));
