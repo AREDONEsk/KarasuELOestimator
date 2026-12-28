@@ -6,7 +6,7 @@
   const MAX = 5, MATES = 4, KEY = "savedParties", ATTR = "data-kee-parties";
   const alive = () => { try { return !!chrome.runtime?.id; } catch { return false; } };
   const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
-  let parties = [], on = true, ready = false, st = null, host = null, drawn = "", askedAt = 0, dlg = null, inviteN = 0;
+  let parties = [], on = false, ready = false, st = null, host = null, drawn = "", askedAt = 0, dlg = null, inviteN = 0;
   const notes = new Map(); // party id -> { text, bad, until } shown on its button after a click
   const busy = new Set();
 
@@ -239,10 +239,10 @@
     if (host.dataset.css !== css) { host.dataset.css = css; host.style.cssText = css; }
     if (!document.hidden && Date.now() - askedAt > (st?.loaded ? 3000 : 700)) ask();
   }
-  // Switch: popup, Settings tab, Misc, Saved parties (on by default). Off keeps the saved parties for later.
-  chrome.storage.sync.get({ [KEY]: [], featSavedParties: true }, (v) => { parties = clean(v[KEY]); on = v.featSavedParties !== false; ready = true; place(); draw(); });
+  // Switch: popup, Settings tab, Misc, Saved parties (off by default since v7.8.6). Off keeps the saved parties for later.
+  chrome.storage.sync.get({ [KEY]: [], featSavedParties: false }, (v) => { parties = clean(v[KEY]); on = v.featSavedParties === true; ready = true; place(); draw(); });
   chrome.storage.onChanged.addListener((c, area) => { if (area !== "sync") return;
-    if (c.featSavedParties) { on = c.featSavedParties.newValue !== false; place(); }
+    if (c.featSavedParties) { on = c.featSavedParties.newValue === true; place(); }
     if (c[KEY]) { parties = clean(c[KEY].newValue); draw(); }
   });
   const timer = setInterval(() => { if (!alive()) { clearInterval(timer); return; } place(); }, 400);

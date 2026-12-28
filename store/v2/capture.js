@@ -356,7 +356,7 @@ async function addParties(page) {
     const n = document.createElement("div"); n.id = "__nuxt"; document.body.append(n);
     n.__vue_app__ = { config: { globalProperties: { $pinia: { _s: new Map([["matchmaking", mm]]), state: { value: { auth: { me: { steam_id: "1", name: "Nightjar" } }, matchmaking: mm } } } } } };
     const get = chrome.storage.sync.get, pick = (...names) => names.map((x) => ids.find((i) => i[1] === x));
-    chrome.storage.sync.get = (d, cb) => get(d, (v) => cb(d && "savedParties" in d ? { ...v, savedParties: [{ id: "a", name: "Friday stack", p: pick("Brindle", "Tern", "Saffron", "Moth") }, { id: "b", name: "Trio", p: pick("PixelFox", "Quill") }] } : v));
+    chrome.storage.sync.get = (d, cb) => get(d, (v) => cb(d && "savedParties" in d ? { ...v, featSavedParties: true, savedParties: [{ id: "a", name: "Friday stack", p: pick("Brindle", "Tern", "Saffron", "Moth") }, { id: "b", name: "Trio", p: pick("PixelFox", "Quill") }] } : v));
   }, ["Brindle", "Tern", "Saffron", "Moth", "PixelFox", "Quill"].map((n) => [F.steamOf(n), n]));
   for (const f of ["page-bridge.js", "parties.js"]) await page.addScriptTag({ path: path.join(ROOT, f) });
 }

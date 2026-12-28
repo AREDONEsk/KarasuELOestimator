@@ -18,7 +18,7 @@ const path = require("path");
   await page.waitForTimeout(200);
   const lit = () => page.evaluate(() => [...document.querySelectorAll("[data-preset].on")].map((b) => b.dataset.preset).join(","));
   const onFeats = () => page.evaluate(() => Object.entries(window.__store.sync).filter(([k, v]) => k.startsWith("feat") && v === true).map(([k]) => k).sort().join(","));
-  const r = { start: await lit() };
+  const r = { start: await lit(), saved: await page.evaluate(() => document.querySelector("[data-feat=featSavedParties]").checked) }; // off by default, not in the presets (v7.8.6)
   await page.click("[data-preset=fancy]");
   r.fancy = [await lit(), await page.evaluate(() => [...document.querySelectorAll("#tabSettings .cnt")].map((c) => c.textContent).join(",")),
     await page.evaluate(() => window.__store.sync.featFancyQueue), await page.evaluate(() => "autoAccept" in window.__store.sync)];
@@ -32,8 +32,8 @@ const path = require("path");
   await page.click("[data-preset=standard]");
   await page.screenshot({ path: path.join(__dirname, "presets.png"), clip: { x: 0, y: 0, width: 780, height: r.height } });
   console.log(r);
-  const ok = r.start === "fancy" && r.fancy[0] === "fancy" && r.fancy[1].split(",").every((c) => { const [a, b] = c.replace(" on", "").split("/"); return a === b; }) && r.fancy[2] === true && !r.fancy[3] && r.minimal[0] === "minimal" && r.minimal[1] === "featHidePromos,featHideWL,featMaps,featMatches,featProfile,featSynergy" && r.standard[0] === "standard"
-    && r.standard[1] === "featFaceit,featFancyQueue,featHidePromos,featHideWL,featLadder,featMaps,featMatches,featProfile,featSanctions,featSavedParties,featSynergy,featXp" && r.standard[2] === true && r.custom === "" && r.height < 600;
+  const ok = r.start === "fancy" && r.fancy[0] === "fancy" && r.fancy[1].split(",").every((c) => { const [a, b] = c.replace(" on", "").split("/"); return a === b || c === "3/4 on"; }) && r.saved === false && r.fancy[2] === true && !r.fancy[3] && r.minimal[0] === "minimal" && r.minimal[1] === "featHidePromos,featHideWL,featMaps,featMatches,featProfile,featSynergy" && r.standard[0] === "standard"
+    && r.standard[1] === "featFaceit,featFancyQueue,featHidePromos,featHideWL,featLadder,featMaps,featMatches,featProfile,featSanctions,featSynergy,featXp" && r.standard[2] === true && r.custom === "" && r.height < 600;
   console.log(ok ? "PASS" : "FAIL");
   await browser.close();
   process.exit(ok ? 0 : 1);

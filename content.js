@@ -8929,20 +8929,30 @@
     let sc = null;
     for (let e = party.parentElement; e && e !== document.body; e = e.parentElement) if (/(auto|scroll)/.test(getComputedStyle(e).overflowY)) sc = e;
     const tall = Math.min(innerHeight, sc?.clientHeight || innerHeight - 70);
-    const byW = room / (n * FLAG.w + (n - 1) * FLAG.gap), extra = (document.querySelector("[data-kee-parties]")?.offsetHeight || 0) + (party.querySelector(".party-captain-crown") ? 18 : 0) + (party.querySelector(".party-kick") ? 34 : 0),
+    // Last match strip and Tilt warning, each with the room round it.
+    const strips = [["result", 24], ["tilt", 32]].map(([k, gap]) => { const e = document.querySelector(`[${QBOX}="${k}"]`); return e ? e.offsetHeight + gap : 0; });
+    const last = strips[0] + strips[1], least = strips.every(Boolean) ? 0.42 : 0.5;
+    const ladder = feat("featLadder") ? document.querySelector(`[${QBOX}="ladder"]`)?.offsetHeight || 66 : -15;
+    const byW = room / (n * FLAG.w + (n - 1) * FLAG.gap),
+      // The captain's crown (18) and the Kick buttons (34). With a strip on the page their room is always counted, so the
+      // flags don't change size whenever someone joins or leaves (v7.8.6).
+      extra = (document.querySelector("[data-kee-parties]")?.offsetHeight || 0) + (last || party.querySelector(".party-captain-crown") ? 18 : 0) + (last || party.querySelector(".party-kick") ? 34 : 0),
       // The sponsor strip sits under the Queue button (sponsorLow): it must stay on screen too (v7.0.8).
       strip = document.querySelector(`[${SPONSOR_LOW}] > .partner-strip`), low = strip ? strip.offsetHeight + 12 : 0,
-      // With the Last match strip on the page too, the flags shrink only as far as the Queue button needs to stay on screen (v7.4.4).
-      last = resultShows() ? (document.querySelector(`[${QBOX}="result"]`)?.offsetHeight || 87) + 16 : 0,
-      byQ = last ? Math.max(0.5, (tall - extra - last - 127 - (feat("featLadder") ? document.querySelector(`[${QBOX}="ladder"]`)?.offsetHeight || 59 : -15)) / (FLAG.own + 50)) : 1,
+      // With a strip the flags shrink only as far as the Queue button needs to stay on screen (v7.4.4, the warning and the
+      // room above the queue, Karasu's top row, v7.8.6).
+      above = last && sc ? Math.max(0, Math.round(party.parentElement.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop)) : 0,
+      byQ = last ? Math.max(least, (tall - above - extra - last - 114 - ladder) / (FLAG.own + 50)) : 1,
       byH = (tall - extra - low - (feat("featLadder") ? 242 : 168)) / (FLAG.own + 50);
     if (strip && fancyStrip !== strip) { if (fancyStrip) fancyRO.unobserve(fancyStrip); fancyRO.observe(strip); fancyStrip = strip; } // its picture loads late
     // Never more than about half the window (v7.0.8, Miroslav: "the flags are huge").
-    const u = Math.max(0.5, Math.min(0.8, byW, tall * 0.48 / FLAG.own, Math.max(0.56, byH), byQ));
+    const u = Math.max(least, Math.min(0.8, byW, tall * 0.48 / FLAG.own, Math.max(0.56, byH), byQ));
     const flags = u * (n * FLAG.w + (n - 1) * FLAG.gap);
     set("--kee-u", `${u.toFixed(3)}px`);
     setRow(flags);
-    html.setAttribute(FQ, "");
+    // "still": the crown's and Kick's room is kept free as well while a strip shows, so nothing moves when the party changes (v7.8.6).
+    const look = last ? "still" : "";
+    if (html.getAttribute(FQ) !== look) html.setAttribute(FQ, look);
     return true;
   }
   const FU = (n) => `calc(var(--kee-u) * ${n})`;
@@ -8954,8 +8964,8 @@
     ${QH} dl.queue-stats { display: none !important; }
     ${FH} .party-slots { grid-template-columns: repeat(var(--party-slot-count, 5), ${FU(FLAG.w)}) !important; gap: ${FU(FLAG.gap)} !important; align-items: start !important;
       min-width: 0 !important; padding: 16px 0 ${FU(47)} !important; }
-    ${FH} .party-slots:has(.party-captain-crown) { padding-top: 34px !important; }
-    ${FH} .party-slots:has(.party-kick) { padding-bottom: calc(${FU(52)} + 34px) !important; }
+    ${FH} .party-slots:has(.party-captain-crown), html[${FQ}="still"] .party-slots { padding-top: 34px !important; }
+    ${FH} .party-slots:has(.party-kick), html[${FQ}="still"] .party-slots { padding-bottom: calc(${FU(52)} + 34px) !important; }
     ${FH} .party-strip { overflow: visible !important; }
     ${FS} { aspect-ratio: auto !important; height: ${FU(FLAG.h)}; transform: none !important; }
     ${FS}[data-kee-fslot="own"] { height: ${FU(FLAG.own)}; }
@@ -9302,6 +9312,9 @@
       return;
     }
     queueCss(true);
+    // Before the layout, which leaves room for them. Always in this order under the bar: Last match, Tilt warning.
+    decorateResult(bar);
+    decorateTilt(bar);
     const fancy = fancyLayout(slots);
     const me = myName();
     const players = [];
@@ -9443,8 +9456,6 @@
       bar.style.setProperty("max-width", `${Math.min(1200, Math.round((880 / 3) * n))}px`);
     } else { bar.style.removeProperty("grid-template-columns"); bar.style.removeProperty("max-width"); }
     decorateMyElo(bar);
-    decorateTilt(bar);
-    decorateResult(bar);
     decorateLadder(players.find((p) => p.own) || null);
   }
 
@@ -10881,7 +10892,10 @@
     const key = lines.join("|");
     let closed = null; try { closed = sessionStorage.getItem("kee-tilt-closed"); } catch {}
     if (closed === key) { old?.remove(); return; }
-    if (old && old.dataset.key === key && old.previousElementSibling === bar) return;
+    // Under the Last match strip when that shows (v7.8.6: both wanted the place right under the bar, so the warning
+    // was drawn again and the strip moved, its animations starting over, on every change of the page).
+    const after = document.querySelector(`[${QBOX}="result"]`) || bar;
+    if (old && old.dataset.key === key) { if (old.previousElementSibling !== after) after.after(old); return; }
     old?.remove();
     const host = document.createElement("div");
     host.setAttribute(QBOX, "tilt");
@@ -10905,15 +10919,15 @@
     const acts = h("div", "a");
     const close = h("button", "c", "Close");
     close.type = "button";
-    close.addEventListener("click", () => { try { sessionStorage.setItem("kee-tilt-closed", key); } catch {} host.remove(); });
+    close.addEventListener("click", () => { try { sessionStorage.setItem("kee-tilt-closed", key); } catch {} host.remove(); decorateQueue(); });
     const off = h("button", "n", "Do not show this again");
     off.type = "button";
     off.title = "Turns off the Tilt warning setting (you can turn it back on in the extension's Settings)";
-    off.addEventListener("click", () => { settings.featTilt = false; host.remove(); try { chrome.storage.sync.set({ featTilt: false }); } catch {} });
+    off.addEventListener("click", () => { settings.featTilt = false; host.remove(); try { chrome.storage.sync.set({ featTilt: false }); } catch {} decorateQueue(); });
     acts.append(close, off);
     box.append(x, acts);
     root.append(style, box);
-    bar.after(host);
+    after.after(host);
   }
 
   // ---------- Match result count-up (v3.4.3, queue page + hidden sidebar v3.4.4) ----------
@@ -12824,6 +12838,13 @@
     const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX) || n.hasAttribute(PFBOX) || n.hasAttribute(DBOX) || n.hasAttribute(QBOX) || n.hasAttribute(XBOX) || n.hasAttribute(FBOX) || n.hasAttribute(SWBOX) || n.hasAttribute(SW_GAP) || n.hasAttribute(KBOX) || n.hasAttribute("data-kee-hc"));
     if (records.every((r) => (r.target.closest && r.target.closest(`[${BOX}]`))
       || ((r.addedNodes.length || r.removedNodes.length) && [...r.addedNodes, ...r.removedNodes].every(ours)))) return;
+    // Someone joined or left your party: Karasu keeps the places and swaps what is in them, so the cards are redrawn
+    // before the next frame; a moment later the flags would first show the look of whoever was there before (v7.8.6).
+    // Not while the December visitor counts a card's Elo down (xm), which changes it every frame.
+    if (!booting && !xm && records.some((r) => { const e = r.target.nodeType === 1 ? r.target : r.target.parentElement; return e?.closest(".party-slots") && ![...r.addedNodes, ...r.removedNodes].some(ours); })) {
+      decorateQueue();
+      watcher.takeRecords(); // only what decorateQueue itself just changed
+    }
     if (pending) return;
     pending = true;
     setTimeout(() => { pending = false; if (alive()) refresh(false); }, perfOn ? 1000 : 250); // Performance mode: once a second
