@@ -12,7 +12,7 @@ const check = (name, ok, got) => { if (!ok) bad++; console.log(ok ? "PASS" : "FA
     const page = await browser.newPage({ viewport: { width: 1536, height: 791 }, deviceScaleFactor: 2 });
     page.on("pageerror", (e) => { bad++; console.error("page error:", e.message); });
     await page.addInitScript((fancy) => {
-      const id = (i) => "7656119800000000" + i, data = { featFancyQueue: fancy }, subs = [];
+      const id = (i) => "7656119800000000" + i, data = { featFancyQueue: fancy, featSavedParties: true }, subs = [];
       window.PARTY = [null, null, ["AREDONE", 942, true], null, null];
       const names = ["Kowal", "vex", "mls", "a_very_long_player_name", "nova", "kite"];
       window.store = { onlinePlayerSteamIds: [id(1), id(2), id(4)], friendsLoaded: true, joinedMatchmakingQueues: {}, currentLobby: null, calls: [],

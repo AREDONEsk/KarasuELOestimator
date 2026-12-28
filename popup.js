@@ -191,21 +191,21 @@ $("acceptDelay").addEventListener("change", (e) => {
   chrome.storage.sync.set({ acceptDelay: Number(e.target.value) });
 });
 // Settings tab: feature switches; the page scripts read the same keys.
-// Defaults (v4.5.1): every switch starts on, FACEIT Elo and the tilt warning included; a saved choice is kept. Every other feature is always on.
-const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featTilt: true, featSynergy: true, featHidePromos: true, featNemeses: true, featSanctions: true, featXp: true, featSavedParties: true, queueRoles: true };
+// Defaults (v4.5.1): every switch starts on, FACEIT Elo and the tilt warning included, except Saved parties (off since v7.8.6, Miroslav); a saved choice is kept. Every other feature is always on.
+const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featTilt: true, featSynergy: true, featHidePromos: true, featNemeses: true, featSanctions: true, featXp: true, featSavedParties: false, queueRoles: true };
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
 // Fancy Queue Page (v7.0.7): on for everyone since v7.4.4, unless switched off here, on the queue page or with the Minimal preset.
 const fancyBox = document.querySelector('[data-opt="featFancyQueue"]');
-const presetBoxes = [...featBoxes, fancyBox];
+const presetBoxes = [...featBoxes.filter((b) => b.dataset.feat !== "featSavedParties"), fancyBox]; // Saved parties is off by default and your own choice: presets leave it alone
 const boxKey = (b) => b.dataset.feat || b.dataset.opt;
 // Presets (v4.8.6): one click sets every feature switch (auto-accept is left alone). The button
 // whose set matches the switches lights up; after changing a switch by hand none does (custom).
 const PRESETS = {
   minimal: { on: ["featHideWL", "featMatches", "featMaps", "featHidePromos", "featProfile", "featSynergy"],
-    tip: "The match room (hide last-5, compact stats, map estimates), profile outlook, teammate synergy and no sidebar promos. No FACEIT Elo, session tracker, tilt warning, sanctions, nemeses, Level Bar, XP rank visuals, saved parties or Fancy Queue Page." },
-  standard: { on: ["featHideWL", "featMatches", "featMaps", "featFaceit", "queueRoles", "featHidePromos", "featLadder", "featProfile", "featSynergy", "featSanctions", "featXp", "featSavedParties", "featFancyQueue"],
+    tip: "The match room (hide last-5, compact stats, map estimates), profile outlook, teammate synergy and no sidebar promos. No FACEIT Elo, session tracker, tilt warning, sanctions, nemeses, Level Bar, XP rank visuals or Fancy Queue Page." },
+  standard: { on: ["featHideWL", "featMatches", "featMaps", "featFaceit", "queueRoles", "featHidePromos", "featLadder", "featProfile", "featSynergy", "featSanctions", "featXp", "featFancyQueue"],
     tip: "Everything except the session tracker, tilt warning and nemeses." },
-  fancy: { on: [...Object.keys(FEATS), "featFancyQueue"], tip: "Every feature switch on, the Fancy Queue Page included." },
+  fancy: { on: [...Object.keys(FEATS).filter((k) => k !== "featSavedParties"), "featFancyQueue"], tip: "Every feature switch on, the Fancy Queue Page included. Saved parties stays as you set it." },
 };
 const presetBtns = [...document.querySelectorAll("[data-preset]")];
 function markPreset() {

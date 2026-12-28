@@ -139,7 +139,7 @@ Object.keys(KPS).forEach((n, i) => { P[n] ||= [`7656119800000010${i}`, 1.1, 1.1]
       const n = document.createElement("div"); n.id = "__nuxt"; document.body.append(n);
       n.__vue_app__ = { config: { globalProperties: { $pinia: { _s: new Map([["matchmaking", mm]]), state: { value: { auth: { me: { steam_id: "76561198082306844", name: "AREDONE" } }, matchmaking: mm } } } } } };
       const get = chrome.storage.sync.get, ids = (...k) => k.map((i) => [fr[i].steam_id, fr[i].name]);
-      chrome.storage.sync.get = (d, cb) => get(d, (v) => cb(d && "savedParties" in d ? { ...v, savedParties: [{ id: "a", name: "Friday stack", p: ids(0, 1, 2, 3) }, { id: "b", name: "Trio", p: ids(1, 4) }, { id: "c", name: "Wingman", p: ids(5) }] } : v));
+      chrome.storage.sync.get = (d, cb) => get(d, (v) => cb(d && "savedParties" in d ? { ...v, featSavedParties: true, savedParties: [{ id: "a", name: "Friday stack", p: ids(0, 1, 2, 3) }, { id: "b", name: "Trio", p: ids(1, 4) }, { id: "c", name: "Wingman", p: ids(5) }] } : v));
     });
     for (const f of ["page-bridge.js", "parties.js"]) await page.addScriptTag({ path: path.join(__dirname, "..", f) });
   }
