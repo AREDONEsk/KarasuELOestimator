@@ -59,7 +59,7 @@ const root = path.join(__dirname, ".."), MIN = 60e3, DAY = 24 * 60 * MIN;
   const click = async () => { await p.page.evaluate(() => document.querySelector("[data-kee-noapi]").shadowRoot.querySelector(".off").click()); await p.page.waitForTimeout(200); await p.page.clock.runFor(100); };
   await click(); assert.match(await p.box(), /Still no answer/); p.w.mode = "ok"; await click(); assert.equal(await p.on(), false, "Try now");
 
-  p = await open({}, { noApi: true }); await p.pass(3 * DAY); assert.equal(p.w.n, 0, "by hand: never tests"); assert.equal(await p.on(), true); assert.match(await p.box(), /Turn it off/);
+  p = await open({}, { noApi: true }); await p.pass(3 * DAY); assert.equal(p.w.n, 0, "by hand: never tests"); assert.equal(await p.on(), true); assert.doesNotMatch(await p.box(), /Turn it off|Try now/);
   console.log("PASS");
   await browser.close();
 })().catch((e) => { console.error("FAIL", e.message); process.exit(1); });

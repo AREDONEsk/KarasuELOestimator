@@ -109,9 +109,10 @@ ${row(1, "rdo1337", "76561198000000001", "1,530")}${row(2, "Kowal", THEM, "1,430
   assert.match(await box(), /No API mode/, "on again: the box is back");
   await page.waitForTimeout(4000);
   none("on again");
-  await page.evaluate(() => document.querySelector("[data-kee-noapi]").shadowRoot.querySelector(".off").click());
+  assert.match(await box(), /closed its public API/, "says why");
+  assert.equal(await page.evaluate(() => document.querySelector("[data-kee-noapi]").shadowRoot.querySelector(".off")), null, "no turn-off button in the box");
+  await page.evaluate(() => window.__set("sync", { noApi: false }));
   await page.waitForTimeout(300);
-  assert.equal(await page.evaluate(() => window.__all("sync").noApi), false, "the box's button turns it off");
   assert.equal(await box(), null);
 
   // Popup.
