@@ -1529,7 +1529,6 @@
     refreshProfile();
     decorateConsistency();
     decorateBehaviour();
-    decorateImpact();
     decorateTotalMatches();
     decorateBestMap();
     decorateClashes();
@@ -1810,7 +1809,7 @@
   const LC = "lc:";
   const LC_MAX = 400000; // characters: bigger answers aren't stored
   const MIN = 60000;
-  // profile (v5.4.3, Miroslav): a player's recent-games stats (form, history, Consistency, Impact, Best map...) keep
+  // profile (v5.4.3, Miroslav): a player's recent-games stats (form, history, Consistency, Best map...) keep
   // 30 minutes; a new game of yours expires them at once (lcSweep "short"). player stays 3 min for live data and the leaderboard.
   // others (v7.8.7, Miroslav: fewer requests for hover cards): the same stats of anyone but you, on hover cards and profiles, 2 hours.
   const TTL = { player: 3 * MIN, profile: 30 * MIN, others: 120 * MIN, match: 10 * MIN, sanctions: 30 * MIN, badges: 6 * 60 * MIN, done: 6 * 60 * MIN, names: 60 * MIN };
@@ -5958,9 +5957,11 @@
   // it is ~±23 for everyone, because each game is a win or a loss. Needs 15 games with 10+ rounds.
   const CON_BOX = "data-kee-consistency";
   const CON_MIN = 15;
-  const CON_QUERY = `query ($s: bigint!) { v_player_match_map_hltv(where: { steam_id: { _eq: $s } },
-    order_by: { match: { started_at: desc_nulls_last } }, limit: 70) { hltv_rating adr kpr dpr kast_pct rounds_played match_id }
-    v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 70) { match_id expected_score } }`;
+  const conQuery = (n) => `query ($s: bigint!) { v_player_match_map_hltv(where: { steam_id: { _eq: $s } },
+    order_by: { match: { started_at: desc_nulls_last } }, limit: ${n}) { hltv_rating adr kpr dpr kast_pct rounds_played match_id }
+    v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: ${n}) { match_id expected_score } }`;
+  // v7.8.8 (Miroslav): 35 games for the score (30 that count, some spare for short ones); the Graph's 70 only when it's open.
+  const CON_QUERY = conQuery(35), CON_GRAPH_QUERY = conQuery(70);
   // v5.5.2 (Miroslav): 70 games so the Graph can show the score after each of the last 30 (each over its own 30).
   // Underdog games count less (v5.3.5, Miroslav): a bad game in a match the team was expected to lose badly (the ones
   // where a loss costs only ~3 Elo) says little about the player. Weight by Karasu's own win chance for that game:
@@ -6060,6 +6061,16 @@
     }
     return out.reverse();
   }
+  const conTrends = new Map(); // steam -> conTrend() for the open Graph, null while loading, { failed } on error
+  async function loadConTrend(steam, re) {
+    if (!re) conTrends.set(steam, null);
+    try {
+      const data = await lq(CON_GRAPH_QUERY, { s: steam }, statTtl(steam), null, null, () => loadConTrend(steam, true));
+      if (!data?.v_player_match_map_hltv) throw new Error("no data");
+      conTrends.set(steam, conTrend(data.v_player_match_map_hltv, data.v_player_elo));
+    } catch { if (!re) failedCard(conTrends, steam, decorateConsistency); }
+    if (alive()) decorateConsistency();
+  }
   let conGraph = false; // Graph toggle; v6.2.1 remembered across reloads (local uiFold.conGraph)
   async function loadConsistency(steam, re) {
     if (!re) consistencies.set(steam, null);
@@ -6067,7 +6078,6 @@
       const data = await lq(CON_QUERY, { s: steam }, statTtl(steam), null, null, () => loadConsistency(steam, true));
       if (!data?.v_player_match_map_hltv) throw new Error("no data");
       const res = consistencyOf(data.v_player_match_map_hltv, data.v_player_elo);
-      res.trend = conTrend(data.v_player_match_map_hltv, data.v_player_elo);
       consistencies.set(steam, res);
     } catch { if (!re) failedCard(consistencies, steam, decorateConsistency); }
     if (alive()) decorateConsistency();
@@ -6079,27 +6089,18 @@
     "Shaky": `<path d="M4 14l3.5-6 3.5 10 3.5-10 3.5 6 2-2"/>`,
     "Coinflip": `<circle cx="12" cy="12" r="7.5"/><path d="M10 10a2 2 0 1 1 2.8 1.8c-.6.3-.8.7-.8 1.4"/><circle cx="12" cy="16" r=".5" fill="currentColor"/>`,
   };
-  const CMP_IICO = {
-    "Playmaker": `<path d="M4 17l1.5-9 4.5 4 2-6 2 6 4.5-4 1.5 9z"/><path d="M5 20h14"/>`,
-    "Impactful": `<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>`,
-    "Solid": `<circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>`,
-    "Low": `<path d="M12 5v13M6.5 12.5L12 18l5.5-5.5"/>`,
-    "Bot": `<rect x="5" y="8" width="14" height="11" rx="2.5"/><path d="M12 8V5M9.5 13h.01M14.5 13h.01M9.5 16.5h5"/><circle cx="12" cy="4.5" r="1"/>`,
-  };
-  // v6.1.1 (Miroslav): the Compare panel's tier symbols, shared with the profile's own Consistency / Impact headers.
-  // kind "con" = round badge, "imp" = rounded square; cc = solid colour; px = drawn size.
-  function tierSym(kind, word, cc, px) {
-    const frame = kind === "con" ? `<circle cx="22" cy="22" r="19" fill="${cc}22" stroke="${cc}" stroke-width="2.2"/>`
-      : `<rect x="3" y="3" width="38" height="38" rx="11" fill="${cc}22" stroke="${cc}" stroke-width="2.2"/>`;
-    const ico = (kind === "con" ? CMP_ICO : CMP_IICO)[word] || "";
+  // v6.1.1 (Miroslav): the Compare panel's tier symbols, shared with the profile's own Consistency header.
+  // cc = solid colour; px = drawn size. (Impact and its square badges went in v7.8.8, Miroslav: it loaded the most data.)
+  function tierSym(word, cc, px) {
+    const frame = `<circle cx="22" cy="22" r="19" fill="${cc}22" stroke="${cc}" stroke-width="2.2"/>`;
+    const ico = CMP_ICO[word] || "";
     return `<svg width="${px}" height="${px}" viewBox="0 0 44 44" aria-hidden="true">${frame}<g transform="translate(10 10)" fill="none" stroke="${cc}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="color:${cc}">${ico}</g></svg>`;
   }
-  const impSolid = (s) => { const t = impTier(s); return t[2] === "t5" ? "#22d3ee" : t[2] === "t4" ? "#fbbf24" : t[3]; };
-  function tierSymEl(kind, score) {
-    const [, word, c3, c4] = kind === "con" ? conTier(score) : impTier(score);
+  function tierSymEl(score) {
+    const [, word, c3] = conTier(score);
     const el = h("span", "sym");
     el.title = word;
-    el.innerHTML = tierSym(kind, word, kind === "con" ? c3 : impSolid(score), 20);
+    el.innerHTML = tierSym(word, c3, 20);
     return el;
   }
   const CON_CSS = `
@@ -6131,7 +6132,7 @@
     .row .v { text-align: right; color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .pips { display: flex; gap: 3px; } .pips i { flex: 1; height: 5px; border-radius: 2px; background: #25252b; }
     .say { font-size: 11.5px; margin-top: 10px; line-height: 1.45; } .say b { color: #fff; }
-    .few { font-size: 11.5px; }
+    .few { font-size: 11.5px; } .gw { margin-top: 10px; }
     .sym { display: inline-flex; flex: none; margin-right: 2px; } .sym svg { display: block; }
   `;
   let conKey = "";
@@ -6143,7 +6144,10 @@
     if (!consistencies.has(steam)) loadConsistency(steam);
     const c = consistencies.get(steam);
     const you = onMyProfile();
-    const key = `${steam}|${you}|${conGraph}|${c ? `${c.games}|${c.score}|${c.bad}|${c.dogBad}|${c.st}|${(c.trend || []).length}` : "…"}`;
+    const canGraph = c?.score !== undefined && c.games > CON_MIN; // two points or more
+    if (conGraph && canGraph && !conTrends.has(steam)) loadConTrend(steam);
+    const trend = conGraph && canGraph ? conTrends.get(steam) : null;
+    const key = `${steam}|${you}|${conGraph}|${c ? `${c.games}|${c.score}|${c.bad}|${c.dogBad}|${c.st}` : "…"}|${trend?.failed ? "x" : (trend || []).map((p) => p.score).join(",")}`;
     // After the Current ELO / Peak block, above the "View history" footer when there is one.
     const after = card.querySelector(":scope > .profile-rating-range") || card.querySelector(":scope > .profile-form-tiles");
     const host0 = old[0];
@@ -6164,14 +6168,13 @@
       + ` and at bad games: ones well below the player's average rating (0.35 below at 1.15, 0.43 at 1.65). KAST (rounds with a kill, assist, survival or trade) counts most (40%), then bad games (25%), ADR (20%) and K/D (15%).`
       + ` Games in matches the team was expected to lose (under ${Math.round(CON_DOG_FULL * 100)}% win chance, where a loss costs only a few Elo) count less, and so do big ADR games when the team was clearly expected to win.`;
     const ttl = h("div", "ttl");
-    if (c.score !== undefined) ttl.append(tierSymEl("con", c.score));
+    if (c.score !== undefined) ttl.append(tierSymEl(c.score));
     ttl.append("Consistency", info);
-    const trend = c.trend || [];
-    if (c.score !== undefined && trend.length >= 2) {
+    if (canGraph) {
       const gb = h("button", `gb${conGraph ? " on" : ""}`);
       gb.innerHTML = `<svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 8 4 5l2.5 2L11 2"/></svg>`;
       gb.append(conGraph ? "Hide" : "Graph");
-      gb.title = `How the score moved over the last ${trend.length} games`;
+      gb.title = `How the score moved over the last ${CON_TREND} games`;
       gb.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); conGraph = !conGraph; saveFold(); conKey = ""; decorateConsistency(); });
       ttl.append(gb);
     }
@@ -6224,7 +6227,10 @@
     else if (c.score >= 40) say.append(`About as steady around ${you ? "your" : "their"} `, avg, " average as most players who average about the same.");
     else say.append(`${you ? "You swing" : "Swings"} further from ${you ? "your" : "their"} `, avg, " average than most players who average about the same.");
     box.append(rw, say);
-    if (conGraph && trend.length >= 2) box.append(conGraphEl(trend));
+    if (conGraph) {
+      if (trend?.length >= 2) box.append(conGraphEl(trend));
+      else if (canGraph) box.append(h("div", "few gw", trend ? "Couldn't load the graph. Trying again in a minute." : "Loading the graph…"));
+    }
     root.append(st, box);
     if (after) after.after(host); else card.append(host);
   }
@@ -6466,299 +6472,6 @@
     }
     box.append(top, chips);
     if (b.chips.length) box.append(h("div", "foot", `Sanctions in the last ${BEH_DAYS} days`));
-    root.append(st, box);
-    if (after) after.after(host); else card.append(host);
-  }
-
-  // ---------- Impact: clutch, entry, trade and carry in one score (v5.4.2) ----------
-  // A section under Behaviour in the "Last 30 games" card (Miroslav, 2026-12-11): a 0–100 score with a slider
-  // (Weakest · Typical · Top) and one small slider per part; a part's numbers show when its row is hovered.
-  // Each part is compared with players of about the same Elo (621 Karasu players' last 30 games, Dec 2026),
-  // then they are mixed, 25% each (v5.8.7, Miroslav: equal weight even though clutch over 30 games is mostly
-  // luck), and turned into a percentile again, so 50 is a typical player. Parts:
-  //   Clutch: clutches won per 100 rounds, a 1v2 counting 1, a 1v3 2, a 1v4+ 3 (Karasu has no 1v1 rows).
-  //   Entry:  opening kills per round × share of opening duels won (pulled toward 50% when few).
-  //   Trade:  trade kills per round + half of (share of own deaths that got traded − 16.5%).
-  //   Carry:  how often top frag of the team in wins, minus how often bottom frag in losses.
-  // Two requests per profile: the last 30 maps (with opening / trade numbers), then those maps' clutches and
-  // every player's kills on them.
-  const IMP_BOX = "data-kee-impact";
-  const IMP_MIN = 15;
-  const IMP_QUERY = `query ($s: bigint!) { v_player_match_map_roles(where: { steam_id: { _eq: $s }, match: { status: { _eq: Finished } } },
-    order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { match_map_id lineup_id kills deaths rounds open_kills open_deaths
-    trade_kill_successes traded_death_successes match { id winning_lineup_id } }
-    v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 40) { updated_elo match_id expected_score } }`;
-  const IMP_QUERY2 = `query ($s: bigint!, $m: [uuid!]) { v_match_clutches(where: { clutcher_steam_id: { _eq: $s }, match_map_id: { _in: $m } }) { match_map_id against_count outcome }
-    v_player_match_map_roles(where: { match_map_id: { _in: $m } }) { match_map_id lineup_id kills } }`;
-  const IMP_EDGES = [0, 300, 500, 700, 1000, 1300]; // Elo bins the tables below are for
-  const IMP_PS = [2, 10, 20, 30, 40, 50, 60, 70, 80, 90, 98];
-  const IMP_Q = {
-    cl: [[0, 0, 0.1681, 0.3048, 0.4699, 0.5686, 0.6658, 0.8352, 1.1136, 1.2945, 2.1806], [0, 0.2505, 0.336, 0.5294, 0.6489, 0.7968, 0.9186, 1.0705, 1.3051, 1.5994, 2.3514],
-      [0.1729, 0.3515, 0.4975, 0.6941, 0.8495, 1.0084, 1.1101, 1.3076, 1.6527, 1.8536, 2.3391], [0, 0.3095, 0.4741, 0.5988, 0.8096, 0.9554, 1.1402, 1.3189, 1.5307, 1.7223, 2.5262],
-      [0.1942, 0.5957, 0.7229, 0.9001, 1.0169, 1.0982, 1.2821, 1.4309, 1.5873, 2.0175, 2.7677], [0.1942, 0.5926, 0.7891, 0.9569, 1.1692, 1.3504, 1.5429, 1.6807, 1.957, 2.3318, 2.8663]],
-    // v6.1.2 (Miroslav): Entry and Trade are 60% the rate (opening duels won, deaths traded) and 40% the volume
-    // (opening duels taken per round, trade kills per round), volume as a percentile at the player's Elo,
-    // the rate against all players (v6.1.4, Miroslav: 50% won should sit in the middle at any Elo). 1,061 players, 2026-12-15.
-    enR: [0.3436, 0.4133, 0.4444, 0.4679, 0.4842, 0.5, 0.5182, 0.539, 0.558, 0.5899, 0.641], // all Elos pooled (v6.1.4): 50% duels won is the middle everywhere
-    enV: [[0.0991, 0.1212, 0.1408, 0.153, 0.1644, 0.1788, 0.1914, 0.2031, 0.2187, 0.2504, 0.3124],
-      [0.1194, 0.145, 0.1594, 0.1732, 0.1826, 0.1968, 0.2126, 0.2223, 0.2404, 0.2697, 0.3218],
-      [0.1199, 0.1482, 0.1625, 0.173, 0.1877, 0.1991, 0.2122, 0.2249, 0.239, 0.257, 0.3112],
-      [0.1285, 0.1488, 0.1712, 0.1817, 0.1912, 0.2061, 0.2178, 0.2283, 0.2379, 0.2543, 0.3124],
-      [0.1204, 0.1547, 0.1693, 0.1819, 0.1946, 0.2051, 0.2194, 0.2278, 0.2445, 0.2749, 0.3027],
-      [0.1436, 0.1692, 0.1877, 0.1988, 0.2108, 0.2188, 0.232, 0.2393, 0.2481, 0.2747, 0.3097]],
-    trR: [0.1104, 0.1303, 0.1432, 0.1519, 0.1597, 0.167, 0.1722, 0.179, 0.1876, 0.1989, 0.2166], // all Elos pooled (v6.1.4): 16.7% traded is the middle
-    trV: [[0.048, 0.0667, 0.0796, 0.0869, 0.0931, 0.0984, 0.1059, 0.1119, 0.1229, 0.132, 0.1563],
-      [0.0706, 0.0857, 0.0935, 0.1004, 0.1053, 0.1109, 0.1194, 0.1265, 0.1325, 0.1473, 0.1722],
-      [0.0746, 0.095, 0.1015, 0.108, 0.1157, 0.1189, 0.1265, 0.1349, 0.143, 0.1539, 0.1864],
-      [0.0734, 0.0978, 0.1065, 0.1126, 0.117, 0.1222, 0.1298, 0.1359, 0.1457, 0.1615, 0.1853],
-      [0.0934, 0.1058, 0.1146, 0.1209, 0.1252, 0.1317, 0.1404, 0.1467, 0.1557, 0.1669, 0.2055],
-      [0.1049, 0.1214, 0.1302, 0.1398, 0.1472, 0.1557, 0.164, 0.1695, 0.1742, 0.1868, 0.2113]],
-  };
-  const IMP_CQ = [13.36, 24.5, 32.55, 38.25, 44, 49.13, 54.25, 59.18, 64.7, 71.97, 84.33]; // the mixed parts, same percentiles (v5.8.7, 762 players)
-  const IMP_RATE_W = 0.6, IMP_TR_K = 20; // Entry / Trade: share of the rate (v6.1.2); the % traded is pulled toward a typical 16.5% by this many deaths
-  // Carry tables (v6.1.5): top frag share in wins and (underdog-weighted) bottom frag share in losses, each pulled toward the
-  // typical share (IMP_CA_P) by IMP_CA_K games; all Elos pooled, 1,059 players 2026-12-15.
-  const IMP_CA_K = 3, IMP_CA_P = [0.2168, 0.2118], IMP_CA_FLOOR = 55, IMP_CA_MINL = 3;
-  const IMP_CA_T = [0.0342, 0.0458, 0.082, 0.1121, 0.1559, 0.1921, 0.2281, 0.265, 0.3167, 0.4027, 0.5465];
-  const IMP_CA_B = [0.0372, 0.0554, 0.0922, 0.1207, 0.153, 0.1844, 0.2146, 0.248, 0.2981, 0.3893, 0.5818];
-  const IMP_W = { cl: 0.25, en: 0.25, tr: 0.25, ca: 0.25 }; // v5.8.7, Miroslav: all four parts count the same
-  const IMP_PARTS = [["cl", "Clutch"], ["en", "Entry"], ["tr", "Trade"], ["ca", "Carry"]];
-  // [score floor, word, class, colour] (Miroslav's names and colours)
-  const IMP_TIERS = [[80, "Playmaker", "t5", "#22d3ee"], [60, "Impactful", "t4", "#fbbf24"], [40, "Solid", "t3", "#86efac"], [20, "Low", "t2", "#f3d4d4"], [0, "Bot", "t1", "#f05252"]];
-  const impTier = (s) => IMP_TIERS.find((t) => s >= t[0]);
-  function impPct(q, x) {
-    if (!Number.isFinite(x)) return 50;
-    if (x <= q[0]) return 1;
-    if (x >= q[q.length - 1]) return 99;
-    const i = q.findIndex((v) => v > x);
-    return IMP_PS[i - 1] + ((x - q[i - 1]) / (q[i] - q[i - 1] || 1)) * (IMP_PS[i] - IMP_PS[i - 1]);
-  }
-  // Carry in unbalanced games (v5.5.4, Miroslav): a bottom frag in a loss the team was expected to lose counts less
-  // (conDogW, by Karasu's win chance). v5.5.5: top frags always count in full (discounting them as a favourite
-  // tanked players who often win as favourites).
-  function impactOf(maps, elo, clutches, team, elos) {
-    const exp = new Map((elos || []).map((x) => [x.match_id, Number(x.expected_score)]));
-    const g = (maps || []).filter((x) => Number(x.rounds) >= 10);
-    if (g.length < IMP_MIN) return { games: g.length };
-    const ids = new Set(g.map((x) => x.match_map_id));
-    const sum = (k) => g.reduce((a, x) => a + (Number(x[k]) || 0), 0);
-    const R = sum("rounds"), D = sum("deaths"), ok = sum("open_kills"), od = sum("open_deaths");
-    const tk = sum("trade_kill_successes"), td = sum("traded_death_successes");
-    let cw = 0, cv = 0, cn = 0, cBest = 0;
-    for (const c of clutches || []) {
-      if (!ids.has(c.match_map_id)) continue;
-      cn++;
-      if (c.outcome !== "won") continue;
-      const x = Number(c.against_count) || 2;
-      cw++; cv += Math.min(3, x - 1); cBest = Math.max(cBest, x);
-    }
-    const kills = new Map();
-    for (const k of team || []) { const key = `${k.match_map_id}|${k.lineup_id}`; if (!kills.has(key)) kills.set(key, []); kills.get(key).push(Number(k.kills) || 0); }
-    let topW = 0, wins = 0, botL = 0, losses = 0, wW = 0, wTop = 0, lW = 0, lBot = 0, dogBot = 0;
-    for (const m of g) {
-      const t = kills.get(`${m.match_map_id}|${m.lineup_id}`) || [];
-      if (t.length < 3) continue;
-      const me = Number(m.kills) || 0, e = exp.get(m.match?.id);
-      if (m.match?.winning_lineup_id === m.lineup_id) {
-        const top = me >= Math.max(...t);
-        wins++; wW += 1; if (top) { topW++; wTop += 1; }
-      } else {
-        const w = conDogW(e), bot = me <= Math.min(...t);
-        losses++; lW += w; if (bot) { botL++; lBot += w; if (w < 1) dogBot++; }
-      }
-    }
-    const raw = {
-      cl: (cv / R) * 100,
-      enR: (ok + 10) / (ok + od + 20), enV: (ok + od) / R, // opening duels won (pulled toward 50% when few), duels taken per round
-      trR: (td + IMP_TR_K * 0.165) / (D + IMP_TR_K), trV: tk / R, // deaths traded (pulled toward 16.5%), trade kills per round
-      caT: (wTop + IMP_CA_K * IMP_CA_P[0]) / (wW + IMP_CA_K), caB: (lBot + IMP_CA_K * IMP_CA_P[1]) / (lW + IMP_CA_K), // top frag share in wins, bottom frag share in losses
-    };
-    const e = Number.isFinite(elo) ? elo : 500;
-    let b = 0; while (b + 1 < IMP_EDGES.length && e >= IMP_EDGES[b + 1]) b++;
-    const part = {};
-    part.cl = Math.round(impPct(IMP_Q.cl[b], raw.cl));
-    // Carry (v6.1.5, Miroslav): half top frags in wins, half staying off the bottom in losses, both against all players.
-    // No bottom frag in a loss (or only as a heavy underdog) always lands above the middle.
-    part.ca = Math.max(1, Math.min(99, Math.round(0.5 * impPct(IMP_CA_T, raw.caT) + 0.5 * (100 - impPct(IMP_CA_B, raw.caB)))));
-    if (losses >= IMP_CA_MINL && botL - dogBot === 0) part.ca = Math.max(part.ca, IMP_CA_FLOOR);
-    const blend = (r, v) => Math.max(1, Math.min(99, Math.round(IMP_RATE_W * impPct(IMP_Q[r], raw[r]) + (1 - IMP_RATE_W) * impPct(IMP_Q[v][b], raw[v]))));
-    part.en = blend("enR", "enV");
-    part.tr = blend("trR", "trV");
-    const mix = IMP_PARTS.reduce((a, [k]) => a + IMP_W[k] * part[k], 0);
-    const score = Math.max(1, Math.min(99, Math.round(impPct(IMP_CQ, mix))));
-    return { games: g.length, score, part, cw, cn, cBest, ok, od, tk, td, D, topW, wins, botL, losses, dogBot };
-  }
-  const impacts = new Map(); // steam -> result, null while loading, { failed }
-  async function impactLoad(steam, re) {
-    const a = await lq(IMP_QUERY, { s: steam }, statTtl(steam), null, null, re ? undefined : () => loadImpact(steam, true));
-    const maps = a?.v_player_match_map_roles;
-    if (!maps) throw new Error("no data");
-    const elo = Number(a.v_player_elo?.[0]?.updated_elo);
-    const m = maps.filter((x) => Number(x.rounds) >= 10).map((x) => x.match_map_id).sort();
-    if (m.length < IMP_MIN) return impactOf(maps, elo, [], [], a.v_player_elo);
-    const b = await lq(IMP_QUERY2, { s: steam, m }, statTtl(steam));
-    if (!b?.v_player_match_map_roles) throw new Error("no data");
-    return impactOf(maps, elo, b.v_match_clutches, b.v_player_match_map_roles, a.v_player_elo);
-  }
-  async function loadImpact(steam, re) {
-    if (!re) impacts.set(steam, null);
-    try { impacts.set(steam, await impactLoad(steam, re)); } catch { if (!re) failedCard(impacts, steam, decorateImpact); }
-    if (alive()) decorateImpact();
-  }
-  // Plain words for a part's numbers (shown when its row is hovered).
-  function impLine(k, x) {
-    const pl = (n, w) => `${n} ${w}${n === 1 ? "" : /(ch|ss)$/.test(w) ? "es" : "s"}`;
-    if (k === "cl") return x.cw ? `${pl(x.cw, "clutch")} won (1v2 or harder) of ${x.cn}${x.cBest >= 3 ? ` · best a 1v${x.cBest}` : ""}` : `No clutches won (1v2 or harder) of ${x.cn}`;
-    if (k === "en") return `${pl(x.ok, "opening kill")}, ${pl(x.od, "opening death")} · ${x.ok + x.od ? Math.round((x.ok / (x.ok + x.od)) * 100) : 0}% won`;
-    if (k === "tr") return `${pl(x.tk, "trade kill")} · ${Math.round((x.td / Math.max(1, x.D)) * 100)}% of deaths traded`;
-    return `Top frag in ${x.topW} of ${pl(x.wins, "win")} · bottom in ${x.botL} of ${pl(x.losses, "loss")}${x.dogBot ? ` (${x.dogBot} as a heavy underdog: count${x.dogBot === 1 ? "s" : ""} less)` : ""}`;
-  }
-  const IMP_ICONS = {
-    cl: '<path d="M8 1.5a3 3 0 0 1 3 3v1.5H5V4.5a3 3 0 0 1 3-3zM4 7h8v7.5H4z"/>',
-    en: '<path d="M9.5 1 3 9h4l-1 6 6.5-8h-4z"/>',
-    tr: '<path d="M2 4.5h8.5L8.6 2.6 9.7 1.5 13.5 5.3 9.7 9.1 8.6 8 10.5 6.1H2zM14 11.5H5.5l1.9 1.9-1.1 1.1-3.8-3.8 3.8-3.8L7.4 8 5.5 9.9H14z"/>',
-    ca: '<path d="M8 1l2.1 4.3 4.7.7-3.4 3.3.8 4.7L8 11.8 3.8 14l.8-4.7L1.2 6l4.7-.7z"/>',
-  };
-  // The slider's track runs through the tier colours: Bot red, Low pinkish white, Average green, Impactful gold, Playmaker cyan.
-  const IMP_TRACK = "linear-gradient(90deg, #f05252, #f3d4d4 25%, #86efac 50%, #fbbf24 72%, #fbbf24 80%, #22d3ee 92%)";
-  // Shared by the profile section and the hover card: the score's tier look (gold / cyan shimmer, Playmaker's flash).
-  const IMP_TIER_CSS = `
-    .t1 { color: #f05252; } .t2 { color: #f3d4d4; } .t3 { color: #86efac; }
-    .t4 { background: linear-gradient(90deg, #fbbf24, #fff7d6 50%, #fbbf24); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text;
-      color: transparent; animation: impGold 2.2s linear infinite; }
-    @keyframes impGold { to { background-position: -200% 0; } }
-    .t5 { background-image: linear-gradient(100deg, #0ea5c9, #67e8f9 35%, #fff 50%, #67e8f9 65%, #0ea5c9); background-size: 220% 100%;
-      -webkit-background-clip: text; background-clip: text; color: transparent; animation: impShine 2.4s linear infinite;
-      filter: drop-shadow(0 0 5px rgba(103,232,249,.45)); }
-    @keyframes impShine { to { background-position: -220% 0; } }
-    /* Playmaker (v5.4.4, Miroslav): instead of bolts, an occasional lightning flash lights up the box's background. */
-    .flash { position: relative; isolation: isolate; }
-    .flash::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0;
-      background: radial-gradient(120% 140% at 85% 0%, rgba(103,232,249,.22), rgba(14,165,201,.08) 45%, transparent 75%);
-      animation: impFlash 5.5s linear infinite 1.2s; }
-    @keyframes impFlash { 0%, 86% { opacity: 0; } 87.5% { opacity: 1; } 89% { opacity: .2; } 90.5% { opacity: .85; } 94%, 100% { opacity: 0; } }
-    .slide { position: relative; height: 4px; border-radius: 2px; background: ${IMP_TRACK}; }
-    .slide .me { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 3px solid var(--bg, #070708); box-sizing: border-box; }
-    @media (prefers-reduced-motion: reduce) { .t4, .t5, .flash::before { animation: none; } }`;
-  // The score and tier word.
-  function impScore(s) {
-    const [, word, cls] = impTier(s);
-    const wrap = h("span", "");
-    wrap.append(h("b", cls, String(s)), h("span", `w ${cls}`, word));
-    return wrap;
-  }
-  function impSlider(s) {
-    const sl = h("div", "slide");
-    const me = h("i", "me");
-    const col = impTier(s)[3];
-    me.style.left = `${Math.max(1.5, Math.min(98.5, s))}%`;
-    me.style.background = col;
-    if (s >= 60) me.style.boxShadow = `0 0 9px ${col}bb`;
-    sl.append(me);
-    return sl;
-  }
-  const IMP_CSS = `
-    :host { display: block; font-family: inherit; }
-    .im { --bg: #070708; margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
-    @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
-    @media (prefers-reduced-motion: reduce) { .im { animation: none; } }
-    .line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-    .ttl { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #fff; }
-    .info { width: 13px; height: 13px; border-radius: 50%; border: 1px solid #55555e; color: #77777f; font-size: 9px; font-weight: 700;
-      display: inline-flex; align-items: center; justify-content: center; cursor: help; }
-    .sc { white-space: nowrap; } .sc b { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
-    .sc .w { font-size: 12px; font-weight: 700; margin-left: 6px; }
-    .main { margin-top: 12px; }
-    .lv { display: flex; justify-content: space-between; font-size: 10.5px; color: #6f6f78; margin-top: 8px; }
-    .parts { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; }
-    .pr { position: relative; display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 12px; align-items: center; font-size: 11.5px;
-      padding: 4px 6px; margin: 0 -6px; border-radius: 6px; cursor: default; }
-    .pr .nm { display: flex; align-items: center; gap: 6px; color: #c9c9cf; }
-    .pr .nm svg { width: 12px; height: 12px; fill: #8f8c84; flex: none; }
-    .pr .tk { position: relative; height: 3px; border-radius: 2px; background: ${IMP_TRACK}; opacity: .45; }
-    .pr .mid { position: absolute; left: 50%; top: -3px; width: 1px; height: 9px; background: #6b6b74; }
-    .pr .dot { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; border: 2px solid var(--bg); box-sizing: content-box; }
-    .pr .tip { position: absolute; right: 6px; bottom: calc(100% + 2px); z-index: 2; padding: 5px 9px; border-radius: 7px; white-space: nowrap;
-      background: #18181c; border: 1px solid #2f2f36; box-shadow: 0 6px 18px rgba(0,0,0,.55); color: #c9c9cf; font-size: 11px;
-      opacity: 0; transform: translateY(3px); transition: opacity .12s, transform .12s; pointer-events: none; }
-    .pr:hover { background: rgba(255,255,255,.035); }
-    .pr:hover .tk { opacity: .75; }
-    .pr:hover .tip { opacity: 1; transform: none; }
-    .few { font-size: 11.5px; margin-top: 6px; }
-    .sym { display: inline-flex; flex: none; margin-right: 2px; } .sym svg { display: block; }
-    ${IMP_TIER_CSS}
-    .im.flash::before { inset: 1px -10px -8px; border-radius: 10px; }
-  `;
-  let impKey = "";
-  function decorateImpact() {
-    const old = document.querySelectorAll(`[${IMP_BOX}]`);
-    const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    const card = profileFormCard();
-    if (!steam || !card || !feat("featProfile")) { old.forEach((x) => x.remove()); impKey = ""; return; }
-    if (!impacts.has(steam)) loadImpact(steam);
-    const x = impacts.get(steam);
-    // Under Consistency (or the Current ELO / Peak block); Behavior moved to the left column in v6.0.9.
-    const after = card.querySelector(`:scope > [${CON_BOX}]`)
-      || card.querySelector(":scope > .profile-rating-range") || card.querySelector(":scope > .profile-form-tiles");
-    const key = `${steam}|${x ? `${x.games}|${x.score}|${IMP_PARTS.map(([k]) => x.part?.[k]).join(",")}` : "…"}`;
-    const host0 = old[0];
-    if (key === impKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
-    old.forEach((n) => n.remove());
-    impKey = key;
-    if (x == null) { const sk = skeleton(IMP_BOX, [30, 100, 70]); if (after) after.after(sk); else card.append(sk); return; } // still loading (v6.2.1)
-    if (!x || x.failed || !x.games) return;
-    const you = onMyProfile();
-    const host = document.createElement("div");
-    host.setAttribute(IMP_BOX, "");
-    const root = host.attachShadow({ mode: "open" });
-    const st = document.createElement("style");
-    st.textContent = IMP_CSS;
-    const box = h("div", "im");
-    const info = h("span", "info", "i");
-    info.title = `How much ${you ? "you swing" : "this player swings"} rounds, from 0 to 100, compared with players of about the same Elo over the last ${x.games} games (50 is typical).`
-      + " Clutch: clutches won, harder ones counting more. Entry: how often the opening duel is won (60%) and how many opening duels are taken (40%). Trade: how often a death gets traded (60%) and trade kills (40%)."
-      + " Carry: half top frag of the team in wins, half staying off the bottom in losses; a bottom frag in a loss the team was expected to lose (by Karasu's win chance) counts less, and no bottom frags at all (or only as a heavy underdog) always scores above the middle. All four parts count the same (25% each)."
-      + " Hover a row for the numbers.";
-    const ttl = h("span", "ttl");
-    if (x.score !== undefined) ttl.append(tierSymEl("imp", x.score));
-    ttl.append("Impact", info);
-    if (x.score === undefined) {
-      box.append(ttl, h("div", "few", `Needs ${IMP_MIN} games to score (${x.games} so far).`));
-      root.append(st, box);
-      if (after) after.after(host); else card.append(host);
-      return;
-    }
-    const line = h("div", "line");
-    const sc = h("span", "sc");
-    sc.append(impScore(x.score));
-    if (x.score >= 80) box.classList.add("flash");
-    sc.title = `${x.score} out of 100: more impact than about ${x.score}% of players at ${you ? "your" : "their"} Elo.`;
-    line.append(ttl, sc);
-    const main = h("div", "main");
-    main.append(impSlider(x.score));
-    const lv = h("div", "lv");
-    lv.append(h("span", "", "Weakest"), h("span", "", "Typical"), h("span", "", "Top"));
-    main.append(lv);
-    const parts = h("div", "parts");
-    for (const [k, name] of IMP_PARTS) {
-      const p = x.part[k];
-      const pr = h("div", "pr");
-      const nm = h("span", "nm");
-      nm.insertAdjacentHTML("beforeend", `<svg viewBox="0 0 16 16" aria-hidden="true">${IMP_ICONS[k]}</svg>`);
-      nm.append(name);
-      const tk = h("div", "tk");
-      tk.append(h("i", "mid"));
-      const dot = h("i", "dot");
-      dot.style.left = `${Math.max(1, Math.min(99, p))}%`;
-      dot.style.background = impTier(p)[3];
-      const wrap = h("div", "");
-      wrap.style.position = "relative";
-      wrap.append(tk, dot);
-      pr.append(nm, wrap, h("span", "tip", impLine(k, x)));
-      pr.setAttribute("aria-label", `${name}: ${impLine(k, x)}. Better than about ${p}% of players at this Elo.`);
-      parts.append(pr);
-    }
-    box.append(line, main, parts);
     root.append(st, box);
     if (after) after.after(host); else card.append(host);
   }
@@ -7072,15 +6785,13 @@
     // merged into the card's one request; skipped when the Display Roles switch is off.
     const roleQ = settings.queueRoles === false ? null : `query ($s: bigint!) { v_player_match_map_roles(where: { steam_id: { _eq: $s },`
       + ` match: { status: { _eq: Finished }, source: { _eq: "5stack" } } }, order_by: { match: { started_at: desc_nulls_last } }, limit: ${ROLE_LIMIT}) { role rounds } }`;
-    // v7.8.7: the Elo comes with the Impact query (e: the same request impactLoad makes) and the last 30 ratings with the
-    // Consistency one, instead of two lookups of their own.
+    // v7.8.7: the last 30 ratings come with the Consistency query instead of a lookup of their own.
     const ttl = statTtl(steam);
-    const [e, c, b, w, im, ro, xp] = await Promise.all([
-      safe(lq(IMP_QUERY, { s: steam }, ttl)),
+    const [e, c, b, w, ro, xp] = await Promise.all([
+      safe(lq(HC_ELO_QUERY, { s: steam }, ttl)),
       safe(lq(CON_QUERY, { s: steam }, ttl)),
       safe(lq(BEH_QUERY, { s: steam, d: d.toISOString() }, TTL.sanctions)),
       safe(lq(HC_WHO_QUERY, { s: steam }, TTL.names)),
-      safe(impactLoad(steam, true)),
       roleQ ? safe(lq(roleQ, { s: steam }, ttl)) : null,
       feat("featXp") ? safe(getCached(XP_API + encodeURIComponent(steam), TTL.player, { credentials: "omit" })) : null,
     ]);
@@ -7098,7 +6809,6 @@
       const from = Date.now() - BEH_DAYS * 86400000;
       out.beh = behaviourOf(b.player_sanctions.filter((x) => new Date(x.created_at).getTime() >= from));
     }
-    if (im) out.imp = im;
     if (ro?.v_player_match_map_roles) { out.role = pickRoles(ro.v_player_match_map_roles); roleCache.set(steam, out.role); }
     if (Number.isFinite(Number(xp?.level))) out.xp = Number(xp.level);
     if (!e && !c && !b) throw new Error("no data");
@@ -7257,12 +6967,6 @@
     .acts .ok { color: #4ade80 !important; }
     .acts svg { width: 17px; height: 17px; display: block; }
     .msg { font-size: 12px; color: #8a8a93; margin: 10px 0; }
-    .imp { --bg: #131317; margin-top: 7px; padding: 9px 10px 11px; border-radius: 9px; background: #131317; border: 1px solid #1f1f24; }
-    .imp .ih { display: flex; justify-content: space-between; align-items: baseline; }
-    .imp .ih b { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; } .imp .ih .w { font-size: 11px; font-weight: 700; margin-left: 6px; }
-    .imp .slide { margin-top: 9px; } .imp .slide .me { width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-width: 2.5px; }
-    .imp .none { font-size: 11px; color: #6b6b74; }
-    ${IMP_TIER_CSS}
     .sk i { display: block; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #17171b, #222228, #17171b); background-size: 200% 100%;
       animation: hcSk 1.1s linear infinite; margin-top: 8px; }
     @keyframes hcSk { to { background-position: -200% 0; } }
@@ -7362,23 +7066,9 @@
       bt.title = d.beh.chips.length ? `Last ${BEH_DAYS} days: ${d.beh.chips.map((x) => `${x.label} ×${x.n}`).join(", ")}` : `No sanctions in the last ${BEH_DAYS} days`;
     } else bt.append(h("div", "none", "Couldn't load"));
     tiles.append(ct, bt);
-    // Impact (v5.4.2): score, tier and the slider only (Miroslav: no part sliders on the card).
-    const imp = h("div", "imp");
-    const ih = h("div", "ih");
-    ih.append(h("span", "k", "Impact"));
-    if (d.imp?.score !== undefined) {
-      ih.append(impScore(d.imp.score));
-      if (d.imp.score >= 80) imp.classList.add("flash");
-      imp.append(ih, impSlider(d.imp.score));
-      imp.title = `${d.imp.score} out of 100: more impact than about ${d.imp.score}% of players at the same Elo. `
-        + IMP_PARTS.map(([k, n]) => `${n} ${d.imp.part[k]}`).join(" · ");
-    } else {
-      ih.append(h("span", "none", d.imp ? `Needs ${IMP_MIN} games${d.imp.games ? ` (${d.imp.games} so far)` : ""}` : "Couldn't load"));
-      imp.append(ih);
-    }
     const foot = h("div", "foot");
     foot.append(h("span", "", d.n ? `Last ${Math.min(30, d.n)} games` : "No games yet"));
-    c.append(tiles, imp, foot);
+    c.append(tiles, foot);
     if (tg.steam) c.append(hcActs(tg.steam));
   }
   // v5.9.7: Primary role emblem bottom-right on the hex, Secondary smaller bottom-left (as on queue cards),
@@ -7716,7 +7406,7 @@
   // Design picked by Miroslav (2026-12-11): mirrored solid bars, Elo / Form Elo in level colours,
   // HLTV / ADR / K/D / KAST in 5 tiers (red, white, green, gold shimmer, cyan shimmer), the lower
   // side a darker shade; Consistency as a tier symbol badge (lock, thumbs up, equals, zigzag, coin),
-  // Impact as a tier symbol badge (crown, bolt, target, arrow, robot), Impact parts as 5-dot strips, Behaviour as the profile's shield.
+  // Behaviour as the profile's shield.
   const KBOX = "data-kee-cmp";
   let cmpThem = null;
   const CMP_CUT = { r: [1.0, 1.25, 1.6, 1.85], adr: [65, 80, 95, 105], kd: [0.9, 1.15, 1.5, 1.8], kast: [62, 72, 80, 85] };
@@ -7753,10 +7443,6 @@
     .gr .w { font-size: 12px; font-weight: 800; }
     .badge { display: flex; align-items: center; gap: 8px; } .badge b { font-size: 18px; }
     .lo { opacity: .5; }
-    .dr { display: grid; grid-template-columns: 1fr 90px 1fr; align-items: center; padding: 5px 0; font-size: 12px; }
-    .dr .l { display: flex; justify-content: flex-end; gap: 8px; align-items: center; } .dr .r { display: flex; gap: 8px; align-items: center; }
-    .dr .k { text-align: center; color: #8a8a93; font-weight: 600; } .dr b { font-size: 13px; width: 24px; text-align: center; }
-    .dts { display: flex; gap: 4px; } .dts i { width: 9px; height: 9px; border-radius: 50%; background: #24242a; }
     .bm { display: grid; grid-template-columns: 1fr 40px 1fr; align-items: baseline; padding: 2px 0 6px; }
     .bm .l { text-align: right; font-weight: 800; font-size: 15px; color: #fff; } .bm .r { font-weight: 800; font-size: 15px; color: #fff; }
     .bm small { font-size: 11.5px; font-weight: 700; color: #34d399; margin-left: 5px; } .bm .k { text-align: center; color: #71717a; }
@@ -7764,7 +7450,7 @@
     .foot { font-size: 11px; color: #5f5f68; padding: 8px 20px 14px; display: flex; justify-content: space-between; gap: 10px; }
     .foot i { display: inline-block; width: 10px; height: 2px; background: #52525b; vertical-align: middle; margin-right: 5px; }
     .msg { padding: 40px 20px; text-align: center; color: #a1a1aa; }
-    @media (max-width: 640px) { .br { grid-template-columns: 48px 1fr 70px 1fr 48px; } .gr, .dr { grid-template-columns: 1fr 90px 1fr; } }
+    @media (max-width: 640px) { .br { grid-template-columns: 48px 1fr 70px 1fr 48px; } .gr { grid-template-columns: 1fr 90px 1fr; } }
   `;
   const cmpFill = (c) => (c === "gold" ? "linear-gradient(90deg,#fbbf24,#fff7d6,#fbbf24)" : c === "ult" ? "linear-gradient(90deg,#22d3ee,#e0fbff,#22d3ee)" : c);
   const cmpSolid = (c) => (c === "gold" ? "#fbbf24" : c === "ult" ? "#22d3ee" : c);
@@ -7800,11 +7486,7 @@
   }
   const cmpSym = (v, c) => {
     const cc = cmpSolid(c);
-    return `<span class="badge">${tierSym("con", conTier(v)[1], cc, 44)}<b style="color:${cc}">${v}</b></span>`;
-  };
-  const cmpImpSym = (v, c) => {
-    const cc = cmpSolid(c);
-    return `<span class="badge">${tierSym("imp", impTier(v)[1], cc, 44)}<b style="color:${cc}">${v}</b></span>`;
+    return `<span class="badge">${tierSym(conTier(v)[1], cc, 44)}<b style="color:${cc}">${v}</b></span>`;
   };
   const cmpShield = (v, c) => {
     const cc = cmpSolid(c), ok = v >= 75;
@@ -7823,7 +7505,6 @@
       kd: [g(a, (d) => d.con?.mk != null ? r2(d.con.mk) : null), g(b, (d) => d.con?.mk != null ? r2(d.con.mk) : null)],
       kast: [g(a, (d) => d.con?.mt != null ? Math.round(d.con.mt * 10) / 10 : null), g(b, (d) => d.con?.mt != null ? Math.round(d.con.mt * 10) / 10 : null)],
       con: [g(a, (d) => d.con?.score), g(b, (d) => d.con?.score)],
-      imp: [g(a, (d) => d.imp?.score), g(b, (d) => d.imp?.score)],
       beh: [a?.beh ? behRank(a.beh) : null, b?.beh ? behRank(b.beh) : null],
     };
     const who = (d, name, right) => {
@@ -7848,23 +7529,6 @@
     o += cmpBar("KAST", S.kast[0], S.kast[1], CMP_MAX.kast, st("kast"), (v) => `${v.toFixed(1)}%`, CMP_TYP.kast);
     o += `<div class="sec">SCORES</div>`;
     o += cmpRow("Consistency", S.con[0], S.con[1], cmpSym, (v) => [conTier(v)[1], conTier(v)[2]], them);
-    const impCol = (v) => { const t = impTier(v); return t[2] === "t5" ? "ult" : t[2] === "t4" ? "gold" : t[3]; };
-    o += cmpRow("Impact", S.imp[0], S.imp[1], cmpImpSym, (v) => [impTier(v)[1], impCol(v)], them);
-    const pa = a?.imp?.part, pb = b?.imp?.part;
-    if (pa || pb) {
-      o += `<div class="sec">IMPACT BREAKDOWN</div>`;
-      const dots = (v, o2, rev) => {
-        if (v == null) return `<span class="dts"></span>`;
-        const n = Math.max(1, Math.ceil(v / 20)), c = cmpSolid(impCol(v)), lo = o2 != null && v < o2;
-        let d = ""; for (let k = 0; k < 5; k++) d += `<i style="${k < n ? `background:${lo ? `color-mix(in srgb, ${c} 32%, #16161a)` : c}` : ""}"></i>`;
-        return `<span class="dts" style="${rev ? "flex-direction:row-reverse" : ""}">${d}</span>`;
-      };
-      const num = (v) => (v == null ? `<b class="na">—</b>` : `<b style="color:${cmpSolid(impCol(v))}">${v}</b>`);
-      for (const [k, name] of IMP_PARTS) {
-        const x = pa?.[k] ?? null, y = pb?.[k] ?? null;
-        o += `<div class="dr"><div class="l">${dots(x, y, true)}${num(x)}</div><div class="k">${name}</div><div class="r">${num(y)}${dots(y, x, false)}</div></div>`;
-      }
-    }
     o += `<div class="sec">BEHAVIOR</div>`;
     // Compared by rank, not score: no "+N" lead, and the same rank on both sides is even (v7.1.3).
     const [rA, rB] = S.beh, bA = rA?.[0] ?? null, bB = rB?.[0] ?? null;

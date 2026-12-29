@@ -39,16 +39,6 @@ ${P("76561198000000001", "Koubek", "1,402")}${P("76561198000000042", "ervin", el
 const NAMES = ["rdo1337", "AREDONE", "Hrdina", "Killua", "Vlasticekk", "hidan", "Sannis", "Livisa", "enjoyer", "xBUGx"];
 const ROOM = !!process.env.ROOM;
 const roomHtml = ROOM ? require("fs").readFileSync(path.join(__dirname, "match-finished.html"), "utf8") : "";
-// Impact (v5.4.2) fixture: IMPS=0..1 strength (default 0.95 for strong, 0.5 otherwise).
-const IMPS = Number(process.env.IMPS ?? (kind === "strong" ? 0.95 : 0.5));
-const IMPF = { r: [], c: [], t: [] };
-for (let i = 0; i < 30; i++) {
-  const mm = `im${i}`, kills = Math.round(12 + IMPS * 10 + (i % 4));
-  IMPF.r.push({ match_map_id: mm, lineup_id: "L1", kills, deaths: 15, rounds: 22, open_kills: Math.round(2 + IMPS * 4 + (i % 3)), open_deaths: Math.round(4 - IMPS * 2 + (i % 2)),
-    trade_kill_successes: Math.round(1 + IMPS * 3 + (i % 2)), traded_death_successes: Math.round(2 + IMPS * 2), match: { winning_lineup_id: i % 3 !== 2 ? "L1" : "L2" } });
-  for (const k of [kills, 14, 16, 18, 13].map((k, j) => (j ? k + ((i + j) % 5) : k))) IMPF.t.push({ match_map_id: mm, lineup_id: "L1", kills: k });
-  if (i % 2 === 0) IMPF.c.push({ match_map_id: mm, against_count: 2 + (i % 3), outcome: i % (IMPS > 0.8 ? 4 : 10) === 0 ? "won" : "lost" });
-}
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 600, height: 900 }, deviceScaleFactor: 2 });
@@ -65,14 +55,13 @@ for (let i = 0; i < 30; i++) {
     if (r.request().url().includes("/identity/progress/players/")) return r.fulfill({ contentType: "application/json", body: JSON.stringify({ level: Number(process.env.XP ?? 120), equippedTitle: null, medals: [] }) });
     const body = r.request().postData() || "";
     // v5.9.7 role fixture: ROLE=entry (Entry + Support, default) | rifler | none (too few rounds)
+    if (/open_kills|v_match_clutches/.test(body)) { console.error("FAIL an Impact request went out"); process.exitCode = 1; }
     const RK = process.env.ROLE || "entry";
     const RR = RK === "none" ? [{ role: "Rifler", rounds: 20 }] : Array.from({ length: 30 }, (_, i) => ({ role: RK === "rifler" ? "Rifler" : ["Entry", "Entry", "Support", "Rifler"][i % 4], rounds: 22 }));
     const data = body.includes("{ role rounds }") ? { v_player_match_map_roles: RR }
       : /kpr dpr (kast_pct )?rounds_played/.test(body) ? { v_player_match_map_hltv: rows, v_player_elo: rows.map((x) => ({ match_id: x.match_id, expected_score: 0.5 })) }
       : body.includes("player_sanctions") ? { player_sanctions: SANC }
       : body.includes("v_player_map_wins") ? { w: W, l: L, h: H }
-      : body.includes("v_match_clutches") ? { v_match_clutches: IMPF.c, v_player_match_map_roles: IMPF.t }
-      : body.includes("open_kills") ? { v_player_match_map_roles: kind === "new" ? [] : IMPF.r, v_player_elo: [{ updated_elo: elo }] }
       : body.includes("updated_elo") ? { v_player_elo: kind === "new" ? [] : [{ updated_elo: elo }] }
       : body.includes("hltv_rating") ? { v_player_match_map_hltv: rows.slice(0, 30), v_player_elo: [] }
       : body.includes("lineup_1") ? { matches_by_pk: { lineup_1: { lineup_players: NAMES.slice(0, 5).map((n, i) => ({ party_id: null, player: { name: n, country: "SK", steam_id: `7656119800000010${i}` } })) },
