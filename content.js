@@ -15,7 +15,7 @@
   // players seen there on the queue page and leaderboard (seenForms). Everything that needs an answer is hidden:
   // the features in API_FEATS, and whatever asks apiFeat().
   const noApi = () => settings.noApi === true || globalThis.KeeNoApi?.on === true;
-  const API_FEATS = new Set(["featMaps", "featMatches", "featFaceit", "featSynergy", "featTilt", "featSession", "featSanctions", "featXp", "featParties", "featClashes", "featOverviewElo"]);
+  const API_FEATS = new Set(["featMaps", "featFaceit", "featSynergy", "featTilt", "featSession", "featSanctions", "featXp", "featParties", "featClashes", "featOverviewElo"]);
   const feat = (k) => (!(k in FEATURES) || settings[k] !== false) && !(API_FEATS.has(k) && noApi());
   const apiFeat = (k) => !noApi() && feat(k);
   const rolesOn = () => !!settings.queueRoles && !noApi();

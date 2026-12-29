@@ -59,6 +59,8 @@ ${row(1, "rdo1337", "76561198000000001", "1,530")}${row(2, "Kowal", THEM, "1,430
   const forms = await page.evaluate(() => [...document.querySelectorAll(".match-overview__player")].map((li) => [...li.querySelectorAll("[data-kee-row]")].map((x) => x.shadowRoot?.textContent.replace(/[\s\S]*}/, "").trim()).join(" ")));
   console.log("rows:", forms.slice(0, 3));
   assert.ok(forms.every((x) => /form/i.test(x)), "FORM on every match row");
+  // Compact player stats only restyle Karasu's own cells, so they stay on (v7.9.5).
+  assert.ok(await page.evaluate(() => !!document.getElementById("kee-compact")), "compact player stats");
   // Win streak from Karasu's own flame (v7.9.4): the first listed player's tile gets the bonus once the flame is there.
   const tile = () => page.evaluate(() => { const t = document.querySelector("[data-kee-box]").shadowRoot.querySelector(".tile.w"); return { text: t.innerText.replace(/\s+/g, " "), win: parseInt(t.querySelector("b").textContent.replace(/[^\d]/g, ""), 10), tip: [t, ...t.querySelectorAll("[title]")].map((x) => x.title).join(" ") }; });
   const flame = async (label, txt) => { await page.evaluate(([label, txt]) => { const li = document.querySelector(".match-overview__player"); li.querySelector(".is-streak")?.parentElement.remove();
