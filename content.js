@@ -957,7 +957,8 @@
     const steam = who ? lineupInfo(who.name)?.steam : settings.mySteam;
     if (steam && !playerHot.has(hotKey(String(steam)))) loadHot(String(steam)).then((got) => got && alive() && refresh(true));
     if (who && steam && !playerRanges.has(String(steam))) loadPlayerRange(String(steam)).then((got) => got && alive() && refresh(true));
-    const hot = steam ? hotStreak(String(steam)) : 0;
+    const seen = noApi(); // the streak comes from Karasu's flame on the page
+    const hot = seen ? pageHot(who ? who.name : myName()) : steam ? hotStreak(String(steam)) : 0;
     const cold = steam ? coldStreak(String(steam)) : 0; // v7.6.3: Karasu's loss-streak penalty on the next win
     const est = (a, b, x) => M.estimate(a, b, x, capElo ?? undefined, hot, cold);
     const now = est(ownAvg, enemyAvg, r);
@@ -984,7 +985,8 @@
       const x = M.streakBonus(hot, 9).toFixed(2).replace(/0$/, "");
       const plain = (rr) => M.estimate(ownAvg, enemyAvg, rr, capElo ?? undefined, 0).win;
       streak = { x, hi: plain(range ? range[1] : highR), at: plain(r),
-        title: `${who ? who.name : "You"} won the last ${hot} games above the team's average. Karasu multiplies a win by ×${x} (after the 40 cap) when this game is above the team's average too, about HLTV 1.15+. Below that the win is normal.` };
+        title: seen ? `Karasu shows ${who ? who.name : "you"} on a win streak. If those wins were above the team's average, Karasu multiplies the next win by ×${x} (after the 40 cap) when this game is above it too, about HLTV 1.15+.`
+          : `${who ? who.name : "You"} won the last ${hot} games above the team's average. Karasu multiplies a win by ×${x} (after the 40 cap) when this game is above the team's average too, about HLTV 1.15+. Below that the win is normal.` };
     }
     // Loss streak (v7.6.3): the same tile the other way round, a pale number and the lost Elo striped red.
     let cut = null;
@@ -1034,7 +1036,7 @@
     const id = pageMatchId();
     if (!id) return;
     const r = myMapRating ?? settings.rating;
-    const hot = settings.mySteam ? hotStreak(String(settings.mySteam)) : 0;
+    const hot = noApi() ? pageHot(myName()) : settings.mySteam ? hotStreak(String(settings.mySteam)) : 0;
     const elo = myElo();
     const cold = settings.mySteam ? coldStreak(String(settings.mySteam)) : 0;
     const est = (x) => M.estimate(ownAvg, enemyAvg, x, elo ?? undefined, hot, cold);
@@ -1619,7 +1621,7 @@
     const meIn = !forms || !forms.some((f) => f && f.players.length) || (!!me && forms.some((f) => f?.players.some((p) => p.name === me)));
     decorateVeto(teams, avg, forms, meIn);
     const key = `${lineups.get(pageMatchId())?.size || 0}|${feat("featMaps") && mapKey()}|${avg}|${finished}|${approx}|${settings.rating}|${settings.myElo}|${settings.ratingLow}|${settings.ratingHigh}|${settings.featLegacy}|${settings.panelMode}`
-      + `|${myName()}|${teams.map((t) => t.players.map((p) => `${p.name}:${p.elo}:${p.rating}:${p.games}`).join(",")).join(";")}`;
+      + `|${myName()}|${teams.map((t) => t.players.map((p) => `${p.name}:${p.elo}:${p.rating}:${p.games}${noApi() ? `:${pageHot(p.name)}` : ""}`).join(",")).join(";")}`;
     if (!force && key === lastKey && old.length === 1 && old[0].isConnected) return;
     if (!old.length && holdFirstDraw(pageMatchId())) return;
     const prev = old.length && panelPath === location.pathname ? old[old.length - 1] : null;
@@ -2540,6 +2542,22 @@
     let k = 0;
     for (const x of playerHot.get(hotKey(steam)) || []) { if (x.win && x.pm >= 1) k++; else break; }
     return k;
+  }
+  // No API mode (v7.9.4, Miroslav): the win streak from Karasu's own flame on the player's match row (.is-streak). Its
+  // number when it shows one, otherwise 3 (Karasu shows a streak from 3 wins). The page doesn't say whether those wins
+  // were above the team's average, so the bonus may turn out not to apply; the tile's hover text says so.
+  function pageHot(name) {
+    if (!name) return 0;
+    for (const li of document.querySelectorAll(".match-overview__player")) {
+      if (li.querySelector(".match-overview__player-name")?.textContent.trim() !== name) continue;
+      const b = li.querySelector(".match-overview__badge.is-streak");
+      if (!b) return 0;
+      const said = [b.textContent, ...["aria-label", "title", "data-karasu-title"].map((a) => b.getAttribute(a))].filter(Boolean).join(" ");
+      if (/\b(loss|losses|losing|lost|cold)\b/i.test(`${said} ${b.className.replace(/[-_]/g, " ")}`)) return 0;
+      const n = parseInt(said.match(/\d+/)?.[0] ?? "", 10);
+      return n > 0 ? n : 3;
+    }
+    return 0;
   }
   // How many Competitive losses in a row, each below their team's average, they had before this match
   // (v7.6.3, M.lossPenalty). A game without a multiplier ends the count.
