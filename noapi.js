@@ -98,7 +98,7 @@
     if (go) { go.type = "button"; go.disabled = testing; go.addEventListener("click", () => test()); }
     x.setAttribute("aria-label", "Close");
     x.addEventListener("click", () => { shut = true; put(true, X_KEY); draw(); });
-    box.append(el("b", "", hand ? "No API mode is on" : "No API mode turned itself on"), el("p", "", (hand ? "Karasu closed its public API and warned that repeated requests can get accounts or IPs banned. To be safe, Karasu ELO Estimator isn't asking it for any data, so some features are hidden or might not work."
+    box.append(el("b", "", hand ? "No API mode is on" : "No API mode turned itself on"), el("p", "", (hand ? "Karasu closed its public API, so Karasu ELO Estimator isn't asking it for any data and some features are hidden or might not work."
       : `${said ? `${said} ` : ""}Karasu closed its public API and it isn't answering the extension, so some features are hidden or might not work. The extension tries once a day and switches back when it answers.`)
       + " Win chance, Elo estimates and FORM use what the page shows."), ...(go ? [go] : []), x);
     root.append(el("style", "", CSS), box);
