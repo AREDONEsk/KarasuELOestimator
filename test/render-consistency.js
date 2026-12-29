@@ -1,8 +1,7 @@
 // Renders a profile's "Last 30 games" and "Recent matches" cards with the API mocked, so the Consistency (v5.3.2),
 // Behaviour and Best map (v5.3.3) sections show.
-// Impact (v5.4.2): IMP=play|avg|bot picks the fixture; HOVER_IMP=1 hovers the Clutch row.
 // FAV=1: the big-ADR games were stomps as a clear favourite (80%), so they should count less.
-// Usage: FAV=1 DOG=1 BEH=clean|shaky|none|cheat|smurf|review BM_OPEN=1 IMP=avg node test/render-consistency.js [steady|average|streaky|few]
+// Usage: FAV=1 DOG=1 BEH=clean|shaky|none|cheat|smurf|review BM_OPEN=1 GRAPH=1 (leave the Graph open for the picture) node test/render-consistency.js [steady|average|streaky|few]
 // TM_MODES=1: some Wingman games so the mode chips show under Total matches played (v5.8.9).
 // Saves test/consistency.png (middle card) and test/bestmap.png (right card).
 const { chromium } = require("playwright");
@@ -58,19 +57,6 @@ for (const [name, w, l, r, label] of MAPS) for (let i = 0; i < w + l; i++, k++) 
   (i < w ? W : L).push({ match_id: id, started_at: at, map: { name, label: label || null } });
   H.push({ match_id: id, hltv_rating: (r + ((i % 3) - 1) * 0.05).toFixed(2), adr: (70 + r * 15).toFixed(1) });
 }
-// Impact fixture: 30 maps of 22 rounds, 20 won; strength picks openings, trades, clutches and frag rank.
-const IMPK = process.env.IMP || "avg", IS = { play: 1, avg: 0.5, bot: 0 }[IMPK];
-const IR = [], IC = [], IT = [];
-for (let i = 0; i < 30; i++) {
-  const mm = `im${i}`, me = "L1", won = i % 3 !== 2;
-  const ok = Math.round(2 + IS * 4 + (i % 3)), od = Math.round(4 - IS * 2 + (i % 2));
-  const kills = Math.round(12 + IS * 10 + (i % 4));
-  IR.push({ match_map_id: mm, lineup_id: me, kills, deaths: 15, rounds: 22, open_kills: ok, open_deaths: od,
-    trade_kill_successes: Math.round(1 + IS * 3 + (i % 2)), traded_death_successes: Math.round(2 + IS * 2), match: { winning_lineup_id: won ? me : "L2" } });
-  const mates = [14, 16, 18, 13].map((k, j) => k + ((i + j) % 5));
-  for (const k of [kills, ...mates]) IT.push({ match_map_id: mm, lineup_id: me, kills: k });
-  if (i % 2 === 0) IC.push({ match_map_id: mm, against_count: 2 + (i % 3), outcome: IS && i % (IS === 1 ? 4 : 10) === 0 ? "won" : "lost" });
-}
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 520, height: 900 }, deviceScaleFactor: 2 });
@@ -79,16 +65,19 @@ for (let i = 0; i < 30; i++) {
     const area = (data) => ({ get: (d, cb) => cb(typeof d === "string" ? {} : { ...d, ...Object.fromEntries(Object.keys(d || {}).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {}, remove: () => {} });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ mySteam: "1" }), local: area({}), onChanged: { addListener() {} } } };
   });
+  const conReqs = []; // games asked for, per Consistency request
   await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: html }));
   await page.route("https://api.karasu.live/**", (r) => {
     const body = r.request().postData() || "";
-    const data = /kpr dpr (kast_pct )?rounds_played/.test(body) ? { v_player_match_map_hltv: rows, v_player_elo: elos }
+    const con = /kpr dpr (kast_pct )?rounds_played/.test(body), lim = con ? Number(body.match(/limit: (\d+)\) \{ hltv_rating adr/)?.[1]) : 0;
+    if (con) conReqs.push(lim);
+    const data = con ? { v_player_match_map_hltv: rows.slice(0, lim), v_player_elo: elos.slice(0, lim) }
       : body.includes("player_sanctions") ? { player_sanctions: SANC }
       : body.includes("total_matches") ? { players: [{ total_matches: 1284, wins: 671, losses: 613, wins_competitive: 640, losses_competitive: 590,
         wins_wingman: process.env.TM_MODES ? 31 : 0, losses_wingman: process.env.TM_MODES ? 23 : 0, wins_duel: 0, losses_duel: 0, created_at: "2025-03-02T10:00:00Z" }] }
       : body.includes("v_player_map_wins") ? { w: W, l: L, h: H }
-      : body.includes("v_match_clutches") ? { v_match_clutches: IC, v_player_match_map_roles: IT }
-      : body.includes("open_kills") ? { v_player_match_map_roles: IR, v_player_elo: [{ updated_elo: 1311 }] } : {};
+      : {};
+    if (/open_kills|v_match_clutches/.test(body)) { console.error("FAIL an Impact request went out"); process.exitCode = 1; }
     r.fulfill({ contentType: "application/json", body: JSON.stringify({ data }) });
   });
   page.on("pageerror", (x) => console.error("page error:", x.message));
@@ -103,13 +92,22 @@ for (let i = 0; i < 30; i++) {
   if (process.env.BM_OPEN) { await page.evaluate(() => document.querySelector("[data-kee-bestmap]").shadowRoot.querySelector(".tog").click()); await page.waitForTimeout(500); }
   await page.waitForTimeout(400);
   console.log(await page.evaluate(() => ["behaviour", "bestmap"].map((x) => { const e = document.querySelector(`[data-kee-${x}]`); return e ? `${x} after ${e.previousElementSibling.getAttribute("data-kee-consistency") !== null ? "consistency" : e.previousElementSibling.className}: ${e.shadowRoot.lastElementChild.innerText.replace(/\s+/g, " ")}` : `${x}: none`; })));
-  await page.waitForFunction(() => document.querySelector("[data-kee-impact]")?.shadowRoot.querySelector(".im"), null, { timeout: 8000 }).catch(() => console.error("impact missing"));
-  console.log(await page.evaluate(() => { const e = document.querySelector("[data-kee-impact]"); return e ? `impact after ${e.previousElementSibling.getAttribute("data-kee-behaviour") !== null ? "behaviour" : e.previousElementSibling.className}: ${e.shadowRoot.lastElementChild.innerText.replace(/\s+/g, " ")}` : "impact: none"; }));
-  if (process.env.FLASH) await page.evaluate(() => { const st = document.createElement("style"); st.textContent = ".flash::before{animation:none!important;opacity:1!important}"; document.querySelector("[data-kee-impact]").shadowRoot.append(st); });
-  if (process.env.HOVER_IMP) { await page.locator("[data-kee-impact] .pr").first().hover(); await page.waitForTimeout(300); }
-  // GRAPH=1 (v5.5.2): open the Consistency trend graph.
-  if (process.env.GRAPH) { await page.evaluate(() => document.querySelector("[data-kee-consistency]").shadowRoot.querySelector(".gb").click()); await page.waitForTimeout(500);
-    console.log("graph:", await page.evaluate(() => { const r = document.querySelector("[data-kee-consistency]").shadowRoot; return `${r.querySelectorAll(".gr circle").length} points · ${r.querySelector(".gr .cap")?.textContent}`; })); }
+  // v7.8.8: the profile loads 35 games; the Graph's 70 come only once it's opened, and the score doesn't move.
+  const con = (fn) => page.evaluate(`(() => { const r = document.querySelector("[data-kee-consistency]").shadowRoot; return (${fn})(r); })()`);
+  const check = (ok, what) => { console.log(ok ? "ok" : "FAIL", what); if (!ok) process.exitCode = 1; };
+  const many = rows.length > 15 && await con("(r) => !!r.querySelector('.gb')");
+  check(conReqs.join() === "35", `one 35-game request before the Graph (${conReqs})`);
+  if (many) {
+    const score = () => con("(r) => r.querySelector('.ring').textContent");
+    const before = await score();
+    await con("(r) => r.querySelector('.gb').click()");
+    await page.waitForFunction(() => document.querySelector("[data-kee-consistency]").shadowRoot.querySelector(".gr"), null, { timeout: 5000 }).catch(() => {});
+    check(conReqs.join() === "35,70", `opening the Graph asks for 70 once (${conReqs})`);
+    console.log("graph:", await con("(r) => `${r.querySelectorAll('.gr circle').length} points · ${r.querySelector('.gr .cap')?.textContent}`"));
+    check(await con("(r) => r.querySelectorAll('.gr circle').length >= 2"), "graph drawn");
+    check(before === await score(), `score stays ${before}`);
+    if (!process.env.GRAPH) { await con("(r) => r.querySelector('.gb').click()"); check(!(await con("(r) => !!r.querySelector('.gr')")), "graph closes"); }
+  }
   await page.locator("section").first().screenshot({ path: path.join(__dirname, "consistency.png") });
   await page.locator("section").nth(1).screenshot({ path: path.join(__dirname, "bestmap.png") });
   await browser.close();
