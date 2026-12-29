@@ -1,5 +1,5 @@
 // No API mode turning itself on (v7.8.9, noapi.js): only after 5 bad answers in a row over 2+ minutes, not for a rate limit, one
-// odd failure or this computer's own connection; then one test request a day for all tabs, "Try now", and off at the first
+// odd failure or this computer's own connection; then one test request a day for all tabs, and off at the first
 // good answer. Switched on by hand it never tests. Usage: node test/no-api-auto.js   Saves test/no-api-auto.png.
 const { chromium } = require("playwright");
 const path = require("path"), assert = require("assert");
@@ -44,7 +44,8 @@ const root = path.join(__dirname, ".."), MIN = 60e3, DAY = 24 * 60 * MIN;
   p = await open(); p.w.site = false; await fail(p, "down", 8); assert.equal(await p.on(), false, "Karasu's website doesn't answer either: it's the connection");
 
   p = await open(); await fail(p, "403");
-  assert.match(await p.box(), /turned itself on.*tries once a day.*Try now/);
+  assert.match(await p.box(), /turned itself on.*tries once a day/);
+  assert.equal(await p.page.evaluate(() => document.querySelector("[data-kee-noapi]").shadowRoot.querySelectorAll("button").length), 1, "only the ×");
   await p.page.screenshot({ path: path.join(__dirname, "no-api-auto.png") });
   let n = p.w.n;
   assert.equal(await p.ask(), "No API mode is on"); await p.pass(20 * 60 * MIN);
@@ -55,9 +56,7 @@ const root = path.join(__dirname, ".."), MIN = 60e3, DAY = 24 * 60 * MIN;
   assert.equal(await p.ask(), 200);
 
   p = await open({ noApiAuto: { t: 0, next: Date.parse("2026-12-30T12:00:00Z") } }); // on from an earlier visit
-  p.w.mode = "403"; assert.equal(await p.on(), true);
-  const click = async () => { await p.page.evaluate(() => document.querySelector("[data-kee-noapi]").shadowRoot.querySelector(".off").click()); await p.page.waitForTimeout(200); await p.page.clock.runFor(100); };
-  await click(); assert.match(await p.box(), /Still no answer/); p.w.mode = "ok"; await click(); assert.equal(await p.on(), false, "Try now");
+  assert.equal(await p.on(), true, "still on after a reload");
 
   p = await open({}, { noApi: true }); await p.pass(3 * DAY); assert.equal(p.w.n, 0, "by hand: never tests"); assert.equal(await p.on(), true); assert.doesNotMatch(await p.box(), /Turn it off|Try now/);
   console.log("PASS");
