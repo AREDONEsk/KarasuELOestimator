@@ -9,7 +9,16 @@
   // featQueue, or the old master "on" key) is ignored.
   const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featSynergy: true, featTilt: true, featHidePromos: true, featSession: true, featSanctions: true, featXp: true, featFancyQueue: true };
   let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
-  const feat = (k) => !(k in FEATURES) || settings[k] !== false;
+  // No API mode (v7.8.9, Miroslav; noapi.js: the popup switch, or by itself while Karasu's API doesn't answer): nothing is
+  // asked from Karasu (noapi.js blocks it).
+  // What the page itself shows keeps working: Elo, win chance, form on profiles and in the match room, and the form of
+  // players seen there on the queue page and leaderboard (seenForms). Everything that needs an answer is hidden:
+  // the features in API_FEATS, and whatever asks apiFeat().
+  const noApi = () => settings.noApi === true || globalThis.KeeNoApi?.on === true;
+  const API_FEATS = new Set(["featMaps", "featMatches", "featFaceit", "featSynergy", "featTilt", "featSession", "featSanctions", "featXp", "featParties", "featClashes", "featOverviewElo"]);
+  const feat = (k) => (!(k in FEATURES) || settings[k] !== false) && !(API_FEATS.has(k) && noApi());
+  const apiFeat = (k) => !noApi() && feat(k);
+  const rolesOn = () => !!settings.queueRoles && !noApi();
   let lastKey = "";
 
   // Match result count-up state (see "Match result count-up" below); declared up here because the
@@ -276,7 +285,7 @@
   // player's pre-match Elo is known.
   function preMatch(teams) {
     const id = pageMatchId();
-    if (!id) return null;
+    if (!id || noApi()) return null;
     if (!preElos.has(id)) loadPreElo(id);
     const got = preElos.get(id);
     if (!got?.size) return null;
@@ -1487,7 +1496,7 @@
   const HOLD_MS = 1500;
   let holdFor = "", holdT0 = 0, holdTimer = 0;
   function holdFirstDraw(id) {
-    if (!id) return false;
+    if (!id || noApi()) return false;
     if (holdFor !== id) { holdFor = id; holdT0 = Date.now(); }
     const left = HOLD_MS - (Date.now() - holdT0);
     if (left <= 0) return false;
@@ -1716,7 +1725,7 @@
   function rememberMySession() {
     const steam = rememberMySteam();
     const S = globalThis.KarasuSession;
-    if (!steam || !S) return;
+    if (!steam || !S || noApi()) return;
     const changed = sessionDirty;
     if (!changed && Date.now() - sessionAt < S.FRESH) return;
     sessionAt = Date.now(); sessionDirty = false;
@@ -2053,6 +2062,7 @@
   };
   const r2 = (x) => Math.round(Math.min(2.5, Math.max(0.3, x)) * 100) / 100;
   async function rememberMyRange() {
+    if (noApi()) return false;
     const id = location.pathname.match(/^\/players\/(\d+)/)?.[1];
     if (!id || Date.now() - rangeFetchedAt < 5 * 60000 || !onMyProfile()) return;
     rangeFetchedAt = Date.now();
@@ -2084,10 +2094,11 @@
   const isSolo = (name) => feat("featParties") && !!lineupInfo(name)?.solo;
   const pageMatchId = () => location.pathname.match(/\/matches?\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i)?.[1];
   function lineupInfo(name) {
-    const id = pageMatchId();
+    const id = noApi() ? null : pageMatchId();
     return (id && lineups.get(id)?.get(name)) || null;
   }
   async function loadLineup(reId) {
+    if (noApi()) return false;
     const id = reId || pageMatchId();
     if (!id || (!reId && lineups.has(id))) return;
     if (!reId) lineups.set(id, null);
@@ -2154,6 +2165,7 @@
   const gql = async (query, variables) => (await (await fetch(API, { method: "POST",
     headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }) })).json())?.data;
   async function loadMaps() {
+    if (noApi()) return false;
     const id = pageMatchId();
     if (!id || !feat("featMaps") || !feat("featPanel")) return;
     const lu = lineups.get(id);
@@ -2503,6 +2515,7 @@
     match_created_at: { _lt: $t }, type: { _eq: "Competitive" } }, order_by: { match_created_at: desc }, limit: 6) {
     match_result performance_multiplier } }`; // 6: the loss-streak penalty bottoms out there
   async function loadHot(steam, re) {
+    if (noApi()) return false;
     const key = hotKey(steam), mid = pageMatchId();
     if (!re && playerHot.has(key)) return false;
     if (!re) playerHot.set(key, null);
@@ -2536,6 +2549,7 @@
     return k;
   }
   async function loadPlayerRange(steam, re) {
+    if (noApi()) return false;
     if (!steam || (!re && playerRanges.has(steam))) return false;
     if (!re) playerRanges.set(steam, null);
     try {
@@ -2563,6 +2577,7 @@
     order_by: { match: { started_at: desc_nulls_last } }, limit: ${HISTORY_GAMES * 2 - 1}) { hltv_rating match_id }
     v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: ${HISTORY_GAMES}) { match_id match_result updated_elo } }`;
   async function loadFormHistory(steam, re) {
+    if (noApi()) return false;
     if (!steam || (!re && formHistories.has(steam))) return false;
     if (!re) formHistories.set(steam, null);
     try {
@@ -2956,6 +2971,8 @@
       const { rating, games } = rowStats(li);
       // No rated games yet (v2.7.7): their form is just their Elo, with their real level and no tier.
       const hasForm = Number.isFinite(rating);
+      const pn = li.querySelector(".match-overview__player-name")?.textContent.trim();
+      if (hasForm && pn) seeForm(lineupInfo(pn)?.steam, pn, elo, rating, games);
       const fe = hasForm ? Math.max(0, Math.round(M.formElo(elo, rating, games))) : elo;
       // The badge is the level their form Elo would be (their real level if there's no rating).
       const lv = M.level(fe);
@@ -3162,6 +3179,7 @@
   // hidden, only the strip's results are hidden and the count keeps that line to itself.
   const totalCache = new Map(); // Steam ID -> total matches, or null while loading
   async function loadTotals(ids, re) {
+    if (noApi()) return false;
     if (!re) ids.forEach((s) => totalCache.set(s, null));
     try {
       const d = await lq("query ($s: [bigint!]) { players(where: { steam_id: { _in: $s } }) { steam_id total_matches } }", { s: ids }, TTL.profile,
@@ -3234,6 +3252,7 @@
   const MVP_QUERY = `query ($m: uuid!) { v_player_match_map_hltv(where: { match_id: { _eq: $m } }) { steam_id hltv_rating rounds_played } }`;
   const mvpRatings = new Map(); // match id -> Map(steam -> rating), or null while loading
   async function loadMatchRatings(id) {
+    if (noApi()) return false;
     mvpRatings.set(id, null);
     try {
       const d = await lq(MVP_QUERY, { m: id }, TTL.done, (x) => x.v_player_match_map_hltv?.length >= 10);
@@ -3322,6 +3341,7 @@
     return on ? lv : undefined;
   }
   async function loadXp(steam, re) {
+    if (noApi()) return false;
     if (!re && xpCache.has(steam)) return;
     if (!re) xpCache.set(steam, null);
     try {
@@ -3595,6 +3615,7 @@
   const BADGE_API = "https://api.karasu.live/identity/badges/players/";
   const badgeCache = new Map(); // Steam ID -> { verified, pc } (each { desc } or null), or null while loading
   async function loadBadges(steam, re) {
+    if (noApi()) return false;
     if (!re && badgeCache.has(steam)) return;
     if (!re) badgeCache.set(steam, null);
     try {
@@ -3793,6 +3814,7 @@
   const PB_ELO = 80;
   const pbCache = new Map(); // Steam ID -> [{ id, win, pm }] | null while loading
   async function loadProfileBroke(steam, re) {
+    if (noApi()) return false;
     if (!re) pbCache.set(steam, null);
     try {
       const d = await lq(`query ($s: bigint!) { v_player_elo(where: { player_steam_id: { _eq: $s }, type: { _eq: "Competitive" } },
@@ -3859,7 +3881,7 @@
   function decorateProfileBroke() {
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
     const all = () => document.querySelectorAll(`.profile-form-match [${RBOX}="bs"], [data-kee-pbrow] [${RBOX}="bs"]`);
-    if (!steam || !feat("featProfile") || !feat("featRows")) { all().forEach((x) => x.remove()); document.querySelectorAll("[data-kee-gold]").forEach((x) => goldElo(x, "")); return; }
+    if (!steam || !apiFeat("featProfile") || !feat("featRows")) { all().forEach((x) => x.remove()); document.querySelectorAll("[data-kee-gold]").forEach((x) => goldElo(x, "")); return; }
     const recent = [...document.querySelectorAll("a.profile-form-match")];
     // The Matches tab: rows of the grid table that has an "HLTV Rating" header (see tintSiteRatings).
     const rows = [];
@@ -3922,6 +3944,7 @@
   const SC_RE = /toxic|grief|ghost|hate\s*speech|left a match|unsportsman/i; // unsportsmanlike added v4.2.2
   const scCache = new Map(); // matchId -> Map(steam -> [{ reason, type, at, until }]) | null while loading
   async function loadSanctions(key, ids, re) {
+    if (noApi()) return false;
     if (!re) scCache.set(key, null);
     const query = `query ($ids: [bigint!]!) { player_sanctions(where: { player_steam_id: { _in: $ids }, deleted_at: { _is_null: true } },
       order_by: { created_at: desc }) { player_steam_id type reason created_at remove_sanction_date } }`;
@@ -4755,12 +4778,51 @@
     if (!xs.length) return { r: null, n: 0, r10: null, r30: null };
     return { r: r3(M.fadeAvg(xs)), n: xs.length, r10: r3(mean(xs.slice(0, 10))), r30: r3(mean(xs)) };
   }
+  // Forms seen on Karasu's pages (v7.8.9, Miroslav: No API mode's FORM on the queue page and leaderboard). Match rooms and
+  // profiles show a player's Elo and last-30 HLTV, so they are noted as you see them, by Steam ID when it's known
+  // (profiles; match rooms outside No API mode) and by name. A name counts only near the same Elo, because names aren't unique.
+  const SEEN_KEY = "seenForms", SEEN_MAX = 600, SEEN_FOR = 14 * 24 * 3600e3, SEEN_ELO = 250;
+  let seenForms = null; // "s:<Steam ID>" | "n:<name>" -> { r: last-30 HLTV, n: games, e: Elo, t: seen at }
+  let seenT = 0;
+  const seenTrim = (m) => Object.fromEntries(Object.entries(m).filter(([, v]) => Date.now() - v.t < SEEN_FOR).sort((a, b) => b[1].t - a[1].t).slice(0, SEEN_MAX));
+  const seenMerge = (a, b) => { const m = { ...a }; for (const [k, v] of Object.entries(b || {})) if (!(m[k]?.t >= v.t)) m[k] = v; return m; };
+  function seeForm(steam, name, elo, rating, games) {
+    if (!seenForms || !Number.isFinite(rating) || !Number.isFinite(elo) || !(games > 0)) return;
+    const v = { r: r3(rating), n: Math.min(games, M.FORM_GAMES), e: elo, t: Date.now() };
+    for (const k of [steam && `s:${steam}`, name && `n:${name}`]) {
+      const o = k && seenForms[k];
+      if (!k || (o && o.r === v.r && o.n === v.n && o.e === v.e && v.t - o.t < 3600e3)) continue;
+      seenForms[k] = v;
+      if (!seenT) seenT = setTimeout(() => {
+        seenT = 0;
+        if (!alive()) return;
+        // Another tab may have noted others meanwhile: keep the newest of both.
+        try { chrome.storage.local.get({ [SEEN_KEY]: {} }, (x) => { seenForms = seenTrim(seenMerge(seenForms, x?.[SEEN_KEY])); save("local", { [SEEN_KEY]: seenForms }); }); } catch { /* reloaded */ }
+      }, 1500);
+    }
+  }
+  // A player's form for the queue page and leaderboard: the answer cached by loadForms, or in No API mode the newest one
+  // known from that cache or from the pages you saw (.seen: when).
+  function knownForm(steam, name, elo) {
+    const c = steam ? lbCache?.[steam] : null;
+    if (!noApi()) return c || null;
+    const byName = name ? seenForms?.[`n:${name}`] : null;
+    const got = [c, steam && seenForms?.[`s:${steam}`], byName && Math.abs(byName.e - elo) <= SEEN_ELO ? byName : null]
+      .filter((x) => x && x.r != null && Date.now() - x.t < SEEN_FOR).sort((a, b) => b.t - a.t)[0];
+    return got ? { ...got, seen: got.t } : null;
+  }
+  function seenAgo(c) {
+    if (!c?.seen) return "";
+    const m = Math.round((Date.now() - c.seen) / 60000);
+    return ` Last seen ${m < 60 ? "within the hour" : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`} (No API mode).`;
+  }
   const lbAsking = new Set();
   let lbFailedAt = 0;
   // "r30" marks v4.6.3 entries (r faded, r30 the flat last-30 for the trend), so older ones refetch.
   const lbFresh = (s) => lbCache?.[s] && "r30" in lbCache[s] && Date.now() - lbCache[s].t < LB_TTL;
   // Also used by the match rows (all 10 players in one request) for the form trend arrow.
   async function loadForms(ids) {
+    if (noApi()) return false;
     const want = ids.filter((s) => /^\d{5,20}$/.test(s) && !lbFresh(s) && !lbAsking.has(s)).slice(0, LB_BATCH);
     if (!want.length || Date.now() - lbFailedAt < 60000) return;
     want.forEach((s) => lbAsking.add(s));
@@ -4867,6 +4929,7 @@
     return { rows, me, friends: a.ids.length };
   }
   async function lbxLoad() {
+    if (noApi()) return false;
     const v = lbx;
     if (!v) return;
     const run = ++lbxRun;
@@ -4892,6 +4955,7 @@
     if (alive()) decorateLeaderboard();
   }
   async function lbxLoadCountries() {
+    if (noApi()) return false;
     if (lbxCcAsked) return;
     lbxCcAsked = true;
     try {
@@ -4923,7 +4987,7 @@
   }
   function lbxToolbar() {
     const boards = document.querySelector(".leaderboard-boards");
-    const on = /^\/leaderboard/.test(location.pathname) && !!boards && feat("featLeaderboard");
+    const on = /^\/leaderboard/.test(location.pathname) && !!boards && apiFeat("featLeaderboard");
     if (!on) {
       document.documentElement.removeAttribute("data-kee-lbx");
       document.querySelectorAll("[data-kee-lbt], [data-kee-lbx-panel]").forEach((x) => x.remove());
@@ -5170,10 +5234,11 @@
       const elo = cells[eloCol] ? toInt(cells[eloCol].textContent) : NaN;
       let td = tr.querySelector(`[${RBOX}="lb"]`);
       if (!steam || !Number.isFinite(elo) || !cells[after]) { td?.remove(); continue; }
-      const c = lbCache[steam];
+      const link = tr.querySelector('a[href*="/players/"]');
+      const c = knownForm(steam, tr.querySelector("img[role=img]")?.alt || link.textContent.trim(), elo);
       if (!lbFresh(steam)) missing.push(steam);
       tr.dataset.keeFe = !c ? "" : c.r !== null ? Math.max(0, Math.round(M.formElo(elo, c.r, c.n))) : elo;
-      const key = c ? `${steam}|${elo}|${c.r}|${c.n}|${c.r10}` : `${steam}|${elo}|…`;
+      const key = c ? `${steam}|${elo}|${c.r}|${c.n}|${c.r10}` : `${steam}|${elo}|${noApi() ? "-" : "…"}`;
       if (td && td.dataset.key === key && td.previousElementSibling === cells[after]) continue;
       td?.remove();
       td = cells[after].cloneNode(false);
@@ -5187,7 +5252,8 @@
         font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 118px; text-align: left; vertical-align: middle; } .lbf.wait { color: #4b4c55; font-weight: 600; }
 `;
       if (!c) {
-        root.append(style, h("span", "lbf wait", "…"));
+        root.append(style, h("span", "lbf wait", noApi() ? "–" : "…"));
+        if (noApi()) td.title = "No API mode: their form shows here after you've seen them on their profile or in a match room.";
       } else if (c.r === null) {
         // No rated games yet (v2.7.7): form = their Elo, with their real level and no tier or trend.
         const lv = M.level(elo);
@@ -5214,7 +5280,7 @@
         const tr = trendOf(c);
         if (tr) box.append(trendArrow(tr));
         root.append(style, box);
-        td.title = (tier ? `${tierWhy(gap, elo, heat)}. ` : "") + formPlain(elo, fe, c.r, c.n);
+        td.title = (tier ? `${tierWhy(gap, elo, heat)}. ` : "") + formPlain(elo, fe, c.r, c.n) + seenAgo(c);
       }
       td.append(host);
       cells[after].after(td);
@@ -5235,6 +5301,7 @@
   let lbfFailedAt = 0;
   const lbfFresh = (s) => lbfCache?.[s] && Date.now() - lbfCache[s].t < LB_TTL;
   async function loadLbFaceit(ids) {
+    if (noApi()) return false;
     if (!lbfCache) {
       lbfCache = await new Promise((res) => { try { chrome.storage.local.get({ [LBF_KEY]: {} }, (v) => res(v?.[LBF_KEY] || {})); } catch { res({}); } });
       if (alive()) decorateLeaderboard(); // draws what the stored cache already has, then asks for the rest
@@ -5315,6 +5382,7 @@
   let lbsFailedAt = 0;
   const lbsFresh = (s) => lbsCache?.[s] && Date.now() - lbsCache[s].t < LB_TTL;
   async function loadLbSanctions(ids) {
+    if (noApi()) return false;
     if (!lbsCache) {
       lbsCache = await new Promise((res) => { try { chrome.storage.local.get({ [LBS_KEY]: {} }, (v) => res(v?.[LBS_KEY] || {})); } catch { res({}); } });
       if (alive()) decorateLeaderboard();
@@ -5823,6 +5891,7 @@
   const ULT_PAGES = 2; // the top 100
   const ultRanks = new Map();
   async function loadUltRank(steam, re) {
+    if (noApi()) return false;
     if (!re) ultRanks.set(steam, null);
     try {
       const rows = [];
@@ -5857,6 +5926,7 @@
     if (fd && Number.isFinite(fd.r)) p.rating = fd.r;
     if (steam && !formHistories.has(steam)) loadFormHistory(steam).then((got) => { if (got && alive()) { profileKey = ""; refreshProfile(); } });
     const hist = steam ? formHistories.get(steam) || null : null;
+    if (steam) seeForm(steam, document.querySelector(".profile-identity-name")?.getAttribute("title"), p.elo, p.rating, p.wins + p.losses);
     const key = `${location.pathname}|${p.elo}|${p.wins}|${p.losses}|${p.rating}|${p.gained}|${playerTrends.get(steam)?.dir}|${hist?.length}`;
     if (key === profileKey && old.length === 1 && p.standing.contains(old[0])) return;
     // The Level outlook card that sat under Plays like was removed in v6.0.9 (Miroslav): Behavior takes its place.
@@ -6140,7 +6210,7 @@
     const old = document.querySelectorAll(`[${CON_BOX}]`);
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
     const card = profileFormCard();
-    if (!steam || !card || !feat("featProfile")) { old.forEach((x) => x.remove()); conKey = ""; return; }
+    if (!steam || !card || !apiFeat("featProfile")) { old.forEach((x) => x.remove()); conKey = ""; return; }
     if (!consistencies.has(steam)) loadConsistency(steam);
     const c = consistencies.get(steam);
     const you = onMyProfile();
@@ -6414,7 +6484,7 @@
     const old = document.querySelectorAll(`[${BEH_BOX}]`);
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
     const card = document.querySelector(".profile-identity-standing");
-    if (!steam || !card || !feat("featProfile")) { old.forEach((x) => x.remove()); behKey = ""; return; }
+    if (!steam || !card || !apiFeat("featProfile")) { old.forEach((x) => x.remove()); behKey = ""; return; }
     if (!behaviours.has(steam)) loadBehaviour(steam);
     const b = behaviours.get(steam);
     // Under Plays like, where the Level outlook was (v6.0.9).
@@ -6575,7 +6645,7 @@
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
     const card = document.querySelector('section.profile-summary-panel[aria-label="Recent matches"]')
       || document.querySelector("ul.profile-form-matches")?.closest("section");
-    if (!steam || !card || !feat("featProfile")) { old.forEach((x) => x.remove()); bmKey = ""; return; }
+    if (!steam || !card || !apiFeat("featProfile")) { old.forEach((x) => x.remove()); bmKey = ""; return; }
     if (!bestMaps.has(steam)) loadBestMap(steam);
     const r = bestMaps.get(steam);
     const after = card.querySelector(`:scope > [${TM_BOX}]`) || card.querySelector(":scope > ul.profile-form-matches");
@@ -6702,7 +6772,7 @@
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
     const card = document.querySelector('section.profile-summary-panel[aria-label="Recent matches"]')
       || document.querySelector("ul.profile-form-matches")?.closest("section");
-    if (!steam || !card || !feat("featProfile")) { old.forEach((x) => x.remove()); tmKey = ""; return; }
+    if (!steam || !card || !apiFeat("featProfile")) { old.forEach((x) => x.remove()); tmKey = ""; return; }
     if (!totalMatches.has(steam)) loadTotalMatches(steam);
     const p = totalMatches.get(steam);
     const after = card.querySelector(":scope > ul.profile-form-matches");
@@ -7147,7 +7217,7 @@
     hcPlace(tg);
   }
   function hcOver(e) {
-    if (!alive()) return; // hover cards are always on (v5.6.5, no switch)
+    if (!alive() || noApi()) return; // hover cards are always on (v5.6.5, no switch), but need Karasu's answers
     if (hcHost && (e.composedPath?.() || []).includes(hcHost)) { clearTimeout(hcHideT); return; }
     // The innermost element, also inside our own (open) shadow roots, whose events are retargeted to the host.
     const tg = hcTarget(e.composedPath?.()[0] || e.target);
@@ -7193,6 +7263,7 @@
   const mapName = (m) => m?.label || (m?.name || "").replace(/^(de|cs|ar|aim)_/, "").replace(/^./, (c) => c.toUpperCase());
 
   async function loadClashes(me, them, re) {
+    if (noApi()) return false;
     const k = `${me}|${them}`;
     if (!re) clashes.set(k, { list: clashes.get(k)?.failed ? null : clashes.get(k)?.list || null, t: Date.now() }); // refreshing: the old list stays
     try {
@@ -7594,7 +7665,7 @@
     const me = settings.mySteam ? String(settings.mySteam) : null;
     const head = profileFormCard()?.querySelector(":scope > .profile-rating-range");
     const old = document.querySelector(`[${KBTN}]`);
-    if (!feat("featProfile") || !them || !me || me === them || !head) { old?.remove(); return; }
+    if (!apiFeat("featProfile") || !them || !me || me === them || !head) { old?.remove(); return; }
     if (old && old.parentElement === head && old.getAttribute(KBTN) === them) return;
     old?.remove();
     const host = document.createElement("span");
@@ -7643,6 +7714,7 @@
   `;
   const eloDeltas = new Map(); // match ID -> { map: Map(steam -> change) | null while loading, t }
   async function loadDeltas(id) {
+    if (noApi()) return false;
     eloDeltas.set(id, { map: null, t: Date.now() });
     try {
       const d = await lq(DELTA_QUERY, { m: id }, TTL.done, (x) => x.v_player_elo?.length > 0);
@@ -7739,6 +7811,7 @@
     return data;
   };
   async function loadSteamIds(people) {
+    if (noApi()) return false;
     const want = people.filter((p) => p.name && !steamByName.has(p.key)).slice(0, 10);
     if (!want.length || Date.now() - steamAskedAt < 3000) return;
     steamAskedAt = Date.now();
@@ -7934,13 +8007,15 @@
     document.head.append(st);
   }
   // One player's form from the shared batched cache (loadForms): { elo, fe, gap, lv, c }.
-  function queueForm(elo, steam) {
-    const c = steam ? lbCache?.[steam] : null;
+  function queueForm(elo, steam, name, own) {
+    let c = knownForm(steam, name, elo);
+    // Your own card without a note yet: the average saved from your profile.
+    if (!c && own && noApi() && settings.ratingAuto) c = { r: settings.rating, n: M.FORM_GAMES };
     if (!c || !Number.isFinite(elo)) return null;
     const fe = Math.max(0, Math.round(M.formElo(elo, c.r ?? NaN, c.n)));
     return { elo, fe, gap: fe - elo, lv: M.level(fe), c };
   }
-  const formWhy = (f) => f.c.r != null ? formPlain(f.elo, f.fe, f.c.r, f.c.n) : `No rated games yet, so they play like their own ${f.elo.toLocaleString()} Elo.`;
+  const formWhy = (f) => f.c.r != null ? formPlain(f.elo, f.fe, f.c.r, f.c.n) + seenAgo(f.c) : `No rated games yet, so they play like their own ${f.elo.toLocaleString()} Elo.`;
   const glowCls = (lv) => (!lv.next ? " ult" : lv.label === "Level 10" ? " l10" : "");
   function formValue(f, cls) {
     const v = h("span", cls + (cls === "sv" ? glowCls(f.lv) : ""));
@@ -8091,6 +8166,7 @@
   let roleAskedAt = 0, roleRetry = 0;
   // Queue cards ask for a party (5); match room rows (v5.2.5) for all 10 players at once.
   async function loadRoles(steams, max = 5) {
+    if (noApi()) return false;
     const want = [...new Set(steams)].filter((s) => !roleCache.has(s)).slice(0, max);
     if (!want.length) return;
     const wait = roleAskedAt + 3000 - Date.now();
@@ -8204,7 +8280,7 @@
   function decorateRowRoles(rows) {
     // "Display Roles" in the popup's Match room card (v5.2.5) is the same sync key as the queue's
     // on-page Roles switch (queueRoles, on by default), so one setting covers both pages.
-    if (!settings.queueRoles) { document.querySelectorAll(`[${RBOX}="role"]`).forEach((x) => x.remove()); return; }
+    if (!rolesOn()) { document.querySelectorAll(`[${RBOX}="role"]`).forEach((x) => x.remove()); return; }
     const ask = [];
     let any = false;
     for (const li of new Set(rows)) {
@@ -8235,7 +8311,7 @@
     w.removeAttribute("data-kee-qrole");
   }
   function decorateRoles(players) {
-    const on = !!settings.queueRoles;
+    const on = rolesOn();
     const ask = [];
     for (const p of players) {
       const got = on && p.steam ? roleCache.get(p.steam) : undefined;
@@ -8518,6 +8594,7 @@
   // v7.6.3: also their loss-streak penalty (cold).
   const fanHot = new Map(); // "steam|elo" -> { hot, cold, at } | { at } while loading
   async function loadFanHot(list) {
+    if (noApi()) return false;
     const now = Date.now();
     const want = list.filter((k) => { const g = fanHot.get(k); return !g || now - g.at > TTL.player; }).slice(0, 5);
     if (!want.length) return;
@@ -8554,10 +8631,10 @@
       if (aw > 0) put("--kee-az", ((124 * u) / aw).toFixed(3));
       inkCtx.font = `700 34px Oxanium, "Segoe UI", system-ui, sans-serif`;
       put("--kee-nf", Math.max(0.5, Math.min(1, 200 / (inkCtx.measureText(name).width || 1))).toFixed(3));
-      const got = settings.queueRoles && steam ? roleCache.get(steam) : null;
+      const got = rolesOn() && steam ? roleCache.get(steam) : null;
       const role = got && !got.none ? got.roles[0].role : null;
       const xp = steam && feat("featXp") ? xpCache.get(String(steam)) : null;
-      const hk = steam && Number.isFinite(real) ? `${steam}|${real}` : null;
+      const hk = steam && !noApi() && Number.isFinite(real) ? `${steam}|${real}` : null;
       if (hk) ask.push(hk);
       const hot = hk ? fanHot.get(hk)?.hot || 0 : 0;
       const x = hot >= 2 ? String(+M.streakBonus(hot, 9).toFixed(2)) : "";
@@ -8704,7 +8781,7 @@
     // The estimated wait in a row of its own (v7.8.4, queue-wait.js). 5v5 only: the other modes start too few matches to say anything.
     globalThis.KeeQueueWait?.mount(host.shadowRoot.querySelector(".p"), {
       elo: () => partyElo,
-      on: () => !/[12]v[12]/i.test(el?.querySelector(".queue-stat-detail")?.textContent || ""),
+      on: () => !noApi() && !/[12]v[12]/i.test(el?.querySelector(".queue-stat-detail")?.textContent || ""),
     });
     playTime(/\d/.test(time) ? time : "");
     const one = host.shadowRoot.querySelector(".s.m span").lastChild, word = host.shadowRoot.querySelector(".s.m b").textContent === "1" ? "match live" : "matches live";
@@ -8757,7 +8834,7 @@
         if (name && !signed && !steamByName.has(nk)) people.push({ name, elo: elo ?? null, key: nk });
       } else if (name && !steam) people.push({ name, elo: elo ?? null, key: nk });
       if (steam && !lbFresh(steam)) steams.push(steam);
-      const f = name ? queueForm(elo, steam) : null;
+      const f = name ? queueForm(elo, steam, name, own) : null;
       // While your card shows a made-up Elo (xmMirror), its form number moves by the same amount.
       // Display only: the tier, the synergy and everything else keep the real form.
       const fx = fake && f ? xmForm(f, fake) : f;
@@ -9983,7 +10060,7 @@
   // Your top-100 neighbours for the ladder, or null while unknown / not in the top 100. Loads (or
   // reloads once your Elo moved, or after 5 minutes) the top 100 and calls redraw when it arrives.
   function ladderRanked(steam, elo, redraw) {
-    if (!steam) return null;
+    if (!steam || noApi()) return null;
     let ult = ultRanks.get(steam);
     const stale = ult === undefined || (ult && (ult.elo !== elo || Date.now() - ult.at > 5 * 60e3)) || (ult === false && ladderMiss.get(steam) !== elo);
     if (stale && Date.now() - ladderTry > 30e3) {
@@ -10619,7 +10696,7 @@
       if (id && !r.id) { r.id = id; saveResult(); }
       return;
     }
-    const steam = settings.mySteam ? String(settings.mySteam) : null;
+    const steam = settings.mySteam && !noApi() ? String(settings.mySteam) : null; // null: no places, form or XP to wait for
     const prior = steam ? lbCache?.[steam] : null;
     const ff = prior && prior.r != null ? Math.max(0, Math.round(M.formElo(from, prior.r, prior.n))) : null;
     // A level-up: "ult" the first time your real Elo reaches Ultimate, "back" after that, "level" below it.
@@ -10963,7 +11040,7 @@
       box.x.textContent = "HIDE"; // a word on the strip (v3.4.8, Miroslav); the floating card keeps its ×
       box.x.title = "Hide until your next game";
       // Share card (v7.4.2, share.js): copies a picture of the game, to paste into Discord.
-      if (globalThis.KeeShare) {
+      if (globalThis.KeeShare && !noApi()) {
         const sh = h("button", "x shb", "SHARE");
         sh.title = "Copies a picture of this match with your team's stats, to paste into Discord";
         sh.addEventListener("click", () => { const cur = lastResult?.k === r.k ? lastResult : r; globalThis.KeeShare.open(cur.id ? { id: cur.id } : { elo: cur.to }); });
@@ -12116,6 +12193,7 @@
   }
   // At most every 2 minutes, and only when the Elo changed or the note is 10+ minutes old (others play too).
   async function rankRemember(steam, elo) {
+    if (noApi()) return false;
     const now = Date.now();
     if (!steam || !Number.isFinite(elo) || now - rankAsk < 2 * MIN || !alive()) return;
     if (rankSnap && String(rankSnap.steam) === steam && rankSnap.elo === elo && now - rankSnap.at < 10 * MIN) return;
@@ -12287,12 +12365,12 @@
   });
   watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
 
-  chrome.storage.local.get({ [LB_KEY]: {}, [LB_SORT]: false, [LB_SORT_FC]: false, [FOLD_KEY]: {} }, (v) => { lbCache = v[LB_KEY] || {}; lbSort = !!v[LB_SORT]; lbSortFc = !lbSort && !!v[LB_SORT_FC];
+  chrome.storage.local.get({ [LB_KEY]: {}, [SEEN_KEY]: {}, [LB_SORT]: false, [LB_SORT_FC]: false, [FOLD_KEY]: {} }, (v) => { lbCache = v[LB_KEY] || {}; seenForms = seenTrim(v[SEEN_KEY] || {}); lbSort = !!v[LB_SORT]; lbSortFc = !lbSort && !!v[LB_SORT_FC];
     const f = v[FOLD_KEY] || {}; conGraph = f.conGraph === true; bmOpen = f.bmOpen === true;
     booting--; refresh(true); });
   try { chrome.storage.local.remove?.("scoreboards"); } catch { /* reloaded */ } // saved scoreboard rows, not used since v7.8.2
   // featMatches (v4.0.5) is on until it is set (v4.3.8; before that it started as the last-5 switch was).
-  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featLegacy: false, queueRoles: true, featFancyQueue: null, fancyAsked: false, fancyKeep: false, fancyStay: false, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null, perfMode: false, featMuteAnim: false, featLauncher: false, launcherApp: true }, (v) => {
+  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featLegacy: false, queueRoles: true, noApi: false, featFancyQueue: null, fancyAsked: false, fancyKeep: false, fancyStay: false, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null, perfMode: false, featMuteAnim: false, featLauncher: false, launcherApp: true }, (v) => {
     if (typeof v.featMatches !== "boolean") v.featMatches = true;
     // The Fancy Queue Page is on for everyone (v7.4.4, Miroslav) unless they went back to Karasu's design: a saved
     // off always counts, and so does "Keep current design" on the old page (fancyAsked: its v7.0.7 key), now saved as off.
@@ -12300,9 +12378,13 @@
       v.featFancyQueue = !(v.fancyKeep === true || v.fancyAsked === true);
       if (!v.featFancyQueue) try { chrome.storage.sync.set({ featFancyQueue: false }); } catch { /* reloaded */ }
     }
-    settings = v; muteOn = v.featMuteAnim === true; setPerf(v.perfMode === true); booting--; refresh(true);
+    settings = v; muteOn = v.featMuteAnim === true; setPerf(v.perfMode === true);
+    const go = () => { booting--; refresh(true); };
+    if (globalThis.KeeNoApi) globalThis.KeeNoApi.ready.then(go); else go();
   });
+  globalThis.KeeNoApi?.onChange(() => { if (!alive()) return; hcClose(); if (cmpThem) cmpClose(); lastKey = profileKey = ""; refresh(true); });
   chrome.storage.onChanged.addListener((c, area) => {
+    if (area === "local" && c[SEEN_KEY]?.newValue && seenForms) seenForms = seenMerge(seenForms, c[SEEN_KEY].newValue);
     if (area !== "sync") return;
     for (const k of Object.keys(c)) settings[k] = c[k].newValue;
     if (c.perfMode) setPerf(c.perfMode.newValue === true);

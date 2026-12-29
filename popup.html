@@ -312,6 +312,10 @@
   #tabTools .sw input:checked + span::after { transform: translateX(13px); }
   /* v6.5.8: tighter Tools tab so both columns (and open Diagnostics details) fit Chrome's 600 px popup without a scrollbar */
   #tabTools .card { padding: 8px 11px; margin-bottom: 6px; }
+  #tabTools .na { padding: 4px 11px; } #tabTools .na.on { border-color: #ef4444; background: #2a0d10; } #tabTools .na.on small { color: #fca5a5; }
+  #toolsRight:has(#dMore:not([hidden])) .ln .win { display: none; } /* room for the numbers without a scrollbar */
+  .napi { grid-column: 1 / -1; margin: 0 0 8px; padding: 8px 11px; border: 1px solid #ef4444; border-radius: 9px; background: #2a0d10; color: #fecaca; font-size: 11.5px; line-height: 1.4; } .napi b { color: #fff; }
+  .napi[hidden], body:has(#tabTools:not([hidden])) .napi { display: none; }
   #tabTools .lbl { margin-bottom: 2px; }
   #tabTools .opt { padding: 4px 0; }
   #tabTools .ma .snd { margin: 1px 0 2px; }
@@ -417,6 +421,8 @@
     <button type="button" data-preset="standard">Standard</button>
     <button type="button" data-preset="fancy">Fancy</button>
   </div>
+
+  <div class="napi" id="napiNote" role="status" hidden><b id="napiT">No API mode is on.</b> <span id="napiS"></span></div>
 
   <section id="tabMain" role="tabpanel" aria-labelledby="tabBtnMain" hidden>
 
@@ -578,6 +584,10 @@
       </div>
       <div class="win"><small>Or Chrome <b>⋮ → Cast, save and share → Install page as app</b></small>
         <button type="button" class="obs" id="launchOpen">Open app window</button></div>
+    </div>
+    <div class="card na" id="napiCard">
+      <label class="opt"><span class="tx">No API mode<small>Asks Karasu for no data; some features hide</small></span>
+        <span class="sw"><input type="checkbox" id="noApi"><span></span></span></label>
     </div>
     <div class="card dg">
       <div class="lbl"><span>Diagnostics</span><button type="button" class="more" aria-expanded="false" aria-controls="dMore">Details</button></div>
