@@ -269,7 +269,7 @@
     if (!alive()) { clearInterval(timer); btn?.remove(); close(); return; }
     if (document.hidden) return;
     const id = pageMatch(), steam = me(), sec = id && document.querySelector("section.match-overview");
-    if (!sec || !steam || !finishedPage()) { btn?.remove(); btn = null; return; }
+    if (!sec || !steam || globalThis.KeeNoApi?.on || !finishedPage()) { btn?.remove(); btn = null; return; }
     if (mine.get(`${id}|${steam}`) !== true) { btn?.remove(); btn = null; check(id, steam); return; }
     if (btn?.dataset.id === id && btn.isConnected && btn.parentElement === sec.parentElement) return;
     btn?.remove();

@@ -326,6 +326,28 @@ chrome.storage.sync.get({ mySteam: null }, ({ mySteam }) => {
 // page changes once a second and holds redraws in background tabs.
 chrome.storage.sync.get({ perfMode: false }, (v) => { $("perfMode").checked = v.perfMode === true; });
 $("perfMode").addEventListener("change", () => chrome.storage.sync.set({ perfMode: $("perfMode").checked }));
+// No API mode (v7.8.9, noapi.js): the switch (sync noApi, off unless turned on) blocks every request to Karasu's API in open
+// Karasu tabs. It also turns itself on while the API doesn't answer (local noApiAuto); a good "Test now" ends that.
+let napiHand = false, napiAuto = null, toolsOn = false;
+function napiShow() {
+  const on = napiHand || !!napiAuto;
+  $("noApi").checked = napiHand;
+  $("napiNote").hidden = !on;
+  $("napiT").textContent = napiHand ? "No API mode is on." : "No API mode turned itself on.";
+  $("napiS").textContent = napiHand ? "Some features are hidden or might not work. Turn it off in the Tools tab."
+    : "Karasu's API isn't answering, so some features are hidden or might not work. It switches back when Karasu answers; the extension tries once a day.";
+  $("napiCard").classList.toggle("on", on);
+  $("hTest").disabled = napiHand;
+  if (toolsOn) renderDiag();
+}
+chrome.storage.sync.get({ noApi: false }, (v) => { napiHand = v.noApi === true; chrome.storage.local.get({ noApiAuto: null }, (w) => { napiAuto = w.noApiAuto || null; napiShow(); }); });
+$("noApi").addEventListener("change", () => { napiHand = $("noApi").checked; chrome.storage.sync.set({ noApi: napiHand }); napiShow(); });
+chrome.storage.onChanged.addListener((c, area) => {
+  if (area === "sync" && c.noApi) napiHand = c.noApi.newValue === true;
+  else if (area === "local" && c.noApiAuto) napiAuto = c.noApiAuto.newValue || null;
+  else return;
+  napiShow();
+});
 // Display (v6.2.0): Mute animations (sync featMuteAnim, off unless turned on) stops our glows, pulses and
 // shimmers but keeps colours.
 chrome.storage.sync.get({ featMuteAnim: false }, (v) => { $("featMuteAnim").checked = v.featMuteAnim === true; });
@@ -439,6 +461,8 @@ function readDiag(cb) {
   });
 }
 function healthOf(s) {
+  if (napiHand) return ["warn", "No API mode is on", "Nothing is asked from Karasu"];
+  if (napiAuto) return ["bad", "Karasu API isn't answering", `No API mode is on; next try ${new Date(napiAuto.next).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}`];
   if (apiTest && (!s.lastOk || apiTest.at > s.lastOk)) {
     return apiTest.ok ? ["ok", "Karasu API is up", `Answered in ${fmtMs(apiTest.ms)} · ${ago(apiTest.at)}`]
       : ["bad", "Karasu API isn't answering", apiTest.msg];
@@ -485,7 +509,7 @@ function renderDiag() {
     const sw = Object.fromEntries(featBoxes.map((b) => [b.dataset.feat, b.checked]));
     lastReport = {
       version: chrome.runtime.getManifest().version, at: new Date().toISOString(), browser: navigator.userAgent,
-      device: { cores: navigator.hardwareConcurrency, memoryGB: navigator.deviceMemory }, perfMode: $("perfMode").checked,
+      device: { cores: navigator.hardwareConcurrency, memoryGB: navigator.deviceMemory }, perfMode: $("perfMode").checked, noApi: napiHand ? "on" : napiAuto ? "auto" : "off",
       autoAccept: $("autoAccept").checked, switches: sw, totals: s, apiTest, cache: { entries: lc, chars: lcChars, storageBytes: bytes },
       tabs: tabs.map((d) => ({ page: d.page, v: d.v, perf: d.perf, req: d.req, err: d.err, draws: d.draws, lastErr: d.lastErr, seen: new Date(d.t).toISOString() })),
     };
@@ -500,7 +524,7 @@ for (const b of document.querySelectorAll("#tabTools .more")) {
     $(b.getAttribute("aria-controls")).hidden = !open;
   });
 }
-let diagTimer = 0, toolsOn = false;
+let diagTimer = 0;
 function toolsOpen() {
   toolsOn = true;
   renderDiag();
@@ -513,6 +537,7 @@ chrome.storage.onChanged.addListener((c, area) => {
 setInterval(() => { if (toolsOn && !$("tabTools").hidden) renderDiag(); }, 15000); // keeps the "x min ago" fresh
 $("hTest").addEventListener("click", async () => {
   const b = $("hTest");
+  if (napiHand) return;
   b.disabled = true;
   b.textContent = "Testing…";
   const t0 = performance.now();
@@ -524,7 +549,8 @@ $("hTest").addEventListener("click", async () => {
   } catch (e) {
     apiTest = { ok: false, ms: performance.now() - t0, at: Date.now(), msg: e?.name === "TimeoutError" ? "No answer within 10 s" : "Couldn't reach Karasu (offline?)" };
   }
-  b.disabled = false;
+  if (apiTest.ok && napiAuto) chrome.storage.local.set({ noApiAuto: null });
+  b.disabled = napiHand;
   b.textContent = "Test now";
   renderDiag();
 });

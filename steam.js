@@ -191,6 +191,7 @@
   function draw() {
     const panel = ready && document.querySelector(".friends-panel"), tabs = panel && panel.querySelector("[role=tablist]");
     if (!tabs || !panel.querySelector("[role=tabpanel]") || !tabs.querySelector("[role=tab]:not([data-kee-steam-tab])")) return drop();
+    if (globalThis.KeeNoApi?.on) { picked = false; return drop(); } // the players' names and Elo come from Karasu's API
     const off = !on || err === "off";
     if (off && hidden) return drop();
     mount(panel, tabs);
