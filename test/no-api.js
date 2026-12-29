@@ -59,6 +59,16 @@ ${row(1, "rdo1337", "76561198000000001", "1,530")}${row(2, "Kowal", THEM, "1,430
   const forms = await page.evaluate(() => [...document.querySelectorAll(".match-overview__player")].map((li) => [...li.querySelectorAll("[data-kee-row]")].map((x) => x.shadowRoot?.textContent.replace(/[\s\S]*}/, "").trim()).join(" ")));
   console.log("rows:", forms.slice(0, 3));
   assert.ok(forms.every((x) => /form/i.test(x)), "FORM on every match row");
+  // Win streak from Karasu's own flame (v7.9.4): the first listed player's tile gets the bonus once the flame is there.
+  const tile = () => page.evaluate(() => { const t = document.querySelector("[data-kee-box]").shadowRoot.querySelector(".tile.w"); return { text: t.innerText.replace(/\s+/g, " "), win: parseInt(t.querySelector("b").textContent.replace(/[^\d]/g, ""), 10), tip: [t, ...t.querySelectorAll("[title]")].map((x) => x.title).join(" ") }; });
+  const flame = async (label, txt) => { await page.evaluate(([label, txt]) => { const li = document.querySelector(".match-overview__player"); li.querySelector(".is-streak")?.parentElement.remove();
+    if (label != null) li.querySelector(".match-overview__name").insertAdjacentHTML("beforeend", `<span style="display:contents"><button class="match-overview__badge is-streak" aria-label="${label}">${txt}</button></span>`); }, [label, txt]); await page.waitForTimeout(900); return tile(); };
+  const t0 = await tile(), t3 = await flame("Win streak", ""), t2 = await flame("2 wins in a row", "2"), tl = await flame("5 losses in a row", "5"), tx = await flame(null);
+  console.log("flame:", { t0, t3, t2, tl, tx });
+  assert.match(t3.tip, /win streak.*×1\.2 /, "flame: ×1.2"); assert.match(t2.tip, /×1\.15 /, "2 wins: ×1.15");
+  assert.doesNotMatch(t0.tip + tl.tip + tx.tip, /win streak/, "no flame or a loss streak: no bonus");
+  none("flame");
+  await flame("Win streak", "");
   await shot("match");
 
   await go(`/players/${THEM}`);
