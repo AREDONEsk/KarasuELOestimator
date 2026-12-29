@@ -60,7 +60,7 @@ exports.match = () => `<!doctype html><html><head><meta charset="utf-8"><link re
   .is-win { background: rgba(34,197,94,.15); color: #4ade80; } .is-loss { background: rgba(239,68,68,.15); color: #f87171; }
   .match-overview__history { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(7, minmax(34px, max-content)); column-gap: 14px; margin: 7px 0 0; }
   .match-overview__history div { display: flex; align-items: baseline; gap: 6px; }
-  .match-overview__history dt { color: #6b7280; font-size: 10px; } .match-overview__history dd { margin: 0; font-weight: 700; color: #e5e7eb; }
+  .match-overview__history dt { display: flex; color: #6b7280; font-size: 10px; } .match-overview__history dd { margin: 0; font-weight: 700; color: #e5e7eb; }
   .veto-map-grid { display: grid; gap: 8px; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 0 0 14px; }
   .veto-map { aspect-ratio: 16/10; background: #1a1c22; border-radius: 8px; overflow: hidden; position: relative; border: 0; padding: 0; }
   .veto-map__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

@@ -53,18 +53,23 @@ const VETO = { match_maps: [], map_veto_picks: D.veto.banned.map((n) => ({ type:
 // How each team does on each map (team 0 = the viewer's): win share and HLTV shift.
 const MAP_BIAS = { de_ancient: [0.62, 0.12, 0.45, -0.02], de_anubis: [0.38, -0.12, 0.6, 0.08], de_mirage: [0.55, 0.04, 0.5, 0.0],
   de_dust2: [0.5, 0.06, 0.42, -0.06], de_inferno: [0.5, 0, 0.5, 0], de_nuke: [0.5, 0, 0.5, 0], de_train: [0.5, 0, 0.5, 0] };
-function mapRecords() {
-  const w = [], l = [], h = [];
-  D.teams.forEach((t, ti) => t.players.forEach((p, pi) => POOL.forEach((m, mi) => {
-    const [wr, dh] = MAP_BIAS[m].slice(ti * 2, ti * 2 + 2);
-    const n = 6 + ((pi * 3 + mi * 5) % 9), wins = Math.round(n * Math.min(0.9, Math.max(0.1, wr + ((pi % 3) - 1) * 0.06)));
-    const steam_id = F.steamOf(p.name);
-    for (let i = 0; i < n; i++) {
-      (i < wins ? w : l).push({ steam_id, map: { name: m } });
-      h.push({ steam_id, hltv_rating: (p.r + dh + ((i % 3) - 1) * 0.1).toFixed(2), match_map: { map: { name: m } } });
-    }
-  })));
-  return { w, l, h };
+// v7.8.7+: one aliased set per player (w0, l0, h0, ...) with the Steam ID inline, each player's last 30 matches.
+function mapRecords(text) {
+  const out = {}, who = new Map(D.teams.flatMap((t, ti) => t.players.map((p, pi) => [F.steamOf(p.name), { p, pi, ti }])));
+  for (const [, i, steam] of text.matchAll(/\bw(\d+): v_player_map_wins\(where: \{ steam_id: \{ _eq: "(\d+)"/g)) {
+    const w = (out[`w${i}`] = []), l = (out[`l${i}`] = []), h = (out[`h${i}`] = []), x = who.get(steam);
+    if (!x) continue;
+    POOL.forEach((m, mi) => {
+      const [wr, dh] = MAP_BIAS[m].slice(x.ti * 2, x.ti * 2 + 2), n = 4;
+      const wins = Math.floor(n * wr + ((x.pi * 2 + 1) % 5) / 5); // shares of a win spread over the five players
+      for (let k = 0; k < n; k++) {
+        const match_id = `r${i}-${mi}-${k}`, started_at = new Date(NOW - (k * 7 + mi) * 9 * 3600e3).toISOString();
+        (k < wins ? w : l).push({ match_id, started_at, map: { name: m } });
+        h.push({ match_id, hltv_rating: (x.p.r + dh + ((k % 3) - 1) * 0.1).toFixed(2), match_map: { map: { name: m } } });
+      }
+    });
+  }
+  return out;
 }
 // Stand-in map art (abstract, not the real map screenshots): a tinted dusk scene per map.
 const HUES = { de_ancient: 150, de_anubis: 40, de_inferno: 15, de_mirage: 30, de_nuke: 200, de_dust2: 45, de_train: 220 };
@@ -97,15 +102,6 @@ function clashData() {
   });
   return { m, h, e };
 }
-function rivalMatches() {
-  const P = (steam, name, elo) => ({ steam_id: steam, player: { name, elo: { competitive: elo } } });
-  const me = P(PROFILE.steam, "Quillon", 3560), out = [];
-  const add = (opp, win) => out.push({ created_at: new Date(NOW - out.length * 7 * 3600e3).toISOString(), winning_lineup_id: win ? "A" : "B",
-    lineup_1_id: "A", lineup_2_id: "B", lineup_1: { lineup_players: [me] }, lineup_2: { lineup_players: [opp] } });
-  const opp = (n) => { const p = everyone.find((x) => x.name === n); return P(F.steamOf(n), n, p.elo); };
-  [["Mantis", "LLLLLL"], ["Kestrel", "LLLWL"], ["Vortex", "LLWL"], ["Glacier", "WWLWW"], ["Ember", "WLW"]].forEach(([n, rs]) => [...rs].forEach((c) => add(opp(n), c === "W")));
-  return out.sort((a, b) => 0);
-}
 // Elo change per player in the finished match shown in the Match overview drawer (team 0 won).
 const DRAWER = [[24, 15, 4, 96.2, 21], [27, 14, 3, 104.8, 26], [12, 17, 6, 61.4, 9], [16, 16, 7, 78.3, 14], [22, 12, 5, 91.7, 19]];
 // FACEIT level from Elo (FACEIT's CS2 bands).
@@ -117,19 +113,6 @@ function api(body) {
   if (process.env.LOGALL) { const q = JSON.parse(body || "{}"); console.error("Q", (q.query || "").slice(0, 160).replace(/\s+/g, " "), "=>", JSON.stringify(r).slice(0, 160)); }
   return r;
 }
-// Impact (v5.4.2+): the last 30 maps with opening / trade numbers, those maps' clutches and everyone's kills. k = 0..1 strength.
-function impactData(k) {
-  const r = [], c = [], t = [];
-  for (let i = 0; i < 30; i++) {
-    const mm = `im${i}`, kills = Math.round(12 + k * 10 + (i % 4));
-    r.push({ match_map_id: mm, lineup_id: "L1", kills, deaths: 15, rounds: 22, open_kills: Math.round(2 + k * 4 + (i % 3)), open_deaths: Math.round(4 - k * 2 + (i % 2)),
-      trade_kill_successes: Math.round(1 + k * 3 + (i % 2)), traded_death_successes: Math.round(2 + k * 2), match: { id: mm, winning_lineup_id: i % 3 !== 2 ? "L1" : "L2" } });
-    for (const x of [kills, 14, 16, 18, 13].map((x, j) => (j ? x + ((i + j) % 5) : x))) t.push({ match_map_id: mm, lineup_id: "L1", kills: x });
-    if (i % 2 === 0) c.push({ match_map_id: mm, against_count: 2 + (i % 3), outcome: i % (k > 0.8 ? 4 : 10) === 0 ? "won" : "lost" });
-  }
-  return { r, c, t };
-}
-const impactK = (s) => (s === PROFILE.steam ? 0.8 : 0.62);
 // Karasu XP levels (v6.8.6+), made up: rings on match rows and queue cards, the hover card frame, the profile's progression bar.
 const XP = { Nightjar: 412, PixelFox: 268, Quill: 57, Ember: 134, Halcyon: 655, Kestrel: 1000, Vortex: 318, Glacier: 512, Mantis: 86, Driftwood: 233,
   Brindle: 640, Tern: 230, Saffron: 905, Moth: 118, Wren: 760 };
@@ -137,14 +120,20 @@ function api0(body) {
   const q = JSON.parse(body || "{}");
   const text = q.query || "";
   const sv = String(q.variables?.s ?? "");
-  if (text.includes("v_match_clutches")) { const d = impactData(impactK(sv)); return { data: { v_match_clutches: d.c, v_player_match_map_roles: d.t } }; }
-  if (text.includes("open_kills")) return { data: { v_player_match_map_roles: impactData(impactK(sv)).r, v_player_elo: [{ updated_elo: (bySteam.get(sv) || { elo: 3560 }).elo }] } };
+  if (/players\(.*\{ total_matches wins losses/s.test(text)) return { data: { players: [{ total_matches: 1284, wins: 731, losses: 553, wins_competitive: 688, losses_competitive: 517,
+    wins_wingman: 31, losses_wingman: 24, wins_duel: 12, losses_duel: 12, created_at: "2025-03-14T18:00:00Z" }] } };
+  // Estimated wait (v7.8.4+): a match starts about every 2 minutes.
+  if (/matches\(limit: 60/.test(text)) return { data: { matches: Array.from({ length: 60 }, (_, i) => ({ created_at: new Date(Date.now() - (i * 2 + 1) * 60e3).toISOString(), ended_at: null, lineup_1: { lineup_players: [] }, lineup_2: { lineup_players: [] } })) } };
   // The hover card's role (v5.9.7).
   if (/v_player_match_map_roles\(where: \{ steam_id: \{ _eq: \$s \}/.test(text)) return { data: { v_player_match_map_roles: Array.from({ length: 30 }, (_, i) => ({ role: ["Sniper", "Sniper", "Entry", "Rifler"][i % 4], rounds: 22 })) } };
-  // Win-streak bonus on the Fancy Queue Page's flags (v7.0.7+): Nightjar 3 wins in a row, Saffron 5.
+  // Win-streak bonus on the Fancy Queue Page's flags (v7.0.7+): Nightjar 3 wins in a row, Saffron 5; Tern 4 losses.
   if (/ h0: v_player_elo/.test(text)) {
     const data = {};
-    for (const [k, v] of Object.entries(q.variables || {})) data[k] = [...Array({ Nightjar: 3, Saffron: 5 }[nameBySteam.get(String(v))] || 0).fill({ match_result: "win", performance_multiplier: 1.1 }), { match_result: "loss", performance_multiplier: 1 }];
+    for (const [k, v] of Object.entries(q.variables || {})) {
+      const n = nameBySteam.get(String(v));
+      data[k] = n === "Tern" ? [...Array(4).fill({ match_result: "loss", performance_multiplier: 0.9 }), { match_result: "win", performance_multiplier: 1 }] // the loss-streak penalty (v7.6.3)
+        : [...Array({ Nightjar: 3, Saffron: 5 }[n] || 0).fill({ match_result: "win", performance_multiplier: 1.1 }), { match_result: "loss", performance_multiplier: 1 }];
+    }
     return { data };
   }
   // --- v5.4.0 store set: Consistency, Behaviour, Best map, hover cards, BROKE STREAK ---
@@ -202,8 +191,6 @@ function api0(body) {
     return { data };
   }
   if (text.includes("winning_lineup_id") && text.includes("v_player_elo")) return { data: clashData() };
-  // Profile nemeses (Rivals, v3.1.5+): Quillon lost the last 6 to Mantis (Archenemy), and keeps losing to Kestrel and Vortex.
-  if (text.includes("lineup_2 { lineup_players { steam_id player")) return { data: { m: rivalMatches() } };
   // This match's ratings, for the MVP pill (v3.2.1+): the demo MVP is the first player.
   if (/v_player_match_map_hltv\(where: \{ match_id/.test(text)) return { data: { v_player_match_map_hltv: [{ steam_id: F.steamOf(D.teams[0].players[0].name), hltv_rating: "1.48", rounds_played: 24 }] } };
   if (/v_player_elo\(where: \{ match_id/.test(text)) return { data: { v_player_elo: D.teams[0].players.map((p, i) => ({ player_steam_id: F.steamOf(p.name), elo_change: DRAWER[i][4] })) } };
@@ -213,6 +200,7 @@ function api0(body) {
     return { data };
   }
   if (/players\(where: \{ steam_id: \{ _in/.test(text)) return { data: { players: (q.variables?.s || []).map((s) => ({ steam_id: s, ...fcOf(nameBySteam.get(String(s))) })) } };
+  if (/\bw0: v_player_map_wins/.test(text)) return { data: { ...mapRecords(text), s: VETO } };
   // Your own map records on the queue page's map preference cards (v3.6.3+); none on Train.
   if (/v_player_map_wins\(where: \{ steam_id: \{ _eq/.test(text)) {
     const R = { de_ancient: [14, 8, 1.24], de_anubis: [9, 11, 0.98], de_inferno: [6, 9, 0.91], de_mirage: [12, 7, 1.19], de_nuke: [5, 3, 1.32], de_dust2: [10, 10, 1.06] };
@@ -248,7 +236,6 @@ function api0(body) {
       return { data };
     }
   }
-  if (text.includes("v_player_map_wins")) return { data: { ...mapRecords(), s: VETO } };
   if (text.includes("map_veto_picks")) return { data: { s: VETO } };
   if (text.includes("lineup_1")) {
     const team = (t) => ({ lineup_players: t.players.map((p) => ({ party_id: p.party ? "party-" + p.party : "solo-" + p.name,
@@ -313,7 +300,7 @@ function queueLadder() {
 let ladderFor = ladder;
 let PAUSE = true; // freeze CSS animations on the captured pages (off for the Top 10 moment frames)
 
-async function open(browser, url, html, sync, local, viewport, clock) {
+async function open(browser, url, html, sync, local, viewport, clock, before) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 3 });
   await page.addInitScript(() => { let s = 7; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; }); // the same picture on every render
   if (clock) await page.clock.setFixedTime(new Date(clock));
@@ -344,35 +331,36 @@ async function open(browser, url, html, sync, local, viewport, clock) {
   });
   await page.goto(url);
   if (PAUSE) await page.addStyleTag({ content: "*, *::before, *::after { animation-play-state: paused !important; }" });
-  for (const f of ["model.js", "session.js", "share.js", "content.js"]) await page.addScriptTag({ path: path.join(ROOT, f) });
+  if (before) await before(page);
+  for (const f of ["model.js", "session.js", "share.js", "queue-wait.js", "content.js"]) await page.addScriptTag({ path: path.join(ROOT, f) });
   return page;
 }
 
 // Saved parties (v7.3.8): parties.js + page-bridge.js with a stand-in for Karasu's own store (made-up friends).
-async function addParties(page) {
+async function addStore(page) {
   await page.evaluate((ids) => {
     const fr = ids.map(([steam_id, name]) => ({ steam_id, name, status: "Accepted" }));
-    const mm = { friends: fr, friendsLoaded: true, onlinePlayerSteamIds: fr.filter((f) => f.name !== "Quill").map((f) => f.steam_id), currentLobby: null, joinedMatchmakingQueues: {}, async inviteToLobby() {} };
+    const mm = { friends: fr, friendsLoaded: true, queuedPlayers: { Competitive: 38 }, playersOnline: Array.from({ length: 120 }, (_, i) => ({ steam_id: String(9000 + i), elo: { competitive: 2400 + i * 20 } })), onlinePlayerSteamIds: fr.filter((f) => f.name !== "Quill").map((f) => f.steam_id), currentLobby: null, joinedMatchmakingQueues: {}, async inviteToLobby() {} };
     const n = document.createElement("div"); n.id = "__nuxt"; document.body.append(n);
     n.__vue_app__ = { config: { globalProperties: { $pinia: { _s: new Map([["matchmaking", mm]]), state: { value: { auth: { me: { steam_id: "1", name: "Nightjar" } }, matchmaking: mm } } } } } };
     const get = chrome.storage.sync.get, pick = (...names) => names.map((x) => ids.find((i) => i[1] === x));
     chrome.storage.sync.get = (d, cb) => get(d, (v) => cb(d && "savedParties" in d ? { ...v, featSavedParties: true, savedParties: [{ id: "a", name: "Friday stack", p: pick("Brindle", "Tern", "Saffron", "Moth") }, { id: "b", name: "Trio", p: pick("PixelFox", "Quill") }] } : v));
   }, ["Brindle", "Tern", "Saffron", "Moth", "PixelFox", "Quill"].map((n) => [F.steamOf(n), n]));
-  for (const f of ["page-bridge.js", "parties.js"]) await page.addScriptTag({ path: path.join(ROOT, f) });
+  await page.addScriptTag({ path: path.join(ROOT, "page-bridge.js") });
 }
 
 // The Fancy Queue Page (v7.0.7, on by default since v7.4.4): flags, saved parties, Level Bar and the bottom row.
 async function queueShots(browser) {
   ladderFor = queueLadder;
-  const ql = await open(browser, "https://karasu.live/play", F.queue(), { on: true, mySteam: ME, fancyStay: true }, {}, { width: 1180, height: 780 });
-  await addParties(ql);
+  const ql = await open(browser, "https://karasu.live/play", F.queue(), { on: true, mySteam: ME, fancyStay: true }, {}, { width: 1180, height: 780 }, null, addStore);
+  await ql.addScriptTag({ path: path.join(ROOT, "parties.js") });
   await ql.waitForFunction(() => !!document.querySelector('[data-kee-queue="ladder"]')?.shadowRoot.querySelector(".pin.f") && !!document.querySelector("[data-kee-parties]"), null, { timeout: 15000 });
   await ql.waitForTimeout(9000); // roles, streaks and XP arrive one after another
   // Unstoppable: freeze Saffron's lightning mid-strike so the still shows it.
   await ql.addStyleTag({ content: '[data-kee-queue="bolts"] .kb { animation: none !important; opacity: 1 !important; }' });
   await ql.evaluate(() => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 2000 + (a.effect?.getTiming().delay || 0); }));
   await ql.waitForTimeout(200);
-  await ql.screenshot({ path: path.join(OUT, "queue-fancy.png"), clip: { x: 145, y: 0, width: 890, height: 628 } });
+  await ql.screenshot({ path: path.join(OUT, "queue-fancy.png"), clip: { x: 145, y: 0, width: 890, height: 642 } });
   await ql.close();
   ladderFor = ladder;
 }
@@ -414,9 +402,8 @@ section{width:430px;background:#0b0c10;border:1px solid #1d1d21;border-radius:12
 
 async function newShots(browser) {
   const me = { on: true, featFaceit: true, featHideWL: true, featMatches: true, mySteam: ME, rating: 1.14, ratingAuto: true, myElo: 3346, ratingLow: 0.86, ratingHigh: 1.74 };
-  // (1) A finished match: enemy rows with the Role tile (v5.2.5) and the BROKE STREAK wash (v5.2.7).
+  // (1) A finished match: enemy rows with the Role tile (v5.2.5), XP colors and compact stats.
   const fm = await open(browser, `https://karasu.live/matches/${D.matchId}`, F.match().replace(">Live<", ">Finished<"), me, {}, { width: 1140, height: 2400 });
-  await fm.locator('[data-kee-row="bs"]').first().waitFor({ timeout: 10000 }).catch(() => console.error("no BROKE STREAK"));
   await fm.locator('[data-kee-row="sc"]').first().waitFor({ timeout: 8000 }).catch(() => console.error("no sanctions pill"));
   await fm.waitForTimeout(5000); // roles: one request per 3 s
   await fm.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch { a.pause(); a.currentTime = 1500; } }));
@@ -534,7 +521,7 @@ const ONLY = process.env.ONLY;
   await lb.locator("body").screenshot({ path: path.join(OUT, "leaderboard.png") });
   await lb.close();
 
-  // Profile: Progression, Plays like, Behavior and Nemeses.
+  // Profile: Progression, Plays like and Behavior.
   const pr = await open(browser, `https://karasu.live/players/${PROFILE.steam}`, F.profile(), { on: true, mySteam: ME }, {}, { width: 920, height: 900 }, NOW);
   await pr.locator("[data-kee-profile]").waitFor();
   await pr.waitForTimeout(1500);

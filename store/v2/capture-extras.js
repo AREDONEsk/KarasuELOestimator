@@ -1,5 +1,5 @@
-// Store shots for the session tracker's details panel, the match share card and Auto-Join (v7.5.0 store set).
-// Saves store/v2/shots/session-detail.png, share-card.png, auto-join.png. Made-up players only.
+// Store shots for the session tracker's details panel, the match share card, Auto-Join and the STEAM tab of the Friends panel (v7.9.5 store set).
+// Saves store/v2/shots/session-detail.png, share-card.png, auto-join.png, steam-friends.png. Made-up players only.
 // Usage: node store/v2/capture-extras.js
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -96,5 +96,23 @@ async function page(browser, viewport, init, html) {
   await j.waitForTimeout(1500);
   await j.locator("kee-autojoin").screenshot({ path: path.join(OUT, "auto-join.png") });
   await j.close();
+  // STEAM tab (v7.5.6+, opt-in): Steam friends who play on Karasu, with level and Elo. Steam and Karasu's store are faked.
+  const SF = [["Lumen", 4190, 1], ["Juniper", 4366, 1], ["Halcyon", 3790, 1], ["Ospreys", 4255, 0], ["Tamarack", 2640, 0], ["Fennec", 3122, 0]].map(([name, elo, on], i) => ({ id: "7656119800000070" + i, name, elo, on }));
+  const f = await page(browser, { width: 342, height: 700 }, { arg: { SF, ME }, fn: ({ SF, ME }) => {
+    const area = (data) => ({ get: (q, cb) => { const v = typeof q === "string" ? (q in data ? { [q]: data[q] } : {}) : { ...q, ...data }; if (cb) cb(v); return Promise.resolve(v); }, set: async (o) => { Object.assign(data, o); } });
+    window.chrome = { runtime: { id: "demo", sendMessage: async () => ({ state: "ok", ids: SF.map((p) => p.id) }) }, storage: { sync: area({ featSteamFriends: true }), local: area({}), onChanged: { addListener() {} } } };
+    addEventListener("DOMContentLoaded", () => { const n = document.createElement("div"); n.id = "__nuxt"; document.body.append(n);
+      const mm = { friends: [], friendsLoaded: true, onlinePlayerSteamIds: SF.filter((p) => p.on).map((p) => p.id), joinedMatchmakingQueues: {}, inviteToLobby() {} };
+      n.__vue_app__ = { config: { globalProperties: { $pinia: { _s: new Map([["matchmaking", mm]]), state: { value: { auth: { me: { steam_id: ME } }, matchmaking: mm } } } } } }; });
+  } }, fs.readFileSync(path.join(ROOT, "test", "friends-panel.html"), "utf8").replace(/\["Radex"\]/, "[]").replace(/\["stanly"[^\]]*\]/, "[]").replace("3/21", "2/14"));
+  await f.route("https://api.karasu.live/**", (r) => { const ids = JSON.parse(r.request().postData()).variables.s;
+    r.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { players: SF.filter((p) => ids.includes(p.id)).map((p) => ({ steam_id: p.id, name: p.name, avatar_url: null, elo: { competitive: p.elo } })) } }) }); });
+  await f.goto("https://karasu.live/play");
+  for (const x of ["page-bridge.js", "model.js", "steam.js"]) await f.addScriptTag({ path: path.join(ROOT, x) });
+  await f.locator("[data-kee-steam-tab]").click({ timeout: 8000 });
+  await f.waitForFunction(() => /3\/6/.test(document.querySelector("[data-kee-steam-tab]").innerText), null, { timeout: 40000 }).catch(() => console.error("nobody online"));
+  await f.waitForTimeout(300);
+  await f.screenshot({ path: path.join(OUT, "steam-friends.png"), clip: { x: 0, y: 0, width: 342, height: 440 } });
+  await f.close();
   await browser.close();
 })();
