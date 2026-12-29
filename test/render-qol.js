@@ -1,5 +1,5 @@
 // QoL batch (v6.2.1) on test/profile.html with the API answering after 1.5 s:
-// - skeletons: grey placeholder cards (data-kee-skel) stand where Behavior and Nemeses will be, then give way to them;
+// - skeletons: grey placeholder cards (data-kee-skel) stand where Behavior will be, then give way to it;
 // - Mute animations (sync featMuteAnim): our animations end at once (1 ms) and text glows go, colours stay;
 // Usage: node test/render-qol.js
 const { chromium } = require("playwright");
@@ -36,7 +36,7 @@ const STEAM = "76561198000000042";
   await page.waitForFunction(() => document.querySelector("[data-kee-behaviour]:not([data-kee-skel])"), null, { timeout: 8000 }).catch(() => {});
   r.behaviourLoaded = await page.evaluate(() => !!document.querySelector("[data-kee-behaviour]:not([data-kee-skel])"));
   console.log(r);
-  const ok = /behaviour/.test(r.skeletons) && /rivals/.test(r.skeletons) && r.skelAnim === "0.001s" && r.behaviourLoaded;
+  const ok = /behaviour/.test(r.skeletons) && r.skelAnim === "0.001s" && r.behaviourLoaded;
   console.log(ok ? "PASS" : "FAIL");
   await browser.close();
   process.exit(ok ? 0 : 1);

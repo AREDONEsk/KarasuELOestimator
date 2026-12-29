@@ -26,22 +26,37 @@ const POOL = ["de_ancient", "de_anubis", "de_inferno", "de_mirage", "de_nuke", "
     window.fetch = async (url, opt) => {
       const q = JSON.parse(opt.body).query;
       const [a, b] = names();
-      if (q.includes("lineup_1")) return json({ matches_by_pk: { lineup_1: lp(a, 100), lineup_2: lp(b, 200) } });
+      // Lookups are merged into one request with "q<i>__" names (v4.8.4), so answer under the name asked for.
+      const lu = q.match(/(\w*matches_by_pk)(?:: matches_by_pk)?\(id: \$\w+\) \{\s*lineup_1/);
+      if (lu) return json({ [lu[1]]: { lineup_1: lp(a, 10100), lineup_2: lp(b, 10200) } });
       if (q.includes("v_player_map_wins")) {
+        // v7.8.7: each player's newest 30 only. Karasu's side (order, limit) is played here; every game is newer than the
+        // one before it, except the 40 old Mirage wins at 2.50, which must not count anywhere.
+        const out = { [(q.match(/(\w*)s: matches_by_pk/) || ["", ""])[1] + "s"]: state };
+        const ids = [...q.matchAll(/(\w*)w(\d+): v_player_map_wins\(where: \{ steam_id: \{ _eq: "(\d+)" \}[^)]*limit: 30\)/g)].map((x) => [x[1], x[2], Number(x[3])]);
+        if (ids.length !== 10) console.error("FAIL: expected 10 players limited to 30 maps, got", ids.length);
+        for (const [pre, no, s] of ids) {
         const w = [], l = [], h = [];
-        for (const s of [100, 101, 102, 103, 104, 200, 201, 202, 203, 204]) for (const m of POOL) {
-          const n = s === 104 && m === "de_mirage" ? 0 : Math.floor(rnd() * 14);
+        let k = 0;
+        const at = () => ({ match_id: `${s}-${k}`, started_at: new Date(17e11 + k * 36e5).toISOString() });
+        for (; k < 40; k++) { w.push({ ...at(), map: { name: "de_mirage" } }); h.push({ ...at(), hltv_rating: "2.50", match_map: { map: { name: "de_mirage" } } }); }
+        for (const m of POOL) {
+          const n = s === 10104 && m === "de_mirage" ? 0 : 3 + Math.floor(rnd() * 5);
           const p = 0.3 + rnd() * 0.4;
           for (let i = 0; i < n; i++) {
-            (rnd() < p ? w : l).push({ steam_id: s, map: { name: m } });
-            h.push({ steam_id: s, hltv_rating: (0.7 + rnd() * 0.7).toFixed(2), match_map: { map: { name: m } } });
+            (rnd() < p ? w : l).push({ ...at(), map: { name: m } });
+            h.push({ ...at(), hltv_rating: (0.7 + rnd() * 0.7).toFixed(2), match_map: { map: { name: m } } });
+            k++;
           }
         }
-        return json({ w, l, h, s: state });
+        for (const [c, a] of [["w", w], ["l", l], ["h", h]]) out[pre + c + no] = a.reverse().slice(0, 30);
+        }
+        return json(out);
       }
       return json({ s: state, v_player_match_map_hltv: [] });
     };
   }, [veto, POOL]);
+  page.on("console", (m) => m.type() === "error" && /FAIL/.test(m.text()) && console.error(m.text()));
   page.on("pageerror", (e) => console.error("page error:", e.message));
   // Serve the fixture at a real match address, so the script finds the match ID.
   const url = "https://karasu.live/matches/0b516974-f452-4d2d-8a32-0bdae9993bf9";

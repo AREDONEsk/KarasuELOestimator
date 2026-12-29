@@ -192,7 +192,7 @@ $("acceptDelay").addEventListener("change", (e) => {
 });
 // Settings tab: feature switches; the page scripts read the same keys.
 // Defaults (v4.5.1): every switch starts on, FACEIT Elo and the tilt warning included, except Saved parties (off since v7.8.6, Miroslav); a saved choice is kept. Every other feature is always on.
-const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featTilt: true, featSynergy: true, featHidePromos: true, featNemeses: true, featSanctions: true, featXp: true, featSavedParties: false, queueRoles: true };
+const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featTilt: true, featSynergy: true, featHidePromos: true, featSanctions: true, featXp: true, featSavedParties: false, queueRoles: true };
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
 // Fancy Queue Page (v7.0.7): on for everyone since v7.4.4, unless switched off here, on the queue page or with the Minimal preset.
 const fancyBox = document.querySelector('[data-opt="featFancyQueue"]');
@@ -202,9 +202,9 @@ const boxKey = (b) => b.dataset.feat || b.dataset.opt;
 // whose set matches the switches lights up; after changing a switch by hand none does (custom).
 const PRESETS = {
   minimal: { on: ["featHideWL", "featMatches", "featMaps", "featHidePromos", "featProfile", "featSynergy"],
-    tip: "The match room (hide last-5, compact stats, map estimates), profile outlook, teammate synergy and no sidebar promos. No FACEIT Elo, session tracker, tilt warning, sanctions, nemeses, Level Bar, XP rank visuals or Fancy Queue Page." },
+    tip: "The match room (hide last-5, compact stats, map estimates), profile outlook, teammate synergy and no sidebar promos. No FACEIT Elo, session tracker, tilt warning, sanctions, Level Bar, XP rank visuals or Fancy Queue Page." },
   standard: { on: ["featHideWL", "featMatches", "featMaps", "featFaceit", "queueRoles", "featHidePromos", "featLadder", "featProfile", "featSynergy", "featSanctions", "featXp", "featFancyQueue"],
-    tip: "Everything except the session tracker, tilt warning and nemeses." },
+    tip: "Everything except the session tracker and tilt warning." },
   fancy: { on: [...Object.keys(FEATS).filter((k) => k !== "featSavedParties"), "featFancyQueue"], tip: "Every feature switch on, the Fancy Queue Page included. Saved parties stays as you set it." },
 };
 const presetBtns = [...document.querySelectorAll("[data-preset]")];
@@ -240,10 +240,8 @@ function applyFeats(v) {
   countFeats();
 }
 // "Matches played" (featMatches, v4.0.5) starts on until it is set (v4.3.8).
-// "Show nemeses" (featNemeses, v4.0.8) replaced v4.0.6's "Hide nemeses" (featHideNemeses): carry that choice over, flipped.
-chrome.storage.sync.get({ ...FEATS, featMatches: null, featNemeses: null, featHideNemeses: false }, (v) => {
+chrome.storage.sync.get({ ...FEATS, featMatches: null, }, (v) => {
   if (typeof v.featMatches !== "boolean") { v.featMatches = true; chrome.storage.sync.set({ featMatches: v.featMatches }); }
-  if (typeof v.featNemeses !== "boolean") { v.featNemeses = v.featHideNemeses !== true; chrome.storage.sync.set({ featNemeses: v.featNemeses }); chrome.storage.sync.remove("featHideNemeses"); }
   applyFeats(v);
 });
 // "Legacy UI" (v4.9.2): the old two team cards in the match room. Off unless set, and not part of
@@ -272,7 +270,7 @@ chrome.storage.local.remove("ladderPreview");
 chrome.storage.sync.remove("previewTier");
 // Before v2.7.5 these features had switches too (and v1.x had a master "on" switch); clear any
 // "off" value left behind. content.js ignores these keys anyway, so this is only tidying up.
-chrome.storage.sync.remove(["on", "featPanel", "featRows", "featParties", "featLeaderboard", "featClashes", "featOverviewElo", "featQueue", "featHover"]);
+chrome.storage.sync.remove(["on", "featPanel", "featRows", "featParties", "featLeaderboard", "featClashes", "featOverviewElo", "featQueue", "featHover", "featNemeses", "featHideNemeses"]);
 
 // Overview / Settings / Tools tabs; the popup always opens on Settings (v4.3.9). Tools (v6.1.8) holds
 // Performance mode, Diagnostics and any later tool cards: new switches go there, never on Settings.
