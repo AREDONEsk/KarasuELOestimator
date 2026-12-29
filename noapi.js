@@ -77,6 +77,7 @@
     .b { position: fixed; right: 16px; bottom: 16px; z-index: 2147483000; box-sizing: border-box; width: min(330px, calc(100vw - 32px)); padding: 12px 14px; border: 1px solid #ef4444; border-radius: 10px;
       background: #2a0d10; color: #fecaca; box-shadow: 0 10px 30px rgba(0,0,0,.55); font: 500 12.5px/1.45 Inter, "Segoe UI", system-ui, sans-serif; }
     b { display: block; padding-right: 24px; color: #fff; font-size: 13.5px; }
+    .why { margin: 0 22px 6px 0; font-size: 16px; line-height: 1.3; font-weight: 800; color: #22d3ee; }
     p { margin: 4px 0 10px; } p:has(+ .x) { margin-bottom: 0; }
     button { all: unset; box-sizing: border-box; cursor: pointer; border-radius: 6px; font-weight: 700; }
     button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
@@ -98,8 +99,8 @@
     if (go) { go.type = "button"; go.disabled = testing; go.addEventListener("click", () => test()); }
     x.setAttribute("aria-label", "Close");
     x.addEventListener("click", () => { shut = true; put(true, X_KEY); draw(); });
-    box.append(el("b", "", hand ? "No API mode is on" : "No API mode turned itself on"), el("p", "", (hand ? "Karasu closed its public API, so Karasu ELO Estimator isn't asking it for any data and some features are hidden or might not work."
-      : `${said ? `${said} ` : ""}Karasu closed its public API and it isn't answering the extension, so some features are hidden or might not work. The extension tries once a day and switches back when it answers.`)
+    box.append(el("div", "why", "KARASU closed its public API"), el("b", "", hand ? "No API mode is on" : "No API mode turned itself on"), el("p", "", (hand ? "Karasu ELO Estimator isn't asking Karasu for any data, so some features are hidden or might not work."
+      : `${said ? `${said} ` : ""}Karasu's API isn't answering the extension, so some features are hidden or might not work. The extension tries once a day and switches back when it answers.`)
       + " Win chance, Elo estimates and FORM use what the page shows."), ...(go ? [go] : []), x);
     root.append(el("style", "", CSS), box);
     document.documentElement.append(host); // outside body, which Karasu redraws
