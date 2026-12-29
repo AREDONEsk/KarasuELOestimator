@@ -7,7 +7,7 @@
 //      in the page and passes back only the counts). In 4 weeks of matches Elo made little difference below 1600 and
 //      about doubled the time at 1600+, which is where few players are near you,
 //   4. your own last queue times against what was estimated then (kept on this computer, storage.local "queueWaits").
-// The matches are asked for at most once a minute, while the play page is in view, and when a search starts.
+// The matches are asked for at most every 5 minutes, only while the play page is in view or when a search starts.
 (() => {
   const API = "https://api.karasu.live/v1/graphql", KEY = "queueWaits", KEEP = 20, NEAR = 400, MIN = 60e3;
   const LP = "{ lineup_players { steam_id } }";
@@ -36,15 +36,27 @@
   }
 
   // ---------- Its data ----------
-  let matches = null, matchesAt = 0, wait = null;
+  // v7.8.7 (Miroslav): asked for every 5 minutes at most (it was every minute), also after a failed answer. The answer is
+  // shared by all tabs and reloads: storage.local "queueMatches" = { t, created: start times (ms), busy: [[start, player IDs]] }.
+  const ASK = 5 * MIN, SHARED = "queueMatches";
+  let matches = null, failedAt = 0, wait = null;
+  const fresh = (m) => (m?.t <= Date.now() && Date.now() - m.t < ASK && Array.isArray(m.created) && Array.isArray(m.busy) ? m : null);
+  const shared = () => new Promise((done) => { try { chrome.storage.local.get({ [SHARED]: null }, (v) => done(fresh(v?.[SHARED]))); } catch { done(null); } });
   const load = () => {
-    if (matches && Date.now() - matchesAt < MIN) return Promise.resolve(matches);
+    if (fresh(matches)) return Promise.resolve(matches);
     return (wait ||= (async () => {
-      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: QUERY }) });
-      const rows = (await res.json())?.data?.matches;
-      if (!Array.isArray(rows)) throw new Error("no data");
-      matchesAt = Date.now();
-      return (matches = rows);
+      const got = await shared();
+      if (got) return (matches = got);
+      if (Date.now() - failedAt < ASK) throw new Error("asked lately");
+      try {
+        const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: QUERY }) });
+        const rows = (await res.json())?.data?.matches;
+        if (!Array.isArray(rows)) throw new Error("no data");
+        matches = { t: Date.now(), created: rows.map((m) => Date.parse(m.created_at)),
+          busy: rows.filter((m) => !m.ended_at).map((m) => [Date.parse(m.created_at), [m.lineup_1, m.lineup_2].flatMap((l) => (l?.lineup_players || []).map((p) => String(p.steam_id)))]) };
+      } catch (e) { failedAt = Date.now(); throw e; }
+      if (alive()) try { chrome.storage.local.set({ [SHARED]: matches }); } catch { /* extension reloaded */ }
+      return matches;
     })().finally(() => { wait = null; }));
   };
   const mix = (busy, elo) => new Promise((done) => {
@@ -58,11 +70,10 @@
   });
   const saved = () => new Promise((done) => { try { chrome.storage.local.get({ [KEY]: [] }, (v) => done(Array.isArray(v?.[KEY]) ? v[KEY] : [])); } catch { done([]); } });
   async function estimate(elo) {
-    const rows = await load(), now = Date.now();
-    const busy = rows.filter((m) => !m.ended_at && now - Date.parse(m.created_at) < 180 * MIN)
-      .flatMap((m) => [m.lineup_1, m.lineup_2].flatMap((l) => (l?.lineup_players || []).map((p) => String(p.steam_id))));
+    const m = await load(), now = Date.now();
+    const busy = m.busy.filter(([t]) => now - t < 180 * MIN).flatMap(([, ids]) => ids);
     const [x, waits] = await Promise.all([mix(busy, elo), saved()]);
-    const gap = pace(rows.map((m) => Date.parse(m.created_at)), now);
+    const gap = pace(m.created, m.t); // as of when they were asked for: matches started since then aren't in the list
     if (!x?.ok || gap == null) return null;
     const known = Number.isFinite(elo);
     const raw = minutes({ gap, queued: x.queued, free: known ? x.free : 0, near: x.near });
@@ -121,7 +132,7 @@
     add("n", est.waits ? `Rough guide, adjusted with your last ${est.waits === 1 ? "queue" : `${est.waits} queues`}.` : "Rough guide. It adjusts to your own queue times.");
   }
   // p: the "players in queue / matches live" box inside the extension's own shadow root. c.elo(): your party's Elo, c.on(): 5v5 is selected.
-  const EVERY = 15e3; // the queue moves; the matches behind it are asked for once a minute at most
+  const EVERY = 15e3; // the queue moves; the matches behind it are asked for every 5 minutes at most
   function mount(p, c) {
     ctx = c;
     if (p.keeWait) { p.keeWait(); return; }

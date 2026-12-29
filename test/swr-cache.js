@@ -13,7 +13,7 @@ const hash = (str) => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); };
 let k = 0;
-const team = (names) => ({ lineup_players: names.map((name) => ({ party_id: null, player: { name, country: "SK", steam_id: String(++k), faceit_elo: null, faceit_skill_level: null, faceit_nickname: null } })) });
+const team = (names) => ({ lineup_players: names.map((name) => ({ party_id: null, player: { name, country: "SK", steam_id: String(10000 + ++k), faceit_elo: null, faceit_skill_level: null, faceit_nickname: null } })) });
 const lineup = { matches_by_pk: { lineup_1: team(["rdo1337", "AREDONE", "Hrdina", "Killua", "Vlasticekk"]), lineup_2: team(["hidan", "Sannis Livisa enjoyer", "xBUGx", "Sevollta", "Torturak"]) } };
 const badge = (keys) => keys.map((k) => ({ name: k, description: k, system_key: k }));
 const DELAY = 2500;
@@ -21,15 +21,16 @@ const DELAY = 2500;
   const content = fs.readFileSync(path.join(__dirname, "..", "content.js"), "utf8");
   const LINEUP_QUERY = content.match(/const LINEUP_QUERY = `([\s\S]*?)`;/)[1];
   const MAP_STATE = content.match(/const MAP_STATE = `([\s\S]*?)`;/)[1];
-  const MAP_REC_QUERY = content.match(/const MAP_REC_QUERY = `([\s\S]*?)`;/)[1].replace("${MAP_STATE}", MAP_STATE);
+  const STEAMS = Array.from({ length: 10 }, (_, i) => String(10001 + i));
+  const MAP_REC_QUERY = new Function("MAP_STATE", "MAP_GAMES", `return ${content.match(/const mapRecQuery = ([\s\S]*?\n    s: \$\{MAP_STATE\} \}`);/)[1]}`)(MAP_STATE, 30)(STEAMS);
   const PRE_QUERY = content.match(/const PRE_QUERY = `([\s\S]*?)`;/)[1];
   const t = Date.now() - 20 * 60000; // fetched 20 minutes ago: past every short TTL
   const stale = (d) => ({ t, x: t + 60000, d });
   const local = {
     ["lc:" + hash(JSON.stringify([LINEUP_QUERY, { m: MATCH_ID }]))]: stale(lineup),
-    ["lc:" + hash(JSON.stringify([MAP_REC_QUERY, { s: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"], m: MATCH_ID }]))]: stale({ w: [], l: [], h: [], s: { match_maps: [], map_veto_picks: [], options: { map_pool: { maps: [] } } } }),
-    ["lc:" + hash(JSON.stringify([PRE_QUERY, { m: MATCH_ID }]))]: stale({ v_player_elo: Array.from({ length: 10 }, (_, i) => ({ player_steam_id: i + 1, current_elo: 1000 + i })) }),
-    ["lc:" + hash("GET https://api.karasu.live/identity/badges/players/1")]: stale(badge(["verified"])),
+    ["lc:" + hash(JSON.stringify([MAP_REC_QUERY, { m: MATCH_ID }]))]: stale({ s: { match_maps: [], map_veto_picks: [], options: { map_pool: { maps: [] } } } }),
+    ["lc:" + hash(JSON.stringify([PRE_QUERY, { m: MATCH_ID }]))]: stale({ v_player_elo: Array.from({ length: 10 }, (_, i) => ({ player_steam_id: 10001 + i, current_elo: 1000 + i })) }),
+    ["lc:" + hash("GET https://api.karasu.live/identity/badges/players/10001")]: stale(badge(["verified"])),
   };
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1140, height: 1500 } });
@@ -46,7 +47,7 @@ const DELAY = 2500;
   const later = (fn) => new Promise((res) => setTimeout(() => res(fn()), DELAY));
   let calls = 0;
   await page.route("https://api.karasu.live/identity/**", async (r) => { calls++; const id = r.request().url().split("/").pop();
-    await later(() => r.fulfill({ contentType: "application/json", body: JSON.stringify(id === "1" ? badge(["verified", "pc_checked"]) : []) })); });
+    await later(() => r.fulfill({ contentType: "application/json", body: JSON.stringify(id === "10001" ? badge(["verified", "pc_checked"]) : []) })); });
   await page.route("https://api.karasu.live/v1/**", async (r) => { calls++; const body = r.request().postData() || "";
     await later(() => r.fulfill({ contentType: "application/json", body: JSON.stringify({ data: body.includes("matches_by_pk") ? lineup : { v_player_match_map_hltv: [], v_player_elo: [], players: [] } }) })); });
   page.on("pageerror", (e) => console.error("page error:", e.message));

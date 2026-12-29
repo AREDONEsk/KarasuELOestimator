@@ -71,7 +71,7 @@ const ME = "76561198082306844";
   await look(page, "fancy");
   await page.locator(".w").focus(); await page.waitForTimeout(300); assert((await bubble(page)).open, "opens with the keyboard");
   await page.keyboard.press("Escape"); assert.equal((await bubble(page)).open, false);
-  assert.equal(calls.length, 1, "matches asked for once a minute at most");
+  assert.equal(calls.length, 1, "matches asked for once");
 
   // ---------- Your own search ----------
   await page.evaluate(() => __q({ details: { type: "Competitive", joinedAt: new Date().toISOString() } }));
