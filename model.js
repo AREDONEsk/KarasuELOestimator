@@ -64,6 +64,14 @@ globalThis.KarasuEloModel = (() => {
     return { hot: 0, cold };
   }
 
+  // The HLTV range someone with this average most likely plays in (v8.1.3): 10th to 90th percentile of their games. Karasu's
+  // API has no per-game HLTV, so it is how much 731 players' last 30 games varied (Dec 10, 2026): a standard deviation of
+  // about 0.204 + 0.128 x average, and 1.28 of those either way.
+  function likelyRange(avg) {
+    const d = 1.28 * (0.204 + 0.128 * avg), r2 = (x) => Math.round(Math.min(2.5, Math.max(0.3, x)) * 100) / 100;
+    return [r2(avg - d), r2(avg + d)];
+  }
+
   // elo (optional): the player's own pre-match Elo. Karasu never takes Elo below 0, so the loss is
   // capped at what the player has (a player on 0 Elo loses nothing). v4.0.0.
   // hot (optional): the player's hot streak going in (see streakBonus).
@@ -183,5 +191,5 @@ globalThis.KarasuEloModel = (() => {
     return { dir: d >= TREND_STEP ? "up" : d <= -TREND_STEP ? "down" : "flat", d, last10, last30 };
   }
 
-  return { estimate, streakBonus, lossPenalty, streakFrom, winChance, shownChance, ELO_SCALE, preMatchAvg, level, levels: LEVELS, FLAME_RATING, FORM_FULL_GAMES, FORM_CENTER, formRating, formElo, formTrend, fadeAvg, FORM_GAMES };
+  return { estimate, streakBonus, lossPenalty, streakFrom, likelyRange, winChance, shownChance, ELO_SCALE, preMatchAvg, level, levels: LEVELS, FLAME_RATING, FORM_FULL_GAMES, FORM_CENTER, formRating, formElo, formTrend, fadeAvg, FORM_GAMES };
 })();
