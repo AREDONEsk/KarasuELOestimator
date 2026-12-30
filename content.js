@@ -4137,7 +4137,10 @@
   function refreshProfile() {
     const old = document.querySelectorAll(`[${PBOX}]`);
     const p = feat("featProfile") && /^\/players\//.test(location.pathname) ? readProfile() : null;
-    if (!p) { old.forEach((b) => b.remove()); profileKey = ""; return; }
+    if (!p) { old.forEach((b) => b.remove()); document.getElementById("kee-pid-css")?.remove(); profileKey = ""; return; }
+    // Our cards make the right column taller, the row stretches the left card with it, and Karasu spreads that card's parts over
+    // its height (justify-content: space-between), which left big gaps (v8.1.5). Keep them together at the top.
+    ensureCss("kee-pid-css", ".profile-identity-content { justify-content: flex-start !important; }");
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1] || null;
     if (steam) seeForm(steam, document.querySelector(".profile-identity-name")?.getAttribute("title"), p.elo, p.rating, p.wins + p.losses);
     const key = `${location.pathname}|${p.elo}|${p.wins}|${p.losses}|${p.rating}|${p.gained}`;
