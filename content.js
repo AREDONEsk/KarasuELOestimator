@@ -9152,7 +9152,7 @@
 
   // ---------- December queue visitor ----------
   // In December, now and then while you queue (a roll every 30 seconds after the first minute:
-  // 1 in 80 Santa, 1 in 160 the reindeer below; at most one visit a queue), a sleigh flies in and carries your Elo
+  // 1 in 40 Santa, 1 in 80 the reindeer below; at most one visit a queue), a sleigh flies in and carries your Elo
   // off in a present: the number on your own card counts down to 1, with its level and colour following it down
   // (v7.4.9; before that the Your ELO figure in Karasu's stat bar, which is still used where that bar shows).
   // Only ever your own number (v7.5.2, Miroslav): your teammates' cards are left alone.
@@ -9164,8 +9164,8 @@
   // sidebar Elo is never touched.
   const XM_MIN = 60; // no visit in the first minute of a queue
   const XM_ROLL = 30; // seconds between rolls
-  const XM_SANTA = 1 / 80; // chance per roll of Santa
-  const XM_DEER = 1 / 160; // chance per roll of the reindeer with the gift
+  const XM_SANTA = 1 / 40; // chance per roll of Santa
+  const XM_DEER = 1 / 80; // chance per roll of the reindeer with the gift
   const XM_HURT_MS = 2 * 3600e3; // how long he stays battered after being shot down
   const XM_HURT_KEY = "keeXmHurt"; // localStorage: when he was last shot down
   const XM_GIFT_ELO = 2000;
