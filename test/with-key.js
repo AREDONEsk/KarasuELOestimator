@@ -60,8 +60,8 @@ const only = process.env.ONLY;
     w.live = true;
     await go(`/matches/${MATCH.replace(/^0b/, "1b")}`, 4000);
     // The win and loss tiles lead with a range, for you and for a picked player (v8.1.3).
-    const big = () => page.evaluate(() => { const r = [...document.querySelectorAll("[data-kee-box]")].map((x) => x.shadowRoot).find((x) => x?.querySelector(".tile .big")); return { big: [...r.querySelectorAll(".tile .big")].map((x) => x.textContent), foot: r.querySelector(".foot").textContent }; });
-    const isRange = (g, re) => { console.log(g); g.big.forEach((x) => assert.match(x, /^[+−]\d+to[+−]\d+$/)); assert.match(g.foot, re); };
+    const big = () => page.evaluate(() => { const r = [...document.querySelectorAll("[data-kee-box]")].map((x) => x.shadowRoot).find((x) => x?.querySelector(".tile .big")); return { big: [...r.querySelectorAll(".tile .big")].map((x) => x.textContent), foot: r.querySelector(".foot").textContent, tile: r.querySelector(".tile").innerText }; });
+    const isRange = (g, re) => { console.log(g); g.big.forEach((x) => assert.match(x, /^[+−]\d+to[+−]\d+$/)); assert.match(g.foot, re); assert.doesNotMatch(g.tile, /Level|→/, "no resulting Elo or level"); };
     isRange(await big(), /^Your (usual|likely) HLTV/);
     await page.evaluate(() => { const r = [...document.querySelectorAll("[data-kee-box]")].map((x) => x.shadowRoot).find((x) => x?.querySelector(".pb")); r.querySelector(".pb[data-name=Hrdina]").click(); });
     await page.waitForTimeout(500);
