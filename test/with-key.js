@@ -79,6 +79,7 @@ const only = process.env.ONLY;
     assert.match(got.bestmap, /Mirage/i);
     assert.ok(await page.evaluate(() => { const s = document.querySelector(".profile-identity-standing"); return s.getBoundingClientRect().top - s.previousElementSibling.getBoundingClientRect().bottom < 30; }), "no gaps in a stretched left card (v8.1.5)");
     assert.match(got.totalmatches, /147/);
+    assert.match(got.totalmatches, /Usual game last 20 matches .*Avg kills 17 ADR 84 Headshots 44%/, "their usual game (v8.2.4)");
     assert.ok(!got.consistency && !got.behaviour);
     await shot("profile");
     assert.equal(await page.locator("[data-kee-cmpbtn]").count(), 0, "Compare with me is gone (v8.1.7)");
