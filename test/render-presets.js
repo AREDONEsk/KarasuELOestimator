@@ -32,7 +32,7 @@ const path = require("path");
   await page.click("[data-preset=standard]");
   await page.screenshot({ path: path.join(__dirname, "presets.png"), clip: { x: 0, y: 0, width: 780, height: r.height } });
   console.log(r);
-  const ok = r.start === "fancy" && r.fancy[0] === "fancy" && r.fancy[1].split(",").every((c) => { const [a, b] = c.replace(" on", "").split("/"); return a === b || c === "3/4 on" || c === "4/5 on"; }) && r.saved === false && r.fancy[2] === true && !r.fancy[3] && r.minimal[0] === "minimal" && r.minimal[1] === "featHidePromos,featHideWL,featMaps,featMatches,featProfile" && r.standard[0] === "standard"
+  const ok = r.start === "fancy" && r.fancy[0] === "fancy" && r.fancy[1].split(",").every((c) => { const [a, b] = c.replace(" on", "").split("/"); return a === b || c === "3/4 on"; }) && r.saved === false && r.fancy[2] === true && !r.fancy[3] && r.minimal[0] === "minimal" && r.minimal[1] === "featHidePromos,featHideWL,featMaps,featMatches,featProfile" && r.standard[0] === "standard"
     && r.standard[1] === "featFancyQueue,featHidePromos,featHideWL,featLadder,featMaps,featMatches,featProfile,featXp" && r.standard[2] === true && r.custom === "" && r.height < 600;
   console.log(ok ? "PASS" : "FAIL");
   await browser.close();

@@ -9,7 +9,7 @@ chrome.runtime.onInstalled.addListener(({ reason }) => { if (reason === "install
 chrome.runtime.onStartup.addListener(() => tidy(false));
 // Karasu's rule: player data is kept 24 hours at most. Open Karasu tabs see to that themselves (api.js, content.js); this does it
 // when the browser starts. After an update it also deletes what older versions kept from Karasu's website.
-const OLD = ["lbSortForm", "lbFaceit", "lbSortFaceit", "lbSanc", "synergy", "queueMatches", "queueWaits", "mapPrefs", "conGraph", "lbForm", "noApiShut"];
+const OLD = ["lbSortForm", "lbFaceit", "lbSortFaceit", "lbSanc", "synergy", "queueMatches", "queueWaits", "mapPrefs", "conGraph", "lbForm", "noApiShut", "steamFriends", "steamAccess"];
 async function tidy(updated) {
   const all = await chrome.storage.local.get(null), now = Date.now(), DAY = 24 * 3600e3;
   const old = (t) => !(t <= now && now - t <= DAY);
@@ -21,8 +21,8 @@ async function tidy(updated) {
     if (Object.keys(keep).length < Object.keys(v).length) await chrome.storage.local.set({ [k]: keep });
   }
   if (updated || old(all.sessionCache?.t)) gone.push("sessionCache");
-  if (updated && all.steamFriends && !Array.isArray(all.steamFriends.ids)) gone.push("steamFriends");
   if (gone.length) await chrome.storage.local.remove(gone);
+  if (updated) await chrome.storage.sync.remove(["featSteamFriends", "steamOfferHidden"]); // Steam friends, removed in v8.1.2
 }
 chrome.runtime.onMessage.addListener((msg, sender) => { if (msg?.type === "kee-setup-open" && sender.tab) openSetup(); });
 
@@ -45,29 +45,3 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     chrome.windows.update(tab.windowId, { drawAttention: true }).catch(() => {});
   }
 });
-
-// Steam friends (steam.js): reads your own friends list from steamcommunity.com, with the Steam sign-in this
-// browser already has. Only while the Tools tab switch is on and you have allowed access to steamcommunity.com.
-const STEAM = { origins: ["https://steamcommunity.com/*"] };
-async function steamFriends() {
-  const { featSteamFriends } = await chrome.storage.sync.get({ featSteamFriends: false });
-  if (!featSteamFriends || !(await chrome.permissions.contains(STEAM))) return { state: "off" };
-  try {
-    const res = await fetch("https://steamcommunity.com/textfilter/ajaxgetfriendslist", { credentials: "include" });
-    if (res.status === 401 || res.status === 403 || /\/login/.test(res.url)) return { state: "login" };
-    if (!res.ok) return { state: "error" };
-    const j = await res.json().catch(() => null);
-    if (j?.success === 21) return { state: "ok", ids: [] }; // Steam's "no match": no friends
-    if (j?.success !== 1 || !Array.isArray(j.friendslist?.friends)) return { state: "login" };
-    return { state: "ok", ids: j.friendslist.friends.filter((f) => f?.efriendrelationship === 3).map((f) => String(f.ulfriendid)).filter((s) => /^\d{17}$/.test(s)) };
-  } catch { return { state: "error" }; }
-}
-chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (msg?.type === "kee-steam-open" && sender.tab) { chrome.tabs.create({ url: chrome.runtime.getURL("steam.html"), openerTabId: sender.tab.id }); return; }
-  if (msg?.type !== "kee-steam-friends" || !sender.tab) return;
-  steamFriends().then(reply);
-  return true;
-});
-// Chrome's permission prompt can close the popup, so the answer is noted here and open Karasu tabs pick it up.
-chrome.permissions.onAdded.addListener((p) => { if (p.origins?.some((o) => o.includes("steamcommunity.com"))) chrome.storage.local.set({ steamAccess: Date.now() }); });
-chrome.permissions.onRemoved.addListener((p) => { if (p.origins?.some((o) => o.includes("steamcommunity.com"))) chrome.storage.local.remove(["steamAccess", "steamFriends"]); });

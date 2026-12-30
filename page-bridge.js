@@ -2,11 +2,10 @@
 // Karasu's page has already loaded into its matchmaking store. It asks Karasu for nothing and sends nothing anywhere.
 //  - "pings" (ping.js): your ping to each server city. When asked to measure, it calls the store's own warmQueuePings(), exactly
 //    what Karasu's Queue page does (Karasu skips it within a minute of the last one).
-//  - "party" (parties.js, steam.js, content.js): your accepted friends and current party (Steam ID, name, avatar, online).
+//  - "party" (parties.js, content.js): your accepted friends and current party (Steam ID, name, avatar, online).
 //  - "invite" (parties.js): Karasu's own party invite for the players of the saved party you clicked, the same function its
 //    "Invite friends" window uses.
 //  - "friendElo" (content.js): your friends' names, Steam IDs, avatars and Elo.
-//  - "online" (steam.js): which of the Steam friends it lists are online on Karasu.
 (() => {
   "use strict";
   if (window.__keeBridge) return;
@@ -63,18 +62,6 @@
         list = (pinia()?._s?.get("matchmaking")?.friends || []).filter((f) => f?.name).map((f) => ({ id: f.steam_id ? String(f.steam_id) : null, name: String(f.name), pending: f.status === "Pending", avatar: String(f.avatar_url || ""), elo: Number(f.elo?.competitive ?? f.elo) || null }));
       } catch { /* Karasu changed its store: no Elo shown */ }
       window.postMessage({ keeFriendElo: true, list }, location.origin);
-    } else if (e.data.keeAsk === "online") { // steam.js: which of these players are online, with what the page knows about them
-      let list = [];
-      try {
-        const mm = pinia()?._s?.get("matchmaking"), want = new Set((Array.isArray(e.data.ids) ? e.data.ids : []).map(String));
-        const known = new Map((mm?.playersOnline || []).filter((p) => p?.steam_id).map((p) => [String(p.steam_id), p]));
-        const now = new Set([...(mm?.onlinePlayerSteamIds || []).map(String), ...known.keys()]);
-        list = [...now].filter((s) => want.has(s)).map((id) => {
-          const p = known.get(id);
-          return { id, name: p?.name ? String(p.name) : "", avatar: /^https:\/\//.test(p?.avatar_url || "") ? p.avatar_url : "", elo: Number(p?.elo?.competitive ?? p?.elo) || null };
-        });
-      } catch { /* Karasu changed its store: nobody is shown as online */ }
-      window.postMessage({ keeOnline: true, list }, location.origin);
     } else if (e.data.keeAsk === "party") window.postMessage(party(), location.origin);
     else if (e.data.keeAsk === "invite") {
       const ids = (Array.isArray(e.data.ids) ? e.data.ids : []).map(String).filter(isId).slice(0, 4);

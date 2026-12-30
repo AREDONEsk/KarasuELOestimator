@@ -138,7 +138,6 @@ ${row(1, "rdo1337", "76561198000000001", "1,530")}${row(2, "Kowal", THEM, "1,430
   assert.equal(await pop.locator("#hTest").isDisabled(), true);
   await pop.screenshot({ path: path.join(__dirname, "no-api-tools.png") });
   assert.equal(await pop.locator("#noApi").count(), 0, "no No API mode switch (v8.1.0)");
-  assert.equal(await pop.locator("#tabSettings .xf #featSteamFriends").count(), 1, "Steam friends in Settings");
   console.log("PASS");
   await browser.close();
 })().catch((e) => { console.error("FAIL", e.message); process.exit(1); });

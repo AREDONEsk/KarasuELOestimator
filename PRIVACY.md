@@ -6,7 +6,7 @@ Karasu ELO Estimator is an unofficial browser extension for karasu.live. It is n
 
 ## Summary
 
-The extension never sends anything to its developer, and it does not sell your data or use it for advertising. What leaves your browser goes only to karasu.live's own services and, for pictures and Steam friends, to Steam: read-only requests to Karasu's public API, made with the Karasu API key you add yourself, which name players and matches by their public IDs; reading your Steam friends list from Steam (only if you turn on Steam friends); loading profile pictures; and, when you click a saved party, party invites sent through karasu.live itself. All of it is described below.
+The extension never sends anything to its developer, and it does not sell your data or use it for advertising. What leaves your browser goes only to karasu.live's own services and, for pictures, to Steam: read-only requests to Karasu's public API, made with the Karasu API key you add yourself, which name players and matches by their public IDs; loading profile pictures; and, when you click a saved party, party invites sent through karasu.live itself. All of it is described below.
 
 Without an API key, the extension asks Karasu's API for nothing.
 
@@ -22,7 +22,6 @@ On karasu.live pages, the extension reads what karasu.live already shows you:
 - when you open the Friends leaderboard, the names, public Steam IDs, avatar addresses and Elo of your accepted Karasu friends from the friend list karasu.live's own page already holds (read by a small script inside the page)
 - when karasu.live's Friends panel is open, your friends' names, public Steam IDs, avatar addresses and Elo from the friend list karasu.live's own page already holds, to show each friend's level and Elo in their row and to open the right player's hover card
 - on the play (queue) page, for saved parties: your accepted Karasu friends and the players in your current party (name, public Steam ID, avatar address, whether they are online), and whether you are searching for a match, from the lists karasu.live's own page already holds
-- with Steam friends on and karasu.live's Friends panel open, which players are online, with their names, avatar addresses and Elo, from the list karasu.live's own page already holds
 
 It uses this only to calculate win chances, estimated Elo gain or loss, level estimates and form, and shows the result on the same page or in the extension's popup. On match pages it compares the players' public Steam IDs with your saved Steam ID to tell which player is you, for example when karasu.live does not show your name in the sidebar. That comparison happens only in your browser.
 
@@ -35,14 +34,14 @@ Karasu gives add-ons one way to read its data: its public API (api.karasu.live/p
 The extension asks for three things:
 
 - **You** (`/me`): your public player card (name, Elo, level, leaderboard place, role, last 5 matches, averages over your last 20, results per map, number of matches, streak and what it does to your next win, how well you played in each of the last 5 matches) and your XP progress. Used for the session tracker, the "Last match" card, your map cards, the Level Bar, your XP level, the share card and Compare. Usually at most every 5 minutes while a karasu.live tab is open, and up to a few times in the first two minutes after a game until Karasu has recorded it.
-- **A player** (`/players/their-Steam-ID`): the same public card without XP, for a player whose profile you open, whose name you rest the pointer on for about half a second, who is in your party on the play page, or whom you compare yourself with. With Steam friends on, also for up to 20 online Steam friends whose name the page doesn't have.
+- **A player** (`/players/their-Steam-ID`): the same public card without XP, for a player whose profile you open, whose name you rest the pointer on for about half a second, who is in your party on the play page, or whom you compare yourself with.
 - **A match** (`/matches/match-ID`): the match's map, score and teams with each player's public stats, for a match room you open, a match whose "Match overview" panel you open, and your own finished match when you make a share card.
 
 Answers are kept on your computer and shared by all your karasu.live tabs, so opening the same page again usually doesn't ask again. They are kept for 24 hours at most, as Karasu's rules require. All tabs together send at most 8 requests a minute, and if Karasu answers that it is busy, the extension waits.
 
 **When the API doesn't answer.** After several failed requests the extension stops asking. Before that, if there was no answer at all, it checks once whether karasu.live's website answers (its robots.txt file). It then tests the API once a day, or when you press "Test now" in Diagnostics, and goes back to normal when it answers. When you save a key or press "Test now", one request checks the key.
 
-**Profile pictures.** The Friends leaderboard, the STEAM tab, the saved parties row and its window show the listed players' public profile pictures, and the share card shows your own. Your browser loads them from the same addresses karasu.live's own pages use (api.karasu.live, or Steam's picture server avatars.steamstatic.com), like any picture on a web page. The extension adds no information to these requests, does not send your key with them and does not store the pictures. The share card itself is drawn in your browser and put on your clipboard, or saved if you click "Save picture"; it is not uploaded or stored by the extension.
+**Profile pictures.** The Friends leaderboard, the saved parties row and its window show the listed players' public profile pictures, and the share card shows your own. Your browser loads them from the same addresses karasu.live's own pages use (api.karasu.live, or Steam's picture server avatars.steamstatic.com), like any picture on a web page. The extension adds no information to these requests, does not send your key with them and does not store the pictures. The share card itself is drawn in your browser and put on your clipboard, or saved if you click "Save picture"; it is not uploaded or stored by the extension.
 
 **Stream overlay file.** The extension itself sends nothing for this. "Save file" on the popup's Overview tab saves an overlay page to your computer with your public Steam ID and your own Karasu API key written into it. When you load that file in OBS (or a browser), the file, not the extension, reads your public player card from Karasu's public API about once a minute, sending the key to api.karasu.live with each request because Karasu requires it. It sends nothing else. Anyone who has the file can read your key, so don't share it; you can delete the key on karasu.live under Settings, API Keys.
 
@@ -72,10 +71,10 @@ This data stays in your Chrome profile. If you are signed in to Chrome with sync
 ## What the extension does not do
 
 - It does not send any data to the developer, to advertisers, to analytics services or to data brokers. The only services it contacts are karasu.live's and, as described on this page, Steam's.
-- It makes no network requests other than the requests to Karasu's public API, the one robots.txt check, the party invites, the profile pictures and, if you turn on Steam friends, the friends list request to steamcommunity.com, all described on this page. (Auto-Join opens steam:// links, which Chrome passes to the Steam app on your computer; the extension itself sends nothing.)
+- It makes no network requests other than the requests to Karasu's public API, the one robots.txt check, the party invites and the profile pictures, all described on this page. (Auto-Join opens steam:// links, which Chrome passes to the Steam app on your computer; the extension itself sends nothing.)
 - It does not read your karasu.live login, passwords, or account details.
-- It does not track your browsing; it only runs on karasu.live pages (and, with Steam friends on, asks steamcommunity.com for your friends list in the background). The badge legend page opens inside the extension itself and loads nothing from the internet.
-- It does not use analytics, advertising, or cookies of its own. (The Steam friends request is made with the Steam sign-in your browser already has; the extension cannot see that cookie.)
+- It does not track your browsing; it only runs on karasu.live pages. The badge legend page opens inside the extension itself and loads nothing from the internet.
+- It does not use analytics, advertising, or cookies of its own.
 
 ## Auto-accept
 
@@ -92,10 +91,6 @@ In a match room that isn't finished, the extension shows your ping to the match'
 ## Saved parties
 
 The play (queue) page has a row of parties you saved yourself. When you click one, the extension asks karasu.live's own page to invite that party's online players, with the same function karasu.live's "Invite friends" window uses, so the invites go out from your karasu.live account just as if you had sent them there. It never invites anyone without that click. The row shows only if you turn it on in the popup's Settings tab (Saved parties, off by default); your parties are kept until you delete them.
-
-## Steam friends
-
-Steam friends is off until you turn it on with the "Show Steam friends" button in the STEAM tab of karasu.live's Friends panel (you can hide the tab) or in the popup's Settings. Both open a page that says what is read and where it is sent, before Chrome asks you to allow access to steamcommunity.com; without your yes, nothing is read. While it is on and karasu.live's friend list is open, the extension reads your own friends list (Steam IDs only) from steamcommunity.com, using the Steam sign-in your browser already has, at most about once every 30 minutes. It never sees your Steam password and does not read or store your Steam cookies. In your browser it compares those public Steam IDs with the list of online players karasu.live's own page already holds, and shows the ones who are online on Karasu and not on your Karasu friend list. Only for online friends whose name the page doesn't have is the public Steam ID sent to Karasu's API (up to 20). Your friends' Steam IDs are kept in this browser for 30 minutes and then replaced; turning the switch off deletes them and gives the steamcommunity.com access back. Nothing is changed on Steam, and nothing goes to the developer.
 
 ## Match found alert
 
