@@ -5582,7 +5582,7 @@
   // ---------- Missions scroll (v8.2.8, Miroslav picked "dark wide") ----------
   // A small rolled-up scroll on the right edge of the queue page; a click unrolls it to the left over the party cards: your XP level
   // and progress, the XP left to the next free Karasu+ week and season medal level (their logos fill up from the bottom), and your
-  // daily and weekly missions. All of it is in your own API answer (/me); nobody else's is. ×, Esc, a click beside it or a found
+  // daily and weekly missions. All of it is in your own API answer (/me); nobody else's is. A click on it or beside it, Esc or a found
   // match rolls it up. Rolled up it is as tall as the open one (Miroslav). Part of "XP rank visuals" (featXp).
   const MISSION_NAMES = { wins: "Win matches", party_wins: "Win matches with a friend in your party", pistol_rounds: "Win pistol rounds", side_rounds: "Win rounds on one side", kills: "Get kills",
     hs_kills: "Get headshot kills", opening_kills: "Get opening kills", three_k: "Get rounds with 3+ kills", four_k: "Get rounds with 4+ kills", damage: "Deal damage", flash_assists: "Get flash assists",
@@ -5626,12 +5626,12 @@
     .hd.slim { width: 26px; } .hd.slim b { display: none; } .hd.slim .w { font-size: 9.5px; }
     .on .hd { opacity: 0; pointer-events: none; }
     .sc { position: absolute; right: 14px; width: 36px; visibility: hidden; filter: drop-shadow(0 16px 34px rgba(0,0,0,.8)); transition: width .45s cubic-bezier(.2,.75,.25,1), visibility 0s .45s; }
-    .on .sc { width: var(--w); visibility: visible; pointer-events: auto; transition: width .45s cubic-bezier(.2,.75,.25,1), visibility 0s; }
+    .on .sc { width: var(--w); visibility: visible; pointer-events: auto; cursor: pointer; transition: width .45s cubic-bezier(.2,.75,.25,1), visibility 0s; }
     .sc > .cloth { left: 9px; right: 9px; top: 9px; bottom: 9px; }
     .sc > .cloth::after { content: ""; position: absolute; inset: 6px; border: 1px dashed rgba(228,174,57,.27); border-radius: 2px; pointer-events: none; }
     .sc > .l { left: 0; } .sc > .r { right: 0; }
-    .x { position: absolute; z-index: 2; right: 30px; top: -5px; width: 28px; height: 28px; border-radius: 50%; background: #0c1118; border: 1px solid rgba(255,255,255,.2); font-size: 16px; line-height: 1; color: #cdd6e2; }
-    .x:hover { color: #fff; border-color: #fff8; }
+    .x { position: absolute; z-index: 2; right: 34px; top: -7px; height: 32px; padding: 0 15px; border-radius: 16px; background: #eef2f7; box-shadow: 0 3px 12px rgba(0,0,0,.7); font-size: 13px; font-weight: 800; line-height: 32px; white-space: nowrap; color: #0c1118; }
+    .x:hover { background: #22d3ee; } .x:focus { outline: none; } .x:focus-visible { outline: 2px solid #22d3ee; outline-offset: 2px; }
     .in { width: calc(var(--w) - 21px); position: absolute; right: 0; top: 0; min-height: 100%; display: grid; grid-template-columns: minmax(230px, 25%) minmax(0, 1fr) minmax(0, 1fr); gap: 26px; padding: 24px 30px; }
     .in > div + div { border-left: 1px solid rgba(255,255,255,.08); padding-left: 26px; }
     .in.nar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 22px; padding: 22px 24px; } .in.nar > .me { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; }
@@ -5728,15 +5728,16 @@
     if (host && host.parentElement !== box0) { host.remove(); host = null; }
     if (!host) {
       host = shadowHost("div", "scroll", "", () => {
-        const box = h("div", "box"), hd = h("button", "hd"), sc = h("div", "sc"), x = h("button", "x", "×"), c1 = h("div", "cloth"), c2 = h("div", "cloth");
+        const box = h("div", "box"), hd = h("button", "hd"), sc = h("div", "sc"), x = h("button", "x", "✕ Close"), c1 = h("div", "cloth"), c2 = h("div", "cloth");
         hd.type = x.type = "button";
         hd.title = "Your missions and XP";
         hd.setAttribute("aria-expanded", "false");
         x.setAttribute("aria-label", "Close missions");
+        sc.title = "Click to close";
         c1.append(h("b"), h("span", "w", "MISSIONS"));
         hd.append(c1, h("span", "rod"));
         hd.addEventListener("click", () => scrollSet(true));
-        x.addEventListener("click", () => scrollSet(false));
+        sc.addEventListener("click", (e) => { if (!e.target.closest("a")) scrollSet(false); }); // anywhere on it, Close included (v8.3.1, Miroslav)
         sc.append(c2, h("span", "rod l"), h("span", "rod r"), x);
         box.append(hd, sc);
         return box;

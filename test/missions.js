@@ -30,7 +30,8 @@ const run = async (over, sync, viewport = { width: 1536, height: 790 }, scale = 
       ok("reroll link", await t.page.evaluate(() => document.querySelector('[data-kee-queue="scroll"]').shadowRoot.querySelector("a.go").href) === "https://karasu.live/progress");
       await t.shot("open");
       await t.page.keyboard.press("Escape"); await t.page.waitForTimeout(600); ok("Esc rolls it up", (await t.look()).vis === "hidden");
-      await t.click(".hd"); await t.click(".x"); ok("× rolls it up", !(await t.look()).on);
+      await t.click(".hd"); await t.click(".x"); ok("Close rolls it up", !(await t.look()).on);
+      await t.click(".hd"); await t.page.waitForTimeout(600); await t.page.mouse.click(900, 200); ok("a click on the scroll rolls it up", !(await t.look()).on); await t.page.waitForTimeout(600);
       await t.click(".hd"); await t.page.mouse.click(300, 750); ok("a click beside it rolls it up", !(await t.look()).on);
       await t.click(".hd"); await t.page.evaluate(() => { document.querySelector(".queue-play-button").classList.add("queue-play-button--found"); document.querySelector(".queue-play-button").textContent = "Match found"; }); await t.page.waitForTimeout(1200); ok("a found match rolls it up", !(await t.look()).on);
       ok("no other requests, no errors", !t.wrong.length && !t.errors.length && t.sent.filter((s) => s === "/me").length <= 2, [t.wrong, t.errors, t.sent]);
