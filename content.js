@@ -4552,8 +4552,8 @@
   // ---------- Total matches played: between Recent matches and Best map (v5.8.9) ----------
   const TM_BOX = "data-kee-totalmatches";
   const TM_CSS = `
-    :host { display: flex; flex-direction: column; flex: 1 0 auto; font-family: inherit; }
-    .tm { flex: 1; display: flex; flex-direction: column; margin-top: 12px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
+    :host { display: block; font-family: inherit; }
+    .tm { margin-top: 12px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
     @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
     @media (prefers-reduced-motion: reduce) { .tm { animation: none; } }
     .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
@@ -4561,18 +4561,16 @@
     .info { width: 13px; height: 13px; border-radius: 50%; border: 1px solid #55555e; color: #77777f; font-size: 9px; font-weight: 700;
       display: inline-flex; align-items: center; justify-content: center; cursor: help; }
     .head small { font-size: 11px; color: #6f6f78; }
-    .body { flex: 1; container-type: size; min-height: 56px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px 14px; border-radius: 10px;
+    .body { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 10px;
       background: rgba(255,255,255,.025); border: 1px solid rgba(255,255,255,.07); }
     .big { display: flex; align-items: baseline; gap: 7px; }
     .big b { font-size: 30px; font-weight: 900; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
-    .big span { font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #71717a; }
-    /* A tall box (next to a longer left card): the number is bigger, with its word under it. */
-    @container (min-height: 70px) { .big { flex-direction: column; align-items: center; gap: 8px; } .big b { font-size: 46px; } .big span { font-size: 11px; } }`;
+    .big span { font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #71717a; }`;
   let tmKey = "";
   function decorateTotalMatches() {
     const old = document.querySelectorAll(`[${TM_BOX}]`);
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    // Under Recent matches (v8.2.1, Miroslav), whose rows keep Karasu's height (v8.2.2, Miroslav); this box takes what is left of the card.
+    // Under Recent matches (v8.2.1, Miroslav), Neither is stretched to fill the card: a little empty space at its bottom is fine (v8.2.3, Miroslav).
     const card = matchesCard();
     if (!steam || !card || !apiFeat("featProfile")) { old.forEach((x) => x.remove()); tmKey = ""; return; }
     const p = profileOf(steam);
