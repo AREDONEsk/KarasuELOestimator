@@ -73,7 +73,7 @@ const only = process.env.ONLY;
   await part("profile", async () => {
     await go(`/players/${THEM}`, 4000);
     spent("profile", 2, new RegExp(`/players/${THEM}`));
-    const got = Object.fromEntries(await Promise.all(["profile", "bestmap", "totalmatches", "cmpbtn", "consistency", "behaviour"].map(async (k) => [k, (await text(page, `[data-kee-${k}]`)).join(" ").slice(0, 160)])));
+    const got = Object.fromEntries(await Promise.all(["profile", "bestmap", "totalmatches", "consistency", "behaviour"].map(async (k) => [k, (await text(page, `[data-kee-${k}]`)).join(" ").slice(0, 160)])));
     console.log(got);
     assert.match(got.profile, /plays like/i);
     assert.match(got.bestmap, /Mirage/i);
@@ -81,10 +81,19 @@ const only = process.env.ONLY;
     assert.match(got.totalmatches, /147/);
     assert.ok(!got.consistency && !got.behaviour);
     await shot("profile");
-    await page.evaluate(() => document.querySelector("[data-kee-cmpbtn]").shadowRoot.querySelector("button").click());
-    await page.waitForTimeout(1500);
-    await shot("compare");
-    spent("compare", 1);
+    assert.equal(await page.locator("[data-kee-cmpbtn]").count(), 0, "Compare with me is gone (v8.1.7)");
+    // The open map list lies over the card: nothing on the page moves (v8.1.7).
+    const maps = () => page.evaluate(() => { const r = document.querySelector("[data-kee-bestmap]").shadowRoot; return { h: document.documentElement.scrollHeight, y: Math.round(r.host.closest("section").getBoundingClientRect().height), open: !r.querySelector(".pop").hidden, rows: r.querySelectorAll(".pop .lr").length }; });
+    const shut = await maps(), tog = page.locator("[data-kee-bestmap] .tog");
+    await tog.click();
+    const open = await maps();
+    console.log(shut, open);
+    assert.ok(open.open && !shut.open && open.rows > 1 && open.h === shut.h && open.y === shut.y);
+    await shot("maps");
+    await page.keyboard.press("Escape");
+    assert.ok(!(await maps()).open, "Esc closes it");
+    await tog.click(); await page.mouse.click(5, 5);
+    assert.ok(!(await maps()).open, "so does a click elsewhere");
   });
   await part("board", async () => {
     await go("/leaderboard", 3000);
