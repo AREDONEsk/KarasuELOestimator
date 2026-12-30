@@ -10782,7 +10782,8 @@
     .xpr .xb { position: relative; width: 84px; height: 6px; border-radius: 3px; overflow: hidden; background: #262934; }
     .xpr .xb i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--xc); }
     .xpr.max .xb i { background: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39); }
-    .xpr .xn { min-width: 58px; color: #c9cad3; font-size: 11px; font-weight: 700; }
+    .xpr:not(.max) .xn { min-width: 58px; }
+    .xpr .xn { color: #c9cad3; font-size: 11px; font-weight: 700; }
     .xpr .xn.wait { color: #6b6d78; animation: wait 1.1s ease-in-out infinite alternate; }
     .xpr .xd { min-width: 32px; color: #4ade80; }
     .xpr .xd.pop { animation: pop .4s cubic-bezier(.2,.9,.3,1.4) both; }
@@ -10792,7 +10793,7 @@
        screen; then the rows come back with a small KARASU+ tag next to the result. */
     .kpm { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity .4s ease; }
     .c.kpc .kpm { opacity: 1; pointer-events: auto; }
-    .c > .hd, .c > .r, .c > .lbr, .c > .shb { transition: opacity .4s ease; }
+    .c > .hd, .c > .r, .c > .lbr, .c > .ln, .c > .shb { transition: opacity .4s ease; }
     .c.kpc > :not(.kpm) { opacity: 0; pointer-events: none; }
     .kw { display: flex; align-items: center; justify-content: center; gap: 16px; }
     .kpt { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-weight: 800; color: var(--xc); white-space: nowrap; }
@@ -10898,11 +10899,11 @@
     const xf = steam && xpMine && String(xpMine.steam) === steam && xpMine.y === new Date().getFullYear() ? xpMine.lv : null;
     lastResult = { k: String(now), from, to, at: now, id, ff, ft: null, fs: ff === null ? "none" : "wait", cel, floatDone: false, queueDone: false, closed: false,
       gf: pre?.g ?? null, cf: pre?.c ?? null, cc: snap?.cc ?? null, gt: null, ct: null, lb: steam ? "wait" : "none", xf, kp: null, kpDone: false,
-      xs: steam && feat("featXp") ? "wait" : "none", xp: null };
+      xs: steam && feat("featXp") ? "wait" : "none", xp: null, xg: r?.xp?.g || r?.xg || 0 };
     saveResult();
     const k = lastResult.k;
     if (steam) resultRanks(steam, to, k);
-    if (lastResult.xs === "wait") resultXp(steam, k, r?.xp?.g || 0);
+    if (lastResult.xs === "wait") resultXp(steam, k, lastResult.xg);
     if (steam && xf !== null) kpWatch(steam, k);
     if (ff !== null) resultForm(steam, to, (ft) => {
       const cur = lastResult;
@@ -11288,6 +11289,7 @@
       }
       box.x.addEventListener("click", () => { if (lastResult?.k === r.k) { lastResult.closed = true; saveResult(); } host.remove(); decorateQueue(); });
       if (r.cel === "ult" || r.cel === "back") ultimateMoment(made.root, box, r, animate, host);
+      xpResume(r);
       host._kee = { root: made.root, box, t0: performance.now(), r };
       if (r.kp) {
         // Drawn in a background tab: it plays when you come back to it.
@@ -12479,8 +12481,17 @@
   // game's gains are used. It only reads: Karasu's "since your last visit" list on the Progress page stays as it is.
   // Asked at 6, 20, 45 and 90 s, until the game's XP is in; signed out: asked once.
   const XP_ME = "https://api.karasu.live/identity/progress/me";
-  function resultXp(steam, k, seen) {
-    const waits = [6000, 14000, 25000, 45000];
+  const xpAsking = new Set(); // games this tab is asking about
+  // A strip drawn while the XP is still awaited, by a tab that isn't asking (the one that was may have been reloaded or
+  // closed, v8.0.3): a little later, if it's still not there, this one asks.
+  function xpResume(r) {
+    const age = Date.now() - r.at;
+    if (r.xs !== "wait" || age >= XP_WAIT || xpAsking.has(r.k) || !settings.mySteam) return;
+    resultXp(String(settings.mySteam), r.k, r.xg || 0, [8000, Math.max(30000, 95000 - age)]);
+  }
+  function resultXp(steam, k, seen, waits = [6000, 14000, 25000, 45000]) {
+    xpAsking.add(k);
+    let plain = null;
     const done = (xp) => {
       const cur = lastResult;
       if (cur?.k !== k || cur.xs !== "wait") return;
@@ -12492,7 +12503,6 @@
       const cur = lastResult;
       if (!alive() || cur?.k !== k || cur.xs !== "wait") return;
       if (noApi()) return done(null);
-      let plain = null;
       try {
         const res = await kFetch(XP_ME, { credentials: "include" });
         if (res.status === 401 || res.status === 403) return done(null);
