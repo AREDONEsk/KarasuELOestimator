@@ -4473,7 +4473,8 @@
     @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
     @media (prefers-reduced-motion: reduce) { .mc { animation: none; } }
     .mc.l { margin: 0; padding: 0; border: 0; }
-    .bx { box-sizing: border-box; border: 1px solid rgba(255,255,255,.09); border-radius: 10px; background: #0c0c0d; overflow: hidden; }
+    /* v8.2.7 (Miroslav): red to purple outline. */
+    .bx { box-sizing: border-box; border: 1px solid transparent; border-radius: 10px; background: linear-gradient(#0c0c0d, #0c0c0d) padding-box, linear-gradient(90deg, #ef4444, #a855f7) border-box; overflow: hidden; }
     .hd { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; }
     .hd:hover { background: rgba(255,255,255,.04); } .hd:focus-visible { outline: 2px solid #22d3ee; outline-offset: -2px; }
     .hd img { width: 28px; height: 28px; flex: none; border-radius: 6px; }
