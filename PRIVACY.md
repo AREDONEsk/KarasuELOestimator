@@ -34,7 +34,7 @@ Karasu gives add-ons one way to read its data: its public API (api.karasu.live/p
 The extension asks for three things:
 
 - **You** (`/me`): your public player card (name, Elo, level, leaderboard place, role, last 5 matches, averages over your last 20, results per map, number of matches, streak and what it does to your next win, how well you played in each of the last 5 matches) and your XP progress. Used for the session tracker, the "Last match" card, your map cards, the Level Bar, your XP level, the share card and Compare. Usually at most every 5 minutes while a karasu.live tab is open, and up to a few times in the first two minutes after a game until Karasu has recorded it.
-- **A player** (`/players/their-Steam-ID`): the same public card without XP, for a player whose profile you open, whose name you rest the pointer on for about half a second, who is in your party on the play page, or whom you compare yourself with.
+- **A player** (`/players/their-Steam-ID`): the same public card without XP, for a player whose profile you open, whose name you rest the pointer on for about half a second, or who is in your party on the play page.
 - **A match** (`/matches/match-ID`): the match's map, score and teams with each player's public stats, for a match room you open, a match whose "Match overview" panel you open, and your own finished match when you make a share card.
 
 Answers are kept on your computer and shared by all your karasu.live tabs, so opening the same page again usually doesn't ask again. They are kept for 24 hours at most, as Karasu's rules require. All tabs together send at most 8 requests a minute, and if Karasu answers that it is busy, the extension waits.

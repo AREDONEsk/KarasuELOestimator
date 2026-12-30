@@ -75,10 +75,10 @@ ${row(1, "rdo1337", "76561198000000001", "1,530")}${row(2, "Kowal", THEM, "1,430
 
   await go(`/players/${THEM}`);
   none("profile");
-  const parts = await page.evaluate(() => Object.fromEntries(["profile", "consistency", "behaviour", "bestmap", "total", "cmpbtn"].map((k) => [k, document.querySelectorAll(`[data-kee-${k}]`).length])));
+  const parts = await page.evaluate(() => Object.fromEntries(["profile", "consistency", "behaviour", "bestmap", "total"].map((k) => [k, document.querySelectorAll(`[data-kee-${k}]`).length])));
   console.log("profile:", parts);
   assert.equal(parts.profile, 1, "Plays like is there");
-  assert.ok(!parts.consistency && !parts.behaviour && !parts.bestmap && !parts.cmpbtn, "nothing that needs Karasu's answers, no grey placeholders");
+  assert.ok(!parts.consistency && !parts.behaviour && !parts.bestmap, "nothing that needs Karasu's answers, no grey placeholders");
   await shot("profile");
   await page.waitForTimeout(300);
   await go("/players/" + THEM, 2000); // leaves the note saved

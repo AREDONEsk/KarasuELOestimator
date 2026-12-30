@@ -101,9 +101,6 @@
     if (!alive()) return;
     try { chrome.storage[area].set(data); } catch { /* extension reloaded meanwhile */ }
   };
-  // Panels you opened or closed (v6.2.1): stay that way after a reload and in other tabs.
-  const FOLD_KEY = "uiFold";
-  const saveFold = () => save("local", { [FOLD_KEY]: { bmOpen } });
 
   // ---------- Performance mode + Diagnostics (v6.1.8, the popup's Tools tab) ----------
   // Performance mode (sync key perfMode, off unless turned on) is for slow PCs: our animations jump straight
@@ -1479,7 +1476,6 @@
     decorateBestMap();
     decorateClashes();
     decorateXpProfile();
-    decorateCompareBtn();
     compactStats();
     decorateRows();
     compactLeftPills();
@@ -1727,7 +1723,7 @@
   }
 
   // Karasu's "Last 30 games" profile card. Its label is "Last N games", so a player with fewer than
-  // 30 games has e.g. "Last 29 games" (v6.0.9: Compare with me was missing there).
+  // 30 games has e.g. "Last 29 games".
   function profileFormCard() {
     return document.querySelector('section.profile-summary-panel[aria-label^="Last "][aria-label$=" games"]')
       || document.querySelector(".profile-form-tiles")?.closest("section");
@@ -4230,7 +4226,9 @@
   // games, so one 1–0 map doesn't win; a map needs BM_MIN games to be best or worst.
   const BM_BOX = "data-kee-bestmap";
   const BM_MIN = 3, BM_PRIOR = 3;
-  let bmOpen = false; // "All N maps" open; v6.2.1 remembered across reloads (local uiFold.bmOpen)
+  let bmShut = null; // closes the "All N maps" list while it's open
+  document.addEventListener("click", (e) => { if (bmShut && !e.composedPath().some((x) => x.classList?.contains("tw"))) bmShut(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") bmShut?.(); });
   function bestMapOf(d) {
     const num = (x) => (x == null || !Number.isFinite(Number(x)) ? null : Number(x));
     const all = (d?.maps || []).filter((x) => x?.map && Number(x.played) > 0).map((x) => {
@@ -4269,7 +4267,7 @@
     :host { display: block; font-family: inherit; }
     .bm { margin-top: 12px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
     @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
-    @media (prefers-reduced-motion: reduce) { .bm, .list { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .bm, .pop { animation: none; } }
     .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
     .ttl { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #fff; }
     .info { width: 13px; height: 13px; border-radius: 50%; border: 1px solid #55555e; color: #77777f; font-size: 9px; font-weight: 700;
@@ -4293,7 +4291,12 @@
       background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.07); color: #a1a1aa; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
     .tog:hover { background: rgba(255,255,255,.06); color: #fff; }
     .tog i { font-style: normal; transition: transform .2s; } .tog.open i { transform: rotate(180deg); }
-    .list { display: flex; flex-direction: column; gap: 3px; margin-top: 7px; animation: in .25s ease-out both; }
+    /* v8.1.7 (Miroslav): the open list lies over the card, upward from its button, so the three columns keep their height. */
+    .tw { position: relative; }
+    .pop { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 5; box-sizing: border-box; max-height: calc(100vh - 150px); overflow-y: auto; overscroll-behavior: contain; scroll-margin-top: 80px;
+      padding: 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: #0c0c0d; box-shadow: 0 -10px 30px rgba(0,0,0,.75); animation: in .2s ease-out both; }
+    .pop[hidden] { display: none; }
+    .list { display: flex; flex-direction: column; gap: 3px; }
     .lr { display: grid; grid-template-columns: 42px minmax(0, 120px) 1fr 38px 34px; gap: 8px; align-items: center; font-size: 11.5px;
       padding: 3px 7px 3px 3px; border-radius: 7px; border: 1px solid transparent; }
     .lr .th { height: 24px; border-radius: 5px; }
@@ -4319,11 +4322,11 @@
     if (!steam || !card || !apiFeat("featProfile")) { old.forEach((x) => x.remove()); bmKey = ""; return; }
     const p0 = profileOf(steam), r = p0 && (p0.failed ? p0 : bestMapOf(p0));
     const after = card.querySelector(":scope > ul.profile-form-matches");
-    const key = `${steam}|${bmOpen}|${r ? `${r.games}|${r.best?.name}|${r.best?.w}-${r.best?.l}|${r.worst?.name}` : "…"}`;
+    const key = `${steam}|${r ? `${r.games}|${r.best?.name}|${r.best?.w}-${r.best?.l}|${r.worst?.name}` : "…"}`;
     const host0 = old[0];
     if (key === bmKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
     old.forEach((x) => x.remove());
-    bmKey = key;
+    bmKey = key; bmShut = null;
     if (r == null) { const sk = skeleton(BM_BOX, [30, 100, 60]); if (after) after.after(sk); else card.append(sk); return; } // still loading (v6.2.1)
     if (!r || r.failed || !r.best) return; // nothing to show until one map has BM_MIN games
     const host = document.createElement("div");
@@ -4366,12 +4369,19 @@
       box.append(row);
     }
     if (r.maps.length > 1) {
-      const tog = h("button", `tog${bmOpen ? " open" : ""}`);
+      const wrap = h("div", "tw"), tog = h("button", "tog"), pop = h("div", "pop"), lab = h("span");
       tog.type = "button";
-      tog.append(bmOpen ? "Hide maps" : `All ${r.maps.length} maps`, h("i", "", "▾"));
-      tog.addEventListener("click", () => { bmOpen = !bmOpen; saveFold(); bmKey = ""; decorateBestMap(); });
-      box.append(tog);
-      if (bmOpen) {
+      tog.append(lab, h("i", "", "▴"));
+      const set = (on) => {
+        bmShut = on ? () => set(false) : null;
+        pop.hidden = !on;
+        tog.classList.toggle("open", on);
+        tog.setAttribute("aria-expanded", String(on));
+        lab.textContent = on ? "Hide maps" : `All ${r.maps.length} maps`;
+      };
+      tog.addEventListener("click", () => { set(pop.hidden); if (!pop.hidden) pop.scrollIntoView({ block: "nearest" }); }); // a short window: up to the first map
+      set(false);
+      {
         const list = h("div", "list");
         for (const m of r.maps) {
           const isB = m === r.best, isW = m === r.worst;
@@ -4388,8 +4398,11 @@
           row.title = `${m.label}: won ${m.w} of ${m.n} (${Math.round(m.wr * 100)}%)${m.hr != null ? `, average HLTV ${m.hr.toFixed(2)}` : ""}${m.n < BM_MIN ? `. Under ${BM_MIN} games, so it can't be best or worst yet` : ""}.`;
           list.append(row);
         }
-        box.append(list, h("div", "foot", `Faded maps have under ${BM_MIN} games.`));
+        pop.append(list);
+        if (r.maps.some((m) => m.n < BM_MIN)) pop.append(h("div", "foot", `Faded maps have under ${BM_MIN} games.`));
       }
+      wrap.append(pop, tog);
+      box.append(wrap);
     }
     root.append(st, box);
     if (after) after.after(host); else card.append(host);
@@ -4567,6 +4580,8 @@
     if (out.elo !== null && f.r !== null) out.fe = Math.max(0, Math.round(M.formElo(out.elo, f.r, f.n)));
     return out;
   }
+  // K/D and ADR in five tiers: red, white, green, gold, cyan.
+  const hcTier = (x, cut) => ["#f87171", "#ffffff", "#4ade80", "#fbbf24", "#22d3ee"][cut.filter((c) => x >= c).length];
   function hcGet(steam) {
     if (!hcData.has(steam)) {
       const p = hcLoad(steam);
@@ -4779,8 +4794,8 @@
       if (tip) t.title = tip;
       tiles.append(t);
     };
-    if (d.kd !== null) tile("K/D", d.kd.toFixed(2), cmpSolid(cmpTier(d.kd, CMP_CUT.kd)));
-    if (d.adr !== null) tile("ADR", String(Math.round(d.adr)), cmpSolid(cmpTier(d.adr, CMP_CUT.adr)));
+    if (d.kd !== null) tile("K/D", d.kd.toFixed(2), hcTier(d.kd, [0.9, 1.15, 1.5, 1.8]));
+    if (d.adr !== null) tile("ADR", String(Math.round(d.adr)), hcTier(d.adr, [65, 80, 95, 105]));
     if (d.wr !== null) tile("Win rate", `${Math.round(d.wr)}%`, TINT[winTone(d.wr)]);
     const sn = Number(d.streak?.matches) || 0, sr = d.streak?.result;
     if (sn && (sr === "win" || sr === "loss")) tile("Streak", `${sn}${sr === "win" ? "W" : "L"}`, sr === "win" ? TINT.good : TINT.bad, "", `${sn} ${sr === "win" ? (sn === 1 ? "win" : "wins") : (sn === 1 ? "loss" : "losses")} in a row`);
@@ -4966,180 +4981,6 @@
     after.after(host);
   }
 
-  // ---------- Compare with me (v5.5.6) ----------
-  // A "Compare with me" button in the "Last 30 games" card header on someone else's profile opens a side-by-side panel:
-  // you on the left, them on the right. Data is the hover card's loader (hcGet), so it shares the
-  // lookup cache and costs nothing extra when the hover card or profile already fetched it.
-  // Design picked by Miroslav (2026-12-11): mirrored solid bars, Elo / Form Elo in level colours,
-  // HLTV / ADR / K/D in 5 tiers (red, white, green, gold shimmer, cyan shimmer), the lower side a darker shade.
-  const KBOX = "data-kee-cmp";
-  let cmpThem = null;
-  const CMP_CUT = { r: [1.0, 1.25, 1.6, 1.85], adr: [65, 80, 95, 105], kd: [0.9, 1.15, 1.5, 1.8] };
-  const CMP_TYP = { r: 1.19, adr: 78, kd: 1.05, wr: 50 }; // typical player (medians, rough)
-  const CMP_MAX = { r: 1.9, adr: 120, kd: 2, wr: 100, hs: 100 };
-  const cmpTier = (x, cut) => (x < cut[0] ? "#f87171" : x < cut[1] ? "#ffffff" : x < cut[2] ? "#4ade80" : x < cut[3] ? "gold" : "ult");
-  const cmpEsc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const CMP_CSS = `
-    :host { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: flex-start; justify-content: center;
-      padding: 48px 16px; overflow-y: auto; background: rgba(0,0,0,.62); font-family: inherit; color: #e4e4e7; }
-    .panel { position: relative; width: 760px; max-width: 100%; background: #0d0d10; border: 1px solid #2a2a31; border-radius: 14px;
-      box-shadow: 0 20px 50px rgba(0,0,0,.7); font-size: 13px; line-height: 1.3; }
-    .ph { display: flex; align-items: center; padding: 14px 18px; border-bottom: 1px solid #1c1c21; font-size: 12px; color: #8a8a93; font-weight: 700; letter-spacing: .1em; }
-    .x { all: unset; margin-left: auto; cursor: pointer; color: #71717a; font-size: 18px; line-height: 1; padding: 2px 6px; border-radius: 6px; }
-    .x:hover { color: #fff; background: rgba(255,255,255,.06); }
-    .top { display: grid; grid-template-columns: 1fr 140px 1fr; padding: 16px 20px 8px; align-items: center; }
-    .p { display: flex; gap: 9px; align-items: center; min-width: 0; } .p.r { justify-content: flex-end; text-align: right; }
-    .p .hx { width: 30px; height: 33px; flex: none; } .p .hx svg { width: 100%; height: 100%; }
-    .hx path { fill: color-mix(in srgb, var(--lc) 18%, #0d0d10); stroke: var(--lc); stroke-width: 2.5; } .hx text { fill: var(--lc); font-weight: 800; }
-    .nm { font-size: 16px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sub { font-size: 11.5px; color: #8a8a93; }
-    .bf { padding: 0 20px 6px; }
-    .sec { font-size: 10.5px; letter-spacing: .14em; color: #5f5f68; font-weight: 800; padding: 12px 0 4px; text-align: center; }
-    .br { display: grid; grid-template-columns: 60px 1fr 120px 1fr 60px; align-items: center; gap: 8px; height: 30px; }
-    .br .vl { text-align: right; font-weight: 800; font-size: 13.5px; } .br .vr { font-weight: 800; font-size: 13.5px; }
-    .br .k { text-align: center; font-size: 11.5px; color: #a1a1aa; font-weight: 600; }
-    .trk { height: 10px; background: #16161a; border-radius: 5px; position: relative; }
-    .trk i { position: absolute; top: 0; bottom: 0; border-radius: 5px; } .trk.L i { right: 0; } .trk.R i { left: 0; }
-    .trk .avg { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #52525b; }
-    .gold { background: linear-gradient(90deg,#fbbf24,#fff7d6,#fbbf24); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
-    .ult { background: linear-gradient(90deg, #06b6d4 0%, #22d3ee 30%, #a5f3fc 50%, #22d3ee 70%, #06b6d4 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 1.5px rgba(34, 211, 238, .55)); }
-    .gr { display: grid; grid-template-columns: 1fr 150px 1fr; align-items: center; padding: 4px 0; }
-    .gr .l { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding-right: 14px; } .gr .r { display: flex; align-items: center; gap: 10px; padding-left: 14px; }
-    .gr .k { text-align: center; font-size: 12.5px; color: #d4d4d8; font-weight: 700; } .gr .k small { display: block; font-size: 10.5px; color: #6b6b74; margin-top: 2px; font-weight: 600; }
-    .gr .w { font-size: 12px; font-weight: 800; }
-    .badge { display: flex; align-items: center; gap: 8px; } .badge b { font-size: 18px; }
-    .lo { opacity: .5; }
-    .bm { display: grid; grid-template-columns: 1fr 40px 1fr; align-items: baseline; padding: 2px 0 6px; }
-    .bm .l { text-align: right; font-weight: 800; font-size: 15px; color: #fff; } .bm .r { font-weight: 800; font-size: 15px; color: #fff; }
-    .bm small { font-size: 11.5px; font-weight: 700; color: #34d399; margin-left: 5px; } .bm .k { text-align: center; color: #71717a; }
-    .na { color: #52525b; font-weight: 700; }
-    .foot { font-size: 11px; color: #5f5f68; padding: 8px 20px 14px; display: flex; justify-content: space-between; gap: 10px; }
-    .foot i { display: inline-block; width: 10px; height: 2px; background: #52525b; vertical-align: middle; margin-right: 5px; }
-    .msg { padding: 40px 20px; text-align: center; color: #a1a1aa; }
-    @media (max-width: 640px) { .br { grid-template-columns: 48px 1fr 70px 1fr 48px; } .gr { grid-template-columns: 1fr 90px 1fr; } }
-  `;
-  const cmpFill = (c) => (c === "gold" ? "linear-gradient(90deg,#fbbf24,#fff7d6,#fbbf24)" : c === "ult" ? "linear-gradient(90deg,#22d3ee,#e0fbff,#22d3ee)" : c);
-  const cmpSolid = (c) => (c === "gold" ? "#fbbf24" : c === "ult" ? "#22d3ee" : c);
-  const cmpTxt = (c, t) => (c === "gold" || c === "ult" ? `<span class="${c}">${t}</span>` : `<span style="color:${c}">${t}</span>`);
-  function cmpHex(elo) {
-    const lv = M.level(elo), x = h("span", "hx");
-    x.style.setProperty("--lc", lv.color);
-    x.append(hexSvg(lv, 21));
-    return x.outerHTML;
-  }
-  // One mirrored bar row. a / b: numbers (null = no data); col(v) → colour or "gold"/"ult"; fmt(v) → text.
-  function cmpBar(label, a, b, max, col, fmt, typ) {
-    const side = (v, o, L) => {
-      if (v == null) return `<div class="trk ${L ? "L" : "R"}"></div>`;
-      const c = col(v), lead = o == null || v >= o, w = Math.max(2, Math.min(100, (v / max) * 100));
-      const bg = lead ? cmpFill(c) : (c === "gold" || c === "ult" ? cmpFill(c) : `color-mix(in srgb, ${c} 32%, #16161a)`);
-      const op = !lead && (c === "gold" || c === "ult") ? ";opacity:.38" : "";
-      const tick = typ != null ? `<span class="avg" style="${L ? "right" : "left"}:${(typ / max) * 100}%"></span>` : "";
-      return `<div class="trk ${L ? "L" : "R"}"><i style="width:${w}%;background:${bg}${op}"></i>${tick}</div>`;
-    };
-    const val = (v) => (v == null ? `<span class="na">—</span>` : cmpTxt(col(v), fmt(v)));
-    return `<div class="br"><div class="vl">${val(a)}</div>${side(a, b, true)}<div class="k">${label}</div>${side(b, a, false)}<div class="vr">${val(b)}</div></div>`;
-  }
-  function cmpHtml(a, b, them) {
-    const S = Object.fromEntries(["elo", "fe", "r", "adr", "kd", "wr", "hs"].map((k) => [k, [a, b].map((d) => (Number.isFinite(d?.[k]) ? (k === "adr" ? Math.round(d[k]) : d[k]) : null))]));
-    const who = (d, name, right) => {
-      const hx = d?.elo != null ? cmpHex(d.elo) : "";
-      const tier = d?.fe != null && d.elo != null ? formTier(d.fe - d.elo, d.elo) : "";
-      const sub = right ? (tier ? TIER_NAME[tier] : d?.elo != null ? `${d.elo.toLocaleString()} Elo` : "") : cmpEsc(d?.name || "");
-      const txt = `<div style="min-width:0"><div class="nm">${right ? cmpEsc(name) : "You"}</div><div class="sub">${sub}</div></div>`;
-      return `<div class="p${right ? " r" : ""}">${right ? txt + hx : hx + txt}</div>`;
-    };
-    const eloMax = Math.max(2000, ...[...S.elo, ...S.fe].filter((x) => x != null)) * 1.08;
-    const lvCol = (v) => M.level(v).color;
-    const fmtInt = (v) => Math.round(v).toLocaleString();
-    let o = `<div class="top">${who(a, "You", false)}<div></div>${who(b, them, true)}</div><div class="bf">`; // no "X leads a–b" (v5.5.7, Miroslav)
-    o += `<div class="sec">ELO &amp; FORM</div>`;
-    o += cmpBar("ELO", S.elo[0], S.elo[1], eloMax, lvCol, fmtInt);
-    o += cmpBar("Form Elo", S.fe[0], S.fe[1], eloMax, lvCol, fmtInt);
-    o += `<div class="sec">LAST 20 GAMES</div>`;
-    const st = (k) => (v) => cmpTier(v, CMP_CUT[k]);
-    o += cmpBar("HLTV", S.r[0], S.r[1], CMP_MAX.r, st("r"), (v) => v.toFixed(2), CMP_TYP.r);
-    o += cmpBar("ADR", S.adr[0], S.adr[1], CMP_MAX.adr, st("adr"), (v) => String(v), CMP_TYP.adr);
-    o += cmpBar("K/D", S.kd[0], S.kd[1], CMP_MAX.kd, st("kd"), (v) => v.toFixed(2), CMP_TYP.kd);
-    o += cmpBar("Win rate", S.wr[0], S.wr[1], CMP_MAX.wr, (v) => TINT[winTone(v)], (v) => `${Math.round(v)}%`, CMP_TYP.wr);
-    o += cmpBar("Headshots", S.hs[0], S.hs[1], CMP_MAX.hs, () => "#ffffff", (v) => `${Math.round(v)}%`);
-    const bmA = a?.bm?.best, bmB = b?.bm?.best;
-    if (bmA || bmB) {
-      const m = (x) => (x ? `${cmpEsc(x.label)}<small>${Math.round(x.wr * 100)}% won</small>` : `<span class="na">—</span>`);
-      o += `<div class="sec">BEST MAP</div><div class="bm"><div class="l">${m(bmA)}</div><div class="k">★</div><div class="r">${m(bmB)}</div></div>`;
-    }
-    o += `</div><div class="foot"><span><i></i>typical player</span><span>Last 20 games</span></div>`;
-    return o;
-  }
-  function cmpClose() {
-    cmpThem = null;
-    document.querySelectorAll(`[${KBOX}]`).forEach((x) => x.remove());
-  }
-  async function cmpOpen(me, them, name) {
-    cmpClose();
-    cmpThem = them;
-    const host = document.createElement("div");
-    host.setAttribute(KBOX, "");
-    const root = host.attachShadow({ mode: "open" });
-    const style = document.createElement("style");
-    style.textContent = CMP_CSS;
-    const panel = h("div", "panel");
-    panel.setAttribute("role", "dialog");
-    panel.setAttribute("aria-label", `Compare with ${name}`);
-    const head = h("div", "ph", "COMPARE WITH ME");
-    const x = h("button", "x", "✕");
-    x.type = "button"; x.title = "Close (Esc)";
-    x.addEventListener("click", cmpClose);
-    head.append(x);
-    const body = h("div");
-    body.append(h("div", "msg", "Loading both players…"));
-    panel.append(head, body);
-    root.append(style, panel);
-    host.addEventListener("click", (e) => { if (!e.composedPath().includes(panel)) cmpClose(); });
-    document.body.append(host);
-    const [a, b] = await Promise.all([hcGet(me).catch(() => null), hcGet(them).catch(() => null)]);
-    if (cmpThem !== them || !host.isConnected) return;
-    if (!a && !b) { body.textContent = ""; body.append(h("div", "msg", "Couldn't load the stats from Karasu. Try again in a moment.")); return; }
-    body.innerHTML = cmpHtml(a, b, b?.name || name);
-  }
-
-  // v5.5.7 (Miroslav: the Clashes corner is too busy): the button lives in the "Last 30 games" card.
-  // v5.5.9 (Miroslav): a wide bar, the last cell of Karasu's Current ELO / Peak grid (spanning both columns).
-  const KBTN = "data-kee-cmpbtn";
-  const CMPB_CSS = `
-    :host { grid-column: 1 / -1; display: block; margin-top: 14px; }
-    button { all: unset; box-sizing: border-box; display: flex; width: 96%; margin: 0 auto; justify-content: center; align-items: center; gap: 7px; height: 34px; padding: 0 12px; cursor: pointer;
-      border-radius: 6px; border: 1px solid rgba(34,211,238,.4); background: rgba(34,211,238,.06); color: #67e8f9;
-      border-radius: 8px; font-family: inherit; font-size: 12.5px; font-weight: 700; letter-spacing: .03em; white-space: nowrap; transition: color .15s, border-color .15s, background .15s; }
-    button:hover { color: #fff; border-color: rgba(34,211,238,.7); background: rgba(34,211,238,.14); }
-    button:focus-visible { outline: 2px solid #22d3ee; outline-offset: 1px; }
-    svg { width: 15px; height: 15px; }
-  `;
-  function decorateCompareBtn() {
-    const them = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    if (cmpThem && cmpThem !== them) cmpClose(); // moved to another page with the panel open
-    const me = settings.mySteam ? String(settings.mySteam) : null;
-    const head = profileFormCard()?.querySelector(":scope > .profile-rating-range");
-    const old = document.querySelector(`[${KBTN}]`);
-    if (!apiFeat("featProfile") || !them || !me || me === them || !head) { old?.remove(); return; }
-    if (old && old.parentElement === head && old.getAttribute(KBTN) === them) return;
-    old?.remove();
-    const host = document.createElement("span");
-    host.setAttribute(KBTN, them);
-    const root = host.attachShadow({ mode: "open" });
-    const st = document.createElement("style");
-    st.textContent = CMPB_CSS;
-    const name = document.querySelector(".profile-identity-name")?.getAttribute("title") || "this player";
-    const b = document.createElement("button");
-    b.type = "button";
-    b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg>`;
-    b.append("Compare with me");
-    b.title = `Your stats side by side with ${name}'s`;
-    b.addEventListener("click", (e) => { e.stopPropagation(); cmpOpen(me, them, name); });
-    root.append(st, b);
-    head.append(host);
-  }
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && cmpThem) cmpClose(); });
-  addEventListener("popstate", () => { if (cmpThem) cmpClose(); });
   addEventListener("resize", () => { if (!alive()) return; if (feat("featRows")) { decorateLeft(); fitNamesSoon(); } });
 
   // ---------- Elo change in the Match overview drawer ----------
@@ -9300,7 +9141,7 @@
     if (!alive()) { watcher.disconnect(); return; }
     keepPanel(); // before the next frame, so a dropped panel never shows as a gap
     // Ignore changes inside our own boxes and the row decorations being added or removed.
-    const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX) || n.hasAttribute(PFBOX) || n.hasAttribute(DBOX) || n.hasAttribute(QBOX) || n.hasAttribute(XBOX) || n.hasAttribute(FBOX) || n.hasAttribute(SWBOX) || n.hasAttribute(SW_GAP) || n.hasAttribute(KBOX) || n.hasAttribute("data-kee-hc"));
+    const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX) || n.hasAttribute(PFBOX) || n.hasAttribute(DBOX) || n.hasAttribute(QBOX) || n.hasAttribute(XBOX) || n.hasAttribute(FBOX) || n.hasAttribute(SWBOX) || n.hasAttribute(SW_GAP) || n.hasAttribute("data-kee-hc"));
     if (records.every((r) => (r.target.closest && r.target.closest(`[${BOX}]`))
       || ((r.addedNodes.length || r.removedNodes.length) && [...r.addedNodes, ...r.removedNodes].every(ours)))) return;
     // Someone joined or left your party: Karasu keeps the places and swaps what is in them, so the cards are redrawn
@@ -9316,8 +9157,7 @@
   });
   watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
 
-  chrome.storage.local.get({ [LB_KEY]: {}, [SEEN_KEY]: {}, [FOLD_KEY]: {} }, (v) => { lbCache = v[LB_KEY] || {}; seenForms = seenTrim(v[SEEN_KEY] || {});
-    const f = v[FOLD_KEY] || {}; bmOpen = f.bmOpen === true;
+  chrome.storage.local.get({ [LB_KEY]: {}, [SEEN_KEY]: {} }, (v) => { lbCache = v[LB_KEY] || {}; seenForms = seenTrim(v[SEEN_KEY] || {});
     booting--; refresh(true); });
   try { chrome.storage.local.remove?.("scoreboards"); } catch { /* reloaded */ } // saved scoreboard rows, not used since v7.8.2
   // featMatches (v4.0.5) is on until it is set (v4.3.8; before that it started as the last-5 switch was).
@@ -9333,7 +9173,7 @@
     const go = () => { booting--; refresh(true); };
     if (globalThis.KeeNoApi) globalThis.KeeNoApi.ready.then(go); else go();
   });
-  globalThis.KeeNoApi?.onChange(() => { if (!alive()) return; hcClose(); if (cmpThem) cmpClose(); lastKey = profileKey = ""; refresh(true); });
+  globalThis.KeeNoApi?.onChange(() => { if (!alive()) return; hcClose(); lastKey = profileKey = ""; refresh(true); });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area === "local" && c[SEEN_KEY]?.newValue && seenForms) seenForms = seenMerge(seenForms, c[SEEN_KEY].newValue);
     if (area !== "sync") return;

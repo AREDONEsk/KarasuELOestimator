@@ -12,7 +12,7 @@ const STEAM = "76561198000000042";
   await require("./kit").shim(page, Object.assign(require("./kit").world(), { delay: 1500 }));
   await page.addInitScript(() => {
     window.__sync = { mySteam: "1", featMuteAnim: true };
-    window.__local = { uiFold: { conGraph: true, bmOpen: false } };
+    window.__local = { uiFold: { conGraph: true } };
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }), set: (o) => Object.assign(data, o) });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area(window.__sync), local: area(window.__local), onChanged: { addListener() {} } } };
   });
