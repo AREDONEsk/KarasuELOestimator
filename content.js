@@ -5652,6 +5652,8 @@
     .cr .fil { clip-path: inset(calc(100% - var(--f)) 0 0 0); } .cr span.fil { clip-path: inset(calc(13.5% + (100% - var(--f)) * .661) 0 0 0); } /* the badge's own height within its picture */
     .st { margin-top: 22px; font-size: 13px; color: #98a4b5; } .st b { color: #ffb02e; }
     .mi { margin-bottom: 26px; } .mi:last-child { margin-bottom: 0; }
+    .go { display: block; margin-top: 24px; padding: 9px 12px; border-radius: 6px; border: 1px solid rgba(34,211,238,.4); background: rgba(34,211,238,.09); color: #67e8f9; font-size: 13px; font-weight: 600; line-height: 1.2; text-align: center; text-decoration: none; }
+    .go:hover { background: rgba(34,211,238,.2); color: #fff; } .go:focus-visible { outline: 2px solid #22d3ee; outline-offset: 2px; }
     .mi .t { display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; font-weight: 600; line-height: 1.3; } .mi .t span + span { flex: none; font-size: 13px; font-weight: 700; color: #e4ae39; }
     .mi .p { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 12px; line-height: 1.2; color: #98a4b5; font-variant-numeric: tabular-nums; } .mi .bar { flex: 1; }
     .mi.d .t { color: #7f8b9b; } .mi.d .t span + span, .mi.d .p { color: #4ade80; } .mi.d .bar i { background: #4ade80; }
@@ -5703,6 +5705,13 @@
         if (m.goal != null && m.got != null) p.append(`${n(m.got)} / ${n(m.goal)}`); else if (m.done) p.append("Done");
         row.append(t, p);
         col.append(row);
+      }
+      if (name === "Daily") { // Karasu's Progress page is where missions are swapped (v8.3.0, Miroslav); its own link keeps the page from reloading
+        const go = h("a", "go", "↻ Reroll missions in Progress");
+        go.href = "/progress";
+        go.title = "Opens Karasu's Progress page, where you can swap daily missions";
+        go.addEventListener("click", (e) => { const own = e.button || e.ctrlKey || e.metaKey || e.shiftKey ? null : document.querySelector('a[href="/progress"]'); if (own) { e.preventDefault(); own.click(); } });
+        col.append(go);
       }
       out.append(col);
     }
@@ -5756,7 +5765,11 @@
       inner.classList.toggle("nar", w < 820);
       cloth.replaceChildren(inner);
     }
-    const tall = `${Math.max(Math.round(high) + 24, cloth.firstElementChild.offsetHeight + 21)}px`;
+    // How high the content itself is. Not the box's own height: that one follows the scroll's (min-height), so the scroll grew a pixel
+    // with every redraw (v8.3.0).
+    const inner = cloth.firstElementChild, it = inner.getBoundingClientRect().top;
+    const need = Math.ceil(Math.max(...[...inner.children].map((c) => (c.lastElementChild?.getBoundingClientRect().bottom || it) - it)) + parseFloat(getComputedStyle(inner).paddingBottom));
+    const tall = `${Math.max(Math.round(high) + 24, need + 21)}px`;
     put(sc, "height", tall); put(hd, "height", tall);
   }
 
