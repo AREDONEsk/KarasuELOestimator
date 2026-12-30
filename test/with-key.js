@@ -72,7 +72,7 @@ const only = process.env.ONLY;
   await part("board", async () => {
     await go("/leaderboard", 3000);
     spent("leaderboard", 1);
-    console.log("form column:", await text(page, '[data-kee-row="lb"] > *'));
+    assert.equal(await page.locator('[data-kee-row="lb"]').count(), 0, "no Form column");
     await page.hover("a.leaderboard-player >> text=Kowal");
     await page.waitForFunction(() => document.querySelector("[data-kee-hc]")?.shadowRoot.querySelector(".tiles"), null, { timeout: 5000 });
     console.log("hover:", (await text(page, "[data-kee-hc]")).join(" "));

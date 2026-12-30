@@ -58,13 +58,23 @@ const html = `<!doctype html><html lang="en"><head><style>
     info: document.querySelector("[data-kee-lbx-panel] .kee-lbx-info")?.textContent,
     kHidden: getComputedStyle(document.getElementById("kres")).display === "none" && getComputedStyle(document.getElementById("pod")).display === "none",
     me: document.querySelector("[data-kee-lbx-panel] tr.bg-primary\\/10 a .text-left")?.textContent.trim(),
-    form: !!document.querySelector('[data-kee-lbx-panel] [data-kee-row="lbh"]'),
+    form: !!document.querySelector('[data-kee-row="lb"]'),
   }));
   console.log("friends", fr);
   check(fr.names.join() === "kowal,AREDONE,vex,mls", "friends order (pending left out)");
   check(/You #2/.test(fr.info || ""), "friends info line");
-  check(fr.kHidden && fr.me === "AREDONE" && fr.form, "Karasu hidden / me row / Form column");
+  check(fr.kHidden && fr.me === "AREDONE" && !fr.form, "Karasu hidden / me row / no Form column");
   await page.screenshot({ path: path.join(__dirname, "lbx-friends.png") });
+  // v8.1.0: badge + coloured Elo, on our board and Karasu's; a number Karasu rewrites gets a new badge, once.
+  const elos = (sel) => page.$$eval(`${sel} tr.leaderboard-row`, (trs) => trs.map((tr) => { const b = tr.querySelectorAll('[data-kee-row="lbe"]'); return [b.length, b[0]?.dataset.key, b[0]?.parentElement.textContent.trim(), b[0] && getComputedStyle(b[0].parentElement).color].join("|"); }));
+  const mine = await elos("[data-kee-lbx-panel]"), theirs = await elos("#kres");
+  console.log(mine, theirs);
+  check(mine.length === 4 && mine[0].startsWith("1|Level 6|2,210|") && mine[1].startsWith("1|Level 5|1,758|") && new Set(mine.map((x) => x.split("|")[3])).size === 4, "friends Elo badges");
+  check(theirs.join().startsWith("1|Level 8|2,999|") && theirs.length === 2, "Karasu's Elo badges");
+  await page.evaluate(() => { document.querySelector('#kres [data-kee-row="lbe"]').parentElement.textContent = "1 941"; });
+  await page.waitForTimeout(700);
+  const again = await elos("#kres"), other = (await page.$$eval('#kres [data-kee-row="lbe"]', (x) => x.length));
+  console.log(again); check(again[0].startsWith("1|Level 5|1 941|") && other === 2, "badge after Karasu rewrites the number");
   await page.fill(".leaderboard-search input", "ve");
   await page.waitForTimeout(700);
   check((await page.$$eval("[data-kee-lbx-panel] tr.leaderboard-row", (r) => r.length)) === 1, "friends search");

@@ -1,8 +1,7 @@
-// Page only mode ("No API mode", v7.8.9, Miroslav). Loaded before every other content script. While it is on, nothing is asked from
+// Page only mode (v7.8.9 "No API mode"; since v8.1.0 without a switch or a name, Miroslav). Loaded before every other content script. While it is on, nothing is asked from
 // Karasu and the extension works from what the page itself shows. This wraps the extension's own fetch (its isolated copy; Karasu's
 // page keeps its own). Since v8.0.9 Karasu's public API (api.js) is the only address that ever gets through: the addresses Karasu's
 // own website uses stay blocked in every mode, as Karasu's API rules ask. It is on:
-//  - by hand: sync noApi, the switch in the popup's Tools tab;
 //  - without an API key (storage.local obsKey), or with one Karasu refused (apiKeyBad): a box on the page links to the key page;
 //  - by itself: storage.local noApiAuto { t: since, next: next try }, when Karasu's API stops answering. Then one test a day
 //    (all tabs together), and it goes off with the first good answer.
@@ -11,8 +10,8 @@
   const AUTO = "noApiAuto", KEY = "obsKey", BAD = "apiKeyBad";
   const X_KEY = "noApiShut"; // storage.local: why() of the box that was closed (all tabs, until the reason changes)
   const DAY = 24 * 3600e3, FAILS = 5, FAIL_FOR = 2 * 60e3;
-  let hand = false, auto = null, key = false, bad = 0, known = false, shut = "";
-  const why = () => (hand ? "hand" : !key ? "key" : bad ? "bad" : auto ? "auto" : "");
+  let auto = null, key = false, bad = 0, known = false, shut = "";
+  const why = () => (!key ? "key" : bad ? "bad" : auto ? "auto" : "");
   const on = () => !!why();
   const okKey = (k) => /^[\w.~+/=-]{20,}$/.test(k || "");
   const subs = [];
@@ -49,7 +48,7 @@
     if (!k) return real(url, opts);
     if (k === "site") throw new Error("Not part of Karasu's public API");
     if (!known) await ready;
-    if (on()) throw new Error("No API mode is on");
+    if (on()) throw new Error(why() === "auto" ? "Karasu's API isn't answering" : "No working API key");
     let res;
     try { res = await real(url, opts); } catch (e) { if (e?.name !== "AbortError") note(true, true); throw e; }
     note(refused(res), false);
@@ -72,7 +71,7 @@
   }
   const timer = setInterval(() => {
     if (!alive()) { clearInterval(timer); host?.remove(); return; }
-    if (auto && !hand && Date.now() >= auto.next) test();
+    if (auto && Date.now() >= auto.next) test();
   }, 60e3);
 
   // ---------- the red box ----------
@@ -101,15 +100,13 @@
     x.type = "button";
     x.setAttribute("aria-label", "Close");
     x.addEventListener("click", () => { shut = w; put(w, X_KEY); draw(); });
-    const PAGE = "Win chance, Elo estimates and FORM use what the page shows.";
     const [title, text] = {
-      hand: ["No API mode is on", `Karasu ELO Estimator isn't asking Karasu for any data, so some features are hidden. ${PAGE}`],
-      auto: ["No API mode turned itself on", `Karasu's API isn't answering, so some features are hidden. The extension tries once a day and switches back when it answers. ${PAGE}`],
+      auto: ["Karasu's API isn't answering", "Some features are hidden until it does. The extension tries again once a day. Win chance, Elo estimates and FORM still work."],
       key: ["Add your free Karasu API key", `Karasu asks every player to use their own key. Without one, Karasu ELO Estimator only uses what the page shows: win chance, Elo estimates and FORM. With a key you also get map records, your session, hover cards and more.`],
       bad: ["Your Karasu API key doesn't work", bad === 403 ? "Karasu has turned off API access for this key. Until that changes, the extension only uses what the page shows." : "Karasu didn't accept it: it may be deleted or mistyped. Until you add a new one, the extension only uses what the page shows."],
     }[w];
     box.append(el("b", "", title), el("p", "", text));
-    // No buttons on the No API mode box (Miroslav); without a working key there is something to do, so that one has a link to it.
+    // No buttons when the API is down (Miroslav); without a working key there is something to do, so that box has a link to it.
     if (w === "key" || w === "bad") {
       const go = el("button", "go", w === "key" ? "Set up my key" : "Change my key");
       go.type = "button";
@@ -133,21 +130,15 @@
   function setAuto(v) { change(() => { auto = v; }); }
   // If the setting can't be read (the extension was just reloaded), nothing is sent either.
   const ready = new Promise((done) => {
-    const fin = (h, w) => {
-      hand = h; auto = okAuto(w?.[AUTO]); key = okKey(w?.[KEY]); bad = Number(w?.[BAD]) || 0; shut = typeof w?.[X_KEY] === "string" ? w[X_KEY] : "";
+    const fin = (w) => {
+      auto = okAuto(w?.[AUTO]); key = okKey(w?.[KEY]); bad = Number(w?.[BAD]) || 0; shut = typeof w?.[X_KEY] === "string" ? w[X_KEY] : "";
       known = true; done(); draw();
       if (why() === "auto" && Date.now() >= auto.next) setTimeout(test, 3000);
     };
-    try {
-      chrome.storage.sync.get({ noApi: false }, (v) => {
-        const h = chrome.runtime?.lastError ? true : v?.noApi === true;
-        try { chrome.storage.local.get({ [AUTO]: null, [X_KEY]: "", [KEY]: "", [BAD]: 0 }, (w) => fin(h, w)); } catch { fin(true, null); }
-      });
-    } catch { fin(true, null); }
+    try { chrome.storage.local.get({ [AUTO]: null, [X_KEY]: "", [KEY]: "", [BAD]: 0 }, (w) => fin(chrome.runtime?.lastError ? null : w)); } catch { fin(null); }
   });
   try {
     chrome.storage.onChanged.addListener((c, area) => {
-      if (area === "sync" && c.noApi) { fails = 0; change(() => { hand = c.noApi.newValue === true; }); }
       if (area === "local" && c[X_KEY]) { shut = c[X_KEY].newValue || ""; draw(); }
       if (area === "local" && (c[KEY] || c[BAD])) { fails = 0; change(() => { if (c[KEY]) key = okKey(c[KEY].newValue); if (c[BAD]) bad = Number(c[BAD].newValue) || 0; }); }
       if (area === "local" && c[AUTO]) { fails = 0; setAuto(okAuto(c[AUTO].newValue)); }

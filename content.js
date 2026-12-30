@@ -9,12 +9,12 @@
   // featQueue, or the old master "on" key) is ignored.
   const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featTilt: true, featHidePromos: true, featSession: true, featXp: true, featFancyQueue: true };
   let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
-  // Page only (noapi.js: no API key yet, a refused one, No API mode by hand, or Karasu's API doesn't answer): nothing is asked
+  // Page only (noapi.js: no API key yet, a refused one, or Karasu's API doesn't answer): nothing is asked
   // from Karasu. What the page itself shows keeps working: Elo, win chance, form on profiles and in the match room, premades,
-  // and the form of players seen there on the queue page and leaderboard (seenForms). Everything that needs an answer of
+  // and the form of players seen there on the queue page (seenForms). Everything that needs an answer of
   // Karasu's public API (api.js) is hidden: the features in API_FEATS, and whatever asks apiFeat().
   const Api = globalThis.KeeApi;
-  const noApi = () => settings.noApi === true || !Api || globalThis.KeeNoApi?.on !== false;
+  const noApi = () => !Api || globalThis.KeeNoApi?.on !== false;
   const API_FEATS = new Set(["featMaps", "featTilt", "featSession", "featXp", "featOverviewElo"]);
   const feat = (k) => (!(k in FEATURES) || settings[k] !== false) && !(API_FEATS.has(k) && noApi());
   const apiFeat = (k) => !noApi() && feat(k);
@@ -2520,7 +2520,7 @@
 
   function decorateRows() {
     const rows = document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
-    if (!feat("featRows")) { document.querySelectorAll(`[${RBOX}]:not([${RBOX}^="lb"])`).forEach((x) => x.remove()); rows.forEach((li) => tintStats(li, false)); document.getElementById("kee-hide-strong")?.remove(); return; }
+    if (!feat("featRows")) { document.querySelectorAll(`[${RBOX}]`).forEach((x) => x.remove()); rows.forEach((li) => tintStats(li, false)); document.getElementById("kee-hide-strong")?.remove(); return; }
     if (!document.getElementById("kee-hide-strong")) {
       const st = document.createElement("style");
       st.id = "kee-hide-strong";
@@ -3623,16 +3623,13 @@
     }
   }
 
-  // ---------- leaderboard: a Form column ----------
-  // Karasu's leaderboard has no ratings and its API answers for one player at a time, so the column shows the form of
-  // players you have come across in the last 24 hours (match rooms, profiles, hover cards) and a dash for the rest.
-  // It is their form Elo, coloured and badged by the level that form Elo would be.
+  // ---------- known forms ----------
+  // The form of players you came across in the last 24 hours, for the queue page. (The leaderboard's Form column, its sorting
+  // and its form podium were removed in v8.1.0, Miroslav.)
   const LB_KEY = "lbForm";
-  const LB_SORT = "lbSortForm";
-  let lbSort = false; // sort the page's rows by form (remembered)
   let lbCache = null; // steam ID -> { r: last-20 HLTV or null, n: games, r10, r30: null, t: as of } from the API's answers
   const r3 = (x) => Math.round(x * 1000) / 1000;
-  // Forms seen on Karasu's pages (v7.8.9, Miroslav: No API mode's FORM on the queue page and leaderboard; everyone's since v8.0.9). Match rooms and
+  // Forms seen on Karasu's pages (v7.8.9, Miroslav: FORM on the queue page without an API key; everyone's since v8.0.9). Match rooms and
   // profiles show a player's Elo and last-30 HLTV, so they are noted as you see them, by Steam ID when it's known
   // (profiles; match rooms with an API key) and by name. A name counts only near the same Elo, because names aren't unique.
   const SEEN_KEY = "seenForms", SEEN_MAX = 600, SEEN_FOR = 24 * 3600e3 /* Karasu: 24 hours at most */, SEEN_ELO = 250;
@@ -3655,16 +3652,12 @@
       }, 1500);
     }
   }
-  // A player's form for the queue page and leaderboard: the newest one known, from the API or from the pages you saw (.seen: when).
+  // A player's form for the queue page: the newest one known, from the API or from the pages you saw (.seen: when).
   function knownForm(steam, name, elo) {
     const byName = name ? seenForms?.[`n:${name}`] : null, now = Date.now();
     const got = [steam && lbCache?.[steam], steam && seenForms?.[`s:${steam}`], byName && Math.abs(byName.e - elo) <= SEEN_ELO ? byName : null]
       .filter((x) => x && now - x.t < SEEN_FOR).sort((a, b) => b.t - a.t)[0];
     return got ? { r10: null, r30: null, ...got, seen: got.t } : null;
-  }
-  function seenAgo(c) {
-    const m = c?.seen ? Math.round((Date.now() - c.seen) / 60000) : 0;
-    return m < 60 ? "" : ` Seen ${Math.round(m / 60)} h ago.`;
   }
   let lbSaveT = 0;
   function noteForm(steam, d) {
@@ -3691,38 +3684,10 @@
     }
   }
 
-  // ELO / Form headers look like sort buttons (v2.8.7, ELO v3.7.1): a pill with a sort icon, lit up when that
-  // sort is on, so people can tell they're clickable. One page-level style rule.
-  const SORT_ICON = '<svg viewBox="0 0 12 12" aria-hidden="true"><path class="u" d="M3.5 5 6 2.5 8.5 5"/><path class="d" d="M3.5 7 6 9.5 8.5 7"/></svg>';
-  function sortHead(th, label, on) {
-    if (!document.getElementById("kee-sort-css")) {
-      const st = document.createElement("style");
-      st.id = "kee-sort-css";
-      st.textContent = `.kee-sb { display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px 3px 9px; border-radius: 6px;
-          border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); transition: background .15s, border-color .15s, color .15s; }
-        .kee-sb svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-        .kee-sb svg path { opacity: .45; }
-        th:hover > .kee-sb { border-color: rgba(255,255,255,.32); background: rgba(255,255,255,.09); color: #fff; }
-        .kee-sb.on { color: #fbbf24; border-color: rgba(251,191,36,.55); background: rgba(251,191,36,.10); }
-        .kee-sb.on svg path.d { opacity: 1; } .kee-sb.on svg path.u { opacity: .2; }`;
-      document.head.append(st);
-    }
-    const key = `${label}|${on}`;
-    if (th.dataset.keeSb === key) return;
-    th.dataset.keeSb = key;
-    th.textContent = "";
-    const b = document.createElement("span");
-    b.className = "kee-sb" + (on ? " on" : "");
-    b.append(label);
-    b.insertAdjacentHTML("beforeend", SORT_ICON);
-    th.append(b);
-  }
-
   // ---------- leaderboard: Friends board (v6.6.6, Miroslav's QoL pick 48) ----------
   // An extra board next to Karasu's Global / Weekly / Country tabs: you and your Karasu friends ranked by Elo. Names, pictures
   // and Elo are the ones Karasu's own page already holds in its friend list (page-bridge.js reads them there), so it asks for nothing.
-  // It is our own table with Karasu's classes, in place of Karasu's results (hidden, never edited), so the Form column and
-  // sorting work on it too. Any Karasu tab goes back.
+  // It is our own table with Karasu's classes, in place of Karasu's results (hidden, never edited). Any Karasu tab goes back.
   let lbx = null; // null | { kind: "friends" }
   try { lbx = JSON.parse(sessionStorage.getItem("kee-lbx") || "null"); } catch { lbx = null; }
   if (lbx?.kind !== "friends") lbx = null;
@@ -3928,226 +3893,42 @@
   }
 
   function decorateLeaderboard() {
-    const lbxOn = lbxToolbar();
-    const lbxT = lbxPanel(lbxOn);
-    const table = lbx && lbxOn ? lbxT : document.querySelector("table.leaderboard-table");
-    const ours = table ? table.querySelectorAll(`[${RBOX}="lbh"], [${RBOX}="lb"], [${RBOX}="lbeh"]`) : [];
-    const unhideElo = () => table?.querySelectorAll("th[data-kee-elo-hidden]").forEach((x) => { x.style.display = ""; x.removeAttribute("data-kee-elo-hidden"); });
-    if (!table || !feat("featLeaderboard") || !/^\/leaderboard/.test(location.pathname)) { ours.forEach((x) => x.remove()); unhideElo(); formPodium(null); return; }
-    if (!lbCache) return; // still reading the stored cache
-    const head = table.tHead?.rows[0];
-    const ths = head ? [...head.cells].filter((c) => !c.hasAttribute(RBOX)) : [];
-    const eloCol = ths.findIndex((c) => /^elo$/i.test(c.textContent.trim()));
-    const lvlCol = ths.findIndex((c) => /^lvl$/i.test(c.textContent.trim()));
-    if (eloCol < 0) { ours.forEach((x) => x.remove()); unhideElo(); return; }
-    // ELO header as a sort button too (v3.7.1): lit while the page is in Karasu's own Elo order;
-    // clicking it switches the Form sort off. Karasu's own header is only hidden (never
-    // edited, so its re-renders keep working) and our copy stands in its place.
-    let eth = head.querySelector(`[${RBOX}="lbeh"]`);
-    if (!eth || eth.nextElementSibling !== ths[eloCol]) {
-      eth?.remove();
-      eth = ths[eloCol].cloneNode(false);
-      eth.removeAttribute("style");
-      eth.setAttribute(RBOX, "lbeh");
-      eth.style.cursor = "pointer";
-      eth.style.userSelect = "none";
-      eth.addEventListener("click", () => { if (!lbSort) return; lbSort = false; save("local", { [LB_SORT]: false }); decorateLeaderboard(); });
-      ths[eloCol].before(eth);
-    }
-    if (ths[eloCol].style.display !== "none") { ths[eloCol].style.display = "none"; ths[eloCol].setAttribute("data-kee-elo-hidden", ""); }
-    const byElo = !lbSort;
-    sortHead(eth, "ELO", byElo);
-    eth.title = byElo ? "Karasu's Elo order (sorted by Elo)." : "Click to sort this page by Elo again (Karasu's order).";
-    const after = lvlCol >= 0 ? lvlCol : eloCol;
-    let th = head.querySelector(`[${RBOX}="lbh"]`);
-    if (!th) {
-      th = ths[after].cloneNode(false);
-      th.setAttribute(RBOX, "lbh");
-      th.style.cursor = "pointer";
-      th.style.userSelect = "none";
-      th.addEventListener("click", () => { lbSort = !lbSort; save("local", { [LB_SORT]: lbSort }); decorateLeaderboard(); });
-      ths[after].after(th);
-    }
-    sortHead(th, "Form", lbSort);
-    th.title = "Form: the Elo each player's HLTV plays like, and the level that would be, for players you came across in the last 24 hours. A 1.10 HLTV plays like their own Elo. "
-      + (lbSort ? "Sorted by form on this page; click to go back to Karasu's order." : "Click to sort this page by form.");
+    lbxPanel(lbxToolbar());
+    const on = /^\/leaderboard/.test(location.pathname) && feat("featLeaderboard");
+    for (const table of document.querySelectorAll("table.leaderboard-table")) lbElo(table, on);
+  }
+  // Each player's Elo in their level's colour behind a level badge, in the style the Form column had (v8.1.0, Miroslav).
+  // Karasu's own number stays: it is only coloured, and the badge stands in front of it. When Karasu writes a new number
+  // into the cell, the badge goes with the old one and the next redraw puts it back.
+  function lbElo(table, on) {
+    const head = table.tHead?.rows[0], col = head ? [...head.cells].findIndex((c) => /^elo$/i.test(c.textContent.trim())) : -1;
     for (const tr of table.querySelectorAll("tr.leaderboard-row")) {
-      const steam = tr.querySelector('a[href*="/players/"]')?.getAttribute("href").match(/\/players\/(\d+)/)?.[1];
-      const cells = [...tr.cells].filter((c) => !c.hasAttribute(RBOX));
-      const elo = cells[eloCol] ? toInt(cells[eloCol].textContent) : NaN;
-      let td = tr.querySelector(`[${RBOX}="lb"]`);
-      if (!steam || !Number.isFinite(elo) || !cells[after]) { td?.remove(); continue; }
-      const link = tr.querySelector('a[href*="/players/"]');
-      const c = knownForm(steam, tr.querySelector("img[role=img]")?.alt || link.textContent.trim(), elo);
-      tr.dataset.keeFe = !c ? "" : c.r !== null ? Math.max(0, Math.round(M.formElo(elo, c.r, c.n))) : elo;
-      const key = c ? `${steam}|${elo}|${c.r}|${c.n}` : `${steam}|${elo}|-`;
-      if (td && td.dataset.key === key && td.previousElementSibling === cells[after]) continue;
-      td?.remove();
-      td = cells[after].cloneNode(false);
-      td.removeAttribute("style");
-      td.setAttribute(RBOX, "lb");
-      td.dataset.key = key;
-      const host = h("span");
-      const root = host.attachShadow({ mode: "open" });
-      const style = h("style");
-      style.textContent = RCSS + `.lbf { display: inline-flex; align-items: center; justify-content: flex-start; gap: 6px; font-size: 13px; font-weight: 800;
-        font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 118px; text-align: left; vertical-align: middle; } .lbf.wait { color: #4b4c55; font-weight: 600; }
-`;
-      if (!c) {
-        root.append(style, h("span", "lbf wait", "–"));
-        td.title = "Not seen lately. Their form shows here after you've seen them in a match room or opened their profile.";
-      } else if (c.r === null) {
-        // No rated games yet (v2.7.7): form = their Elo, with their real level and no tier or trend.
-        const lv = M.level(elo);
-        const box = h("span", "lbf");
-        const x = h("span", "hx");
-        x.style.setProperty("--lc", lv.color);
-        x.append(hexSvg(lv, 22));
-        const v = h("span", "", elo.toLocaleString());
-        v.style.color = lv.color;
-        box.append(x, v);
-        root.append(style, box);
-        td.title = `No rated games yet, so form = their Elo · ${lv.label}`;
-      } else {
-        const fe = Math.max(0, Math.round(M.formElo(elo, c.r, c.n)));
-        const lv = M.level(fe);
-        const box = h("span", "lbf");
-        const x = h("span", "hx");
-        x.style.setProperty("--lc", lv.color);
-        x.append(hexSvg(lv, 22));
-        const gap = fe - elo, tier = formTier(gap, elo);
-        const v = h("span", "", fe.toLocaleString());
-        v.style.color = lv.color;
-        box.append(x, tierMark(v, gap, elo));
-        root.append(style, box);
-        td.title = (tier ? `${tierWhy(gap, elo)}. ` : "") + formPlain(elo, fe, c.r, c.n) + seenAgo(c);
-      }
-      td.append(host);
-      cells[after].after(td);
+      const cell = col < 0 ? null : tr.cells[col], old = tr.querySelectorAll(`[${RBOX}="lbe"]`);
+      const txt = cell?.textContent.trim() || "", elo = toInt(txt);
+      const clear = () => { old.forEach((x) => x.remove()); tr.querySelectorAll("[data-kee-lbc]").forEach((x) => { x.style.removeProperty("color"); x.removeAttribute("data-kee-lbc"); }); };
+      if (!on || !Number.isFinite(elo) || /^[+\-−]/.test(txt)) { clear(); continue; }
+      const lv = M.level(elo);
+      if (old.length === 1 && cell.contains(old[0]) && old[0].dataset.key === lv.label && old[0].parentElement.dataset.keeLbc === lv.label) continue;
+      clear();
+      const w = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      let n = w.nextNode();
+      while (n && !/\d/.test(n.nodeValue)) n = w.nextNode();
+      if (!n) continue;
+      const host = h("span"), root = host.attachShadow({ mode: "open" }), x = h("span", "hx");
+      host.setAttribute(RBOX, "lbe");
+      host.dataset.key = lv.label;
+      host.title = lv.label;
+      x.style.setProperty("--lc", lv.color);
+      x.append(hexSvg(lv, 22));
+      root.append(h("style", "", `:host { display: inline-block; vertical-align: middle; margin: -3px 7px -1px 0; }
+        .hx { display: block; width: 20px; height: 22px; } .hx svg { display: block; width: 100%; height: 100%; }
+        .hx path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3.5; }
+        .hx text { fill: var(--lc); font-size: 22px; font-weight: 800; }`), x);
+      const el = n.parentElement;
+      el.style.setProperty("color", lv.color, "important");
+      el.setAttribute("data-kee-lbc", lv.label);
+      n.before(host);
     }
-    sortLeaderboard(table);
-    formPodium(table, eloCol);
-  }
-
-  // While the page is sorted by form, Karasu's top-3 podium is hidden and a copy of it shows the
-  // page's top 3 by form instead: same cards, with their form Elo as the big number (coloured by the
-  // level it would be) and their real Elo underneath. Switching the sort off removes the copy and
-  // shows Karasu's podium again. Karasu's own podium is never edited, only hidden, so its re-renders
-  // keep working. Clicking a card opens the player through the row's own link (no page reload).
-  function formPodium(table, eloCol) {
-    const orig = document.querySelector(".leaderboard-podium:not([data-kee-podium])");
-    let copy = document.querySelector("[data-kee-podium]");
-    const off = () => { copy?.remove(); if (orig && orig.style.display === "none") orig.style.display = ""; };
-    if (!table || !lbSort || !orig) return off();
-    const head = [...table.tHead.rows[0].cells].filter((c) => !c.hasAttribute(RBOX));
-    const wlCol = head.findIndex((c) => /w\/l\s*%/i.test(c.textContent));
-    const top = [...table.querySelectorAll("tr.leaderboard-row")]
-      .filter((tr) => tr.dataset.keeFe !== "" && tr.dataset.keeFe !== undefined)
-      .sort((a, b) => Number(b.dataset.keeFe) - Number(a.dataset.keeFe)).slice(0, 3)
-      .map((tr) => {
-        const cells = [...tr.cells].filter((c) => !c.hasAttribute(RBOX));
-        const link = tr.querySelector('a[href*="/players/"]');
-        const img = tr.querySelector("img[role=img]") || tr.querySelector("img");
-        return { tr, link, href: link?.getAttribute("href") || "", avatar: img?.src || "", name: img?.alt || link?.textContent.trim() || "",
-          flag: tr.querySelector(".timezone-flag"), elo: toInt(cells[eloCol]?.textContent || ""), fe: Number(tr.dataset.keeFe),
-          wl: wlCol >= 0 ? (cells[wlCol]?.textContent.trim() || "") : "" };
-      });
-    if (top.length < 3) return off();
-    const key = top.map((t) => `${t.href}|${t.fe}|${t.elo}|${t.wl}`).join(",");
-    if (copy && copy.dataset.keePodium === key && copy.previousElementSibling === orig) { orig.style.display = "none"; return; }
-    copy?.remove();
-    copy = orig.cloneNode(true);
-    copy.setAttribute("data-kee-podium", key);
-    copy.classList.remove("opacity-0", "translate-y-5");
-    copy.style.display = ""; // the original is usually hidden by now, and the clone would inherit that
-    copy.style.opacity = "1";
-    copy.style.transform = "none";
-    copy.title = "Top 3 of this page by form (Karasu ELO Estimator). Click the Form header to go back to Karasu's podium.";
-    for (const card of copy.querySelectorAll("a.podium-card")) {
-      const place = toInt(card.querySelector(".podium-placement")?.textContent || "");
-      const t = top[place - 1];
-      if (!t) continue;
-      card.setAttribute("href", t.href);
-      card.addEventListener("click", (e) => { if (t.link && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) { e.preventDefault(); t.link.click(); } });
-      // The cards carry the original players' own cosmetics (card background, avatar effect, Karasu+ badge): drop them.
-      card.querySelectorAll(".podium-player-surface > .bg-cover, .podium-premium-badge").forEach((x) => x.remove());
-      card.querySelectorAll(".kp-cosmetic").forEach((x) => { x.className = "rounded-full"; });
-      const img = card.querySelector(".podium-player-avatar img");
-      if (img) { img.src = t.avatar; img.alt = t.name; }
-      const flag = card.querySelector(".podium-name .timezone-flag");
-      if (flag && t.flag) flag.replaceWith(t.flag.cloneNode(true)); else flag?.remove();
-      const nm = card.querySelector(".podium-name .truncate");
-      if (nm) nm.textContent = t.name;
-      const lv = M.level(t.fe);
-      const pe = card.querySelector(".podium-player-elo");
-      if (pe) pe.textContent = `${t.elo.toLocaleString()} ELO`;
-      const rec = card.querySelector(".podium-record");
-      if (rec) rec.textContent = t.wl ? `${t.wl} W/L%` : "";
-      const score = card.querySelector(".podium-score");
-      if (score) {
-        const strong = score.querySelector("strong"), unit = score.querySelector("span");
-        if (strong) { strong.textContent = t.fe.toLocaleString(); strong.style.color = lv.color; }
-        if (unit) unit.textContent = "FORM";
-      }
-      card.title = `${t.name}: form ${t.fe.toLocaleString()} (${t.fe - t.elo >= 0 ? "+" : "−"}${Math.abs(t.fe - t.elo).toLocaleString()} on their ${t.elo.toLocaleString()} Elo)`;
-    }
-    orig.style.display = "none";
-    orig.after(copy);
-  }
-
-  // The # cell's own text node (Karasu's rank). We only ever change its value, never replace it,
-  // so Karasu's re-render keeps working. Original rank lives in data-kee-rank; when Karasu writes a
-  // new number (another page), the text no longer matches what we wrote and is read afresh.
-  const rankNode = (tr) => {
-    const cell = tr.cells[0];
-    if (!cell) return null;
-    const w = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
-    for (let n = w.nextNode(); n; n = w.nextNode()) if (/\d/.test(n.nodeValue)) return n;
-    return null;
-  };
-  function origRank(tr, i) {
-    const node = rankNode(tr);
-    const shown = node ? node.nodeValue.trim() : "";
-    if (!tr.dataset.keeRank || shown !== tr.dataset.keeShown) {
-      const n = parseInt(shown.replace(/\D/g, ""), 10);
-      tr.dataset.keeRank = Number.isFinite(n) ? n : 1e6 + i;
-      tr.dataset.keeShown = shown;
-    }
-    return Number(tr.dataset.keeRank);
-  }
-  function showRank(tr, n) {
-    const node = rankNode(tr);
-    if (!node) return;
-    const txt = String(n);
-    if (node.nodeValue.trim() !== txt) node.nodeValue = txt;
-    tr.dataset.keeShown = txt;
-  }
-
-  // Sorting by form only moves the 50 rows already on the page (sorting all 11,000 players would
-  // need everyone's rating). The order is worked out fresh every time, so it holds when Karasu
-  // redraws the rows, and switching it off puts them back in Karasu's rank order. While sorted, the # column counts
-  // 1, 2, 3… in form order (from the page's first rank, so page 2 starts at 51); switching back
-  // restores Karasu's ranks.
-  function sortLeaderboard(table) {
-    const rows = [...table.querySelectorAll("tr.leaderboard-row")];
-    const on = lbSort;
-    if (!rows.length || (!on && !table.dataset.keeSorted)) return;
-    const val = (x) => (x ? Number(x) : -1);
-    const keyed = rows.map((tr, i) => ({ tr, rank: origRank(tr, i), fe: val(tr.dataset.keeFe) }));
-    keyed.sort((a, b) => (on ? b.fe - a.fe : 0) || a.rank - b.rank);
-    const first = Math.min(...keyed.map((k) => k.rank).filter((r) => r < 1e6));
-    keyed.forEach((k, i) => {
-      if (on) showRank(k.tr, (Number.isFinite(first) ? first : 1) + i);
-      else if (k.rank < 1e6) showRank(k.tr, k.rank);
-    });
-    if (on) table.dataset.keeSorted = "1"; else delete table.dataset.keeSorted;
-    if (keyed.every((k, i) => k.tr === rows[i])) return;
-    // Move the rows only among themselves: Karasu's (Vue) row list is fenced by empty text anchors
-    // in the tbody, and a row appended after the closing anchor sits outside the list, so Karasu's
-    // next redraw (Global / Weekly / Country) put rows in the wrong places (fixed v3.7.2).
-    const body = rows[0].parentElement;
-    const end = rows[rows.length - 1].nextSibling;
-    for (const k of keyed) if (k.tr.parentElement === body) body.insertBefore(k.tr, end);
   }
 
   // ---------- profile page: Plays like (form Elo) ----------
@@ -9550,12 +9331,12 @@
   });
   watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
 
-  chrome.storage.local.get({ [LB_KEY]: {}, [SEEN_KEY]: {}, [LB_SORT]: false, [FOLD_KEY]: {} }, (v) => { lbCache = v[LB_KEY] || {}; seenForms = seenTrim(v[SEEN_KEY] || {}); lbSort = !!v[LB_SORT];
+  chrome.storage.local.get({ [LB_KEY]: {}, [SEEN_KEY]: {}, [FOLD_KEY]: {} }, (v) => { lbCache = v[LB_KEY] || {}; seenForms = seenTrim(v[SEEN_KEY] || {});
     const f = v[FOLD_KEY] || {}; bmOpen = f.bmOpen === true;
     booting--; refresh(true); });
   try { chrome.storage.local.remove?.("scoreboards"); } catch { /* reloaded */ } // saved scoreboard rows, not used since v7.8.2
   // featMatches (v4.0.5) is on until it is set (v4.3.8; before that it started as the last-5 switch was).
-  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featLegacy: false, queueRoles: true, noApi: false, featFancyQueue: null, fancyAsked: false, fancyKeep: false, fancyStay: false, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null, perfMode: false, featMuteAnim: false, featLauncher: false, launcherApp: true }, (v) => {
+  chrome.storage.sync.get({ ...FEATURES, featMatches: null, featLegacy: false, queueRoles: true, featFancyQueue: null, fancyAsked: false, fancyKeep: false, fancyStay: false, panelMode: "elo", rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null, perfMode: false, featMuteAnim: false, featLauncher: false, launcherApp: true }, (v) => {
     if (typeof v.featMatches !== "boolean") v.featMatches = true;
     // The Fancy Queue Page is on for everyone (v7.4.4, Miroslav) unless they went back to Karasu's design: a saved
     // off always counts, and so does "Keep current design" on the old page (fancyAsked: its v7.0.7 key), now saved as off.

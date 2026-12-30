@@ -1,6 +1,6 @@
-// No API mode (v7.8.9, noapi.js): with the switch on, no page may send anything to Karasu's API. Checks the match room (win
-// chance and FORM from the page), a profile (Plays like), the queue page and the leaderboard (FORM of players seen before),
-// the red box, the popup, and switching the mode off and on in an open tab. Every request that gets out is counted.
+// Without an API key (noapi.js): no page may send anything to Karasu's API. Checks the match room (win
+// chance and FORM from the page), a profile (Plays like), the queue page (FORM of players seen before), the leaderboard,
+// the box, the popup, and adding and removing the key in an open tab. Every request that gets out is counted.
 // Usage: node test/no-api.js   Saves test/no-api-*.png.
 const { chromium } = require("playwright");
 const fs = require("fs"), path = require("path"), assert = require("assert");
@@ -29,7 +29,7 @@ ${row(1, "rdo1337", "76561198000000001", "1,530")}${row(2, "Kowal", THEM, "1,430
   });
   await page.addInitScript(([ME]) => {
     window.PARTY = [["AREDONE", 785, true], ["Kowal", 1415], ["Unknown", 1000], null, null];
-    const subs = [], boot = { sync: { mySteam: ME, noApi: true, rating: 1.1, ratingAuto: true, featFancyQueue: true }, local: { obsKey: "test-key-test-key-test-key" } };
+    const subs = [], boot = { sync: { mySteam: ME, rating: 1.1, ratingAuto: true, featFancyQueue: true }, local: {} };
     const all = (a) => ({ ...boot[a], ...JSON.parse(localStorage.getItem(`t-${a}`) || "{}") });
     const set = (a) => (o, cb) => {
       const x = all(a), c = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { oldValue: x[k], newValue: v }]));
@@ -52,7 +52,7 @@ ${row(1, "rdo1337", "76561198000000001", "1,530")}${row(2, "Kowal", THEM, "1,430
 
   await go("/matches/0b6d0f1e-1234-4abc-9def-0123456789ab");
   none("match room");
-  assert.match(await box(), /No API mode is on.*some features are hidden/, "red box");
+  assert.match(await box(), /Add your free Karasu API key/, "box");
   const panel = await page.evaluate(() => document.querySelector("[data-kee-box]")?.shadowRoot.querySelector(".grid, .wide, div")?.innerText.replace(/\s+/g, " "));
   console.log("match panel:", panel?.slice(0, 260));
   assert.match(panel || "", /\d+\s?%/, "win chance");
@@ -96,33 +96,28 @@ ${row(1, "rdo1337", "76561198000000001", "1,530")}${row(2, "Kowal", THEM, "1,430
 
   await go("/leaderboard");
   none("leaderboard");
-  const lb = await page.evaluate(() => [...document.querySelectorAll("tr.leaderboard-row")].map((tr) => { const td = tr.querySelector('[data-kee-row="lb"]'); return td?.firstChild.shadowRoot.textContent.replace(/[\s\S]*}/, "").trim(); }));
-  console.log("leaderboard forms:", lb);
-  assert.match(lb[0], /\d,\d{3}/, "seen by name in the match room");
-  assert.match(lb[1], /\d,\d{3}/, "seen on their profile");
-  assert.equal(lb[2], "–", "same name but a very different Elo: not them");
-  assert.equal(lb[3], "–");
+  assert.equal(await page.locator('[data-kee-row="lb"]').count(), 0, "no Form column (removed in v8.1.0)");
   assert.equal(await page.locator("[data-kee-lbt]").count(), 1, "the Friends board reads Karasu's page, so it stays");
   await shot("leaderboard");
 
-  // Closing the box keeps it closed; turning the mode off and on works in an open tab.
+  // Closing the box keeps it closed; adding and removing the key works in an open tab.
   await page.evaluate(() => document.querySelector("[data-kee-noapi]").shadowRoot.querySelector(".x").click());
   assert.equal(await box(), null, "closed");
   await go("/leaderboard", 800);
   assert.equal(await box(), null, "stays closed after a reload");
-  assert.equal(await page.evaluate(() => window.__all("local").noApiShut), "hand", "closed for every tab");
+  assert.equal(await page.evaluate(() => window.__all("local").noApiShut), "key", "closed for every tab");
   none("so far");
-  await page.evaluate(() => window.__set("sync", { noApi: false }));
+  await page.evaluate(() => window.__set("local", { obsKey: "test-key-test-key-test-key" }));
   await page.waitForTimeout(1500);
-  assert.ok(sent.length > 0, "off: requests go out again");
-  await page.evaluate(() => window.__set("sync", { noApi: true }));
+  assert.ok(sent.length > 0, "with a key: requests go out");
+  await page.evaluate(() => window.__set("local", { obsKey: "" }));
   await page.waitForTimeout(1500);
   sent.length = 0;
-  assert.match(await box(), /No API mode/, "on again: the box is back");
+  assert.match(await box(), /Add your free Karasu API key/, "on again: the box is back");
   await page.waitForTimeout(4000);
   none("on again");
   assert.equal(await page.evaluate(() => document.querySelector("[data-kee-noapi]").shadowRoot.querySelector(".off")), null, "no turn-off button in the box");
-  await page.evaluate(() => window.__set("sync", { noApi: false }));
+  await page.evaluate(() => window.__set("local", { obsKey: "test-key-test-key-test-key" }));
   await page.waitForTimeout(300);
   assert.equal(await box(), null);
 
@@ -132,18 +127,18 @@ ${row(1, "rdo1337", "76561198000000001", "1,530")}${row(2, "Kowal", THEM, "1,430
   pop.on("pageerror", (e) => { console.error("popup error:", e.message); process.exitCode = 1; });
   await pop.setViewportSize({ width: 800, height: 600 });
   await pop.addInitScript(() => { window.chrome = { runtime: { id: "x", getURL: (p) => p, getManifest: () => ({ version: "7.8.9" }) }, permissions: { contains: async () => false },
-    storage: { sync: { get: (d, cb) => cb({ ...(typeof d === "object" ? d : {}), noApi: true }), set: (o) => { window.__got = o; }, remove() {} }, local: { get: (d, cb) => cb({ ...(d && typeof d === "object" ? d : {}) }), set() {}, remove() {}, getBytesInUse: (_, cb) => cb(1) }, onChanged: { addListener() {} } } }; });
+    storage: { sync: { get: (d, cb) => cb({ ...(typeof d === "object" ? d : {}) }), set: (o) => { window.__got = o; }, remove() {} }, local: { get: (d, cb) => cb({ ...(d && typeof d === "object" ? d : {}) }), set() {}, remove() {}, getBytesInUse: (_, cb) => cb(1) }, onChanged: { addListener() {} } } }; });
   await pop.goto("file://" + path.join(root, "popup.html"));
   await pop.waitForTimeout(300);
   await pop.click("#tabBtnMain");
   assert.equal(await pop.locator("#napiNote").isVisible(), true, "red note on the Overview tab");
   await pop.screenshot({ path: path.join(__dirname, "no-api-popup.png") });
   await pop.click("#tabBtnTools");
-  assert.equal(await pop.locator("#hText").textContent(), "No API mode is on");
+  assert.equal(await pop.locator("#hText").textContent(), "No API key yet");
   assert.equal(await pop.locator("#hTest").isDisabled(), true);
   await pop.screenshot({ path: path.join(__dirname, "no-api-tools.png") });
-  await pop.click("#noApi + span");
-  assert.equal(await pop.evaluate(() => window.__got.noApi), false);
+  assert.equal(await pop.locator("#noApi").count(), 0, "no No API mode switch (v8.1.0)");
+  assert.equal(await pop.locator("#tabSettings .xf #featSteamFriends").count(), 1, "Steam friends in Settings");
   console.log("PASS");
   await browser.close();
 })().catch((e) => { console.error("FAIL", e.message); process.exit(1); });
