@@ -17,7 +17,7 @@ Object.keys(KPS).forEach((n, i) => { P[n] ||= [`7656119800000010${i}`, 1.1, 1.1]
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: +process.env.W || 1480, height: +process.env.H || 720 }, deviceScaleFactor: 2 });
-  require("./gq-split").install(page);
+  await require("./kit").shim(page);
   const TILT = process.argv[2] === "tilt", ULT = process.argv[2] === "ultimate", RESULT = process.argv[2] === "result" || ULT;
   // Leaderboard change row (v4.6.6). RANKS=up (default) | down | same | none | noprev | nocountry
   //   | top10 (#13 → #9: the full-screen Top 10 countdown, v5.3.0) | top10far (#240 → #3) | intop10 (#9 → #5: strip count + TOP 10 pill only) | top3 (#6 → #2: cyan Top 3, v5.3.1)

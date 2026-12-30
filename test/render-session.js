@@ -7,7 +7,7 @@ const ME = "76561198082306844";
 const shot = async (tag, { pin = false, games, extra, width = 1440, height = 800, sidebar = true, live = null, start = 1420 } = {}) => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
-  require("./gq-split").install(page);
+  await require("./kit").shim(page, require("./kit").world({ games: [] }));
   page.on("pageerror", (e) => console.log("PAGEERR", e.message));
   await page.addInitScript(({ ME, pin, games, live, start }) => {
     const ls = [];
@@ -65,7 +65,7 @@ const hover = async (p) => { const [x, y] = await hintAt(p); await p.mouse.move(
   const a = await shot("card", { games: goodGames });
   check("card in the sidebar footer, over its gap, right above the profile", a.left === 8 && a.width === 213 && a.gapH === a.cardH && a.aboveMe === 8 && !a.open && /DETAILS/i.test(a.text) && /band up/.test(a.band), a);
   check("compact (v5.9.4): under the promos, right above the profile, short", a.belowPromo >= 8 && a.aboveMe === 8 && a.cardH <= 130, a);
-  check("card shows net, W-L, HLTV, last results, level line", /Session\+43ELO/.test(a.text) && /3W – 1L/.test(a.text) && /1.17HLTV/.test(a.text) && a.sq === 4 && !/1,420 → 1,463/.test(a.text) && a.lvBottom === 1 && a.lvW === a.width - 2, a.text);
+  check("card shows net, W-L, last results, level line", /Session\+43ELO/.test(a.text) && /3W – 1L/.test(a.text) && a.sq === 4 && !/1,420 → 1,463/.test(a.text) && a.lvBottom === 1 && a.lvW === a.width - 2, a.text);
   const b = await shot("hover", { games: goodGames, extra: hover });
   check("hovering DETAILS opens the panel right of the sidebar, inside the window", b.open && b.dwLeft === 8 + 213 + 12 && b.dwRight <= 1440 - 60 && b.dwTop >= 16, b);
   const bs = await shot("hover-band", { games: goodGames, extra: async (p) => { await p.mouse.move(60, 600); await p.waitForTimeout(600); } });

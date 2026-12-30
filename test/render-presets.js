@@ -26,14 +26,14 @@ const path = require("path");
   r.minimal = [await lit(), await onFeats()];
   await page.click("[data-preset=standard]");
   r.standard = [await lit(), await onFeats(), await page.evaluate(() => window.__store.sync.queueRoles)];
-  await page.click('[data-feat="featFaceit"] + span');
+  await page.click('[data-feat="featXp"] + span');
   r.custom = await lit();
   r.height = await page.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height));
   await page.click("[data-preset=standard]");
   await page.screenshot({ path: path.join(__dirname, "presets.png"), clip: { x: 0, y: 0, width: 780, height: r.height } });
   console.log(r);
-  const ok = r.start === "fancy" && r.fancy[0] === "fancy" && r.fancy[1].split(",").every((c) => { const [a, b] = c.replace(" on", "").split("/"); return a === b || c === "3/4 on"; }) && r.saved === false && r.fancy[2] === true && !r.fancy[3] && r.minimal[0] === "minimal" && r.minimal[1] === "featHidePromos,featHideWL,featMaps,featMatches,featProfile,featSynergy" && r.standard[0] === "standard"
-    && r.standard[1] === "featFaceit,featFancyQueue,featHidePromos,featHideWL,featLadder,featMaps,featMatches,featProfile,featSanctions,featSynergy,featXp" && r.standard[2] === true && r.custom === "" && r.height < 600;
+  const ok = r.start === "fancy" && r.fancy[0] === "fancy" && r.fancy[1].split(",").every((c) => { const [a, b] = c.replace(" on", "").split("/"); return a === b || c === "3/4 on"; }) && r.saved === false && r.fancy[2] === true && !r.fancy[3] && r.minimal[0] === "minimal" && r.minimal[1] === "featHidePromos,featHideWL,featMaps,featMatches,featProfile" && r.standard[0] === "standard"
+    && r.standard[1] === "featFancyQueue,featHidePromos,featHideWL,featLadder,featMaps,featMatches,featProfile,featXp" && r.standard[2] === true && r.custom === "" && r.height < 600;
   console.log(ok ? "PASS" : "FAIL");
   await browser.close();
   process.exit(ok ? 0 : 1);

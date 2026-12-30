@@ -13,6 +13,7 @@ const CASES = [["result", true, false, true], ["result + tilt", true, true, true
   const browser = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
   const one = async ([name, result, tilt, fancy]) => {
     const page = await browser.newPage({ viewport: { width: 1536, height: +process.env.H || 791 } });
+    await require("./kit").shim(page);
     page.on("pageerror", (e) => console.error("page error:", e.message));
     await page.addInitScript(([me, result, tilt, fancy]) => {
       const now = Date.now(), local = {};

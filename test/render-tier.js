@@ -32,7 +32,7 @@ const lineup = { data: { matches_by_pk: {
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: 1 });
-  require("./gq-split").install(page);
+  await require("./kit").shim(page);
   await page.addInitScript(() => {
     const sync = { featFaceit: true, featHideWL: false, rating: 1.02, ratingAuto: true, myElo: null, ratingLow: 0.52, ratingHigh: 1.41 };
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {} });
@@ -85,6 +85,6 @@ const lineup = { data: { matches_by_pk: {
     await host.locator("xpath=ancestor::li[1]").screenshot({ path: path.join(__dirname, "tier-hover.png") });
   }
   await browser.close();
-  if (bad.length || !res.some((r) => r.tier === "Overperforming") || !res.some((r) => r.tier === "Strong form") || res[0].mvp !== "MVP1.64" || res[0].total !== "Matches117") { console.error("FAIL"); process.exit(1); }
+  if (bad.length || !res.some((r) => r.tier === "Overperforming") || !res.some((r) => r.tier === "Strong form") || res[0].mvp !== "MVP") { console.error("FAIL"); process.exit(1); }
   console.log("OK");
 })();

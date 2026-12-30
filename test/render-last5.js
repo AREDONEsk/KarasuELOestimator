@@ -31,7 +31,7 @@ const lineup = { data: { matches_by_pk: {
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: 1 });
-  require("./gq-split").install(page);
+  await require("./kit").shim(page);
   await page.addInitScript(() => {
     const sync = { featFaceit: true, featHideWL: false, rating: 1.02, ratingAuto: true, myElo: null, ratingLow: 0.52, ratingHigh: 1.41 };
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {} });
@@ -53,11 +53,11 @@ const lineup = { data: { matches_by_pk: {
   }));
   await page.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
-  await page.locator('[data-kee-row="fc"]').first().waitFor();
+  await page.locator('[data-kee-row="form"]').first().waitFor();
   await page.waitForTimeout(800);
   const res = await page.evaluate(() => [...document.querySelectorAll(".match-overview__player")].map((li) => {
     const r = li.querySelector(".match-overview__rank").getBoundingClientRect(), f = li.querySelector(".match-overview__form").getBoundingClientRect();
-    const fc = li.querySelector('[data-kee-row="fc"]')?.getBoundingClientRect(), m = li.querySelector(".match-overview__meta").getBoundingClientRect();
+    const fc = li.querySelector('[data-kee-row="form"]')?.getBoundingClientRect(), m = li.querySelector(".match-overview__meta").getBoundingClientRect();
     return { name: li.querySelector(".match-overview__player-name").textContent.trim(), below: f.top >= r.bottom, leftAligned: Math.abs(f.left - r.left) < 2,
       fcOnEloLine: fc ? fc.top < f.top : null, metaH: Math.round(m.height), rowH: Math.round(li.getBoundingClientRect().height) };
   }));

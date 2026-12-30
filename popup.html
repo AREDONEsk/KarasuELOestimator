@@ -329,6 +329,9 @@
   #tabTools .na .sw input:focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; }
   #toolsRight:has(#dMore:not([hidden])) .ln .win { display: none; } /* room for the numbers without a scrollbar */
   .napi { grid-column: 1 / -1; margin: 0 0 8px; padding: 8px 11px; border: 1px solid #ef4444; border-radius: 9px; background: #2a0d10; color: #fecaca; font-size: 11.5px; line-height: 1.4; } .napi b { color: #fff; }
+  .napi .obs { margin-left: 6px; border-color: #16b4dc; background: #16b4dc; color: #041318; } .napi .obs:hover { background: #3cc8ea; border-color: #3cc8ea; color: #041318; }
+  .napi.info { border-color: rgba(22,180,220,.6); background: #0d1118; color: #c7cad1; }
+  .ky { padding-top: 7px; padding-bottom: 7px; } .ky .opt { padding: 0; } .ky.ok small { color: #4ade80; } .ky.no { border-color: rgba(251,191,36,.5); } .ky.no small { color: #fbbf24; }
   .napi[hidden], body:has(#tabTools:not([hidden])) .napi { display: none; }
   #tabTools .lbl { margin-bottom: 2px; }
   #tabTools .opt { padding: 4px 0; }
@@ -436,7 +439,7 @@
     <button type="button" data-preset="fancy">Fancy</button>
   </div>
 
-  <div class="napi" id="napiNote" role="status" hidden><b id="napiT">No API mode is on.</b> <span id="napiS"></span></div>
+  <div class="napi" id="napiNote" role="status" hidden><b id="napiT">No API mode is on.</b> <span id="napiS"></span> <button type="button" class="obs" id="napiGo" hidden>Set up my key</button></div>
 
   <section id="tabMain" role="tabpanel" aria-labelledby="tabBtnMain" hidden>
 
@@ -493,7 +496,7 @@
       <div class="opt" id="obsOpt"><span class="tx">Stream overlay<small id="obsHint" title="Your level, Elo, today, leaderboard place, last 3 matches and stats. In OBS: add a Browser source, tick Local file, pick the saved file, size 420 × 170">For OBS: Browser source → Local file</small></span>
         <button type="button" class="obs" id="obsSave">Save file</button></div>
       <div class="obk"><input type="text" id="obsKey" aria-label="Your Karasu API key" placeholder="Paste your Karasu API key" autocomplete="off" spellcheck="false"
-          title="Karasu needs a personal key for stream overlays. It stays on this computer and in the file you save, so don't share that file.">
+          title="The same key the extension uses. It stays on this computer and in the file you save, so don't share that file.">
         <a href="https://karasu.live/settings/api-keys" target="_blank" rel="noopener">Get a key</a></div>
     </div>
   </div>
@@ -510,16 +513,14 @@
         <span class="sw"><input type="checkbox" data-feat="featMatches"><span></span></span></label>
       <label class="opt"><span class="tx">Map estimates<small>Map win chances in the veto, your map stats in the queue</small></span>
         <span class="sw"><input type="checkbox" data-feat="featMaps"><span></span></span></label>
-      <label class="opt"><span class="tx">FACEIT Elo<small>FACEIT Elo and level on match rows and the leaderboard</small></span>
-        <span class="sw"><input type="checkbox" data-feat="featFaceit"><span></span></span></label>
-      <label class="opt"><span class="tx">Display Roles<small>Main and second role on match rows and queue cards</small></span>
+      <label class="opt"><span class="tx">Display Roles<small>Main role on match rows and queue cards</small></span>
         <span class="sw"><input type="checkbox" data-feat="queueRoles"><span></span></span></label>
     </div>
     <div class="card opts mi">
       <div class="lbl"><span>Misc</span><span class="cnt"></span></div>
       <label class="opt"><span class="tx">Session tracker<small>Your current session in Karasu's left sidebar</small></span>
         <span class="sw"><input type="checkbox" data-feat="featSession"><span></span></span></label>
-      <label class="opt" id="tiltOpt"><span class="tx">Tilt warning<small>Warns you after 3+ losses in a row or a falling HLTV</small></span>
+      <label class="opt" id="tiltOpt"><span class="tx">Tilt warning<small>Warns you after 3+ losses in a row</small></span>
         <span class="sw"><input type="checkbox" data-feat="featTilt"><span></span></span></label>
       <label class="opt"><span class="tx">Hide sidebar promos<small>No "Join our Discord" and "Install App" in the sidebar</small></span>
         <span class="sw"><input type="checkbox" data-feat="featHidePromos"><span></span></span></label>
@@ -535,15 +536,11 @@
     </div>
     <div class="card opts xf">
       <div class="lbl"><span>Extra features</span><span class="cnt"></span></div>
-      <label class="opt"><span class="tx">Level Bar<small>Your level bar under the queue cards, next to the top 100</small></span>
+      <label class="opt"><span class="tx">Level Bar<small>Your level bar under the queue cards</small></span>
         <span class="sw"><input type="checkbox" data-feat="featLadder"><span></span></span></label>
-      <label class="opt"><span class="tx">Profile Level Extended<small>Form Elo, Behavior, Consistency and Best map</small></span>
+      <label class="opt"><span class="tx">Profile Level Extended<small>Form Elo, total matches and Best map</small></span>
         <span class="sw"><input type="checkbox" data-feat="featProfile"><span></span></span></label>
-      <label class="opt"><span class="tx">Teammate synergy<small>Your win rate with each party member on the queue page</small></span>
-        <span class="sw"><input type="checkbox" data-feat="featSynergy"><span></span></span></label>
-      <label class="opt"><span class="tx">Show players' sanctions<small>Red triangle in match rooms, red stripes on the leaderboard</small></span>
-        <span class="sw"><input type="checkbox" data-feat="featSanctions"><span></span></span></label>
-      <label class="opt"><span class="tx">XP rank visuals<small>XP colors on avatars, names, hover cards and profiles</small></span>
+      <label class="opt"><span class="tx">XP rank visuals<small>Your XP colors, level bar and XP after a match</small></span>
         <span class="sw"><input type="checkbox" data-feat="featXp"><span></span></span></label>
       <label class="opt"><span class="tx">Fancy Queue Page<small>Your party as flags with form, role and win-streak bonus</small></span>
         <span class="sw"><input type="checkbox" data-opt="featFancyQueue"><span></span></span></label>
@@ -602,6 +599,10 @@
       <div class="win"><small>Or Chrome <b>⋮ → Cast, save and share → Install page as app</b></small>
         <button type="button" class="obs" id="launchOpen">Open app window</button></div>
     </div>
+    <div class="card ky" id="keyCard">
+      <div class="opt"><span class="tx">Karasu API key<small id="keyHint">Checking…</small></span>
+        <button type="button" class="obs" id="keyBtn">Set up</button></div>
+    </div>
     <div class="card na" id="napiCard">
       <label class="opt"><span class="tx">No API mode<small>Asks Karasu for no data; some features hide</small></span>
         <span class="sw"><input type="checkbox" id="noApi"><span></span></span></label>
@@ -617,7 +618,6 @@
         <dt>API requests</dt><dd id="dReq">…</dd>
         <dt>Errors · rate limited</dt><dd id="dErr">…</dd>
         <dt>Average · slowest answer</dt><dd id="dMs">…</dd>
-        <dt>Requests saved by merging</dt><dd id="dMerged">…</dd>
         <i class="sep"></i>
         <dt>Redraws</dt><dd id="dDraws">…</dd>
         <dt>Average · slowest redraw</dt><dd id="dDrawMs">…</dd>
@@ -639,5 +639,6 @@
 
   <script src="model.js"></script>
   <script src="sound.js"></script>
+  <script src="api.js"></script>
   <script src="popup.js"></script>
 </body></html>

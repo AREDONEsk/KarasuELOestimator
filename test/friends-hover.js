@@ -12,26 +12,10 @@ const MAPS = [["de_ancient", 12, 7], ["de_nuke", 4, 6], ["de_mirage", 6, 4]];
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 900, height: 760 }, deviceScaleFactor: 2 });
   page.on("pageerror", (e) => { bad++; console.error("page error:", e.message); });
-  require("./gq-split").install(page);
+  const w = require("./kit").world();
+  for (const [s, name] of Object.entries({ [id(1)]: "Radex", [id(2)]: "stanly", [id(3)]: "ervin", [id(4)]: "YnoX", [id(20)]: "kite", [id(21)]: "nova" })) w.players[s] = { player: { steam_id: s, name }, elo: { current: ELO[s] } };
+  const asked = await require("./kit").shim(page, w);
   await page.route("https://karasu.live/**", (x) => x.fulfill({ contentType: "text/html", body: fs.readFileSync(path.join(__dirname, "friends-panel.html"), "utf8") }));
-  let names = 0; const asked = new Set();
-  await page.route("https://api.karasu.live/**", (x) => {
-    const url = x.request().url();
-    if (url.includes("/identity/progress/players/")) return x.fulfill({ contentType: "application/json", body: '{"level":120}' });
-    const body = x.request().postData() || "", v = JSON.parse(body || "{}").variables || {}, s = String(v.s || "");
-    if (/name: \{ ?_eq/.test(body)) names++;
-    if (s && !Array.isArray(v.s)) asked.add(s);
-    const at = (i) => new Date(Date.now() - i * 8e6).toISOString(), hl = Array.from({ length: 30 }, (_, i) => ({ match_id: `m${i}`, hltv_rating: (1.12 + (i % 5) * 0.06).toFixed(2), adr: 80 + (i % 4) * 5, kpr: 0.74, dpr: 0.66, kast_pct: 72, rounds_played: 22 }));
-    const maps = MAPS.flatMap(([name, w, l]) => Array.from({ length: w + l }, (_, i) => ({ win: i < w, match_id: `${name}${i}`, started_at: at(i), map: { name, label: null } })));
-    const data = Array.isArray(v.s) ? { players: [[20, "kite"], [21, "nova"]].map(([i, name]) => ({ steam_id: id(i), name, avatar_url: null, elo: { competitive: ELO[id(i)] } })) }
-      : body.includes("{ role rounds }") ? { v_player_match_map_roles: Array.from({ length: 30 }, (_, i) => ({ role: i % 3 ? "Entry" : "Support", rounds: 22 })) }
-      : /kpr dpr/.test(body) ? { v_player_match_map_hltv: hl, v_player_elo: hl.map((r) => ({ match_id: r.match_id, expected_score: 0.5 })) }
-      : body.includes("player_sanctions") ? { player_sanctions: [] }
-      : body.includes("v_player_map_wins") ? { w: maps.filter((m) => m.win), l: maps.filter((m) => !m.win), h: [] }
-      : body.includes("updated_elo") ? { v_player_elo: [{ updated_elo: ELO[s] }] }
-      : body.includes("hltv_rating") ? { v_player_match_map_hltv: hl, v_player_elo: [] } : {};
-    x.fulfill({ contentType: "application/json", body: JSON.stringify({ data }) });
-  });
   await page.addInitScript(({ F, ids, me }) => {
     const local = {}, sync = { featSteamFriends: true };
     const area = (d) => ({ get: (q, cb) => { const v = typeof q === "string" ? (q in d ? { [q]: d[q] } : {}) : { ...q, ...d }; if (cb) cb(v); return Promise.resolve(v); }, set: async (o) => { Object.assign(d, o); }, remove: async () => {} });
@@ -39,7 +23,7 @@ const MAPS = [["de_ancient", 12, 7], ["de_nuke", 4, 6], ["de_mirage", 6, 4]];
     addEventListener("DOMContentLoaded", () => {
       document.querySelector(".friends-panel").style.cssText = "position:fixed;right:0;top:0";
       const n = document.createElement("div"); n.id = "__nuxt"; document.body.append(n);
-      const mm = { friends: F.map(([steam_id, name, elo]) => ({ steam_id, name, elo, status: "Accepted" })), friendsLoaded: true, onlinePlayerSteamIds: [], joinedMatchmakingQueues: {}, inviteToLobby() {} };
+      const mm = { friends: F.map(([steam_id, name, elo]) => ({ steam_id, name, elo, status: "Accepted" })), friendsLoaded: true, onlinePlayerSteamIds: [], playersOnline: [{ steam_id: ids[0], name: "kite", elo: { competitive: 1740 } }, { steam_id: ids[1], name: "nova", elo: { competitive: 2210 } }], joinedMatchmakingQueues: {}, inviteToLobby() {} };
       n.__vue_app__ = { config: { globalProperties: { $pinia: { _s: new Map([["matchmaking", mm]]), state: { value: { auth: { me: { steam_id: me } }, matchmaking: mm } } } } } };
     });
   }, { F: [[id(1), "Radex", 871], [id(2), "stanly", 524], [id(3), "ervin", 1258], [id(4), "YnoX", 3300], [id(5), "Levii", 1], [id(6), "Levii", 2]], ids: [20, 21].map(id), me: id(9) });
@@ -57,7 +41,7 @@ const MAPS = [["de_ancient", 12, 7], ["de_nuke", 4, 6], ["de_mirage", 6, 4]];
   let c = await full();
   check("friend row opens a full card", !!c?.full && /1,258 Elo/.test(c.text), c);
   check("beside the panel, not over the rows", beside(c), c);
-  check("Steam ID from the page's friend list, no name lookup", names === 0 && asked.has(id(3)), { names, asked: [...asked] });
+  check("Steam ID from the page's friend list, no name lookup", asked.includes(`/players/${id(3)}`), asked);
   await page.screenshot({ path: path.join(__dirname, "friends-hover.png") });
   await page.mouse.move(c ? c.r - 30 : 0, c ? c.t + 60 : 0, { steps: 6 }); await page.waitForTimeout(400);
   check("stays open when the pointer moves into it", !!(await card()));

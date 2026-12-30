@@ -16,7 +16,7 @@ const lineup = { matches_by_pk: {
   lineup_2: team(["hidan", "Sannis Livisa enjoyer", "xBUGx", "Sevollta", "Torturak"], ["p3", "p3", "p3", "s2", "s3"]) } };
 async function open(browser, width, extra = {}) {
   const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: 2 });
-  require("./gq-split").install(page);
+  await require("./kit").shim(page);
   await page.addInitScript((extra) => {
     window.__sync = { on: true, rating: 1.02, ratingAuto: true, myElo: 830, ratingLow: 0.52, ratingHigh: 1.41, ...extra };
     window.__local = {};
@@ -29,6 +29,9 @@ async function open(browser, width, extra = {}) {
   await page.route("https://api.karasu.live/**", (r) => r.fulfill({ contentType: "application/json", body: r.request().method() === "GET" ? "[]"
     : JSON.stringify({ data: (r.request().postData() || "").includes("matches_by_pk") ? lineup : {} }) }));
   await page.goto(`https://karasu.live/matches/${ID}`);
+  // Karasu's own coloured bracket in front of each premade's rows: a duo and two trios (v8.0.9: the panel reads it from there).
+  await page.evaluate(() => { const li = [...document.querySelectorAll(".match-overview__player")];
+    [[0, 1], [2, 3, 4], [5, 6, 7]].forEach((g, n) => g.forEach((i, k) => li[i].insertAdjacentHTML("afterbegin", `<span aria-hidden="true" class="border-l-2 ${k ? "" : "rounded-tl"}" style="border-color:rgb(${90 + n * 40},120,200)"></span>`))); });
   await page.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
   await page.locator("[data-kee-box]").waitFor();

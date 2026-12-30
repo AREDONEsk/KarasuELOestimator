@@ -42,7 +42,7 @@ const roomHtml = ROOM ? require("fs").readFileSync(path.join(__dirname, "match-f
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 600, height: 900 }, deviceScaleFactor: 2 });
-  require("./gq-split").install(page);
+  await require("./kit").shim(page);
   await page.addInitScript((xpOn) => {
     const area = (data) => ({ get: (d, cb) => cb(typeof d === "string" ? {} : { ...d, ...Object.fromEntries(Object.keys(d || {}).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {}, remove: () => {} });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ mySteam: "1", featXp: xpOn }), local: area({}), onChanged: { addListener() {} } } };

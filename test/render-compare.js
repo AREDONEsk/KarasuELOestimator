@@ -29,7 +29,7 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><style>body{margi
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 900, height: 1500 }, deviceScaleFactor: 2 });
-  require("./gq-split").install(page);
+  await require("./kit").shim(page);
   await page.addInitScript((me) => {
     const area = (data) => ({ get: (d, cb) => cb(typeof d === "string" ? {} : { ...d, ...Object.fromEntries(Object.keys(d || {}).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {}, remove: () => {} });
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ mySteam: me }), local: area({}), onChanged: { addListener() {} } } };
