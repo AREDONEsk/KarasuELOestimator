@@ -305,12 +305,30 @@ rating.addEventListener("change", () => chrome.storage.sync.set({ rating: clean(
 
 // Stream overlay (v5.9.8): saves overlay.html with your Steam ID filled in, for an OBS Browser source
 // (Local file). OBS can't run the extension, so the file reads Karasu's public player API by itself.
-chrome.storage.sync.get({ mySteam: null }, ({ mySteam }) => {
+// v7.9.7: that API needs a personal key. Yours is kept in local storage only (obsKey, never synced), and goes
+// nowhere but into the saved file.
+const obsKeyOk = (k) => /^[\w.~+/=-]{20,}$/.test(k);
+chrome.storage.sync.get({ mySteam: null }, ({ mySteam }) => chrome.storage.local.get({ obsKey: "" }, ({ obsKey }) => {
   const ok = /^\d{17}$/.test(String(mySteam || ""));
-  $("obsSave").disabled = !ok;
-  if (!ok) $("obsHint").textContent = "Open karasu.live signed in first";
+  const field = $("obsKey"), hint = $("obsHint"), usual = hint.textContent;
+  const value = () => field.value.trim();
+  const draw = () => {
+    const k = value();
+    $("obsSave").disabled = !ok || !obsKeyOk(k);
+    $("obsSave").textContent = "Save file";
+    hint.textContent = !ok ? "Open karasu.live signed in first" : !k ? "Needs your Karasu API key" : !obsKeyOk(k) ? "That doesn't look like a Karasu API key" : usual;
+  };
+  field.value = obsKey;
+  draw();
+  field.addEventListener("input", () => {
+    draw();
+    const k = value();
+    if (!k) chrome.storage.local.remove("obsKey");
+    else if (obsKeyOk(k)) chrome.storage.local.set({ obsKey: k });
+  });
   $("obsSave").addEventListener("click", async () => {
-    const html = (await (await fetch(chrome.runtime.getURL("overlay.html"))).text()).replace("__STEAM_ID__", String(mySteam));
+    const html = (await (await fetch(chrome.runtime.getURL("overlay.html"))).text())
+      .replace("__STEAM_ID__", String(mySteam)).replace("__API_KEY__", () => value());
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
     a.download = "karasu-overlay.html";
@@ -319,7 +337,7 @@ chrome.storage.sync.get({ mySteam: null }, ({ mySteam }) => {
     a.remove();
     $("obsSave").textContent = "Saved ✓";
   });
-});
+}));
 
 // ---------- Tools tab (v6.1.8) ----------
 // Performance mode (sync perfMode, off unless turned on): content.js ends our animations at once, checks

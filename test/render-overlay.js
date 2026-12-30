@@ -16,6 +16,7 @@ const base = {
   ],
   last_20: { adr: 88.8, kd: 1.37, kr: 0.83, win_rate: 85 },
 };
+const KEY = "aaaaaaaaaa.bbbbbbbbbb.cccc-cc_cc"; // made up
 const hot = { ...base, recent_matches: [
   { result: "win", elo_change: 21, map: "de_dust2", kills: 20, deaths: 12 },
   { result: "win", elo_change: 14, map: "de_inferno", kills: 15, deaths: 15 },
@@ -31,8 +32,8 @@ const ult = { ...base, elo: { current: 4620, level: null, level_name: "Ultimate"
   const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (!ok) fails++; };
   for (const [data, out] of [[base, "overlay.png"], [hot, "overlay-hot.png"], [ult, "overlay-ult.png"]]) {
     let calls = 0;
-    await page.route("https://api.karasu.live/public/v1/players/**", (r) => { calls++; r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(data) }); });
-    await page.goto("file://" + path.join(__dirname, "..", "overlay.html") + "?steam=76561198026105265");
+    await page.route("https://api.karasu.live/public/v1/players/**", (r) => { calls++; if (new URL(r.request().url()).searchParams.get("key") !== KEY) return r.fulfill({ status: 401, headers: { "access-control-allow-origin": "*" }, body: "{}" }); r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(data) }); });
+    await page.goto("file://" + path.join(__dirname, "..", "overlay.html") + "?steam=76561198026105265&key=" + KEY);
     await page.addStyleTag({ content: "html{min-height:100%;background:linear-gradient(120deg,#6b6f75,#c9c2b0 60%,#3a3d42)!important}" });
     await page.waitForSelector("#ov:not([hidden])");
     const v = await page.evaluate(() => ({ lvl: lvl.querySelector("text")?.textContent, lc: getComputedStyle(elo).color, rkc: getComputedStyle(rk).color, elo: elo.textContent, day: day.textContent, rk: rk.textContent,
@@ -65,21 +66,37 @@ const ult = { ...base, elo: { current: 4620, level: null, level_name: "Ultimate"
   await page.goto("file://" + path.join(__dirname, "..", "overlay.html"));
   await page.waitForTimeout(300);
   check(calls === 0 && /No Steam ID/.test(await page.textContent("#msg")), "no Steam ID message");
+  await page.goto("file://" + path.join(__dirname, "..", "overlay.html") + "?steam=76561198026105265");
+  await page.waitForTimeout(300);
+  check(calls === 0 && /No Karasu API key/.test(await page.textContent("#msg")), "no key: a hint, no request");
+  await page.unroute("https://api.karasu.live/**");
+  for (const [status, re] of [[401, /didn't accept/], [403, /blocked/]]) {
+    await page.route("https://api.karasu.live/**", (r) => r.fulfill({ status, headers: { "access-control-allow-origin": "*" }, body: "{}" }));
+    await page.goto("file://" + path.join(__dirname, "..", "overlay.html") + "?steam=76561198026105265&key=" + KEY);
+    await page.waitForTimeout(300);
+    check(re.test(await page.textContent("#msg")), status + " message");
+    await page.unroute("https://api.karasu.live/**");
+  }
   // Popup "Save file": downloads overlay.html with the saved Steam ID filled in.
   const pop = await browser.newPage({ acceptDownloads: true });
   const tpl = fs.readFileSync(path.join(__dirname, "..", "overlay.html"), "utf8");
   await pop.addInitScript((tpl) => {
     const data = { mySteam: "76561198026105265" };
-    const area = (d0) => ({ get: (d, cb) => { const out = d && typeof d === "object" && !Array.isArray(d) ? { ...d } : {}; for (const k of Object.keys(out)) if (k in d0) out[k] = d0[k]; setTimeout(() => cb(out), 0); }, set() {}, remove() {} });
-    window.chrome = { runtime: { getURL: (f) => "ext://" + f }, storage: { sync: area(data), local: area({}), onChanged: { addListener() {} } } };
+    const area = (d0) => ({ get: (d, cb) => { const out = d && typeof d === "object" && !Array.isArray(d) ? { ...d } : {}; for (const k of Object.keys(out)) if (k in d0) out[k] = d0[k]; setTimeout(() => cb(out), 0); }, set(v) { Object.assign(d0, v); }, remove(k) { delete d0[k]; } });
+    window.chrome = { runtime: { getURL: (f) => "ext://" + f }, storage: { sync: area(data), local: area((window.__local = {})), onChanged: { addListener() {} } } };
     const real = window.fetch;
     window.fetch = (u, o) => (String(u) === "ext://overlay.html" ? Promise.resolve(new Response(tpl)) : real(u, o));
   }, tpl);
   await pop.goto("file://" + path.join(__dirname, "..", "popup.html"));
   await pop.click("#tabBtnMain");
+  check(await pop.isDisabled("#obsSave"), "Save file waits for a key");
+  await pop.fill("#obsKey", "nope");
+  check(await pop.isDisabled("#obsSave") && (await pop.evaluate(() => !("obsKey" in __local))), "a wrong key isn't kept");
+  await pop.fill("#obsKey", " " + KEY + " ");
+  check((await pop.evaluate(() => __local.obsKey)) === KEY, "key kept in local storage only");
   const [dl] = await Promise.all([pop.waitForEvent("download"), pop.click("#obsSave")]);
   const saved = fs.readFileSync(await dl.path(), "utf8");
-  check(dl.suggestedFilename() === "karasu-overlay.html" && saved.includes('const STEAM_ID = "76561198026105265"'), "popup saves the file with the Steam ID");
+  check(dl.suggestedFilename() === "karasu-overlay.html" && saved.includes('const STEAM_ID = "76561198026105265"') && saved.includes(`const API_KEY = "${KEY}"`), "popup saves the file with the Steam ID");
   await browser.close();
   if (fails) { console.error(fails + " FAIL"); process.exit(1); }
   console.log("OK");

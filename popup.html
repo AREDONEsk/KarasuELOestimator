@@ -296,6 +296,14 @@
   .obsc .obs { border-color: rgba(34,211,238,.5); color: #a5f3fc; background: rgba(34,211,238,.1); }
   .obsc .obs:hover { border-color: #22d3ee; color: #ecfeff; background: rgba(34,211,238,.18); }
   .obsc .obs:disabled { border-color: rgba(34,211,238,.25); color: #a5f3fc; background: rgba(34,211,238,.05); }
+  /* v7.9.7: your own Karasu API key for the overlay, shown as dots (streamers open this popup live). */
+  .obk { display: flex; align-items: center; gap: 10px; margin-top: 7px; }
+  .obk input { flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid rgba(34,211,238,.3); border-radius: 6px; background: #0f1116;
+    color: #e7e7ea; font: inherit; font-size: 11px; }
+  .obk input:not(:placeholder-shown) { -webkit-text-security: disc; }
+  .obk input::placeholder { color: #7fb3bd; }
+  .obk input:focus { outline: none; border-color: #22d3ee; }
+  .obk a { flex: none; color: #67e8f9; font-size: 11px; font-weight: 700; }
   .obs:disabled { opacity: .45; cursor: not-allowed; border-color: #2d323d; color: #e7e7ea; }
   .dl input { width: 40px; padding: 1px 5px; border-radius: 5px; border: 1px solid #2d323d; background: #0f1116;
     color: #fff; font: inherit; font-size: 10.5px; text-align: right; }
@@ -484,6 +492,9 @@
     <div class="card obsc">
       <div class="opt" id="obsOpt"><span class="tx">Stream overlay<small id="obsHint" title="Your level, Elo, today, leaderboard place, last 3 matches and stats. In OBS: add a Browser source, tick Local file, pick the saved file, size 420 × 170">For OBS: Browser source → Local file</small></span>
         <button type="button" class="obs" id="obsSave">Save file</button></div>
+      <div class="obk"><input type="text" id="obsKey" aria-label="Your Karasu API key" placeholder="Paste your Karasu API key" autocomplete="off" spellcheck="false"
+          title="Karasu needs a personal key for stream overlays. It stays on this computer and in the file you save, so don't share that file.">
+        <a href="https://karasu.live/settings/api-keys" target="_blank" rel="noopener">Get a key</a></div>
     </div>
   </div>
   <div class="card" id="lvList"></div>
