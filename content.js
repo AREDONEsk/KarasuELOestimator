@@ -6805,7 +6805,9 @@
     .r .t { height: 5px; border-radius: 3px; background: #25252b; overflow: hidden; } .r .t i { display: block; height: 100%; border-radius: 3px; background: var(--b); }
     .r .v { text-align: right; color: #fff; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
     .r .d { text-align: right; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .r.z .k, .r.z .v, .r.z .d { color: #5f5f68; font-weight: 500; }
+    /* v8.0.5 (Miroslav): a score nobody got is a small faint line. Faded cell by cell, so the divider above High keeps its colour. */
+    .r.z { min-height: 17px; font-size: 10.5px; line-height: 1.3; } .r.z .k, .r.z .v, .r.z .d { color: #6f6f78; font-weight: 500; font-size: inherit; }
+    .r.z > * { opacity: .6; } .r.z .t { height: 3px; }
     .lm { display: flex; align-items: center; gap: 10px; min-height: 27px; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 13px; } /* v8.0.0 (Miroslav) */
     .lm .k { width: 74px; flex: none; color: #fff; font-weight: 700; white-space: nowrap; }
     .lm .mp { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
