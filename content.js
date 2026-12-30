@@ -6790,7 +6790,11 @@
     .mc { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
     @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
     @media (prefers-reduced-motion: reduce) { .mc { animation: none; } }
-    .bx { border: 1px solid rgba(255,255,255,.09); border-radius: 10px; background: rgba(255,255,255,.025); overflow: hidden; }
+    /* v8.0.8 (Miroslav): opening must not move the page. An invisible closed copy (.gh) holds the space; the real card lies on it and opens over what's below. */
+    .wr { position: relative; }
+    .bx { box-sizing: border-box; border: 1px solid rgba(255,255,255,.09); border-radius: 10px; background: #0c0c0d; overflow: hidden; }
+    .bx:not(.gh) { position: absolute; top: 0; left: 0; right: 0; z-index: 5; transition: box-shadow .25s ease; } .bx.gh { visibility: hidden; pointer-events: none; }
+    .bx.fo:hover, .bx.fo:has(:focus-visible) { box-shadow: 0 14px 28px rgba(0,0,0,.65); }
     .hd { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; }
     .hd:hover { background: rgba(255,255,255,.04); } .hd:focus-visible { outline: 2px solid #22d3ee; outline-offset: -2px; }
     .hd img { width: 28px; height: 28px; flex: none; border-radius: 6px; }
@@ -6895,7 +6899,12 @@
       }
       bx.append(rs);
     }
-    box.append(bx);
+    if (bx.querySelector(".zf")) bx.classList.add("fo");
+    const ghost = bx.cloneNode(true), wr = h("div", "wr");
+    ghost.classList.add("gh");
+    ghost.setAttribute("aria-hidden", "true");
+    wr.append(bx, ghost);
+    box.append(wr);
     root.append(h("style", "", MC_CSS), box);
     if (after) after.after(host); else card.append(host);
   }

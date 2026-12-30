@@ -36,7 +36,7 @@ async function run(browser, { noApi = false, featProfile = true, unavailable = f
   const st = await page.evaluate(() => {
     const all = document.querySelectorAll("[data-kee-mercurial]"), r = all[0]?.shadowRoot;
     return { n: all.length, left: getComputedStyle(document.querySelector(".mercurial-summary")).display, next: all[0]?.nextElementSibling?.className,
-      head: r?.querySelector(".hd")?.textContent, rows: [...(r?.querySelectorAll(".r") || [])].map((x) => [...x.children].map((c) => c.textContent).filter(Boolean).join(" ")) };
+      head: r?.querySelector(".hd")?.textContent, rows: [...(r?.querySelectorAll(".bx:not(.gh) .r") || [])].map((x) => [...x.children].map((c) => c.textContent).filter(Boolean).join(" ")) };
   });
   return { page, reqs, st };
 }
@@ -47,12 +47,15 @@ async function run(browser, { noApi = false, featProfile = true, unavailable = f
   check(a.st.next === "profile-panel-footer", `above the footer (${a.st.next})`);
   check(a.st.head === "MercurialClean40 demos· +2 empty", a.st.head);
   check(a.st.rows.join("|") === `Clean 34 Jan 5|Low 4 Jan 3|Moderate 0 –|High 2 Mar 2, ${new Date().getFullYear() - 1}|Extreme 0 –`, a.st.rows.join(" | "));
-  check(await a.page.evaluate(() => [...document.querySelector("[data-kee-mercurial]").shadowRoot.querySelectorAll(".lm > *")].map((x) => x.textContent).join("|")) === "Last match|Clean|Nuke|Jan 5", "last match row");
-  const seen = (p) => p.evaluate(() => [...document.querySelector("[data-kee-mercurial]").shadowRoot.querySelectorAll(".r, .cut")].filter((x) => { const f = x.closest(".zf"); return !f || f.offsetHeight > 0; }).map((x) => x.className === "cut" ? "--" : x.firstChild.textContent).join());
+  check(await a.page.evaluate(() => [...document.querySelector("[data-kee-mercurial]").shadowRoot.querySelectorAll(".bx:not(.gh) .lm > *")].map((x) => x.textContent).join("|")) === "Last match|Clean|Nuke|Jan 5", "last match row");
+  const seen = (p) => p.evaluate(() => [...document.querySelector("[data-kee-mercurial]").shadowRoot.querySelectorAll(".bx:not(.gh) .r, .bx:not(.gh) .cut")].filter((x) => { const f = x.closest(".zf"); return !f || f.offsetHeight > 0; }).map((x) => x.className === "cut" ? "--" : x.firstChild.textContent).join());
   check(await seen(a.page) === "Clean,Low,--,High", `closed: only scores with demos (${await seen(a.page)})`);
   await a.page.screenshot({ path: path.join(__dirname, "mercurial.png") });
-  await a.page.locator("[data-kee-mercurial] .bx").hover(); await a.page.waitForTimeout(500);
+  const place = (p) => p.evaluate(() => [document.documentElement.scrollHeight, document.querySelector(".profile-panel-footer").getBoundingClientRect().top].join());
+  const before = await place(a.page);
+  await a.page.locator("[data-kee-mercurial] .bx:not(.gh)").hover(); await a.page.waitForTimeout(500);
   check(await seen(a.page) === "Clean,Low,Moderate,--,High,Extreme", `hover opens them all, in order (${await seen(a.page)})`);
+  check(await place(a.page) === before, "opening moves nothing below it");
   await a.page.screenshot({ path: path.join(__dirname, "mercurial-open.png") });
   await a.page.mouse.move(2, 690); await a.page.waitForTimeout(500);
   check(await seen(a.page) === "Clean,Low,--,High", "closes again");
