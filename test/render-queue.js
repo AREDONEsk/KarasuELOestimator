@@ -176,6 +176,13 @@ Object.keys(KPS).forEach((n, i) => { P[n] ||= [`7656119800000010${i}`, 1.1, 1.1]
     const got = [];
     for (const t of ["00:01", "00:02", "12:34", "--:--"]) { await tick(t); await page.waitForTimeout(600); got.push(await page.evaluate(() => document.querySelector(".queue-play-button").getAttribute("data-kee-time"))); }
     console.log("TICK", JSON.stringify(got) === '["00:01","00:02","12:34",null]' ? "PASS" : "FAIL", JSON.stringify(got));
+    // Ready check (v8.0.4): Karasu's Elapsed goes on, the button must not; back in the queue after a dodge it shows again; then removed.
+    const btn = (found, text) => page.evaluate(([f, x]) => { const b = document.querySelector(".queue-play-button"); b.classList.toggle("queue-play-button--found", f); b.textContent = x; }, [found, text]);
+    const dodge = [];
+    for (const [t, found, text] of [["01:35", false, "◼ Leave queue"], ["01:38", true, "Match found · Ready up"], ["01:39", true, "Locked in"], ["01:50", false, "◼ Leave queue"], ["--:--", false, "▶ Queue"]]) {
+      await btn(found, text); await tick(t); await page.waitForTimeout(600); dodge.push(await page.evaluate(() => document.querySelector(".queue-play-button").getAttribute("data-kee-time")));
+    }
+    console.log("DODGE", JSON.stringify(dodge) === '["01:35",null,null,"01:50",null]' ? "PASS" : "FAIL", JSON.stringify(dodge));
   }
   // TOGGLE=1: clicks "Try out the new queue page", then "Revert back to Karasu design": the page must be back as it was.
   if (process.env.TOGGLE) {

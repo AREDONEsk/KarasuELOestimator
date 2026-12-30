@@ -8848,8 +8848,10 @@
   }
   // Players in queue and matches live, read from Karasu's hidden stat bar; its Elapsed time goes inside the
   // Queue button while searching (an attribute shown by CSS, so Karasu's button is not touched).
+  // Not once a match is found (v8.0.4): Karasu keeps counting Elapsed through the ready check, also when somebody
+  // dodges it, and hides its own "In queue" time then. The button has its --found class for exactly that long.
   const playTime = (t) => document.querySelectorAll(".queue-play-button").forEach((b) => {
-    if (!t) b.removeAttribute("data-kee-time"); else if (b.getAttribute("data-kee-time") !== t) b.setAttribute("data-kee-time", t);
+    if (!t || b.classList.contains("queue-play-button--found")) b.removeAttribute("data-kee-time"); else if (b.getAttribute("data-kee-time") !== t) b.setAttribute("data-kee-time", t);
   });
   const FINFO_CSS = `
     :host { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
