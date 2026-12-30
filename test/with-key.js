@@ -35,7 +35,16 @@ const only = process.env.ONLY;
     assert.match(roles.join(), /Role unknown/);
     assert.equal(await page.locator('[data-kee-row="fc"], [data-kee-row="sanc"]').count(), 0, "no FACEIT, no sanctions");
     console.log("panel:", (await text(page, "[data-kee-box]")).join(" ").slice(0, 300));
+    // XP colours: a brush behind your own name (a coloured name with Karasu+), nothing for the others.
+    const xp = () => page.evaluate(() => [...document.querySelectorAll("[data-kee-xp]")].map((li) => ({ name: li.querySelector(".match-overview__player-name").textContent.trim(), lv: li.dataset.keeXp, plus: li.hasAttribute("data-kee-xpplus"),
+      brush: getComputedStyle(li.querySelector(".match-overview__name"), "::before").display !== "none", coloured: !!li.querySelector("[data-kee-xpname]") })));
+    const base = { name: "AREDONE", lv: "149" };
+    assert.deepEqual(await xp(), [{ ...base, plus: false, brush: true, coloured: false }], "brush behind your name only");
     await shot("match");
+    const mark = (cls) => page.evaluate((cls) => { const li = document.querySelector("[data-kee-xp]"); let av = li.querySelector(".match-overview__avatar"); if (!av) { av = document.createElement("i"); av.className = "match-overview__avatar"; li.append(av); } av.classList.toggle("kp-cosmetic", cls); }, cls);
+    await mark(true); await page.waitForTimeout(1500);
+    assert.deepEqual(await xp(), [{ ...base, plus: true, brush: false, coloured: true }], "Karasu+: a coloured name instead");
+    await mark(false);
     await page.click("[data-kee-share] .b");
     await page.waitForFunction(() => document.querySelector('[data-kee-share="window"]')?.shadowRoot.querySelector("img, .bad"), null, { timeout: 9000 });
     const dl = await page.evaluate(async () => { const r = document.querySelector('[data-kee-share="window"]').shadowRoot, i = r.querySelector("img"); return { st: r.querySelector(".st").textContent, alt: i?.alt }; });
