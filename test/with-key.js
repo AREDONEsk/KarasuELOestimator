@@ -100,11 +100,9 @@ const only = process.env.ONLY;
     spent("leaderboard", 1);
     assert.equal(await page.locator('[data-kee-row="lb"]').count(), 0, "no Form column");
     await page.hover("a.leaderboard-player >> text=Kowal");
-    await page.waitForFunction(() => document.querySelector("[data-kee-hc]")?.shadowRoot.querySelector(".tiles"), null, { timeout: 5000 });
-    console.log("hover:", (await text(page, "[data-kee-hc]")).join(" "));
-    await page.waitForTimeout(400);
-    await shot("hover");
-    spent("hover card", 1);
+    await page.waitForTimeout(1200);
+    assert.equal(await page.locator("[data-kee-hc]").count(), 0, "no hover cards (v8.2.1)");
+    spent("resting on a name", 0);
   });
   await part("queue", async () => {
     // The streaks come from the API's streak_multiplier (v8.1.1), not from the games: yours counts 2 good wins, the API says x1.2.

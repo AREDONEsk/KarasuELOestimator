@@ -19,8 +19,8 @@ const STEAM = "76561198000000042";
   await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: fs.readFileSync(path.join(__dirname, "profile.html"), "utf8") }));
   page.on("pageerror", (x) => console.error("page error:", x.message));
   await page.goto(`https://karasu.live/players/${STEAM}`);
-  // Karasu's "Recent matches" card, which Total matches and Best map go into.
-  await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<section class="profile-summary-panel" aria-label="Recent matches"><ul class="profile-form-matches"></ul></section>'));
+  // Karasu's two cards: Best map goes into the first, Total matches into the second.
+  await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<section class="profile-summary-panel" aria-label="Last 30 games"><div class="profile-rating-range"></div></section><section class="profile-summary-panel" aria-label="Recent matches"><ul class="profile-form-matches"></ul></section>'));
   await page.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
   await page.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
   const r = {};
