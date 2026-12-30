@@ -4138,9 +4138,11 @@
     const old = document.querySelectorAll(`[${PBOX}]`);
     const p = feat("featProfile") && /^\/players\//.test(location.pathname) ? readProfile() : null;
     if (!p) { old.forEach((b) => b.remove()); document.getElementById("kee-pid-css")?.remove(); profileKey = ""; return; }
-    // Our cards make the right column taller, the row stretches the left card with it, and Karasu spreads that card's parts over
-    // its height (justify-content: space-between), which left big gaps (v8.1.5). Keep them together at the top.
-    ensureCss("kee-pid-css", ".profile-identity-content { justify-content: flex-start !important; }");
+    // The three columns are as tall as the tallest, and Karasu spreads the left card's parts over that height
+    // (justify-content: space-between), which left big gaps (v8.1.5). Keep them together at the top, with the buttons at the bottom
+    // like the other columns' links, and the Elo clear of a Karasu+ avatar's frame (v8.1.6).
+    ensureCss("kee-pid-css", `.profile-identity-content { justify-content: flex-start !important; }
+      .profile-identity-content > .profile-identity-standing { margin-top: 12px; } .profile-identity-content > .profile-identity-actions { margin-top: auto; }`);
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1] || null;
     if (steam) seeForm(steam, document.querySelector(".profile-identity-name")?.getAttribute("title"), p.elo, p.rating, p.wins + p.losses);
     const key = `${location.pathname}|${p.elo}|${p.wins}|${p.losses}|${p.rating}|${p.gained}`;
@@ -4316,7 +4318,7 @@
       || document.querySelector("ul.profile-form-matches")?.closest("section");
     if (!steam || !card || !apiFeat("featProfile")) { old.forEach((x) => x.remove()); bmKey = ""; return; }
     const p0 = profileOf(steam), r = p0 && (p0.failed ? p0 : bestMapOf(p0));
-    const after = card.querySelector(`:scope > [${TM_BOX}]`) || card.querySelector(":scope > ul.profile-form-matches");
+    const after = card.querySelector(":scope > ul.profile-form-matches");
     const key = `${steam}|${bmOpen}|${r ? `${r.games}|${r.best?.name}|${r.best?.w}-${r.best?.l}|${r.worst?.name}` : "…"}`;
     const host0 = old[0];
     if (key === bmKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
@@ -4402,11 +4404,7 @@
     .mc { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
     @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
     @media (prefers-reduced-motion: reduce) { .mc { animation: none; } }
-    /* v8.0.8 (Miroslav): opening must not move the page. An invisible closed copy (.gh) holds the space; the real card lies on it and opens over what's below. */
-    .wr { position: relative; }
     .bx { box-sizing: border-box; border: 1px solid rgba(255,255,255,.09); border-radius: 10px; background: #0c0c0d; overflow: hidden; }
-    .bx:not(.gh) { position: absolute; top: 0; left: 0; right: 0; z-index: 5; transition: box-shadow .25s ease; } .bx.gh { visibility: hidden; pointer-events: none; }
-    .bx.fo:hover, .bx.fo:has(:focus-visible) { box-shadow: 0 14px 28px rgba(0,0,0,.65); }
     .hd { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; }
     .hd:hover { background: rgba(255,255,255,.04); } .hd:focus-visible { outline: 2px solid #22d3ee; outline-offset: -2px; }
     .hd img { width: 28px; height: 28px; flex: none; border-radius: 6px; }
@@ -4510,11 +4508,11 @@
   function decorateTotalMatches() {
     const old = document.querySelectorAll(`[${TM_BOX}]`);
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    const card = document.querySelector('section.profile-summary-panel[aria-label="Recent matches"]')
-      || document.querySelector("ul.profile-form-matches")?.closest("section");
+    // In the middle card, under Mercurial (v8.1.6; before that above Best map): the three columns come out about as tall.
+    const card = profileFormCard();
     if (!steam || !card || !apiFeat("featProfile")) { old.forEach((x) => x.remove()); tmKey = ""; return; }
     const p = profileOf(steam);
-    const after = card.querySelector(":scope > ul.profile-form-matches");
+    const after = card.querySelector(`:scope > [${MC_BOX}]`) || card.querySelector(":scope > .profile-rating-range") || card.querySelector(":scope > .profile-form-tiles");
     const key = `${steam}|${p ? p.total_matches : "…"}`;
     const host0 = old[0];
     if (key === tmKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;

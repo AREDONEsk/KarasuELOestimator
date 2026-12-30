@@ -24,7 +24,7 @@ async function run(browser, { featProfile = true } = {}) {
   await page.waitForTimeout(1800);
   const st = await page.evaluate(() => {
     const all = document.querySelectorAll("[data-kee-mercurial]"), r = all[0]?.shadowRoot;
-    return { n: all.length, left: getComputedStyle(document.querySelector(".mercurial-summary")).display, next: all[0]?.nextElementSibling?.className,
+    return { n: all.length, left: getComputedStyle(document.querySelector(".mercurial-summary")).display, next: all[0]?.nextElementSibling?.hasAttribute("data-kee-totalmatches") && all[0].nextElementSibling.nextElementSibling?.className,
       head: r?.querySelector(".hd")?.textContent };
   });
   return { page, st };
@@ -33,7 +33,7 @@ async function run(browser, { featProfile = true } = {}) {
   const browser = await chromium.launch();
   const [a, c] = await Promise.all([run(browser), run(browser, { featProfile: false })]);
   check(a.st.n === 1 && a.st.left === "none", "one card, the left button is hidden");
-  check(a.st.next === "profile-panel-footer", `above the footer (${a.st.next})`);
+  check(a.st.next === "profile-panel-footer", `Mercurial, then Total matches, then the footer (${a.st.next})`);
   check(a.st.head === "MercurialClean", a.st.head);
   await a.page.screenshot({ path: path.join(__dirname, "mercurial.png") });
   await a.page.evaluate(() => document.querySelector("[data-kee-mercurial]").shadowRoot.querySelector(".hd").click());
