@@ -2781,11 +2781,9 @@
     }
   }
 
-  // ---------- Karasu XP levels (v6.8.6 hover card frame, v6.8.7 match room) ----------
-  // v6.8.6: the hover card's frame is in the player's Karasu XP level colour (Progression update, 2026-12-21).
+  // ---------- Karasu XP levels (v6.8.7 match room) ----------
   // Karasu's public REST endpoint gives anyone's level ({ level, equippedTitle, medals }); the colours are
   // Karasu's own table (it changes every 50 levels) and level 1000 gets its turning rainbow ring.
-  // Level 0 (no XP yet this year) keeps the plain frame. Miroslav: colour only, no XP text on the card.
   const XP_MAX = 1000;
   const XP_STEP = 600; // XP per level
   const XP_WAIT = 2 * 60e3; // how long the Last match strip waits for a game's XP
@@ -4139,7 +4137,9 @@
     // (justify-content: space-between), which left big gaps (v8.1.5). Keep them together at the top, with the buttons at the bottom
     // like the other columns' links, and the Elo clear of a Karasu+ avatar's frame (v8.1.6).
     ensureCss("kee-pid-css", `.profile-identity-content { justify-content: flex-start !important; }
-      .profile-identity-content > .profile-identity-standing { margin-top: 12px; } .profile-identity-content > .profile-identity-credentials, .profile-identity-content > .profile-identity-actions { margin-top: auto; }`);
+      .profile-identity-content > .profile-identity-standing { margin-top: 12px; } .profile-identity-content > .profile-identity-actions { margin-top: auto; }
+      section:has(> [data-kee-totalmatches]) > ul.profile-form-matches { flex: 1 0 auto; display: flex; flex-direction: column; }
+      section:has(> [data-kee-totalmatches]) > ul.profile-form-matches > li { flex: 1 0 auto; display: flex; } section:has(> [data-kee-totalmatches]) > ul.profile-form-matches > li > a { flex: 1; min-width: 0; }`);
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1] || null;
     if (steam) seeForm(steam, document.querySelector(".profile-identity-name")?.getAttribute("title"), p.elo, p.rating, p.wins + p.losses);
     const key = `${location.pathname}|${p.elo}|${p.wins}|${p.losses}|${p.rating}|${p.gained}`;
@@ -4260,7 +4260,7 @@
     if (!force) profiles.set(steam, null); // the old answer stays on the page while a fresh one is asked for
     const here = () => location.pathname.startsWith(`/players/${steam}`), put = (d) => {
       profiles.set(steam, d);
-      if (alive()) { decorateTotalMatches(); decorateBestMap(); goldWins(); }
+      if (alive()) { decorateMercurial(); decorateTotalMatches(); decorateBestMap(); goldWins(); }
     };
     try { put(await getPlayer(steam, { ttl: statTtl(steam), prio: 4, want: here, fresh: put, force })); }
     catch { if (had) return; failedCard(profiles, steam, () => { decorateTotalMatches(); decorateBestMap(); }); put(profiles.get(steam)); }
@@ -4296,7 +4296,7 @@
     if (!recent.length && !table.length) return;
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1], on = !!steam && apiFeat("featProfile"), p = on ? profileOf(steam) : null, d = p && !p.failed ? p : null;
     const api = d?.recent_matches || [], has = (id) => api.find((g) => String(g.match_id).toLowerCase() === id);
-    const dots = [...document.querySelectorAll(".profile-form-strip .profile-form-dot")].reverse().map((x) => ({ elo: num(x.title) }));
+    const dots = [...document.querySelectorAll(".profile-form-strip .profile-form-dot")].reverse().map((x) => ({ elo: num(x.title), hltv: d?.last_20?.rating >= 1.18 ? d.last_20.rating : NaN })); // no HLTV of their own: a player this good on average most likely played well
     const out = new Map();
     for (const list of d ? [recent, table] : []) {
       // Only games in a row count, so a list must be a stretch of the strip: a map filter would leave games out, and the
@@ -4371,14 +4371,16 @@
     ${HL_CSS}`;
   const bmWinCol = (p) => (p >= 0.6 ? "#34d399" : p >= 0.45 ? "#e4e4e7" : "#f05252");
   let bmKey = "";
+  // Best map: in the Last 30 games card (v8.2.1, Miroslav; before that under Recent matches).
+  const matchesCard = () => document.querySelector('section.profile-summary-panel[aria-label="Recent matches"]')
+    || document.querySelector("ul.profile-form-matches")?.closest("section");
   function decorateBestMap() {
     const old = document.querySelectorAll(`[${BM_BOX}]`);
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    const card = document.querySelector('section.profile-summary-panel[aria-label="Recent matches"]')
-      || document.querySelector("ul.profile-form-matches")?.closest("section");
+    const card = profileFormCard();
     if (!steam || !card || !apiFeat("featProfile")) { old.forEach((x) => x.remove()); bmKey = ""; return; }
     const p0 = profileOf(steam), r = p0 && (p0.failed ? p0 : bestMapOf(p0));
-    const after = card.querySelector(":scope > ul.profile-form-matches");
+    const after = card.querySelector(":scope > .profile-rating-range") || card.querySelector(":scope > .profile-form-tiles");
     const key = `${steam}|${r ? `${r.games}|${r.best?.name}|${r.best?.w}-${r.best?.l}|${r.worst?.name}` : "…"}`;
     const host0 = old[0];
     if (key === bmKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
@@ -4472,6 +4474,7 @@
     .mc { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
     @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
     @media (prefers-reduced-motion: reduce) { .mc { animation: none; } }
+    .mc.l { margin: 0; padding: 0; border: 0; }
     .bx { box-sizing: border-box; border: 1px solid rgba(255,255,255,.09); border-radius: 10px; background: #0c0c0d; overflow: hidden; }
     .hd { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; }
     .hd:hover { background: rgba(255,255,255,.04); } .hd:focus-visible { outline: 2px solid #22d3ee; outline-offset: -2px; }
@@ -4513,13 +4516,15 @@
   function decorateMercurial() {
     const old = document.querySelectorAll(`[${MC_BOX}]`);
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    const card = profileFormCard(), src = document.querySelector("button.mercurial-summary");
+    // v8.2.1 (Miroslav): in the left card above its buttons, with Best map in the middle. Without a Best map it fills the middle.
+    const p = steam && apiFeat("featProfile") ? profileOf(steam) : false, left = !!(p === null || p === undefined || (p && !p.failed && bestMapOf(p)?.best));
+    const card = left ? document.querySelector(".profile-identity-content") : profileFormCard(), src = document.querySelector("button.mercurial-summary");
     const show = (b) => { b.style.removeProperty("display"); b.removeAttribute("data-kee-moved"); };
     if (!steam || !card || !src || !feat("featProfile")) { old.forEach((x) => x.remove()); document.querySelectorAll("button.mercurial-summary[data-kee-moved]").forEach(show); mcKey = ""; return; }
     const pill = src.querySelector(".mercurial-summary__band"), band = pill?.textContent.trim() || "", col = pill?.style.getPropertyValue("--band").trim() || "#a1a1aa";
     const note = band ? "" : src.querySelector(".mercurial-summary__note")?.textContent.trim() || "";
-    const key = `${steam}|${band}|${note}`;
-    const after = card.querySelector(":scope > .profile-rating-range") || card.querySelector(":scope > .profile-form-tiles");
+    const key = `${steam}|${band}|${note}|${left}`;
+    const after = left ? card.querySelector(":scope > .profile-identity-credentials") : card.querySelector(":scope > .profile-rating-range") || card.querySelector(":scope > .profile-form-tiles");
     if (!src.hasAttribute("data-kee-moved")) { src.style.setProperty("display", "none", "important"); src.setAttribute("data-kee-moved", ""); }
     const host0 = old[0];
     if (key === mcKey && old.length === 1 && host0.parentElement === card) {
@@ -4531,7 +4536,7 @@
     const host = document.createElement("div");
     host.setAttribute(MC_BOX, "");
     const root = host.attachShadow({ mode: "open" });
-    const box = h("div", "mc"), bx = h("div", "bx"), hd = h("button", "hd");
+    const box = h("div", left ? "mc l" : "mc"), bx = h("div", "bx"), hd = h("button", "hd");
     hd.type = "button";
     hd.title = "Mercurial checks match demos for cheating. Click for the full Mercurial tab.";
     hd.addEventListener("click", () => document.querySelector("button.mercurial-summary")?.click());
@@ -4549,7 +4554,7 @@
   // ---------- Total matches played: between Recent matches and Best map (v5.8.9) ----------
   const TM_BOX = "data-kee-totalmatches";
   const TM_CSS = `
-    :host { display: flex; flex-direction: column; flex: 1 0 auto; font-family: inherit; }
+    :host { display: block; font-family: inherit; }
     .tm { margin-top: 12px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
     @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
     @media (prefers-reduced-motion: reduce) { .tm { animation: none; } }
@@ -4558,8 +4563,7 @@
     .info { width: 13px; height: 13px; border-radius: 50%; border: 1px solid #55555e; color: #77777f; font-size: 9px; font-weight: 700;
       display: inline-flex; align-items: center; justify-content: center; cursor: help; }
     .head small { font-size: 11px; color: #6f6f78; }
-    /* What is left of the card's height goes into this box instead of an empty stretch under it (v8.2.0). */
-    .tm { flex: 1; display: flex; flex-direction: column; } .body { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 10px;
+    .body { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 10px;
       background: rgba(255,255,255,.025); border: 1px solid rgba(255,255,255,.07); }
     .big { display: flex; align-items: baseline; gap: 7px; }
     .big b { font-size: 30px; font-weight: 900; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
@@ -4577,11 +4581,11 @@
   function decorateTotalMatches() {
     const old = document.querySelectorAll(`[${TM_BOX}]`);
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    // In the middle card, under Mercurial (v8.1.6; before that above Best map): the three columns come out about as tall.
-    const card = profileFormCard();
+    // Under Recent matches (v8.2.1, Miroslav), whose rows take what is left of the card's height.
+    const card = matchesCard();
     if (!steam || !card || !apiFeat("featProfile")) { old.forEach((x) => x.remove()); tmKey = ""; return; }
     const p = profileOf(steam);
-    const after = card.querySelector(`:scope > [${MC_BOX}]`) || card.querySelector(":scope > .profile-rating-range") || card.querySelector(":scope > .profile-form-tiles");
+    const after = card.querySelector(":scope > ul.profile-form-matches");
     const key = `${steam}|${p ? p.total_matches : "…"}`;
     const host0 = old[0];
     if (key === tmKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
@@ -4611,345 +4615,6 @@
     root.append(st, box);
     if (after) after.after(host); else card.append(host);
   }
-
-  // ---------- Hover cards on player names (v5.3.6) ----------
-  // Hover a player's name anywhere on Karasu (match room, leaderboard, queue party cards, friend lists, any
-  // profile link) for a mini profile: Elo, Plays like (form Elo, in its level's colour), role and
-  // the last 20 matches. Miroslav picked mockup 1 (tiles). Nothing is asked for until the pointer has
-  // rested on a name for HC_DELAY ms, and the answer is the same one the profile and the match room use (api.js keeps it).
-  const HC_DELAY = 600, HC_HIDE = 180;
-  function hcFrame(c, xp) {
-    c.classList.remove("xp", "xmax");
-    c.style.removeProperty("--xc");
-    if (!(xp >= XP_MIN)) return;
-    c.classList.add("xp");
-    c.style.setProperty("--xc", xpColour(xp));
-    if (xp >= XP_MAX) { c.classList.add("xmax"); const r = h("i", "ring"); r.append(h("b")); c.prepend(r); }
-  }
-  const hcData = new Map(); // steam -> Promise of the card's numbers
-  async function hcLoad(steam) {
-    const d = await getPlayer(steam, { ttl: statTtl(steam), prio: 6 }), num = (x) => (x == null || !Number.isFinite(Number(x)) ? null : Number(x));
-    const l = d?.last_20 || {}, f = apiForm(d), elo = num(d?.elo?.current), games = num(l.matches) || 0;
-    const out = { elo: elo === null ? null : Math.round(elo), n: games, r: f.r, name: d?.player?.name || null, xp: xpOf(d)?.level,
-      kd: num(l.kd), adr: num(l.adr), wr: num(l.win_rate), hs: num(l.hs_pct), total: num(d?.total_matches), streak: d?.streak || null, role: roleOf(d?.role), bm: bestMapOf(d) };
-    noteForm(steam, d);
-    if (out.elo !== null && f.r !== null) out.fe = Math.max(0, Math.round(M.formElo(out.elo, f.r, f.n)));
-    return out;
-  }
-  // K/D and ADR in five tiers: red, white, green, gold, cyan.
-  const hcTier = (x, cut) => ["#f87171", "#ffffff", "#4ade80", "#fbbf24", "#22d3ee"][cut.filter((c) => x >= c).length];
-  function hcGet(steam) {
-    if (!hcData.has(steam)) {
-      const p = hcLoad(steam);
-      hcData.set(steam, p);
-      p.catch(() => hcData.delete(steam));
-      setTimeout(() => { if (hcData.get(steam) === p) hcData.delete(steam); }, TTL.live); // the cache keeps it across tabs
-    }
-    return hcData.get(steam);
-  }
-  // The first bit of text in the element: the name, without the Elo or badges next to it.
-  function hcNameOf(el) {
-    const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), got = [];
-    for (let n = tw.nextNode(); n; n = tw.nextNode()) { const t = n.textContent.trim(); if (t && !/^[\d\s,.]+$/.test(t)) got.push(t); }
-    // Without a picture the avatar shows the name's first letters: skip those for the name itself.
-    const init = got[0]?.length <= 2 ? got.slice(1).find((t) => t.toLowerCase().startsWith(got[0].toLowerCase())) : null;
-    return (init || got[0] || "").slice(0, 32);
-  }
-  const hcSteamIn = (a) => a?.getAttribute("href")?.match(/\/players\/(\d{6,})/)?.[1] || null;
-  // What the pointer is on: { el: the element the card hangs from, steam } or { el, name, elo }, or null.
-  function hcTarget(t) {
-    if (t && t.nodeType === 3) t = t.parentElement;
-    if (!t || t.nodeType !== 1 || t.closest("[data-kee-hc]")) return null;
-    // Friends panel (v7.7.8): Karasu's friend rows carry no Steam ID, so it comes from the page's own friend list.
-    const fr = t.closest(".friend-row__main");
-    if (fr) {
-      const name = fr.querySelector(".friend-row__name")?.textContent.trim(), f = friendOf(fr);
-      if (!name || f === null) return null; // two friends share this name and can't be told apart
-      return { el: fr, steam: f?.id || null, name, elo: f?.elo ?? null, beside: fr.closest(".friends-panel") };
-    }
-    const a = t.closest('a[href*="/players/"]');
-    if (a) {
-      const steam = hcSteamIn(a);
-      // Not a link to the profile you're already on, and not a big block (a whole card or row) that merely links.
-      if (!steam || location.pathname.startsWith(`/players/${steam}`)) return null;
-      const r = a.getBoundingClientRect();
-      if (r.height > 120 || r.width > 520) {
-        const leaf = t.closest("span, b, strong, p, div, h1, h2, h3, h4, img");
-        if (!leaf || !a.contains(leaf) || !/\S/.test(leaf.textContent) && leaf.tagName !== "IMG") return null;
-        return { el: leaf, steam };
-      }
-      return { el: a, steam };
-    }
-    // Match room rows (v5.4.1): Karasu's name is a button, not a link, so the Steam ID comes from the
-    // match line-up we already load for the row badges (by name).
-    const mb = t.closest(".match-overview__player-name");
-    if (mb) {
-      const name = mb.textContent.trim();
-      const meta = mb.closest(".match-overview__player, li")?.querySelector(".match-overview__rank");
-      const info = name ? lineupInfo(name) : null;
-      return name ? { el: mb, steam: info?.steam ? String(info.steam) : null, name, elo: meta ? elosIn(meta)[0] ?? null : null } : null;
-    }
-    const party = t.closest(".party-card");
-    if (party) {
-      const nm = party.querySelector(".bottom-0.text-center")?.firstElementChild;
-      if (!nm || !nm.contains(t)) return null;
-      const info = nm.parentElement;
-      const name = nm.textContent.trim(), elo = elosIn(info)[0] ?? null;
-      const own = party.closest(".party-card-own") || party.parentElement?.classList.contains("party-card-own");
-      const steam = cardSteam(party) || partySteam(name) || (own ? karasuMe() || (settings.mySteam ? String(settings.mySteam) : null) : null);
-      return name ? { el: nm, steam, name, elo } : null;
-    }
-    const inv = t.closest(".invite-friend-name");
-    if (inv) {
-      const row = inv.closest("li.invite-friend");
-      const meta = row?.querySelector(".invite-friend-meta");
-      return { el: inv, steam: cardSteam(row), name: inv.textContent.trim(), elo: meta ? elosIn(meta)[0] ?? null : null };
-    }
-    return null;
-  }
-  const HC_CSS = `
-    :host { all: initial; position: fixed; z-index: 2147483000; font-family: Inter, system-ui, sans-serif; }
-    .c { width: 320px; box-sizing: border-box; padding: 13px; border-radius: 12px; background: #0d0d10; border: 1px solid #2a2a31;
-      box-shadow: 0 18px 40px rgba(0,0,0,.7), 0 0 0 1px rgba(0,0,0,.6); color: #a1a1aa; font-size: 12px; line-height: 1.3;
-      animation: hcIn .14s ease-out both; }
-    @keyframes hcIn { from { opacity: 0; transform: translateY(var(--dy, -4px)); } }
-    @media (prefers-reduced-motion: reduce) { .c, .sk i { animation: none !important; } }
-    /* v6.8.6: frame in the player's XP level colour; level 1000 gets Karasu's turning rainbow ring. */
-    .c.xp { border-color: var(--xc); box-shadow: 0 18px 40px rgba(0,0,0,.7), 0 0 0 1px color-mix(in srgb, var(--xc) 45%, transparent),
-      0 0 16px color-mix(in srgb, var(--xc) 32%, transparent); }
-    .c.xmax { position: relative; border-color: transparent; box-shadow: 0 18px 40px rgba(0,0,0,.7), 0 0 22px #e4ae3966, 0 0 34px #8847ff44; }
-    .ring { position: absolute; inset: -1px; border-radius: 12px; padding: 2px; overflow: hidden; pointer-events: none;
-      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
-      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-    .ring b { position: absolute; left: 50%; top: 50%; width: 680px; height: 680px; margin: -340px 0 0 -340px;
-      background: conic-gradient(#22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39, #22d3ee); animation: hcSpin 6s linear infinite; }
-    @keyframes hcSpin { to { transform: rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) { .ring b { animation: none !important; } }
-    .hd { display: flex; align-items: center; gap: 10px; }
-    .hx { --lc: #8a8b96; width: 30px; height: 33px; flex: none; }
-    /* v5.9.7: role emblems on the header hex, round like the queue card's avatar emblems. */
-    .hd > .hx { position: relative; }
-    .rem { position: absolute; display: grid; place-items: center; border-radius: 50%; color: var(--rc); background: #0b0c10;
-      box-shadow: 0 0 0 1.5px var(--rc), 0 0 0 3px #0d0d10; }
-    .rem.r1 { width: 15px; height: 15px; right: -6px; bottom: -3px; } .rem.r1 svg { width: 9px; height: 9px; }
-    .rem.r2 { width: 12px; height: 12px; left: -5px; bottom: -2px; opacity: .85; } .rem.r2 svg { width: 7px; height: 7px; }
-    .rl { font-size: 10.5px; font-weight: 700; margin-top: 2px; white-space: nowrap; letter-spacing: .02em; }
-    .rl span + span { color: #8a8a93; font-weight: 600; margin-left: 5px; }
-    .hx > svg { display: block; width: 100%; height: 100%; }
-    .hx > svg path { fill: color-mix(in srgb, var(--lc) 18%, #0d0d10); stroke: var(--lc); stroke-width: 2.5; }
-    .who { min-width: 0; flex: 1; }
-    .nm { font-size: 15px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .sub { font-size: 11.5px; color: #8a8a93; margin-top: 1px; white-space: nowrap; }
-    .pill { flex: none; font-size: 9.5px; font-weight: 800; letter-spacing: .06em; padding: 3px 7px; border-radius: 999px; text-transform: uppercase; }
-    .pill.warm { background: rgba(239,68,68,.16); color: #fca5a5; }
-    .pill.hot { background: rgba(251,191,36,.16); color: #fbbf24; }
-    .pill.ultra { background: rgba(34,211,238,.16); color: #67e8f9; }
-    .fl { --lc: #8a8b96; margin: 11px 0; padding: 9px 11px; border-radius: 9px; display: flex; align-items: center; gap: 10px;
-      background: linear-gradient(90deg, color-mix(in srgb, var(--lc) 13%, transparent), color-mix(in srgb, var(--lc) 2%, transparent));
-      border: 1px solid color-mix(in srgb, var(--lc) 30%, transparent); }
-    .fl .hx { width: 24px; height: 27px; }
-    .fl .grow { flex: 1; min-width: 0; }
-    .k { font-size: 10.5px; color: #8a8a93; font-weight: 600; }
-    .fe { font-size: 19px; font-weight: 800; color: var(--lc); font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .fe small { font-size: 12px; font-weight: 700; margin-left: 6px; } .up { color: #34d399; } .dn { color: #f87171; }
-    .hl { text-align: right; } .hl b { display: block; font-size: 16px; font-weight: 800; margin-top: 1px; font-variant-numeric: tabular-nums; }
-    .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
-    .ti { position: relative; overflow: hidden; min-height: 80px; padding: 8px 8px 7px; border-radius: 9px; background: #131317; border: 1px solid #1f1f24; box-sizing: border-box; }
-    .ti .v { font-size: 19px; font-weight: 800; margin-top: 6px; line-height: 1; font-variant-numeric: tabular-nums; }
-    .ti .v.wd { font-size: 12.5px; line-height: 19px; white-space: nowrap; }
-    .ti .v.wd.long { font-size: 9.5px; letter-spacing: -.02em; } /* Unsportsmanlike */
-    .ti .s { font-size: 10.5px; font-weight: 700; margin-top: 5px; }
-    .ti .none { font-size: 11px; color: #6b6b74; margin-top: 8px; line-height: 1.35; }
-    .ti svg.ic { position: absolute; right: 7px; top: 23px; width: 26px; height: 26px; }
-    .ti.beh svg.ic { top: 6px; width: 20px; height: 20px; } /* beside the label, so the longest rank fits */
-    .ti .s small { display: block; color: #8a8a93; font-weight: 600; margin-top: 2px; }
-    .foot { display: flex; justify-content: space-between; font-size: 10.5px; color: #5f5f68; margin-top: 9px; }
-    /* v5.5.3 (Miroslav): a button row like Karasu's own friend card. */
-    .acts { display: flex; justify-content: space-around; margin: 10px -13px -13px; padding: 7px 8px; border-top: 1px solid #1f1f25; }
-    .acts a, .acts button { all: unset; box-sizing: border-box; width: 34px; height: 30px; border-radius: 7px; display: inline-flex; align-items: center;
-      justify-content: center; color: #8f8f99; cursor: pointer; transition: background .12s, color .12s; }
-    .acts a:hover, .acts button:hover { background: #1c1c22; color: #fff; }
-    .acts .ok { color: #4ade80 !important; }
-    .acts svg { width: 17px; height: 17px; display: block; }
-    .msg { font-size: 12px; color: #8a8a93; margin: 10px 0; }
-    .sk i { display: block; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #17171b, #222228, #17171b); background-size: 200% 100%;
-      animation: hcSk 1.1s linear infinite; margin-top: 8px; }
-    @keyframes hcSk { to { background-position: -200% 0; } }
-    ${HL_CSS}`;
-  let hcHost = null, hcFor = null, hcShowT = 0, hcHideT = 0, hcSeq = 0, hcShut = null; // hcShut: the name you clicked, no card on it until you leave it
-  function hcClose() {
-    clearTimeout(hcShowT); clearTimeout(hcHideT);
-    hcSeq++;
-    hcHost?.remove(); hcHost = null; hcFor = null;
-  }
-  function hcPlace({ el: anchor, beside }) {
-    if (!hcHost) return;
-    const r = anchor.getBoundingClientRect(), c = hcHost.shadowRoot.querySelector(".c");
-    const w = c.offsetWidth, ht = c.offsetHeight, vw = innerWidth, vh = innerHeight;
-    // A narrow list (the Friends panel): next to it, so the card doesn't cover the other rows and their buttons.
-    const p = beside?.getBoundingClientRect();
-    const x = !p ? -1 : p.left - 8 - w >= 8 ? p.left - 8 - w : p.right + 8 + w <= vw - 8 ? p.right + 8 : -1;
-    if (x >= 0) {
-      hcHost.style.top = `${Math.round(Math.max(8, Math.min(vh - ht - 8, r.top)))}px`;
-      hcHost.style.left = `${Math.round(x)}px`;
-      return;
-    }
-    const below = r.bottom + 8 + ht <= vh - 8 || r.top - 8 - ht < 8;
-    const top = below ? r.bottom + 8 : r.top - 8 - ht;
-    const left = Math.max(8, Math.min(vw - w - 8, r.left));
-    hcHost.style.top = `${Math.round(Math.max(8, top))}px`;
-    hcHost.style.left = `${Math.round(left)}px`;
-    c.style.setProperty("--dy", below ? "-4px" : "4px");
-  }
-  function hcHexEl(lv) { const x = h("span", "hx"); x.style.setProperty("--lc", lv.color); x.append(hexSvg(lv, 21)); return x; }
-  function hcFill(c, tg, d) {
-    c.textContent = "";
-    hcFrame(c, feat("featXp") ? d?.xp : null);
-    const name = tg.name || hcNameOf(tg.el);
-    const hd = h("div", "hd");
-    const who = h("div", "who");
-    const nm = h("div", "nm", d?.name || name || "Player");
-    who.append(nm);
-    if (d && d.elo !== null) {
-      const lv = M.level(d.elo);
-      const hx = hcHexEl(lv);
-      hd.append(hx);
-      who.append(h("div", "sub", `${d.elo.toLocaleString()} Elo · ${lv.label}`));
-      if (d.role && settings.queueRoles) hcRole(hx, who, d.role, d.name || name || "Player");
-    } else if (d) who.append(h("div", "sub", "No rated games yet"));
-    hd.append(who);
-    const tier = d?.fe != null ? formTier(d.fe - d.elo, d.elo) : "";
-    if (tier) hd.append(Object.assign(h("span", `pill ${tier}`, TIER_NAME[tier]), { title: tierWhy(d.fe - d.elo, d.elo) }));
-    c.append(hd);
-    if (!d) { // still loading
-      const sk = h("div", "sk"); sk.append(h("i"), h("i"), h("i")); sk.lastChild.style.width = "60%";
-      c.append(sk);
-      return;
-    }
-    if (d.failed) { c.append(h("div", "msg", "Couldn't load this player right now.")); return; }
-    if (d.fe != null) {
-      const flv = M.level(d.fe), gap = d.fe - d.elo;
-      const fl = h("div", "fl");
-      fl.style.setProperty("--lc", flv.color);
-      const g = h("div", "grow");
-      const fe = h("div", "fe", d.fe.toLocaleString());
-      if (gap) fe.append(h("small", gap > 0 ? "up" : "dn", `${gap > 0 ? "+" : "−"}${Math.abs(gap).toLocaleString()}`));
-      g.append(h("div", "k", "Plays like"), fe);
-      const hl = h("div", "hl");
-      hl.append(h("div", "k", `HLTV · last ${d.n}`), h("b", hltvTone(d.r), d.r.toFixed(2)));
-      fl.append(g, hl, hcHexEl(flv));
-      fl.title = formPlain(d.elo, d.fe, d.r, d.n);
-      c.append(fl);
-    } else c.append(h("div", "msg", "Not enough rated games for Plays like yet."));
-    const tiles = h("div", "tiles");
-    const tile = (k, v, col, sub, tip) => {
-      const t = h("div", "ti"), b = h("div", "v", v);
-      if (col) b.style.color = col;
-      t.append(h("div", "k", k), b);
-      if (sub) t.append(h("div", "s", sub));
-      if (tip) t.title = tip;
-      tiles.append(t);
-    };
-    if (d.kd !== null) tile("K/D", d.kd.toFixed(2), hcTier(d.kd, [0.9, 1.15, 1.5, 1.8]));
-    if (d.adr !== null) tile("ADR", String(Math.round(d.adr)), hcTier(d.adr, [65, 80, 95, 105]));
-    if (d.wr !== null) tile("Win rate", `${Math.round(d.wr)}%`, TINT[winTone(d.wr)]);
-    const sn = Number(d.streak?.matches) || 0, sr = d.streak?.result;
-    if (sn && (sr === "win" || sr === "loss")) tile("Streak", `${sn}${sr === "win" ? "W" : "L"}`, sr === "win" ? TINT.good : TINT.bad, "", `${sn} ${sr === "win" ? (sn === 1 ? "win" : "wins") : (sn === 1 ? "loss" : "losses")} in a row`);
-    const foot = h("div", "foot");
-    foot.append(h("span", "", d.n ? `Last ${d.n} games` : "No games yet"));
-    if (d.total !== null) foot.append(h("span", "", `${d.total.toLocaleString()} matches in all`));
-    c.append(tiles, foot);
-    if (tg.steam) c.append(hcActs(tg.steam));
-  }
-  // v5.9.7: the role emblem bottom-right on the hex, and its name on a short line under the Elo.
-  function hcRole(hx, who, role, name) {
-    const e = h("span", "rem r1");
-    e.style.setProperty("--rc", ROLE_LOOK[role][1]);
-    e.innerHTML = ROLE_ICON[role];
-    hx.append(e);
-    hx.title = roleTip(name, role);
-    const rl = h("div", "rl"), t = h("span", "", ROLE_LOOK[role][0]);
-    t.style.color = ROLE_LOOK[role][1];
-    rl.append(t);
-    rl.title = hx.title;
-    who.append(rl);
-  }
-  // Profile, Steam profile, copy Steam ID. Karasu's own chat / invite / remove-friend buttons need its signed-in
-  // session, so they stay on Karasu's card.
-  const HC_ICON = {
-    profile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
-    steam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="15.5" cy="9.5" r="2.5"/><path d="m2.6 14.2 5.2 2.2"/><circle cx="9.5" cy="16.8" r="1.9"/><path d="m13.6 11.2-2.6 3.8"/></svg>',
-    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V5a2 2 0 0 1 2-2h11"/></svg>',
-    done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>',
-  };
-  function hcActs(steam) {
-    const row = h("div", "acts");
-    const link = (href, icon, title, blank) => {
-      const a = document.createElement("a");
-      a.href = href; a.title = title; a.innerHTML = HC_ICON[icon];
-      if (blank) { a.target = "_blank"; a.rel = "noopener noreferrer"; } else a.addEventListener("click", () => setTimeout(hcClose, 0));
-      return a;
-    };
-    const cp = document.createElement("button");
-    cp.title = "Copy Steam ID"; cp.innerHTML = HC_ICON.copy;
-    cp.addEventListener("click", async (e) => {
-      e.preventDefault(); e.stopPropagation();
-      try { await navigator.clipboard.writeText(steam); } catch { return; }
-      cp.innerHTML = HC_ICON.done; cp.classList.add("ok"); cp.title = "Copied";
-      setTimeout(() => { cp.innerHTML = HC_ICON.copy; cp.classList.remove("ok"); cp.title = "Copy Steam ID"; }, 1400);
-    });
-    row.append(link(`/players/${steam}`, "profile", "Open Karasu profile"), link(`https://steamcommunity.com/profiles/${steam}`, "steam", "Open Steam profile", true), cp);
-    return row;
-  }
-  async function hcOpen(tg) {
-    const seq = ++hcSeq;
-    hcHost?.remove();
-    hcHost = document.createElement("div");
-    hcHost.setAttribute("data-kee-hc", "");
-    hcFor = tg.el;
-    const root = hcHost.attachShadow({ mode: "open" });
-    const st = document.createElement("style");
-    st.textContent = HC_CSS;
-    const c = h("div", "c");
-    root.append(st, c);
-    hcHost.addEventListener("mouseenter", () => clearTimeout(hcHideT));
-    hcHost.addEventListener("mouseleave", () => { clearTimeout(hcHideT); hcHideT = setTimeout(hcClose, HC_HIDE); });
-    document.body.append(hcHost);
-    hcFill(c, tg, null);
-    hcPlace(tg);
-    // Scrolling inside our own shadow roots never reaches the document's scroll listener.
-    const within = tg.el.getRootNode();
-    if (within !== document) within.addEventListener("scroll", hcClose, { passive: true, capture: true, once: true });
-    let d;
-    try { d = await hcGet(tg.steam); } catch { d = { failed: true }; }
-    if (seq !== hcSeq || !hcHost) return;
-    hcFill(c, tg, d);
-    hcPlace(tg);
-  }
-  function hcOver(e) {
-    if (!alive() || noApi()) return; // hover cards are always on (v5.6.5, no switch), but need Karasu's answers
-    if (hcHost && (e.composedPath?.() || []).includes(hcHost)) { clearTimeout(hcHideT); return; }
-    // The innermost element, also inside our own (open) shadow roots, whose events are retargeted to the host.
-    let tg = hcTarget(e.composedPath?.()[0] || e.target);
-    if (!tg?.steam) tg = null; // the API knows players by Steam ID only
-    if (tg && tg.el === hcFor) { clearTimeout(hcHideT); return; }
-    clearTimeout(hcShowT);
-    if (tg && tg.el === hcShut) return;
-    hcShut = null;
-    if (!tg) { if (hcHost) { clearTimeout(hcHideT); hcHideT = setTimeout(hcClose, HC_HIDE); } return; }
-    if (hcHost) { clearTimeout(hcHideT); hcHideT = setTimeout(hcClose, HC_HIDE); }
-    hcShowT = setTimeout(() => { if (tg.el.isConnected && tg.el.matches(":hover")) hcOpen(tg); }, HC_DELAY);
-  }
-  document.addEventListener("mouseover", hcOver, { passive: true });
-  document.addEventListener("scroll", () => { if (hcHost) hcClose(); }, { passive: true, capture: true });
-  document.addEventListener("pointerdown", (e) => {
-    const path = e.composedPath?.() || [];
-    if (hcHost && path.includes(hcHost)) return;
-    hcClose();
-    hcShut = hcTarget(path[0])?.el || null;
-  }, true);
-  addEventListener("popstate", hcClose);
-
 
   // ---------- Clashes: have you played with or against this player? ----------
   // On someone else's profile, a full-width "Clashes" button in the profile card's standing column, under the Elo progress
@@ -8702,7 +8367,7 @@
   // colour, flashes, and KARASU+ stamps in with "Level N · Free Karasu+ week unlocked"; the strip keeps a turning
   // rim in that colour and soft sparks while it's up. Level 1000: rainbow. XP lands a little after the Elo, so your
   // answer is asked for again in the first two minutes (resultAsk). Your level before the game is the last one seen
-  // this year (hover card, party card, profile, or the last game's check), kept in chrome.storage.local "xpMine".
+  // this year (party card, profile, or the last game's check), kept in chrome.storage.local "xpMine".
   const KP_STEP = 50;
   chrome.storage.local.get({ xpMine: null }, (v) => { if (!xpMine) xpMine = v.xpMine; });
   function xpSeen(steam, lv, xp) {
@@ -9197,7 +8862,7 @@
     if (!alive()) { watcher.disconnect(); return; }
     keepPanel(); // before the next frame, so a dropped panel never shows as a gap
     // Ignore changes inside our own boxes and the row decorations being added or removed.
-    const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX) || n.hasAttribute(PFBOX) || n.hasAttribute(DBOX) || n.hasAttribute(QBOX) || n.hasAttribute(XBOX) || n.hasAttribute(FBOX) || n.hasAttribute(SWBOX) || n.hasAttribute(SW_GAP) || n.hasAttribute("data-kee-hc"));
+    const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX) || n.hasAttribute(PFBOX) || n.hasAttribute(DBOX) || n.hasAttribute(QBOX) || n.hasAttribute(XBOX) || n.hasAttribute(FBOX) || n.hasAttribute(SWBOX) || n.hasAttribute(SW_GAP));
     if (records.every((r) => (r.target.closest && r.target.closest(`[${BOX}]`))
       || ((r.addedNodes.length || r.removedNodes.length) && [...r.addedNodes, ...r.removedNodes].every(ours)))) return;
     // Someone joined or left your party: Karasu keeps the places and swaps what is in them, so the cards are redrawn
@@ -9229,14 +8894,13 @@
     const go = () => { booting--; refresh(true); };
     if (globalThis.KeeNoApi) globalThis.KeeNoApi.ready.then(go); else go();
   });
-  globalThis.KeeNoApi?.onChange(() => { if (!alive()) return; hcClose(); lastKey = profileKey = ""; refresh(true); });
+  globalThis.KeeNoApi?.onChange(() => { if (!alive()) return; lastKey = profileKey = ""; refresh(true); });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area === "local" && c[SEEN_KEY]?.newValue && seenForms) seenForms = seenMerge(seenForms, c[SEEN_KEY].newValue);
     if (area !== "sync") return;
     for (const k of Object.keys(c)) settings[k] = c[k].newValue;
     if (c.perfMode) setPerf(c.perfMode.newValue === true);
     if (c.featMuteAnim) setMute(c.featMuteAnim.newValue === true);
-    if (c.featXp) hcData.clear(); // hover cards opened while it was off have no XP level
     refresh(true);
   });
 })();

@@ -56,7 +56,7 @@
   }
   window.addEventListener("message", async (e) => {
     if (e.source !== window || !e.data) return;
-    if (e.data.keeAsk === "friendElo") { // content.js: the Elo Karasu's friend list already holds, for the Friends panel's rows, hover cards and the Friends leaderboard
+    if (e.data.keeAsk === "friendElo") { // content.js: the Elo Karasu's friend list already holds, for the Friends panel's rows and the Friends leaderboard
       let list = [];
       try {
         list = (pinia()?._s?.get("matchmaking")?.friends || []).filter((f) => f?.name).map((f) => ({ id: f.steam_id ? String(f.steam_id) : null, name: String(f.name), pending: f.status === "Pending", avatar: String(f.avatar_url || ""), elo: Number(f.elo?.competitive ?? f.elo) || null }));

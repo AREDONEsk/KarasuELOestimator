@@ -102,7 +102,7 @@
     x.addEventListener("click", () => { shut = w; put(w, X_KEY); draw(); });
     const [title, text] = {
       auto: ["Karasu's API isn't answering", "Some features are hidden until it does. The extension tries again once a day. Win chance, Elo estimates and FORM still work."],
-      key: ["Add your free Karasu API key", `Karasu asks every player to use their own key. Without one, Karasu ELO Estimator only uses what the page shows: win chance, Elo estimates and FORM. With a key you also get map records, your session, hover cards and more.`],
+      key: ["Add your free Karasu API key", `Karasu asks every player to use their own key. Without one, Karasu ELO Estimator only uses what the page shows: win chance, Elo estimates and FORM. With a key you also get map records, your session, best maps and more.`],
       bad: ["Your Karasu API key doesn't work", bad === 403 ? "Karasu has turned off API access for this key. Until that changes, the extension only uses what the page shows." : "Karasu didn't accept it: it may be deleted or mistyped. Until you add a new one, the extension only uses what the page shows."],
     }[w];
     box.append(el("b", "", title), el("p", "", text));
