@@ -2799,6 +2799,11 @@
     const p = d?.progress, lv = Number(p?.level), xp = Number(p?.xp);
     return p && Number.isFinite(lv) && p.level != null ? { level: lv, xp: Number.isFinite(xp) && p.xp != null ? xp : null } : null;
   }
+  // What Karasu gives for XP levels, as its own Progress page has it (checked 2026-12-30): a free Karasu+ week at 50, 150, 250 …
+  // 950, and +1 on the season's KCS Service Medal at 100, 200 … 1000. (Until v8.2.8 we said Karasu+ came every 50 levels.)
+  // The step before and after a level: { from, at }; at = null when this year has no more.
+  const plusStep = (lv) => (lv < 50 ? { from: 0, at: 50 } : { from: Math.floor((lv - 50) / 100) * 100 + 50, at: lv >= 950 ? null : Math.floor((lv - 50) / 100) * 100 + 150 });
+  const medalStep = (lv) => ({ from: Math.min(XP_MAX, Math.floor(lv / 100) * 100), at: lv >= XP_MAX ? null : Math.floor(lv / 100) * 100 + 100 });
   const xpCache = new Map(); // Steam ID -> level, or null while loading
   // "XP rank visuals" switch (featXp, v7.2.6, on by default): off = no level to draw from, so every XP visual clears
   // itself, and no request. Not part of it: the Karasu+ moment, which needs your own level (own = ask for it anyway).
@@ -2970,7 +2975,7 @@
   // v6.8.8 (Miroslav picked block A): a progression block on every profile (v6.9.0: compact, one row,
   // above Plays like in the Elo card): an "XP" circle and "<level> / 1000" in the XP level colour, a bar across the year with a tick
   // every 50 levels, and Karasu's own Karasu+ badge filling from the bottom toward the next free week
-  // (every 50 levels). Level 1000: rainbow ring, full badge, "Max level". Levels reset every January.
+  // (at 50, 150, 250 …). Level 1000: rainbow ring, full badge, "Max level". Levels reset every January.
   const XPP = "data-kee-xpprof";
   const XP_HEPT = "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20500%20500%22%3E%3Cpath%20transform%3D%22matrix%280.73657%200%200%200.73657%2065.8575%2060.7575%29%22%20d%3D%22M250%208.991%20L434.547%2097.864%20L480.127%20297.561%20L352.416%20457.705%20L147.584%20457.705%20L19.873%20297.561%20L65.453%2097.864%20Z%22/%3E%3C/svg%3E";
   const XP_PLUS = "/badges/karasu-plus.svg?v=2"; // Karasu's Karasu+ badge (crow in a heptagon), read from the site
@@ -3037,8 +3042,8 @@
     old.forEach((x) => x.remove());
     xppKey = key;
     const max = lv >= XP_MAX, col = xpColour(lv);
-    const next = max ? null : (Math.floor(lv / 50) + 1) * 50;
-    const fill = max ? 100 : Math.round(((lv % 50) / 50) * 100);
+    const { from: prev, at: next } = plusStep(lv);
+    const fill = next ? Math.round(((lv - prev) / (next - prev)) * 100) : 100;
     const host = document.createElement("div");
     host.setAttribute(XPP, "");
     host.style.containerType = "inline-size";
@@ -3064,9 +3069,9 @@
     const bg = h("span", "ic bg"), hf = h("span", max ? "hf full" : "hf"), fg = h("span", "ic fg");
     cr.append(hf, bg, fg);
     const sm = h("small");
-    if (next) sm.append(h("span", "", "Free Karasu+ week"), h("b", "", `at ${next}`)); else sm.append(h("b", "", "Max level"));
+    if (next) sm.append(h("span", "", "Free Karasu+ week"), h("b", "", `at ${next}`)); else sm.append(h("b", "", max ? "Max level" : "All unlocked"));
     kp.append(cr, sm);
-    kp.title = next ? `A free week of Karasu+ every 50 levels: the next one at level ${next} (${next - lv} to go)` : "Level 1000: the top of this year's progression";
+    kp.title = next ? `A free week of Karasu+ at levels 50, 150, 250 and so on: the next one at level ${next} (${next - lv} to go)` : max ? "Level 1000: the top of this year's progression" : "You have every free Karasu+ week of this year";
     b.title = `Karasu XP level ${lv} of ${XP_MAX} this year (levels reset every January)`;
     b.append(lc, mid, kp);
     root.append(st, b);
@@ -5573,6 +5578,187 @@
     if (one.nodeValue !== word) one.nodeValue = word;
   }
 
+  // ---------- Missions scroll (v8.2.8, Miroslav picked "dark wide") ----------
+  // A small rolled-up scroll on the right edge of the queue page; a click unrolls it to the left over the party cards: your XP level
+  // and progress, the XP left to the next free Karasu+ week and season medal level (their logos fill up from the bottom), and your
+  // daily and weekly missions. All of it is in your own API answer (/me); nobody else's is. ×, Esc, a click beside it or a found
+  // match rolls it up. Rolled up it is as tall as the open one (Miroslav). Part of "XP rank visuals" (featXp).
+  const MISSION_NAMES = { wins: "Win matches", party_wins: "Win matches with a friend in your party", pistol_rounds: "Win pistol rounds", side_rounds: "Win rounds on one side", kills: "Get kills",
+    hs_kills: "Get headshot kills", opening_kills: "Get opening kills", three_k: "Get rounds with 3+ kills", four_k: "Get rounds with 4+ kills", damage: "Deal damage", flash_assists: "Get flash assists",
+    enemies_flashed: "Flash enemies", utility_damage: "Deal utility damage", plants_defuses: "Plant or defuse the bomb", defuses: "Defuse the bomb", clutches: "Win clutches", map_wins: "Win matches on set maps",
+    wallbang: "Get kills through a wall", smoke_kill: "Get kills through smoke", blind_kill: "Get kills while flashed", noscope: "Get no-scope kills", jump_kill: "Get kills while jumping", zeus: "Get Zeus kills",
+    knife: "Get knife kills", rifle_kills: "Get kills with rifles", awp_kills: "Get kills with the AWP", pistol_kills: "Get kills with pistols", smg_kills: "Get kills with SMGs", deagle_kills: "Get kills with the Desert Eagle" };
+  // One mission of the API. Its field names aren't in Karasu's documentation, so the likely ones are all read.
+  function missionOf(m) {
+    if (!m || typeof m !== "object") return null;
+    const str = (...ks) => ks.map((k) => m[k]).find((v) => typeof v === "string" && v.trim())?.trim() || "";
+    const num = (...ks) => { for (const k of ks) if (m[k] != null && m[k] !== "" && typeof m[k] !== "object" && Number.isFinite(Number(m[k]))) return Number(m[k]); return null; };
+    const kind = str("key", "kind", "type", "metric", "mission", "slug", "id"), made = MISSION_NAMES[kind] || (/^[a-z][a-z_]+$/i.test(kind) ? kind.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) : "Mission");
+    const goal = num("target", "goal", "required", "total"), got = num("progress", "current", "value", "count"), flag = m.completed ?? m.done ?? m.is_completed ?? m.completed_at;
+    const done = flag != null ? !!flag : goal > 0 && got >= goal;
+    return { name: str("title", "name", "label", "text", "description") || made, goal, got: done && goal != null ? goal : got == null ? null : Math.max(0, goal != null ? Math.min(got, goal) : got), xp: num("xp", "xp_reward", "reward_xp", "reward"), done };
+  }
+  function scrollData() {
+    const steam = me17();
+    if (!steam || !feat("featXp")) return null;
+    const a = [meAns?.steam === steam ? meAns.d : null, partyAns.get(steam)].filter((d) => d?.progress).sort((x, y) => (Date.parse(y.updated_at) || 0) - (Date.parse(x.updated_at) || 0))[0];
+    const x = xpOf(a);
+    if (!x) return null;
+    const p = a.progress, per = Number(p.xp_per_level) || XP_STEP, list = (v) => (Array.isArray(v) ? v.map(missionOf).filter(Boolean) : []);
+    const into = p.xp_into_level != null && Number.isFinite(Number(p.xp_into_level)) ? Number(p.xp_into_level) : x.xp != null ? Math.max(0, x.xp - x.level * per) : 0;
+    return { lv: x.level, into, per, total: x.level * per + into, streak: Number(p.daily_streak) || 0, daily: list(p.daily_missions), weekly: list(p.weekly_missions) };
+  }
+  const SCROLL_CSS = `
+    :host { position: absolute; inset: 0; z-index: 60; pointer-events: none; font-family: Inter, "Segoe UI", system-ui, sans-serif; color: #eef2f7; text-align: left; }
+    * { box-sizing: border-box; }
+    button { font: inherit; color: inherit; border: 0; padding: 0; background: none; cursor: pointer; }
+    .rod { position: absolute; top: 0; bottom: 0; width: 18px; border-radius: 5px; background: linear-gradient(90deg, #0a0e15, #3b4658 28%, #75839a 42%, #2a3342 70%, #090c12); }
+    .rod::before, .rod::after { content: ""; position: absolute; left: -3px; right: -3px; height: 11px; border-radius: 4px; background: linear-gradient(90deg, #6b4a10, #f3cf6b 40%, #8a6117); }
+    .rod::before { top: -8px; } .rod::after { bottom: -8px; }
+    .cloth { position: absolute; overflow: hidden; background: linear-gradient(180deg, #151d2b, #0c111a 55%, #0b1016); border: 1.5px solid color-mix(in srgb, var(--xc) 50%, transparent); }
+    .hd { position: absolute; right: 0; width: 44px; pointer-events: auto; filter: drop-shadow(0 6px 14px #000); transition: opacity .2s, translate .2s; }
+    .hd:hover { translate: -3px 0; } .hd:focus-visible { outline: 2px solid #22d3ee; outline-offset: 3px; }
+    .hd .cloth { left: 7px; right: 0; top: 9px; bottom: 9px; border-right: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding-left: 5px; }
+    .hd .rod { left: 0; width: 14px; }
+    .hd b { font-size: 14px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+    .hd .w { writing-mode: vertical-rl; font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: .14em; color: #c5cfdb; }
+    .hd.slim { width: 26px; } .hd.slim b { display: none; } .hd.slim .w { font-size: 9.5px; }
+    .on .hd { opacity: 0; pointer-events: none; }
+    .sc { position: absolute; right: 14px; width: 36px; visibility: hidden; filter: drop-shadow(0 16px 34px rgba(0,0,0,.8)); transition: width .45s cubic-bezier(.2,.75,.25,1), visibility 0s .45s; }
+    .on .sc { width: var(--w); visibility: visible; pointer-events: auto; transition: width .45s cubic-bezier(.2,.75,.25,1), visibility 0s; }
+    .sc > .cloth { left: 9px; right: 9px; top: 9px; bottom: 9px; }
+    .sc > .cloth::after { content: ""; position: absolute; inset: 6px; border: 1px dashed rgba(228,174,57,.27); border-radius: 2px; pointer-events: none; }
+    .sc > .l { left: 0; } .sc > .r { right: 0; }
+    .x { position: absolute; z-index: 2; right: 30px; top: -5px; width: 28px; height: 28px; border-radius: 50%; background: #0c1118; border: 1px solid rgba(255,255,255,.2); font-size: 16px; line-height: 1; color: #cdd6e2; }
+    .x:hover { color: #fff; border-color: #fff8; }
+    .in { width: calc(var(--w) - 21px); position: absolute; right: 0; top: 0; min-height: 100%; display: grid; grid-template-columns: minmax(230px, 25%) minmax(0, 1fr) minmax(0, 1fr); gap: 26px; padding: 24px 30px; }
+    .in > div + div { border-left: 1px solid rgba(255,255,255,.08); padding-left: 26px; }
+    .in.nar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 22px; padding: 22px 24px; } .in.nar > .me { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; }
+    .in.nar > .me h3 { display: none; } .in.nar > .me + div { border-left: 0; padding-left: 0; } .in.nar .ms { margin-top: 0; } .in.nar .ms + .ms { margin-top: 12px; } .in.nar .ms:nth-of-type(2) { grid-column: 2; grid-row: 1; } .in.nar .ms:nth-of-type(3) { grid-column: 2; grid-row: 2; }
+    h3 { margin: 0 0 16px; display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; line-height: 1.2; letter-spacing: .12em; text-transform: uppercase; color: #98a4b5; }
+    .lv { display: flex; align-items: center; gap: 13px; }
+    .ring { flex: none; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-size: 19px; font-weight: 800; background: #0c1118; border: 3.5px solid var(--xc); box-shadow: 0 0 16px color-mix(in srgb, var(--xc) 35%, transparent); }
+    .max .ring { border-color: transparent; background: linear-gradient(#0c1118, #0c1118) padding-box, conic-gradient(#22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39, #22d3ee) border-box; }
+    .lv > div:last-child { flex: 1; min-width: 0; } .lv b { display: block; font-size: 15px; line-height: 1.3; } .lv span { font-size: 12.5px; color: #98a4b5; }
+    .bar { height: 6px; border-radius: 4px; background: rgba(255,255,255,.09); overflow: hidden; } .lv .bar { height: 7px; margin-top: 7px; }
+    .bar i { display: block; height: 100%; border-radius: 4px; background: var(--xc); }
+    .ms { display: flex; align-items: center; gap: 13px; margin-top: 22px; }
+    .ms b { display: block; font-size: 14px; line-height: 1.35; } .ms small { font-size: 12.5px; color: #98a4b5; } .ms small em { font-style: normal; font-weight: 700; color: #eef2f7; }
+    .cr { position: relative; flex: none; width: 58px; height: 58px; } .cr > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .cr .ic { -webkit-mask: url("${XP_PLUS}") center / contain no-repeat; mask: url("${XP_PLUS}") center / contain no-repeat; }
+    .cr .hf { -webkit-mask: url("${XP_HEPT}") center / contain no-repeat; mask: url("${XP_HEPT}") center / contain no-repeat; background: linear-gradient(0deg, rgba(34,211,238,.8), rgba(34,211,238,.4)); }
+    .cr .bg { background: rgba(255,255,255,.3); } .cr .fg { background: #fff; filter: drop-shadow(0 0 3px #22d3ee); } .cr .mb { filter: grayscale(1); opacity: .32; }
+    .cr .f { clip-path: inset(calc(100% - var(--f)) 0 0 0); }
+    .st { margin-top: 22px; font-size: 13px; color: #98a4b5; } .st b { color: #ffb02e; }
+    .mi { margin-bottom: 26px; } .mi:last-child { margin-bottom: 0; }
+    .mi .t { display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; font-weight: 600; line-height: 1.3; } .mi .t span + span { flex: none; font-size: 13px; font-weight: 700; color: #e4ae39; }
+    .mi .p { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 12px; line-height: 1.2; color: #98a4b5; font-variant-numeric: tabular-nums; } .mi .bar { flex: 1; }
+    .mi.d .t { color: #7f8b9b; } .mi.d .t span + span, .mi.d .p { color: #4ade80; } .mi.d .bar i { background: #4ade80; }
+    .no { font-size: 13px; color: #98a4b5; }`;
+  const MEDAL_SVG = '<path d="M13 1h22v16l-11 7-11-7z" fill="#8b1e24"/><path d="M20 1h8v20l-4 2.500-4-2.500z" fill="#e8c35a"/><circle cx="24" cy="34" r="13.500" fill="#a87518"/><circle cx="24" cy="34" r="11.300" fill="#f0c95c"/><path d="M24 25.200l2.700 5.800 6.300.7-4.700 4.200 1.300 6.300-5.600-3.200-5.600 3.200 1.300-6.300-4.700-4.200 6.300-.7z" fill="#9a6a12"/>';
+  let scrollOpen = false;
+  const scrollHost = () => document.querySelector(`[${QBOX}="scroll"]`);
+  function scrollSet(on) {
+    if (scrollOpen === on) return;
+    scrollOpen = on;
+    const host = scrollHost(), box = host?.shadowRoot.querySelector(".box"), steam = me17();
+    if (box) { box.classList.toggle("on", on); box.querySelector(".hd").setAttribute("aria-expanded", String(on)); box.querySelector(on ? ".x" : ".hd").focus({ preventScroll: true }); }
+    // Opened: a fresh answer, at most one a minute.
+    if (on && steam && !noApi()) { const put = (d) => { partyAns.set(steam, d); if (alive()) decorateScroll(); }; getPlayer(steam, { ttl: MIN, prio: 5, fresh: put }).then(put, () => {}); }
+  }
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && scrollOpen) scrollSet(false); });
+  document.addEventListener("pointerdown", (e) => { if (scrollOpen && !e.composedPath().includes(scrollHost())) scrollSet(false); }, true);
+  function scrollInner(d) {
+    const n = (v) => Math.round(v).toLocaleString("en-US"), max = d.lv >= XP_MAX, out = h("div", max ? "in max" : "in"), me = h("div", "me");
+    const lv = h("div", "lv"), lt = h("div"), bar = (part) => { const b = h("div", "bar"), i = h("i"); i.style.width = `${Math.round(Math.min(1, Math.max(0, part)) * 100)}%`; b.append(i); return b; };
+    lt.append(h("b", "", max ? "Max level" : `${n(d.into)} / ${n(d.per)} XP`), h("span", "", max ? "The top of this year" : `${n(d.per - d.into)} XP to level ${d.lv + 1}`), bar(max ? 1 : d.into / d.per));
+    lv.append(h("div", "ring", String(d.lv)), lt);
+    me.append(h("h3", "", "Your XP"), lv);
+    const step = (title, s, logo, tip) => {
+      const row = h("div", "ms"), cr = h("div", "cr"), tx = h("div"), sm = h("small");
+      cr.style.setProperty("--f", s.at ? `${Math.min(100, Math.max(0, ((d.total - s.from * d.per) / ((s.at - s.from) * d.per)) * 100)).toFixed(1)}%` : "100%");
+      cr.append(...logo);
+      if (s.at) sm.append(h("em", "", `${n(s.at * d.per - d.total)} XP`), " to go"); else sm.append("All unlocked this year");
+      tx.append(h("b", "", title), sm);
+      row.append(cr, tx);
+      row.title = s.at ? `${tip} The next one is at level ${s.at}.` : tip;
+      me.append(row);
+    };
+    const medal = (cls) => { const v = document.createElementNS("http://www.w3.org/2000/svg", "svg"); v.setAttribute("viewBox", "0 0 48 48"); v.setAttribute("class", cls); v.innerHTML = MEDAL_SVG; return v; };
+    step("Free Karasu+ week", plusStep(d.lv), [h("span", "hf f"), h("span", "ic bg"), h("span", "ic fg f")], "You get a free week of Karasu+ at levels 50, 150, 250 and so on.");
+    step("Season medal +1", medalStep(d.lv), [medal("mb"), medal("f")], "Your KCS Service Medal goes up a level at levels 100, 200, 300 and so on.");
+    if (d.streak > 0) { const st = h("div", "st"); st.append(h("b", "", `${d.streak} day${d.streak === 1 ? "" : "s"}`), " daily streak"); me.append(st); }
+    out.append(me);
+    for (const [name, list] of [["Daily", d.daily], ["Weekly", d.weekly]]) {
+      const col = h("div"), hd = h("h3", "", name);
+      if (list.length) hd.append(h("span", "", `${list.filter((m) => m.done).length} / ${list.length}`));
+      col.append(hd);
+      if (!list.length) col.append(h("div", "no", "No missions right now"));
+      for (const m of list) {
+        const row = h("div", m.done ? "mi d" : "mi"), t = h("div", "t"), p = h("div", "p");
+        t.append(h("span", "", m.name));
+        if (m.xp != null) t.append(h("span", "", `${m.done ? "✓ " : ""}+${n(m.xp)} XP`));
+        p.append(bar(m.done ? 1 : m.goal ? (m.got || 0) / m.goal : 0));
+        if (m.goal != null && m.got != null) p.append(`${n(m.got)} / ${n(m.goal)}`); else if (m.done) p.append("Done");
+        row.append(t, p);
+        col.append(row);
+      }
+      out.append(col);
+    }
+    return out;
+  }
+  function decorateScroll() {
+    let host = scrollHost();
+    const party = document.querySelector(".queue-party"), cards = party?.querySelector(".party-slots"), d = cards && fancyHtml().hasAttribute(QBAR) ? scrollData() : null;
+    if (!d) { host?.remove(); scrollOpen = false; return; }
+    if (scrollOpen && document.querySelector(".queue-play-button--found")) scrollSet(false); // a match: nothing in the way of it
+    // It sits in the scroll box that is the visible page: the boxes further in end before the page's edge and would cut it off.
+    let box0 = party;
+    for (let e = party.parentElement; e && e !== document.body; e = e.parentElement) { const c = getComputedStyle(e); if (/(auto|scroll)/.test(c.overflowY) && c.overflowX !== "hidden") box0 = e; }
+    if (host && host.parentElement !== box0) { host.remove(); host = null; }
+    if (!host) {
+      host = shadowHost("div", "scroll", "", () => {
+        const box = h("div", "box"), hd = h("button", "hd"), sc = h("div", "sc"), x = h("button", "x", "×"), c1 = h("div", "cloth"), c2 = h("div", "cloth");
+        hd.type = x.type = "button";
+        hd.title = "Your missions and XP";
+        hd.setAttribute("aria-expanded", "false");
+        x.setAttribute("aria-label", "Close missions");
+        c1.append(h("b"), h("span", "w", "MISSIONS"));
+        hd.append(c1, h("span", "rod"));
+        hd.addEventListener("click", () => scrollSet(true));
+        x.addEventListener("click", () => scrollSet(false));
+        sc.append(c2, h("span", "rod l"), h("span", "rod r"), x);
+        box.append(hd, sc);
+        return box;
+      });
+      const st = document.createElement("style");
+      st.textContent = SCROLL_CSS;
+      host.shadowRoot.append(st);
+      if (getComputedStyle(box0).position === "static") box0.style.position = "relative";
+      box0.append(host);
+    }
+    const root = host.shadowRoot, box = root.querySelector(".box"), hd = root.querySelector(".hd"), sc = root.querySelector(".sc"), cloth = sc.querySelector(".cloth");
+    box.classList.toggle("on", scrollOpen);
+    box.style.setProperty("--xc", xpColour(d.lv));
+    const all = [...d.daily, ...d.weekly], count = all.length ? `${all.filter((m) => m.done).length}/${all.length}` : "", cb = hd.querySelector("b");
+    if (cb.textContent !== count) cb.textContent = count;
+    const br = box0.getBoundingClientRect(), left = br.left + box0.clientLeft, right = left + box0.clientWidth;
+    const rs = [...cards.children].map((w) => w.getBoundingClientRect()).filter((r) => r.width), last = Math.max(...rs.map((r) => r.right)), top = Math.min(...rs.map((r) => r.top)), high = Math.max(...rs.map((r) => r.bottom)) - top;
+    const put = (el, k, v) => { if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v); };
+    const w = Math.round(Math.min(1050, right - left - 28)), at = `${Math.round(top - br.top - box0.clientTop + box0.scrollTop - 12)}px`;
+    hd.classList.toggle("slim", right - last < 52);
+    put(hd, "top", at); put(sc, "top", at); put(sc, "--w", `${w}px`);
+    const key = JSON.stringify([d, w < 820]);
+    if (host.dataset.key !== key) {
+      host.dataset.key = key;
+      const inner = scrollInner(d);
+      inner.classList.toggle("nar", w < 820);
+      cloth.replaceChildren(inner);
+    }
+    const tall = `${Math.max(Math.round(high) + 24, cloth.firstElementChild.offsetHeight + 21)}px`;
+    put(sc, "height", tall); put(hd, "height", tall);
+  }
+
   function decorateQueue() {
     const bar = document.querySelector("dl.queue-stats");
     const slots = [...document.querySelectorAll(".party-slots > div")];
@@ -5596,6 +5782,7 @@
     decorateResult(bar);
     decorateTilt(bar);
     const fancy = fancyLayout(slots);
+    decorateScroll();
     const me = myName();
     const players = [];
     const steams = [], qxp = [];
@@ -8370,14 +8557,13 @@
   }
 
   // ---------- The Karasu+ moment (v7.0.1, Miroslav) ----------
-  // Karasu gives a free week of Karasu+ every 50 XP levels. When the game you just played took your XP level over
+  // Karasu gives a free week of Karasu+ at XP levels 50, 150, 250 … 950. When the game you just played took your XP level over
   // one of those steps, the queue page's Last match strip celebrates it once the Elo, form and places have landed:
   // the page dims, a band opens over the strip and Karasu's own Karasu+ badge fills from the bottom in your new XP
   // colour, flashes, and KARASU+ stamps in with "Level N · Free Karasu+ week unlocked"; the strip keeps a turning
   // rim in that colour and soft sparks while it's up. Level 1000: rainbow. XP lands a little after the Elo, so your
   // answer is asked for again in the first two minutes (resultAsk). Your level before the game is the last one seen
   // this year (party card, profile, or the last game's check), kept in chrome.storage.local "xpMine".
-  const KP_STEP = 50;
   chrome.storage.local.get({ xpMine: null }, (v) => { if (!xpMine) xpMine = v.xpMine; });
   function xpSeen(steam, lv, xp) {
     if (String(settings.mySteam || "") !== String(steam)) return;
@@ -8772,8 +8958,8 @@
       const gain = x?.xp != null && r.x0 != null && x.xp > r.x0 ? x.xp - r.x0 : null;
       if ((gain && there) || end) { r.xp = x?.xp != null ? { to: x.xp, gain } : null; r.xs = r.xp ? "ok" : "none"; xp = true; }
     }
-    if (x && r.xf != null && !r.kp && Math.floor(x.level / KP_STEP) > Math.floor(r.xf / KP_STEP)) {
-      r.kp = { from: r.xf, to: x.level, at: Math.min(XP_MAX, Math.floor(x.level / KP_STEP) * KP_STEP) };
+    if (x && r.xf != null && !r.kp && plusStep(x.level).from > plusStep(r.xf).from) {
+      r.kp = { from: r.xf, to: x.level, at: plusStep(x.level).from };
       r.kpDone = false;
       kp = true;
     }
