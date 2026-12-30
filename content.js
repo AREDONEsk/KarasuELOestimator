@@ -913,7 +913,8 @@
 
   // The win/lose tiles and the line explaining them, for you (who = null) or for a player picked
   // from the chips. A picked player is worked out at their last-30 HLTV average (1.00 if Karasu
-  // shows none), with their own usual range once it has loaded from Karasu's API.
+  // shows none), with the range players with that average usually have (M.likelyRange); yours is your own once
+  // your profile has shown it.
   function rangeParts(ownAvg, enemyAvg, finished, who, meIn = true) {
     const other = who && Number.isFinite(who.rating) ? who.rating : 1;
     const r = who ? r2(other) : (myMapRating ?? settings.rating);
@@ -926,7 +927,8 @@
     const { hot, cold, sure } = streakOf(who ? who.name : null, finished);
     const est = (a, b, x) => M.estimate(a, b, x, capElo ?? undefined, hot, cold);
     const now = est(ownAvg, enemyAvg, r);
-    const range = who ? null : usualRange();
+    const known = who ? null : usualRange();
+    const range = known || ((who ? Number.isFinite(who.rating) && !(who.games < 5) : settings.ratingAuto) ? M.likelyRange(r) : null);
     // Bar ends: a 0.6 and a 1.69 game, widened to take in the range and average, so the
     // range in the big number never sits outside the bar.
     const lowR = Math.min(RANGE.bad, r, ...(range ? [range[0]] : []));
@@ -968,16 +970,17 @@
     const foot = h("div", "foot");
     const ends = ` · ends = ${lowR.toFixed(2)} to ${highR.toFixed(2)} game`;
     if (who) {
-      foot.append(h("b", "", shortName(who.name)), range ? "'s usual HLTV " : " at ");
+      foot.append(h("b", "", shortName(who.name)), range ? "'s likely HLTV " : " at ");
       if (range) foot.append(h("b", "", `${range[0].toFixed(2)}–${range[1].toFixed(2)}`), " · dot = their ", h("b", hltvTone(r), r.toFixed(2)), " average");
       else if (who.map) foot.append(`their ${who.map} HLTV `, h("b", hltvTone(r), r.toFixed(2)), ` (${who.mapGames} game${who.mapGames === 1 ? "" : "s"} there, blended with their usual form)`);
       else if (Number.isFinite(who.rating)) foot.append("their last-30 HLTV ", h("b", hltvTone(r), r.toFixed(2)),
         Number.isFinite(who.games) ? ` (${who.games} game${who.games === 1 ? "" : "s"})` : "");
       else foot.append("HLTV ", h("b", "", "1.00"), " (no rating shown)");
       foot.append(meIn ? `${ends} · click again for yours` : `${ends} · not your match, so showing the first player`);
-    } else if (range) foot.append("Your usual HLTV ", h("b", "", `${range[0].toFixed(2)}–${range[1].toFixed(2)}`),
+    } else if (range) foot.append(known ? "Your usual HLTV " : "Your likely HLTV ", h("b", "", `${range[0].toFixed(2)}–${range[1].toFixed(2)}`),
       " · dot = your ", h("b", hltvTone(r), r.toFixed(2)), ` average${ends}`);
     else foot.append("At your ", h("b", hltvTone(r), r.toFixed(2)), ` HLTV rating${ends}`);
+    if (range && !known) foot.title = `Most games of a player with a ${r.toFixed(2)} average land in this range (measured on 731 players). Karasu's API doesn't give ${who ? "their" : "your"} own game ratings${who ? "" : "; open My stats once and yours is used"}.`;
     return { tiles, foot };
   }
 
@@ -1002,7 +1005,7 @@
     const { hot, cold } = streakOf(null, false);
     const elo = myElo();
     const est = (x) => M.estimate(ownAvg, enemyAvg, x, elo ?? undefined, hot, cold);
-    const now = est(r), range = usualRange();
+    const now = est(r), range = usualRange() || (settings.ratingAuto ? M.likelyRange(r) : null);
     const lo = range && est(range[0]), hi = range && est(range[1]);
     const map = mapData.get(id)?.state.map?.label || null;
     const m = { id, map, win: now.win, loss: now.loss, chance, hot, cold, rating: r,
@@ -1267,7 +1270,7 @@
     const showTiles = () => {
       const c = cur();
       const next = parts(c);
-      next.foot.title = next.foot.textContent;
+      next.foot.title = [next.foot.textContent, next.foot.title].filter(Boolean).join("\n");
       if (tiles) { tiles.replaceWith(next.tiles); foot.replaceWith(next.foot); tweenNumbers(next.tiles); }
       ({ tiles, foot } = next);
     };
