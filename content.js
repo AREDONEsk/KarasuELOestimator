@@ -6809,6 +6809,15 @@
     .lm .bd { padding: 1px 8px; border-radius: 5px; font-size: 12px; } .lm .d { margin-left: auto; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .r.cut { margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,.16); } /* v7.9.9 (Miroslav): Clean to Moderate usually don't mean cheating */
   `;
+  // v8.0.1 (Miroslav): Karasu's "View history" at the bottom of this card stands right under Mercurial, so it opens the Mercurial tab too.
+  document.addEventListener("click", (e) => {
+    const link = e.target instanceof Element && e.target.closest(".profile-panel-footer .profile-panel-link");
+    if (!link || !alive() || !feat("featProfile")) return;
+    const card = profileFormCard(), src = document.querySelector("button.mercurial-summary");
+    if (!src || !card?.contains(link) || !card.querySelector(`[${MC_BOX}]`)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    src.click();
+  }, true);
   let mcKey = "";
   function decorateMercurial() {
     const old = document.querySelectorAll(`[${MC_BOX}]`);

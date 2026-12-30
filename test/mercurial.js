@@ -8,7 +8,8 @@ const check = (ok, what) => { console.log(ok ? "ok" : "FAIL", what); if (!ok) { 
 const html = `<!doctype html><style>body{margin:0;padding:16px;background:#000;font:12px Inter,sans-serif;color:#8f8c84}section{width:440px;border:1px solid #1d1d21;border-radius:12px;padding:14px}</style>
 <div class="profile-identity-credentials"><button type="button" class="mercurial-summary" onclick="window.opened=(window.opened||0)+1"><span class="mercurial-summary__name">Mercurial</span>
 <span class="mercurial-summary__band" style="--band: hsl(142 70% 45%);">Clean</span></button></div>
-<section class="profile-summary-panel" aria-label="Last 30 games"><dl class="profile-form-tiles"></dl><div class="profile-rating-range">Current ELO</div><div class="profile-panel-footer">View history</div></section>`;
+<section class="profile-summary-panel" aria-label="Last 30 games"><dl class="profile-form-tiles"></dl><div class="profile-rating-range">Current ELO</div><div class="profile-panel-footer"><button type="button" class="profile-panel-link" onclick="window.hist=(window.hist||0)+1">View history</button></div></section>
+<section class="profile-summary-panel" aria-label="Recent matches"><div class="profile-panel-footer"><button type="button" class="profile-panel-link" id="other" onclick="window.otherHit=1">Matches</button></div></section>`;
 const rep = (b, at) => ({ suspicionBand: b, analyzedAt: at, map: "de_nuke" });
 async function run(browser, { noApi = false, featProfile = true, unavailable = false } = {}) {
   const page = await browser.newPage({ viewport: { width: 520, height: 700 }, deviceScaleFactor: 2 }), reqs = [];
@@ -52,6 +53,10 @@ async function run(browser, { noApi = false, featProfile = true, unavailable = f
   check(a.reqs.join() === "76561198000000042,reports?offset=0&band=high", `requests: ${a.reqs}`);
   await a.page.evaluate(() => document.querySelector("[data-kee-mercurial]").shadowRoot.querySelector(".hd").click());
   check(await a.page.evaluate(() => window.opened) === 1, "a click opens Karasu's tab");
+  const click = (p, s) => p.evaluate((q) => { document.querySelector(q).click(); return [window.opened || 0, window.hist || 0, window.otherHit || 0].join(); }, s);
+  check(await click(a.page, ".profile-panel-link") === "2,0,0", "View history opens the Mercurial tab instead");
+  check(await click(a.page, "#other") === "2,0,1", "the Matches link is untouched");
+  check(await click(c.page, ".profile-panel-link") === "0,1,0", "profile switch off: View history is Karasu's own");
   check(b.st.n === 1 && b.st.head === "MercurialClean" && !b.st.rows.length && !b.reqs.length, "No API mode: header only, no request");
   check(c.st.n === 0 && c.st.left !== "none" && !c.reqs.length, "profile switch off: Karasu's button stays");
   check(d.st.n === 1 && !d.st.rows.length && d.reqs.length === 1, "no Mercurial data: header only");
