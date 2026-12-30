@@ -9,7 +9,7 @@ chrome.runtime.onInstalled.addListener(({ reason }) => { if (reason === "install
 chrome.runtime.onStartup.addListener(() => tidy(false));
 // Karasu's rule: player data is kept 24 hours at most. Open Karasu tabs see to that themselves (api.js, content.js); this does it
 // when the browser starts. After an update it also deletes what older versions kept from Karasu's website.
-const OLD = ["lbFaceit", "lbSortFaceit", "lbSanc", "synergy", "queueMatches", "queueWaits", "mapPrefs", "conGraph", "lbForm", "noApiShut"];
+const OLD = ["lbSortForm", "lbFaceit", "lbSortFaceit", "lbSanc", "synergy", "queueMatches", "queueWaits", "mapPrefs", "conGraph", "lbForm", "noApiShut"];
 async function tidy(updated) {
   const all = await chrome.storage.local.get(null), now = Date.now(), DAY = 24 * 3600e3;
   const old = (t) => !(t <= now && now - t <= DAY);

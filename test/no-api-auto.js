@@ -1,4 +1,4 @@
-// No API mode turning itself on (v7.8.9, noapi.js): only after 5 bad answers in a row over 2+ minutes, not for a rate limit, one
+// The pause while the API is down (v7.8.9, noapi.js): only after 5 bad answers in a row over 2+ minutes, not for a rate limit, one
 // odd failure or this computer's own connection; then one test request a day for all tabs, and off at the first
 // good answer. Switched on by hand it never tests. Usage: node test/no-api-auto.js   Saves test/no-api-auto.png.
 const { chromium } = require("playwright");
@@ -46,11 +46,11 @@ const root = path.join(__dirname, ".."), MIN = 60e3, DAY = 24 * 60 * MIN;
   p = await open(); p.w.site = false; await fail(p, "down", 8); assert.equal(await p.on(), false, "Karasu's website doesn't answer either: it's the connection");
 
   p = await open(); await fail(p, "500");
-  assert.match(await p.box(), /turned itself on.*tries once a day/);
+  assert.match(await p.box(), /isn't answering.*tries again once a day/);
   assert.equal(await p.page.evaluate(() => document.querySelector("[data-kee-noapi]").shadowRoot.querySelectorAll("button").length), 1, "only the ×");
   await p.page.screenshot({ path: path.join(__dirname, "no-api-auto.png") });
   let n = p.w.n;
-  assert.equal(await p.ask(), "No API mode is on"); await p.pass(20 * 60 * MIN);
+  assert.equal(await p.ask(), "Karasu's API isn't answering"); await p.pass(20 * 60 * MIN);
   assert.equal(p.w.n, n, "nothing sent for 20 hours");
   await p.pass(5 * 60 * MIN); assert.equal(p.w.n, n + 1, "one test after a day"); assert.equal(await p.on(), true, "still no answer: stays on");
   await p.pass(12 * 60 * MIN); assert.equal(p.w.n, n + 1, "the next test only a day later");
@@ -60,10 +60,10 @@ const root = path.join(__dirname, ".."), MIN = 60e3, DAY = 24 * 60 * MIN;
   p = await open({ noApiAuto: { t: 0, next: Date.parse("2026-12-30T12:00:00Z") } }); // on from an earlier visit
   assert.equal(await p.on(), true, "still on after a reload");
 
-  p = await open({}, { noApi: true }); await p.pass(3 * DAY); assert.equal(p.w.n, 0, "by hand: never tests"); assert.equal(await p.on(), true); assert.doesNotMatch(await p.box(), /Turn it off|Try now/);
+  p = await open({}, { noApi: true }); assert.equal(await p.on(), false, "the old switch, removed in v8.1.0, no longer counts");
   // The addresses Karasu's own website uses never get through, whatever the mode; without a key nothing does.
   p = await open(); assert.match(await p.page.evaluate(() => fetch("https://api.karasu.live/v1/graphql", { method: "POST", body: "{}" }).then((x) => x.status, (e) => e.message)), /public API/); assert.equal(p.w.n, 0);
-  p = await open({ obsKey: "" }); assert.equal(await p.ask(), "No API mode is on"); assert.match(await p.box(), /Add your free Karasu API key.*Set up my key/); assert.equal(p.w.n, 0);
+  p = await open({ obsKey: "" }); assert.equal(await p.ask(), "No working API key"); assert.match(await p.box(), /Add your free Karasu API key.*Set up my key/); assert.equal(p.w.n, 0);
   console.log("PASS");
   await browser.close();
 })().catch((e) => { console.error("FAIL", e.message); process.exit(1); });

@@ -320,13 +320,6 @@
   #tabTools .sw input:checked + span::after { transform: translateX(13px); }
   /* v6.5.8: tighter Tools tab so both columns (and open Diagnostics details) fit Chrome's 600 px popup without a scrollbar */
   #tabTools .card { padding: 8px 11px; margin-bottom: 6px; }
-  /* v7.9.6 No API mode card (Miroslav: much more obvious): red into purple with a dashed border, brighter with a solid glow while the mode is on. */
-  #tabTools .na { padding: 5px 11px; border: 2px dashed #f43f5e; background-origin: border-box !important; background: linear-gradient(100deg, #7f1d1d, #581c87); box-shadow: 0 0 14px rgba(244,63,94,.28); }
-  #tabTools .na .opt .tx { font-size: 13px; font-weight: 800; color: #fff; } #tabTools .na .opt .tx small { font-weight: 500; color: #fbd5e5; }
-  #tabTools .na .sw span { background: rgba(0,0,0,.45); box-shadow: inset 0 0 0 1px rgba(255,255,255,.4); }
-  #tabTools .na.on { border-color: #fff; background: linear-gradient(100deg, #dc2626, #9333ea); box-shadow: 0 0 20px rgba(220,38,38,.6); } #tabTools .na.on .opt .tx small { color: #fff; }
-  #tabTools .na .sw input:checked + span { background: #22c55e; box-shadow: inset 0 0 0 1px rgba(255,255,255,.7); }
-  #tabTools .na .sw input:focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; }
   #toolsRight:has(#dMore:not([hidden])) .ln .win { display: none; } /* room for the numbers without a scrollbar */
   .napi { grid-column: 1 / -1; margin: 0 0 8px; padding: 8px 11px; border: 1px solid #ef4444; border-radius: 9px; background: #2a0d10; color: #fecaca; font-size: 11.5px; line-height: 1.4; } .napi b { color: #fff; }
   .napi .obs { margin-left: 6px; border-color: #16b4dc; background: #16b4dc; color: #041318; } .napi .obs:hover { background: #3cc8ea; border-color: #3cc8ea; color: #041318; }
@@ -439,7 +432,7 @@
     <button type="button" data-preset="fancy">Fancy</button>
   </div>
 
-  <div class="napi" id="napiNote" role="status" hidden><b id="napiT">No API mode is on.</b> <span id="napiS"></span> <button type="button" class="obs" id="napiGo" hidden>Set up my key</button></div>
+  <div class="napi" id="napiNote" role="status" hidden><b id="napiT"></b> <span id="napiS"></span> <button type="button" class="obs" id="napiGo" hidden>Set up my key</button></div>
 
   <section id="tabMain" role="tabpanel" aria-labelledby="tabBtnMain" hidden>
 
@@ -544,12 +537,14 @@
         <span class="sw"><input type="checkbox" data-feat="featXp"><span></span></span></label>
       <label class="opt"><span class="tx">Fancy Queue Page<small>Your party as flags with form, role and win-streak bonus</small></span>
         <span class="sw"><input type="checkbox" data-opt="featFancyQueue"><span></span></span></label>
+      <label class="opt"><span class="tx">Steam friends<small>In Karasu's friends list; Chrome asks for Steam access</small></span>
+        <span class="sw"><input type="checkbox" id="featSteamFriends"><span></span></span></label>
     </div>
     <div class="credit"><p>Unofficial. Estimates are based on real Karasu matches and are usually within 1–2 Elo. Not affiliated with Karasu.</p></div>
     <div class="credit"><span class="rb">Vibecoded with <span class="hrt">❤️</span> by AREDONE</span></div>
     </div>
   </section>
-  <!-- Tools tab (v6.1.8): add new tool cards to either .col below; nothing new goes on Settings. -->
+  <!-- Tools tab (v6.1.8): add new tool cards to either .col below; nothing new goes on Settings unless Miroslav asks (Steam friends moved there in v8.1.0). -->
   <section id="tabTools" role="tabpanel" aria-labelledby="tabBtnTools" hidden>
     <div class="col" id="toolsLeft">
     <div class="card ma">
@@ -583,8 +578,6 @@
       <div class="lbl"><span>Display</span></div>
       <label class="opt"><span class="tx">Mute animations<small>Stops our glows, pulses and shimmers; every colour and tier stays</small></span>
         <span class="sw"><input type="checkbox" id="featMuteAnim"><span></span></span></label>
-      <label class="opt"><span class="tx">Steam friends<small>In Karasu's friends list; Chrome asks for Steam access</small></span>
-        <span class="sw"><input type="checkbox" id="featSteamFriends"><span></span></span></label>
     </div>
     </div>
     <div class="col" id="toolsRight">
@@ -602,10 +595,6 @@
     <div class="card ky" id="keyCard">
       <div class="opt"><span class="tx">Karasu API key<small id="keyHint">Checking…</small></span>
         <button type="button" class="obs" id="keyBtn">Set up</button></div>
-    </div>
-    <div class="card na" id="napiCard">
-      <label class="opt"><span class="tx">No API mode<small>Asks Karasu for no data; some features hide</small></span>
-        <span class="sw"><input type="checkbox" id="noApi"><span></span></span></label>
     </div>
     <div class="card dg">
       <div class="lbl"><span>Diagnostics</span><button type="button" class="more" aria-expanded="false" aria-controls="dMore">Details</button></div>
