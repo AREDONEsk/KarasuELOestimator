@@ -4137,9 +4137,7 @@
     // (justify-content: space-between), which left big gaps (v8.1.5). Keep them together at the top, with the buttons at the bottom
     // like the other columns' links, and the Elo clear of a Karasu+ avatar's frame (v8.1.6).
     ensureCss("kee-pid-css", `.profile-identity-content { justify-content: flex-start !important; }
-      .profile-identity-content > .profile-identity-standing { margin-top: 12px; } .profile-identity-content > .profile-identity-actions { margin-top: auto; }
-      section:has(> [data-kee-totalmatches]) > ul.profile-form-matches { flex: 1 0 auto; display: flex; flex-direction: column; }
-      section:has(> [data-kee-totalmatches]) > ul.profile-form-matches > li { flex: 1 0 auto; display: flex; } section:has(> [data-kee-totalmatches]) > ul.profile-form-matches > li > a { flex: 1; min-width: 0; }`);
+      .profile-identity-content > .profile-identity-standing { margin-top: 12px; } .profile-identity-content > .profile-identity-actions { margin-top: auto; }`);
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1] || null;
     if (steam) seeForm(steam, document.querySelector(".profile-identity-name")?.getAttribute("title"), p.elo, p.rating, p.wins + p.losses);
     const key = `${location.pathname}|${p.elo}|${p.wins}|${p.losses}|${p.rating}|${p.gained}`;
@@ -4554,8 +4552,8 @@
   // ---------- Total matches played: between Recent matches and Best map (v5.8.9) ----------
   const TM_BOX = "data-kee-totalmatches";
   const TM_CSS = `
-    :host { display: block; font-family: inherit; }
-    .tm { margin-top: 12px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
+    :host { display: flex; flex-direction: column; flex: 1 0 auto; font-family: inherit; }
+    .tm { flex: 1; display: flex; flex-direction: column; margin-top: 12px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
     @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
     @media (prefers-reduced-motion: reduce) { .tm { animation: none; } }
     .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
@@ -4563,25 +4561,18 @@
     .info { width: 13px; height: 13px; border-radius: 50%; border: 1px solid #55555e; color: #77777f; font-size: 9px; font-weight: 700;
       display: inline-flex; align-items: center; justify-content: center; cursor: help; }
     .head small { font-size: 11px; color: #6f6f78; }
-    .body { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 10px;
+    .body { flex: 1; container-type: size; min-height: 56px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px 14px; border-radius: 10px;
       background: rgba(255,255,255,.025); border: 1px solid rgba(255,255,255,.07); }
     .big { display: flex; align-items: baseline; gap: 7px; }
     .big b { font-size: 30px; font-weight: 900; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
     .big span { font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #71717a; }
-    .wl { text-align: right; font-size: 11.5px; line-height: 1.5; }
-    .wl b { font-variant-numeric: tabular-nums; font-size: 13px; }
-    .wl .w { color: #34d399; } .wl .l { color: #f05252; }
-    .wl small { display: block; font-size: 11px; color: #8f8c84; }
-    .bar { display: flex; height: 4px; border-radius: 2px; overflow: hidden; margin-top: 8px; background: #1c1c21; }
-    .bar i { display: block; height: 100%; } .bar .w { background: #34d399; } .bar .l { background: #f05252; }
-    .modes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; font-size: 11px; }
-    .modes span { padding: 2px 7px; border-radius: 5px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06); }
-    .modes b { color: #fff; margin-left: 4px; font-variant-numeric: tabular-nums; }`;
+    /* A tall box (next to a longer left card): the number is bigger, with its word under it. */
+    @container (min-height: 70px) { .big { flex-direction: column; align-items: center; gap: 8px; } .big b { font-size: 46px; } .big span { font-size: 11px; } }`;
   let tmKey = "";
   function decorateTotalMatches() {
     const old = document.querySelectorAll(`[${TM_BOX}]`);
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    // Under Recent matches (v8.2.1, Miroslav), whose rows take what is left of the card's height.
+    // Under Recent matches (v8.2.1, Miroslav), whose rows keep Karasu's height (v8.2.2, Miroslav); this box takes what is left of the card.
     const card = matchesCard();
     if (!steam || !card || !apiFeat("featProfile")) { old.forEach((x) => x.remove()); tmKey = ""; return; }
     const p = profileOf(steam);
