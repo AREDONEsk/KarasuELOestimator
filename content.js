@@ -4139,7 +4139,7 @@
     // (justify-content: space-between), which left big gaps (v8.1.5). Keep them together at the top, with the buttons at the bottom
     // like the other columns' links, and the Elo clear of a Karasu+ avatar's frame (v8.1.6).
     ensureCss("kee-pid-css", `.profile-identity-content { justify-content: flex-start !important; }
-      .profile-identity-content > .profile-identity-standing { margin-top: 12px; } .profile-identity-content > .profile-identity-actions { margin-top: auto; }`);
+      .profile-identity-content > .profile-identity-standing { margin-top: 12px; } .profile-identity-content > .profile-identity-credentials, .profile-identity-content > .profile-identity-actions { margin-top: auto; }`);
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1] || null;
     if (steam) seeForm(steam, document.querySelector(".profile-identity-name")?.getAttribute("title"), p.elo, p.rating, p.wins + p.losses);
     const key = `${location.pathname}|${p.elo}|${p.wins}|${p.losses}|${p.rating}|${p.gained}`;
@@ -4320,35 +4320,36 @@
     if (d && top && Number.isFinite(recent[0].elo) && !has(top) && !goldAsked.has(top)) { goldAsked.add(top); loadProfile(steam, true); }
   }
   const BM_CSS = `
-    :host { display: block; font-family: inherit; }
-    .bm { margin-top: 12px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
+    /* The picture takes whatever height is left in the card. */
+    :host { display: flex; flex-direction: column; flex: 1 0 auto; font-family: inherit; }
+    .bm { flex: 1; display: flex; flex-direction: column; margin-top: 12px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
     @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
     @media (prefers-reduced-motion: reduce) { .bm, .pop { animation: none; } }
-    .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-    .ttl { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #fff; }
-    .info { width: 13px; height: 13px; border-radius: 50%; border: 1px solid #55555e; color: #77777f; font-size: 9px; font-weight: 700;
+    .info { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #8a7a4a; color: #b8a878; font-size: 8.5px; font-weight: 700; letter-spacing: 0;
       display: inline-flex; align-items: center; justify-content: center; cursor: help; }
-    .head small { font-size: 11px; color: #6f6f78; }
     .art { position: relative; border-radius: 10px; overflow: hidden; background: #1a1712 center / cover no-repeat; }
-    .hero { height: 112px; padding: 12px 14px; display: flex; flex-direction: column; justify-content: flex-end; border: 1px solid rgba(251,191,36,.25); }
+    .hero { box-sizing: border-box; flex: 1 0 96px; padding: 11px 14px; display: flex; flex-direction: column; justify-content: flex-end; border: 1px solid rgba(251,191,36,.25); }
     .hero .sh { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,6,8,.93) 0%, rgba(5,6,8,.6) 60%, rgba(5,6,8,.3)); }
     .hero > * { position: relative; }
-    .crown { position: absolute; top: 11px; left: 14px; font-size: 9.5px; letter-spacing: .14em; font-weight: 800; color: #fbbf24; }
+    .crown { position: absolute; top: 10px; left: 14px; right: 14px; display: flex; align-items: center; gap: 6px; font-size: 9.5px; letter-spacing: .14em; font-weight: 800; color: #fbbf24; }
+    .crown small { margin-left: auto; font-size: 10.5px; font-weight: 500; letter-spacing: 0; color: #a1a1aa; }
     .mn { font-size: 24px; font-weight: 900; letter-spacing: .04em; color: #fff; text-transform: uppercase; line-height: 1; }
     .ms { display: flex; gap: 12px; margin-top: 7px; font-size: 11.5px; color: #c4c4cc; }
     .ms b { color: #fff; font-size: 13.5px; margin-right: 3px; font-variant-numeric: tabular-nums; }
-    .wr { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); text-align: right; }
+    .wr { position: absolute; right: 14px; bottom: 11px; text-align: right; }
     .wr .p { font-size: 28px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
     .wr small { display: block; font-size: 10.5px; color: #c4c4cc; margin-top: 3px; }
-    .worst { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; margin-top: 7px; padding: 7px 11px; border-radius: 8px;
+    /* The worst map and the button share one line, so this block doesn't make the three cards taller than they need to be (v8.2.0, Miroslav). */
+    .tw { position: relative; display: flex; gap: 6px; margin-top: 7px; }
+    .worst { flex: 1; min-width: 0; display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; padding: 6px 10px; border-radius: 8px; white-space: nowrap; overflow: hidden;
       background: rgba(240,82,82,.06); border: 1px solid rgba(240,82,82,.18); }
+    .worst > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     .worst b { color: #fff; }
-    .tog { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; margin-top: 7px; padding: 5px; border-radius: 7px;
+    .tog { display: flex; align-items: center; justify-content: center; gap: 5px; flex: none; padding: 5px 10px; white-space: nowrap; border-radius: 7px;
       background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.07); color: #a1a1aa; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
-    .tog:hover { background: rgba(255,255,255,.06); color: #fff; }
+    .tog:only-of-type:nth-child(2) { flex: 1; } .tog:hover { background: rgba(255,255,255,.06); color: #fff; }
     .tog i { font-style: normal; transition: transform .2s; } .tog.open i { transform: rotate(180deg); }
     /* v8.1.7 (Miroslav): the open list lies over the card, upward from its button, so the three columns keep their height. */
-    .tw { position: relative; }
     .pop { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 5; box-sizing: border-box; max-height: calc(100vh - 150px); overflow-y: auto; overscroll-behavior: contain; scroll-margin-top: 80px;
       padding: 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: #0c0c0d; box-shadow: 0 -10px 30px rgba(0,0,0,.75); animation: in .2s ease-out both; }
     .pop[hidden] { display: none; }
@@ -4391,13 +4392,10 @@
     const st = document.createElement("style");
     st.textContent = BM_CSS;
     const box = h("div", "bm");
-    const head = h("div", "head");
-    const ttl = h("span", "ttl");
-    const info = h("span", "info", "i");
+    const crown = h("span", "crown", "★ BEST MAP"), info = h("span", "info", "i");
     info.title = `The map with the best mix of win rate and HLTV rating in the last ${r.games} rated 5v5 matches. Maps with few games are pulled toward the`
       + ` player's usual numbers, and a map needs ${BM_MIN} games to count as best or worst.`;
-    ttl.append("Best map", info);
-    head.append(ttl, h("small", "", `last ${r.games} match${r.games === 1 ? "" : "es"}`));
+    crown.append(info, h("small", "", `last ${r.games} match${r.games === 1 ? "" : "es"}`));
     const b = r.best;
     const hero = h("div", "art hero");
     hero.style.backgroundImage = `url("${mapArt(b.name)}")`;
@@ -4411,21 +4409,22 @@
     const pc = h("div", "p", `${Math.round(b.wr * 100)}%`);
     pc.style.color = bmWinCol(b.wr);
     wr.append(pc, h("small", "", `win rate · ${b.n} game${b.n === 1 ? "" : "s"}`));
-    hero.append(sh, h("span", "crown", "★ BEST MAP"), h("div", "mn", b.label), ms, wr);
+    hero.append(sh, crown, h("div", "mn", b.label), ms, wr);
     hero.title = `${b.label}: won ${b.w} of ${b.n}${b.hr != null ? `, average HLTV ${b.hr.toFixed(2)}` : ""}.`;
-    box.append(head, hero);
+    box.append(hero);
+    const wrap = h("div", "tw");
     if (r.worst) {
       const w = r.worst, row = h("div", "worst");
       const l = h("span", "", "Worst: "); l.append(h("b", "", w.label));
       const rt = h("span");
       const wp = h("b", "", `${Math.round(w.wr * 100)}%`); wp.style.color = bmWinCol(w.wr);
       rt.append(wp, ` · ${w.w}–${w.l}`);
-      if (w.hr != null) { rt.append(" · HLTV "); rt.append(h("b", hltvTone(w.hr), w.hr.toFixed(2))); }
+      row.title = `${w.label}: won ${w.w} of ${w.n}${w.hr != null ? `, average HLTV ${w.hr.toFixed(2)}` : ""}.`;
       row.append(l, rt);
-      box.append(row);
+      wrap.append(row);
     }
     if (r.maps.length > 1) {
-      const wrap = h("div", "tw"), tog = h("button", "tog"), pop = h("div", "pop"), lab = h("span");
+      const tog = h("button", "tog"), pop = h("div", "pop"), lab = h("span");
       tog.type = "button";
       tog.append(lab, h("i", "", "▴"));
       const set = (on) => {
@@ -4458,8 +4457,8 @@
         if (r.maps.some((m) => m.n < BM_MIN)) pop.append(h("div", "foot", `Faded maps have under ${BM_MIN} games.`));
       }
       wrap.append(pop, tog);
-      box.append(wrap);
     }
+    if (wrap.firstChild) box.append(wrap);
     root.append(st, box);
     if (after) after.after(host); else card.append(host);
   }
@@ -4550,7 +4549,7 @@
   // ---------- Total matches played: between Recent matches and Best map (v5.8.9) ----------
   const TM_BOX = "data-kee-totalmatches";
   const TM_CSS = `
-    :host { display: block; font-family: inherit; }
+    :host { display: flex; flex-direction: column; flex: 1 0 auto; font-family: inherit; }
     .tm { margin-top: 12px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
     @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
     @media (prefers-reduced-motion: reduce) { .tm { animation: none; } }
@@ -4559,7 +4558,8 @@
     .info { width: 13px; height: 13px; border-radius: 50%; border: 1px solid #55555e; color: #77777f; font-size: 9px; font-weight: 700;
       display: inline-flex; align-items: center; justify-content: center; cursor: help; }
     .head small { font-size: 11px; color: #6f6f78; }
-    .body { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 10px;
+    /* What is left of the card's height goes into this box instead of an empty stretch under it (v8.2.0). */
+    .tm { flex: 1; display: flex; flex-direction: column; } .body { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 10px;
       background: rgba(255,255,255,.025); border: 1px solid rgba(255,255,255,.07); }
     .big { display: flex; align-items: baseline; gap: 7px; }
     .big b { font-size: 30px; font-weight: 900; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
