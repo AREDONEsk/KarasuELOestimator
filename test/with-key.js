@@ -108,6 +108,9 @@ const only = process.env.ONLY;
   await part("queue", async () => {
     // The streaks come from the API's streak_multiplier (v8.1.1), not from the games: yours counts 2 good wins, the API says x1.2.
     w.players[THEM] = { streak: { result: "loss", matches: 4 }, streak_multiplier: 0.7 };
+    // Their profile was looked at just now. A quarter of an hour later that answer is too old for the party cards (v8.3.4).
+    await page.evaluate((k) => { const e = window.__all("local")[k]; window.__set("local", { [k]: { ...e, t: e.t - 15 * 60e3 } }); }, `ka:/players/${THEM}`);
+    await page.waitForTimeout(100);
     await go("/play", 5000);
     await shot("queue");
     spent("queue page", 3);
