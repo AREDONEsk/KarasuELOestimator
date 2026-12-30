@@ -74,7 +74,9 @@
     if (auto && Date.now() >= auto.next) test();
   }, 60e3);
 
-  // ---------- the red box ----------
+  // ---------- the box ----------
+  // What is hidden without a working key (v8.3.2, Miroslav: say what is missing). Keep it in step with what asks apiFeat() / noApi().
+  const MISSING = ["Missions and XP level", "Map win rates", "Session tracker", "Win streak Elo bonus", "Player roles", "Best map on profiles", "Rank after a match", "Share card"];
   const CSS = `
     :host { all: initial; }
     .b { position: fixed; right: 16px; bottom: 16px; z-index: 2147483000; box-sizing: border-box; width: min(330px, calc(100vw - 32px)); padding: 12px 14px; border: 1px solid #ef4444; border-radius: 10px;
@@ -84,7 +86,12 @@
     button { all: unset; box-sizing: border-box; cursor: pointer; border-radius: 6px; font-weight: 700; }
     button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
     .go { margin-top: 10px; padding: 7px 14px; background: #16b4dc; color: #041318; } .go:hover { background: #3cc8ea; }
-    .b.info { border-color: rgba(22,180,220,.6); background: #0d1118; color: #c7cad1; }
+    /* No working key: red to purple (v8.3.2, Miroslav). */
+    .b.key { width: min(380px, calc(100vw - 32px)); padding: 16px 18px; border: 2px solid transparent; color: #eadcf5; box-shadow: 0 12px 34px rgba(0,0,0,.6), 0 0 26px rgba(168,85,247,.28);
+      background: linear-gradient(120deg, #3a0f17, #28103c) padding-box, linear-gradient(120deg, #ef4444, #a855f7) border-box; }
+    .key b { font-size: 16px; } .key .m { margin-top: 12px; color: #fff; font-weight: 700; }
+    ul { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; margin: 7px 0 10px; padding: 0; list-style: none; } li { position: relative; padding-left: 17px; } li::before { content: "✕"; position: absolute; left: 0; color: #f87171; font-weight: 800; }
+    .key .go { display: block; width: 100%; margin-top: 14px; padding: 10px 14px; text-align: center; color: #fff; background: linear-gradient(90deg, #dc2626, #9333ea); } .key .go:hover { background: linear-gradient(90deg, #ef4444, #a03ff0); }
     .x { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; text-align: center; font-size: 16px; line-height: 24px; } .x:hover { background: rgba(255,255,255,.12); color: #fff; }`;
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
   let host = null, drawn = "";
@@ -95,17 +102,22 @@
     host?.remove(); drawn = w;
     host = el("div");
     host.setAttribute("data-kee-noapi", w);
-    const root = host.attachShadow({ mode: "open" }), box = el("div", w === "key" ? "b info" : "b"), x = el("button", "x", "×");
+    const root = host.attachShadow({ mode: "open" }), box = el("div", w === "auto" ? "b" : "b key"), x = el("button", "x", "×");
     box.setAttribute("role", "status");
     x.type = "button";
     x.setAttribute("aria-label", "Close");
     x.addEventListener("click", () => { shut = w; put(w, X_KEY); draw(); });
     const [title, text] = {
       auto: ["Karasu's API isn't answering", "Some features are hidden until it does. The extension tries again once a day. Win chance, Elo estimates and FORM still work."],
-      key: ["Add your free Karasu API key", `Karasu asks every player to use their own key. Without one, Karasu ELO Estimator only uses what the page shows: win chance, Elo estimates and FORM. With a key you also get map records, your session, best maps and more.`],
-      bad: ["Your Karasu API key doesn't work", bad === 403 ? "Karasu has turned off API access for this key. Until that changes, the extension only uses what the page shows." : "Karasu didn't accept it: it may be deleted or mistyped. Until you add a new one, the extension only uses what the page shows."],
+      key: ["Add your free Karasu API key", "Karasu asks every player to use their own key. It takes about a minute."],
+      bad: ["Your Karasu API key doesn't work", bad === 403 ? "Karasu has turned off API access for this key." : "Karasu didn't accept it. It may be deleted or mistyped."],
     }[w];
     box.append(el("b", "", title), el("p", "", text));
+    if (w !== "auto") {
+      const ul = el("ul");
+      ul.append(...MISSING.map((t) => el("li", "", t)));
+      box.append(el("p", "m", "You're missing out on:"), ul, el("p", "", "Win chance, Elo estimates and FORM still work."));
+    }
     // No buttons when the API is down (Miroslav); without a working key there is something to do, so that box has a link to it.
     if (w === "key" || w === "bad") {
       const go = el("button", "go", w === "key" ? "Set up my key" : "Change my key");

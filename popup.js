@@ -350,15 +350,16 @@ let napiAuto = null, keyThere = false, keyBad = 0, toolsOn = false;
 const openSetup = () => { chrome.tabs.create({ url: chrome.runtime.getURL("setup.html") }); window.close(); };
 $("keyBtn").addEventListener("click", openSetup);
 $("napiGo").addEventListener("click", openSetup);
+const NAPI_MISS = "You're missing missions and XP, map win rates, the session tracker, streak bonus, roles, best maps and the share card.";
 function napiShow() {
   const why = !keyThere ? "key" : keyBad ? "bad" : napiAuto ? "auto" : "";
   $("napiNote").hidden = !why;
-  $("napiNote").classList.toggle("info", why === "key");
+  $("napiNote").classList.toggle("key", why === "key" || why === "bad");
   $("napiGo").hidden = why !== "key" && why !== "bad";
   $("napiGo").textContent = why === "bad" ? "Change my key" : "Set up my key";
   [$("napiT").textContent, $("napiS").textContent] = {
-    key: ["Add your free Karasu API key.", "Without it, only win chance, Elo estimates and FORM work."],
-    bad: ["Your Karasu API key doesn't work.", "Until you change it, only win chance, Elo estimates and FORM work."],
+    key: ["Add your free Karasu API key.", NAPI_MISS],
+    bad: ["Your Karasu API key doesn't work.", NAPI_MISS],
     auto: ["Karasu's API isn't answering.", "Some features are hidden until it does; the extension tries again once a day."],
   }[why] || ["", ""];
   $("keyCard").className = `card ky ${keyThere && !keyBad ? "ok" : "no"}`;

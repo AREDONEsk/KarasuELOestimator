@@ -323,7 +323,9 @@
   #toolsRight:has(#dMore:not([hidden])) .ln .win { display: none; } /* room for the numbers without a scrollbar */
   .napi { grid-column: 1 / -1; margin: 0 0 8px; padding: 8px 11px; border: 1px solid #ef4444; border-radius: 9px; background: #2a0d10; color: #fecaca; font-size: 11.5px; line-height: 1.4; } .napi b { color: #fff; }
   .napi .obs { margin-left: 6px; border-color: #16b4dc; background: #16b4dc; color: #041318; } .napi .obs:hover { background: #3cc8ea; border-color: #3cc8ea; color: #041318; }
-  .napi.info { border-color: rgba(22,180,220,.6); background: #0d1118; color: #c7cad1; }
+  /* No working key: red to purple, like the box on Karasu's pages (v8.3.2, Miroslav). */
+  .napi.key { border: 2px solid transparent; color: #eadcf5; background: linear-gradient(120deg, #3a0f17, #28103c) padding-box, linear-gradient(120deg, #ef4444, #a855f7) border-box; }
+  .napi.key .obs { border: 0; color: #fff; background: linear-gradient(90deg, #dc2626, #9333ea); } .napi.key .obs:hover { color: #fff; background: linear-gradient(90deg, #ef4444, #a03ff0); }
   .ky { padding-top: 7px; padding-bottom: 7px; } .ky .opt { padding: 0; } .ky.ok small { color: #4ade80; } .ky.no { border-color: rgba(251,191,36,.5); } .ky.no small { color: #fbbf24; }
   /* v8.2.7 (Miroslav): a saved key that works is green inside a cyan border. */
   .card.ky.ok { border-color: rgba(34,211,238,.7); background: linear-gradient(180deg, rgba(74,222,128,.2), rgba(74,222,128,.12)), #111319; }
