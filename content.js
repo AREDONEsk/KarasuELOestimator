@@ -4254,42 +4254,70 @@
     if (!profiles.has(steam)) loadProfile(steam);
     return profiles.get(steam);
   };
-  async function loadProfile(steam) {
+  async function loadProfile(steam, force) {
     if (noApi()) return false;
-    profiles.set(steam, null);
+    const had = force ? profiles.get(steam) : null;
+    if (!force) profiles.set(steam, null); // the old answer stays on the page while a fresh one is asked for
     const here = () => location.pathname.startsWith(`/players/${steam}`), put = (d) => {
       profiles.set(steam, d);
       if (alive()) { decorateTotalMatches(); decorateBestMap(); goldWins(); }
     };
-    try { put(await getPlayer(steam, { ttl: statTtl(steam), prio: 4, want: here, fresh: put })); }
-    catch { failedCard(profiles, steam, () => { decorateTotalMatches(); decorateBestMap(); }); put(profiles.get(steam)); }
+    try { put(await getPlayer(steam, { ttl: statTtl(steam), prio: 4, want: here, fresh: put, force })); }
+    catch { if (had) return; failedCard(profiles, steam, () => { decorateTotalMatches(); decorateBestMap(); }); put(profiles.get(steam)); }
   }
-  // ---------- Gold Elo for wins with the win-streak bonus, Recent matches (back in v8.1.8, Miroslav) ----------
-  // Shiny gold = certain, plain gold = most likely (M.bonusWins); the hover text says which.
+  // ---------- Gold Elo for wins with the win-streak bonus: Recent matches + the Matches tab (back in v8.1.8, Miroslav) ----------
+  // The same shiny gold however sure it is (Miroslav, v8.1.9); only the hover text says "most likely" (M.bonusWins). The games come from the page
+  // (Karasu's strip of 30 dots continues each list), the streak from the API answer.
   const GOLD_WHY = {
     sure: "Win-streak bonus: this win gave extra Elo",
     over: "Over +40, Karasu's limit without a bonus: almost certainly the win-streak bonus",
     likely: "Most likely with the win-streak bonus, judging by the HLTV in this win and the two before it",
   };
+  const goldAsked = new Set(); // newest games the saved answer didn't have yet: a fresh one is asked for once
   function goldWins() {
-    const rows = [...document.querySelectorAll("a.profile-form-match")];
-    if (!rows.length) return;
-    const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    const d = steam && apiFeat("featProfile") ? profileOf(steam) : null, by = {};
-    const row = (id) => rows.find((a) => id && a.getAttribute("href")?.toLowerCase().includes(String(id).toLowerCase()));
-    const hltv = (a) => { const s = [...a?.querySelectorAll(".profile-form-cell > .sr-only") || []].find((x) => /^rating$/i.test(x.textContent.trim())); return parseFloat(s?.parentElement.querySelector(".profile-form-cell-value")?.textContent.replace(",", ".")); };
-    const gs = d && !d.failed && d.recent_matches || [];
-    M.bonusWins(gs.map((g) => ({ win: g.result === "win", elo: g.elo_change, pm: g.performance_multiplier, hltv: hltv(row(g.match_id)) })), d?.streak_multiplier)
-      .forEach((b, i) => { if (b) by[gs[i].match_id] = b; });
-    ensureCss("kee-gold-elo", `.profile-form-elo[data-kee-gold] > span:first-child { color: #fbbf24 !important; }
-      .profile-form-elo[data-kee-gold]:not([data-kee-gold="likely"]) > span:first-child { -webkit-text-fill-color: transparent !important; background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) 0 0 / 200% 100% !important;
-        -webkit-background-clip: text !important; background-clip: text !important; }`);
-    const gold = new Map(Object.entries(by).map(([id, b]) => [row(id), b]));
-    for (const a of rows) {
-      const e = a.querySelector(".profile-form-elo"), b = gold.get(a);
-      if (!e || (e.getAttribute("data-kee-gold") || "") === (b || "")) continue;
-      if (b) { e.setAttribute("data-kee-gold", b); e.title = GOLD_WHY[b]; } else { e.removeAttribute("data-kee-gold"); e.removeAttribute("title"); }
+    const num = (t) => { const m = String(t || "").replace(",", ".").match(/[+\-−]?\d+(\.\d+)?/); return m ? Number(m[0].replace("−", "-")) : NaN; };
+    const idOf = (a) => a?.getAttribute("href")?.match(/\/matches\/([0-9a-f-]{36})/i)?.[1].toLowerCase();
+    const recent = [...document.querySelectorAll("a.profile-form-match")].map((a) => {
+      const el = a.querySelector(".profile-form-elo"), r = [...a.querySelectorAll(".profile-form-cell > .sr-only")].find((x) => /^rating$/i.test(x.textContent.trim()));
+      return { id: idOf(a), el, elo: num(el?.firstElementChild?.textContent), hltv: num(r?.parentElement.querySelector(".profile-form-cell-value")?.textContent) };
+    });
+    const table = [];
+    for (const hdr of document.querySelectorAll("div.grid")) {
+      if (!hdr.textContent.includes("HLTV Rating")) continue;
+      const col = (n) => [...hdr.children].findIndex((c) => c.textContent.trim() === n), at = { r: col("HLTV Rating"), e: col("Elo"), t: col("Type") };
+      const tok = [...hdr.classList].find((c) => c.startsWith("grid-cols-["));
+      if (at.r < 0 || at.e < 0 || !tok) continue;
+      for (const row of hdr.parentElement?.parentElement?.querySelectorAll("div.grid") || []) {
+        if (row === hdr || !row.classList.contains(tok) || (at.t >= 0 && !/^competitive$/i.test(row.children[at.t]?.textContent.trim()))) continue;
+        const el = row.children[at.e]?.querySelector("button"), elo = num(el?.textContent), id = idOf(row.querySelector('a[href*="/matches/"]'));
+        if (id && Number.isFinite(elo)) table.push({ id, el, elo, hltv: num(row.children[at.r]?.textContent) }); // a live game has no Elo yet
+      }
     }
+    if (!recent.length && !table.length) return;
+    const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1], on = !!steam && apiFeat("featProfile"), p = on ? profileOf(steam) : null, d = p && !p.failed ? p : null;
+    const api = d?.recent_matches || [], has = (id) => api.find((g) => String(g.match_id).toLowerCase() === id);
+    const dots = [...document.querySelectorAll(".profile-form-strip .profile-form-dot")].reverse().map((x) => ({ elo: num(x.title) }));
+    const out = new Map();
+    for (const list of d ? [recent, table] : []) {
+      // Only games in a row count, so a list must be a stretch of the strip: a map filter would leave games out, and the
+      // Matches tab's later pages (past 30 games) can't be told from a filtered list.
+      const k = dots.findIndex((_, o) => o + Math.min(list.length, 3) <= dots.length && list.every((g, i) => o + i >= dots.length || g.elo === dots[o + i].elo));
+      if (!list.length || (k < 0 && (list === table || dots.length))) continue;
+      const gs = (k < 0 ? list : [...list, ...dots.slice(k + list.length)]).map((g) => ({ ...g, win: g.elo >= 0, pm: has(g.id)?.performance_multiplier }));
+      const at = gs.findIndex((g) => g.id && g.id === String(api[0]?.match_id).toLowerCase());
+      M.bonusWins(gs, d.streak_multiplier, at).forEach((b, i) => { if (b && gs[i].id && out.get(gs[i].id) !== "sure") out.set(gs[i].id, b); });
+    }
+    ensureCss("kee-gold-elo", `button[data-kee-gold] { color: #fbbf24 !important; border-color: rgba(251,191,36,.55) !important; background: linear-gradient(180deg, rgba(251,191,36,.20), rgba(251,191,36,.07)) !important; }
+      .profile-form-elo[data-kee-gold] > span:first-child, button[data-kee-gold] > span { color: #fbbf24 !important; -webkit-text-fill-color: transparent !important;
+        background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) 0 0 / 200% 100% !important; -webkit-background-clip: text !important; background-clip: text !important; }`);
+    for (const { id, el } of [...recent, ...table]) {
+      const b = out.get(id) || "";
+      if (!el || (el.getAttribute("data-kee-gold") || "") === b) continue;
+      if (b) { el.setAttribute("data-kee-gold", b); el.title = GOLD_WHY[b]; } else { el.removeAttribute("data-kee-gold"); el.removeAttribute("title"); }
+    }
+    // The page has a newer game than the saved answer (which may be up to 2 hours old): ask again, once per game (v8.1.9).
+    const top = recent[0]?.id;
+    if (d && top && Number.isFinite(recent[0].elo) && !has(top) && !goldAsked.has(top)) { goldAsked.add(top); loadProfile(steam, true); }
   }
   const BM_CSS = `
     :host { display: block; font-family: inherit; }
