@@ -6,8 +6,8 @@ const ok = (name, yes, got) => { console.log(yes ? "PASS" : "FAIL", name, yes ? 
 const m = (title, progress, target, xp) => ({ id: title, title, progress, target, xp, completed: progress >= target });
 const daily = [m("Win 2 matches", 1, 2, 300), m("Get 20 headshot kills", 20, 20, 300), m("Flash 10 enemies", 6, 10, 300)];
 const weekly = [m("Get 100 kills with rifles", 64, 100, 1000), m("Win 3 matches on Mirage or Nuke", 1, 3, 1000), m("Win 8 pistol rounds", 8, 8, 1000)];
-const run = async (over, sync, viewport = { width: 1536, height: 790 }) => {
-  const t = await kit.open({ pages: (p) => (p === "/play" ? kit.html("queue.html") : null), w: kit.world({ xp: { level: 137, into: 320 }, daily, weekly, ...over }), sync, viewport, scale: 2,
+const run = async (over, sync, viewport = { width: 1536, height: 790 }, scale = 2) => {
+  const t = await kit.open({ pages: (p) => (p === "/play" ? kit.html("queue.html") : null), w: kit.world({ xp: { level: 137, into: 320 }, daily, weekly, ...over }), sync, viewport, scale,
     init: [() => { window.PARTY = [["Kowal", 1650, false], ["vex", 2210, false], ["AREDONE", 1415, true], ["mls", 980, false], ["nova", 2790, false]]; }] });
   await t.go("/play", 3500);
   const look = () => t.page.evaluate(() => { const r = document.querySelector('[data-kee-queue="scroll"]')?.shadowRoot; if (!r) return null; const s = r.querySelector(".sc"), b = s.getBoundingClientRect(), q = document.querySelector(".queue-play-button").getBoundingClientRect(), hd = r.querySelector(".hd").getBoundingClientRect(), pg = document.querySelector(".page");
@@ -27,6 +27,7 @@ const run = async (over, sync, viewport = { width: 1536, height: 790 }) => {
       ok("XP to go", /320 \/ 600 XP280 XP to level 138/.test(l.text) && /Free Karasu\+ week7,480 XP to go/.test(l.text) && /Season medal \+137,480 XP to go/.test(l.text), l.text);
       ok("logos fill", l.fills.join() === "87.5%,37.5%", l.fills);
       ok("missions", /Daily1 \/ 3Win 2 matches\+300 XP1 \/ 2/.test(l.text) && /Weekly1 \/ 3/.test(l.text) && /64 \/ 100/.test(l.text), l.text);
+      ok("reroll link", await t.page.evaluate(() => document.querySelector('[data-kee-queue="scroll"]').shadowRoot.querySelector("a.go").href) === "https://karasu.live/progress");
       await t.shot("open");
       await t.page.keyboard.press("Escape"); await t.page.waitForTimeout(600); ok("Esc rolls it up", (await t.look()).vis === "hidden");
       await t.click(".hd"); await t.click(".x"); ok("× rolls it up", !(await t.look()).on);
@@ -43,6 +44,19 @@ const run = async (over, sync, viewport = { width: 1536, height: 790 }) => {
       await t.click(".hd"); await t.page.waitForTimeout(700); await t.shot("normal"); await t.browser.close();
     })(),
     (async () => { const t = await run({}, {}, { width: 1060, height: 790 }); await t.click(".hd"); await t.page.waitForTimeout(700); const l = await t.look(); ok("narrow window", l.on && !l.sideways, l); await t.shot("narrow"); await t.browser.close(); })(),
+    // v8.3.0: the scroll grew by a pixel with every redraw. At several display scalings, 40 redraws, rolled up and open, normal and narrow.
+    ...[1, 1.1, 1.25, 1.5, 1.75].map(async (scale, i) => {
+      const t = await run({}, {}, { width: i % 2 ? 1060 : 1536, height: 790 }, scale), hs = [];
+      const high = () => t.page.evaluate(() => { const r = document.querySelector('[data-kee-queue="scroll"]').shadowRoot; return [r.querySelector(".hd").offsetHeight, r.querySelector(".sc").offsetHeight]; });
+      for (const open of [false, true]) {
+        if (open) await t.click(".hd");
+        hs.push(...await high());
+        for (let n = 0; n < 20; n++) { await t.page.evaluate((k) => window.__set("local", { sessionCache: { steam: "x", t: k, games: [] } }), n); await t.page.waitForTimeout(60); }
+        hs.push(...await high());
+      }
+      ok(`same height after 40 redraws at ${Math.round(scale * 100)}%`, new Set(hs).size === 1, hs);
+      await t.browser.close();
+    }),
     (async () => { const t = await run({}, { featXp: false }); ok("XP rank visuals off: no scroll", (await t.look()) === null); await t.browser.close(); })(),
   ];
   await Promise.all(jobs);
