@@ -48,6 +48,7 @@ async function run(browser, { noApi = false, featProfile = true, unavailable = f
   check(a.st.head === "MercurialClean40 demos", a.st.head);
   check(a.st.rows.join("|") === `Clean 34 Jan 5|Low 4 Jan 3|Moderate 0 –|High 2 Mar 2, ${new Date().getFullYear() - 1}|Extreme 0 –`, a.st.rows.join(" | "));
   check(await a.page.evaluate(() => [...document.querySelector("[data-kee-mercurial]").shadowRoot.querySelectorAll(".lm > *")].map((x) => x.textContent).join("|")) === "Last match|Clean|Nuke|Jan 5", "last match row");
+  check(await a.page.evaluate(() => { const h = [...document.querySelector("[data-kee-mercurial]").shadowRoot.querySelectorAll(".r")].map((x) => x.offsetHeight); return h[2] < h[0] * 0.75 && h[4] < h[0] * 0.75 && h[1] === h[0]; }), "empty scores are shorter rows");
   check(await d.page.evaluate(() => !document.querySelector("[data-kee-mercurial]").shadowRoot.querySelector(".lm")), "no last match row without data");
   check(await a.page.evaluate(() => [...document.querySelector("[data-kee-mercurial]").shadowRoot.querySelectorAll(".cut")].map((x) => x.firstChild.textContent).join()) === "High", "divider above High only");
   check(a.reqs.join() === "76561198000000042,reports?offset=0&band=high", `requests: ${a.reqs}`);
