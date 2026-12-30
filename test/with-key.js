@@ -79,7 +79,7 @@ const only = process.env.ONLY;
     assert.match(got.bestmap, /Mirage/i);
     assert.ok(await page.evaluate(() => { const s = document.querySelector(".profile-identity-standing"); return s.getBoundingClientRect().top - s.previousElementSibling.getBoundingClientRect().bottom < 30; }), "no gaps in a stretched left card (v8.1.5)");
     assert.match(got.totalmatches, /147/);
-    assert.match(got.totalmatches, /147 MATCHES Role Support$/, "the role and no averages (v8.2.5)");
+    assert.match(got.totalmatches, /147 MATCHES Role Support Helps the team/, "the role and what it does (v8.2.6)");
     assert.ok(!got.consistency && !got.behaviour);
     await shot("profile");
     assert.equal(await page.locator("[data-kee-cmpbtn]").count(), 0, "Compare with me is gone (v8.1.7)");
