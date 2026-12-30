@@ -10767,11 +10767,13 @@
     .c.t3rim { box-shadow: 0 0 0 1px rgba(34,211,238,.35), 0 0 28px rgba(34,211,238,.35); }
     .c.t10rim { box-shadow: 0 0 0 1px rgba(251,191,36,.75), 0 0 26px rgba(251,191,36,.3); }
     /* Your XP (v8.0.2): on the leaderboard's line, or on its own below when the strip is narrow. */
-    .ln { flex: 1 1 100%; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 22px; margin: 7px -64px 0 0; padding-top: 7px; border-top: 1px solid #23252f; }
+    .ln { flex: 1 1 100%; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 10px; margin: 7px -64px 0 0; padding-top: 7px; border-top: 1px solid #23252f; }
     .ln:empty { display: none; }
     :host(.wide) .c.shr .ln { margin-right: -134px; } /* SHARE and HIDE sit on the row above */
     .ln .lbr { flex: 0 0 auto; margin: 0; padding: 0; border: 0; }
     .xpr { --xc: #7d8590; flex: 0 0 auto; display: flex; align-items: center; gap: 8px; height: 20px; font: 800 12px/1 Oxanium, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    /* the same divider as between global and country; not when the XP has wrapped to its own line */
+    .ln:not(.two) .lbr + .xpr::before { content: "|"; margin-right: 2px; font-weight: 400; color: #3d4150; }
     .xpr .xk, .xpr .xl { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
     .xpr .xk { color: #8a8b96; }
     .xpr .xl { color: var(--xc); }
@@ -11082,7 +11084,8 @@
     };
     // Your XP (v8.0.2, Miroslav) shares the leaderboard's line, so the strip stays as low as it was.
     const xpr = wide ? xpRow(r, eloAt, animate) : null;
-    if (xpr) { const ln = h("div", "ln"); if (ranks) ln.append(ranks.el); ln.append(xpr); c.append(ln); c.classList.add("lbx"); }
+    if (xpr) { const ln = h("div", "ln"); if (ranks) ln.append(ranks.el); ln.append(xpr); c.append(ln); c.classList.add("lbx");
+      if (ranks) new ResizeObserver(() => ln.classList.toggle("two", ranks.el.isConnected && xpr.isConnected && xpr.offsetTop > ranks.el.offsetTop + 8)).observe(ln); }
     if (ranks) { if (!xpr) c.append(ranks.el); c.classList.add("lbx"); if (formAt === null) setTimeout(kick, eloAt + 3000 - t0); }
     if (form) {
       if (r.fs === "ok") animate ? formSet(r.ft) : form.final(r.ft);
