@@ -3013,7 +3013,8 @@
     .cr .hf.full { background: linear-gradient(180deg, #22d3ee99, #8847ff99, #e4ae3999); }
     .cr .bg { background: rgba(255,255,255,.25); }
     .cr .fg { background: #fff; filter: drop-shadow(0 0 3px var(--xc)); }
-    .cr .hf, .cr .fg { clip-path: inset(calc(100% - var(--f)) 0 0 0); }
+    /* The badge takes up 13.5% to 79.6% of its picture's height: the fill runs over that part only (v8.2.9). */
+    .cr .hf, .cr .fg { clip-path: inset(calc(13.5% + (100% - var(--f)) * .661) 0 0 0); }
     .kp small { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 8.5px; font-weight: 700; letter-spacing: .05em; color: #7fdcf2;
       line-height: 1.25; text-transform: uppercase; }
     .kp small span { display: block; white-space: nowrap; }
@@ -5648,7 +5649,7 @@
     .cr .ic { -webkit-mask: url("${XP_PLUS}") center / contain no-repeat; mask: url("${XP_PLUS}") center / contain no-repeat; }
     .cr .hf { -webkit-mask: url("${XP_HEPT}") center / contain no-repeat; mask: url("${XP_HEPT}") center / contain no-repeat; background: linear-gradient(0deg, rgba(34,211,238,.8), rgba(34,211,238,.4)); }
     .cr .bg { background: rgba(255,255,255,.3); } .cr .fg { background: #fff; filter: drop-shadow(0 0 3px #22d3ee); } .cr .mb { filter: grayscale(1); opacity: .32; }
-    .cr .f { clip-path: inset(calc(100% - var(--f)) 0 0 0); }
+    .cr .fil { clip-path: inset(calc(100% - var(--f)) 0 0 0); } .cr span.fil { clip-path: inset(calc(13.5% + (100% - var(--f)) * .661) 0 0 0); } /* the badge's own height within its picture */
     .st { margin-top: 22px; font-size: 13px; color: #98a4b5; } .st b { color: #ffb02e; }
     .mi { margin-bottom: 26px; } .mi:last-child { margin-bottom: 0; }
     .mi .t { display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; font-weight: 600; line-height: 1.3; } .mi .t span + span { flex: none; font-size: 13px; font-weight: 700; color: #e4ae39; }
@@ -5685,8 +5686,8 @@
       me.append(row);
     };
     const medal = (cls) => { const v = document.createElementNS("http://www.w3.org/2000/svg", "svg"); v.setAttribute("viewBox", "0 0 48 48"); v.setAttribute("class", cls); v.innerHTML = MEDAL_SVG; return v; };
-    step("Free Karasu+ week", plusStep(d.lv), [h("span", "hf f"), h("span", "ic bg"), h("span", "ic fg f")], "You get a free week of Karasu+ at levels 50, 150, 250 and so on.");
-    step("Season medal +1", medalStep(d.lv), [medal("mb"), medal("f")], "Your KCS Service Medal goes up a level at levels 100, 200, 300 and so on.");
+    step("Free Karasu+ week", plusStep(d.lv), [h("span", "hf fil"), h("span", "ic bg"), h("span", "ic fg fil")], "You get a free week of Karasu+ at levels 50, 150, 250 and so on.");
+    step("Season medal +1", medalStep(d.lv), [medal("mb"), medal("fil")], "Your KCS Service Medal goes up a level at levels 100, 200, 300 and so on.");
     if (d.streak > 0) { const st = h("div", "st"); st.append(h("b", "", `${d.streak} day${d.streak === 1 ? "" : "s"}`), " daily streak"); me.append(st); }
     out.append(me);
     for (const [name, list] of [["Daily", d.daily], ["Weekly", d.weekly]]) {
