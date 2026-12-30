@@ -1480,6 +1480,7 @@
     decorateRows();
     compactLeftPills();
     tintSiteRatings();
+    goldWins();
     decoratePartyFrames();
     hideRecentResults();
     hideSidebarPromos();
@@ -4258,10 +4259,37 @@
     profiles.set(steam, null);
     const here = () => location.pathname.startsWith(`/players/${steam}`), put = (d) => {
       profiles.set(steam, d);
-      if (alive()) { decorateTotalMatches(); decorateBestMap(); }
+      if (alive()) { decorateTotalMatches(); decorateBestMap(); goldWins(); }
     };
     try { put(await getPlayer(steam, { ttl: statTtl(steam), prio: 4, want: here, fresh: put })); }
     catch { failedCard(profiles, steam, () => { decorateTotalMatches(); decorateBestMap(); }); put(profiles.get(steam)); }
+  }
+  // ---------- Gold Elo for wins with the win-streak bonus, Recent matches (back in v8.1.8, Miroslav) ----------
+  // Shiny gold = certain, plain gold = most likely (M.bonusWins); the hover text says which.
+  const GOLD_WHY = {
+    sure: "Win-streak bonus: this win gave extra Elo",
+    over: "Over +40, Karasu's limit without a bonus: almost certainly the win-streak bonus",
+    likely: "Most likely with the win-streak bonus, judging by the HLTV in this win and the two before it",
+  };
+  function goldWins() {
+    const rows = [...document.querySelectorAll("a.profile-form-match")];
+    if (!rows.length) return;
+    const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
+    const d = steam && apiFeat("featProfile") ? profileOf(steam) : null, by = {};
+    const row = (id) => rows.find((a) => id && a.getAttribute("href")?.toLowerCase().includes(String(id).toLowerCase()));
+    const hltv = (a) => { const s = [...a?.querySelectorAll(".profile-form-cell > .sr-only") || []].find((x) => /^rating$/i.test(x.textContent.trim())); return parseFloat(s?.parentElement.querySelector(".profile-form-cell-value")?.textContent.replace(",", ".")); };
+    const gs = d && !d.failed && d.recent_matches || [];
+    M.bonusWins(gs.map((g) => ({ win: g.result === "win", elo: g.elo_change, pm: g.performance_multiplier, hltv: hltv(row(g.match_id)) })), d?.streak_multiplier)
+      .forEach((b, i) => { if (b) by[gs[i].match_id] = b; });
+    ensureCss("kee-gold-elo", `.profile-form-elo[data-kee-gold] > span:first-child { color: #fbbf24 !important; }
+      .profile-form-elo[data-kee-gold]:not([data-kee-gold="likely"]) > span:first-child { -webkit-text-fill-color: transparent !important; background: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) 0 0 / 200% 100% !important;
+        -webkit-background-clip: text !important; background-clip: text !important; }`);
+    const gold = new Map(Object.entries(by).map(([id, b]) => [row(id), b]));
+    for (const a of rows) {
+      const e = a.querySelector(".profile-form-elo"), b = gold.get(a);
+      if (!e || (e.getAttribute("data-kee-gold") || "") === (b || "")) continue;
+      if (b) { e.setAttribute("data-kee-gold", b); e.title = GOLD_WHY[b]; } else { e.removeAttribute("data-kee-gold"); e.removeAttribute("title"); }
+    }
   }
   const BM_CSS = `
     :host { display: block; font-family: inherit; }

@@ -64,6 +64,30 @@ globalThis.KarasuEloModel = (() => {
     return { hot: 0, cold };
   }
 
+  // Which of these games (newest first, in a row) were wins with the win-streak bonus (v8.1.8). The API doesn't say it per
+  // game, only what the streak does to the NEXT win (mult). A win has the bonus when it and the two before it were wins at or
+  // above the match's average. That is known from mult for the newest games and from pm for your own; hltv (the profile
+  // page's own number) only makes it likely, and close to average it says nothing. Without a bonus no win gives over 40.
+  // games: { win, elo, pm?, hltv? } -> "sure", "over" (over 40), "likely" or "" each.
+  function bonusWins(games, mult) {
+    const known = typeof mult === "number" && mult > 0, n = !known || mult < 1.1 ? 0 : mult >= 1.175 ? 3 : 2;
+    const hot = games.map((g, i) => {
+      if (!g.win) return 0;
+      if (i < n) return 1;
+      if (Number.isFinite(g.pm)) return g.pm >= 1 ? 1 : 0;
+      return g.hltv >= 1.3 ? 0.5 : g.hltv <= 0.95 ? 0 : null;
+    });
+    return games.map((g, i) => {
+      if (!g.win || !(g.elo > 0)) return "";
+      if (i === 0 && known) return n === 3 ? "sure" : "";
+      const h = [hot[i], hot[i + 1], hot[i + 2]];
+      if (h.includes(0)) return "";
+      if (h.every((x) => x === 1)) return "sure";
+      if (g.elo > 40) return "over";
+      return h.every((x) => x) ? "likely" : "";
+    });
+  }
+
   // The HLTV range someone with this average most likely plays in (v8.1.3): 10th to 90th percentile of their games. Karasu's
   // API has no per-game HLTV, so it is how much 731 players' last 30 games varied (Dec 10, 2026): a standard deviation of
   // about 0.204 + 0.128 x average, and 1.28 of those either way.
@@ -191,5 +215,5 @@ globalThis.KarasuEloModel = (() => {
     return { dir: d >= TREND_STEP ? "up" : d <= -TREND_STEP ? "down" : "flat", d, last10, last30 };
   }
 
-  return { estimate, streakBonus, lossPenalty, streakFrom, likelyRange, winChance, shownChance, ELO_SCALE, preMatchAvg, level, levels: LEVELS, FLAME_RATING, FORM_FULL_GAMES, FORM_CENTER, formRating, formElo, formTrend, fadeAvg, FORM_GAMES };
+  return { estimate, streakBonus, lossPenalty, streakFrom, bonusWins, likelyRange, winChance, shownChance, ELO_SCALE, preMatchAvg, level, levels: LEVELS, FLAME_RATING, FORM_FULL_GAMES, FORM_CENTER, formRating, formElo, formTrend, fadeAvg, FORM_GAMES };
 })();
