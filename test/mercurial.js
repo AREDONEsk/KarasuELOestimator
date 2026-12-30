@@ -46,6 +46,7 @@ async function run(browser, { noApi = false, featProfile = true, unavailable = f
   check(a.st.next === "profile-panel-footer", `above the footer (${a.st.next})`);
   check(a.st.head === "MercurialClean40 demos", a.st.head);
   check(a.st.rows.join("|") === `Clean 34 Jan 5|Low 4 Jan 3|Moderate 0 –|High 2 Mar 2, ${new Date().getFullYear() - 1}|Extreme 0 –`, a.st.rows.join(" | "));
+  check(await a.page.evaluate(() => [...document.querySelector("[data-kee-mercurial]").shadowRoot.querySelectorAll(".cut")].map((x) => x.firstChild.textContent).join()) === "High", "divider above High only");
   check(a.reqs.join() === "76561198000000042,reports?offset=0&band=high", `requests: ${a.reqs}`);
   await a.page.evaluate(() => document.querySelector("[data-kee-mercurial]").shadowRoot.querySelector(".hd").click());
   check(await a.page.evaluate(() => window.opened) === 1, "a click opens Karasu's tab");

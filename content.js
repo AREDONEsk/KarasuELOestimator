@@ -6800,6 +6800,7 @@
     .r .v { text-align: right; color: #fff; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
     .r .d { text-align: right; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .r.z .k, .r.z .v, .r.z .d { color: #5f5f68; font-weight: 500; }
+    .r.cut { margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,.16); } /* v7.9.9 (Miroslav): Clean to Moderate usually don't mean cheating */
   `;
   let mcKey = "";
   function decorateMercurial() {
@@ -6841,6 +6842,7 @@
       for (const [b, word, c] of MC_BANDS) {
         const n = m.n[b] || 0, at = m.at[b] ? new Date(m.at[b]) : null;
         const r = h("div", n ? "r" : "r z"), t = h("span", "t"), fill = h("i");
+        if (b === "high") r.classList.add("cut");
         r.style.setProperty("--b", c);
         fill.style.width = `${n ? Math.max(3, Math.min(100, (n / m.total) * 100)) : 0}%`;
         t.append(fill);
