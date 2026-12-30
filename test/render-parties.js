@@ -12,7 +12,7 @@ const lineup = { data: { matches_by_pk: {
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: +(process.env.W || 1140), height: 1500 }, deviceScaleFactor: 2 });
-  require("./gq-split").install(page);
+  await require("./kit").shim(page);
   await page.addInitScript(() => {
     window.__keeLegacyTest = true;
     const sync = { featLegacy: true, on: true, rating: 1.02, ratingAuto: true, myElo: null, ratingLow: 0.52, ratingHigh: 1.41 };

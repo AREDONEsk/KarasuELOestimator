@@ -2,11 +2,11 @@
 // click, to paste into Discord. Your flag in your level colour on the left (avatar, name, level, Elo, Elo gained),
 // the score and your team's table on the right. "Share card" buttons: above the match overview of your own finished
 // matches, and SHARE on the queue page's Last match strip (content.js calls KeeShare.open).
-// Colours are the extension's: HLTV in the shared tiers (gold 1.60+, cyan 1.85+), the Elo gain in gold when the win
-// got Karasu's win-streak bonus. Drawn on a canvas; nothing is uploaded anywhere.
+// Colours are the extension's: K/D in the Compare panel's steps (gold 1.50+, cyan 1.80+). The numbers come from Karasu's
+// public API (api.js; v8.0.9: K/D instead of HLTV, which it doesn't have per match). Drawn on a canvas; nothing is uploaded anywhere.
 (() => {
   "use strict";
-  const ATTR = "data-kee-share", API = "https://api.karasu.live/v1/graphql", M = globalThis.KarasuEloModel;
+  const ATTR = "data-kee-share", Api = globalThis.KeeApi, M = globalThis.KarasuEloModel;
   const W = 1200, SCALE = 2, BG = "#0a0c10", MUT = "#a3a7b0", UP = "#4ade80", DOWN = "#f87171";
   const FONT = 'Oxanium, "Segoe UI", Inter, system-ui, sans-serif';
   const alive = () => { try { return !!chrome.runtime?.id; } catch { return false; } };
@@ -15,64 +15,48 @@
   const me = () => { try { const id = JSON.parse(localStorage.getItem("karasu:me") || "null")?.steam_id; if (id) return String(id); } catch { /* fall back to the saved one */ } return mySteam; };
   const pageMatch = () => location.pathname.match(/\/matches\/([0-9a-f]{8}-[0-9a-f-]{27})/i)?.[1] || null;
 
-  async function gql(query, variables) {
-    const r = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }) });
-    const j = await r.json();
-    if (!j?.data) throw new Error("no data");
-    return j.data;
-  }
+  const done = (d) => /finished/i.test(d?.match?.status || "");
+  const getMatch = async (id, prio) => (await Api.match(id, { prio, ttl: (d) => (done(d) ? Api.DAY : 60e3) })).data;
+  const getMe = async (steam, force) => (await Api.me(steam, { prio: 5, ttl: 5 * 60e3, force })).data;
 
   // ---------- the match ----------
   const say = (msg) => Object.assign(new Error(msg), { say: msg });
   const NOT_READY = "Karasu hasn't finished this match's stats yet. Try again in a minute.";
   // The Last match strip may know only your new Elo: your latest game must have ended on it.
   async function latestId(steam, elo) {
-    const d = await gql(`query ($s: bigint!) { v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 1) { match_id updated_elo } }`, { s: steam });
-    const g = d.v_player_elo?.[0];
-    if (!g || Number(g.updated_elo) !== elo) throw say(NOT_READY);
-    return g.match_id;
+    const is = (d) => (d?.elo?.current === elo && d.recent_matches?.[0]?.match_id) || null;
+    const id = is(await getMe(steam)) || is(await getMe(steam, true));
+    if (!id) throw say(NOT_READY);
+    return id;
+  }
+  // Your Elo after that match: the API gives your Elo now and the changes of your last 5 matches.
+  async function eloAfter(id, steam) {
+    try {
+      const d = await getMe(steam), i = (d.recent_matches || []).findIndex((g) => g.match_id === id);
+      return i < 0 || !Number.isFinite(d.elo?.current) ? null : d.recent_matches.slice(0, i).reduce((a, g) => a - (Number(g.elo_change) || 0), d.elo.current);
+    } catch { return null; }
   }
   async function load(id, steam) {
-    const d = await gql(`query ($m: uuid!, $s: bigint!) {
-      m: matches_by_pk(id: $m) { status winning_lineup_id lineup_1_id lineup_2_id
-        match_maps(order_by: { order: asc }) { lineup_1_score lineup_2_score map { name label } }
-        lineup_1 { lineup_players { steam_id player { name avatar_url custom_avatar_url } } }
-        lineup_2 { lineup_players { steam_id player { name avatar_url custom_avatar_url } } } }
-      h: v_player_match_map_hltv(where: { match_id: { _eq: $m } }) { steam_id hltv_rating adr kpr dpr apr rounds_played }
-      e: v_player_elo(where: { match_id: { _eq: $m }, player_steam_id: { _eq: $s } }) { type match_result elo_change current_elo updated_elo performance_multiplier match_created_at } }`, { m: id, s: steam });
-    const m = d.m;
-    if (!m || m.status !== "Finished") throw say("The card is ready once the match has finished.");
-    const mine = [1, 2].find((n) => m[`lineup_${n}`]?.lineup_players?.some((p) => String(p.steam_id) === steam));
-    if (!mine) throw say("You didn't play in this match.");
-    const maps = (m.match_maps || []).filter((x) => x.lineup_1_score || x.lineup_2_score);
-    if (!maps.length || !d.h?.some((x) => String(x.steam_id) === steam)) throw say(NOT_READY);
-    const pts = (x, n) => Number(x[`lineup_${n}_score`]) || 0, his = 3 - mine;
+    const d = await getMatch(id, 5);
+    if (!done(d)) throw say("The card is ready once the match has finished.");
+    const mine = d.teams.findIndex((t) => t.players?.some((p) => String(p.steam_id) === steam));
+    if (mine < 0) throw say("You didn't play in this match.");
+    const his = 1 - mine, pts = (x, n) => Number(x.score?.[n]) || 0, maps = (d.maps || []).filter((x) => pts(x, 0) || pts(x, 1));
+    const own = d.teams[mine].players.find((p) => String(p.steam_id) === steam).match;
+    if (!maps.length || own?.kills == null) throw say(NOT_READY);
     // One map: its rounds. A series: maps won.
     const score = maps.length === 1 ? [pts(maps[0], mine), pts(maps[0], his)]
       : [maps.filter((x) => pts(x, mine) > pts(x, his)).length, maps.filter((x) => pts(x, his) > pts(x, mine)).length];
-    const mapName = (x) => x.map?.label || (x.map?.name || "").replace(/^[a-z]+_/, "").replace(/^./, (c) => c.toUpperCase());
-    const win = m.winning_lineup_id ? (m.winning_lineup_id === m[`lineup_${mine}_id`] ? 1 : -1) : Math.sign(score[0] - score[1]);
-    const team = m[`lineup_${mine}`].lineup_players.filter((p) => p.steam_id != null).map((p) => {
-      const rows = d.h.filter((x) => String(x.steam_id) === String(p.steam_id));
-      const n = rows.reduce((a, x) => a + Number(x.rounds_played), 0);
-      const sum = (k) => rows.reduce((a, x) => a + Number(x[k]) * Number(x.rounds_played), 0);
-      return { steam: String(p.steam_id), name: p.player?.name || "Player", me: String(p.steam_id) === steam, av: p.player?.custom_avatar_url || p.player?.avatar_url || null,
-        stats: n ? { k: Math.round(sum("kpr")), d: Math.round(sum("dpr")), a: Math.round(sum("apr")), adr: sum("adr") / n, r: Math.round((sum("hltv_rating") / n) * 100) / 100 } : null };
-    }).sort((a, b) => (b.stats?.r ?? -1) - (a.stats?.r ?? -1));
-    const e = d.e?.[0];
-    const elo = e && Number.isFinite(Number(e.updated_elo ?? NaN)) ? { d: Number(e.elo_change), to: Number(e.updated_elo), gold: await bonusWin(e, steam) } : null;
-    return { id, score, win, map: maps.length === 1 ? mapName(maps[0]) : `Best of ${maps.length > 3 || Math.max(...score) > 2 ? 5 : 3}`, team, me: team.find((p) => p.me), elo };
-  }
-  // Karasu's win-streak bonus: two or more Competitive wins in a row above the team's average going in, and above it
-  // again in this win (the same rule as the gold Elo on profiles).
-  async function bonusWin(e, steam) {
-    if (e.type !== "Competitive" || e.match_result !== "win" || !(Number(e.performance_multiplier) >= 1)) return false;
-    try {
-      const d = await gql(`query ($s: bigint!, $t: timestamptz!) { v_player_elo(where: { player_steam_id: { _eq: $s }, match_created_at: { _lt: $t }, type: { _eq: "Competitive" } },
-        order_by: { match_created_at: desc }, limit: 2) { match_result performance_multiplier } }`, { s: steam, t: e.match_created_at });
-      const g = d.v_player_elo || [];
-      return g.length === 2 && g.every((x) => x.match_result === "win" && Number(x.performance_multiplier) >= 1);
-    } catch { return false; }
+    const mapName = (x) => String(x.map || "").replace(/^[a-z]{2}_/, "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+    const win = d.teams[mine].won === true ? 1 : d.teams[his]?.won === true ? -1 : Math.sign(score[0] - score[1]);
+    const team = d.teams[mine].players.map((p) => {
+      const m = p.match;
+      return { steam: String(p.steam_id), name: p.name || "Player", me: String(p.steam_id) === steam, av: p.avatar_url || null,
+        stats: m?.kills != null ? { k: m.kills, d: m.deaths, a: m.assists, adr: Number(m.adr) || 0, r: Number(m.kd ?? m.kills / Math.max(1, m.deaths)) } : null };
+    }).sort((a, b) => (b.stats?.r ?? -1) - (a.stats?.r ?? -1) || (b.stats?.adr ?? 0) - (a.stats?.adr ?? 0));
+    const elo = own.elo_change != null ? { d: Number(own.elo_change), to: await eloAfter(id, steam) } : null;
+    const bo = Number(d.match.best_of) || (maps.length > 3 || Math.max(...score) > 2 ? 5 : 3);
+    return { id, score, win, map: maps.length === 1 ? mapName(maps[0]) : `Best of ${bo}`, team, me: team.find((p) => p.me), elo };
   }
 
   // ---------- the picture ----------
@@ -101,16 +85,16 @@
     const font = (w, s) => { c.font = `${w} ${s}px ${FONT}`; };
     const text = (t, x, y, col, align = "left") => { c.fillStyle = col; c.textAlign = align; c.textBaseline = "alphabetic"; c.fillText(t, x, y); };
     const fit = (t, max) => { if (c.measureText(t).width <= max) return t; let g = [...t]; while (g.length > 1 && c.measureText(g.join("") + "…").width > max) g.pop(); return g.join("").trimEnd() + "…"; };
-    // Shiny gold and Ultimate cyan, as in the extension's HLTV tiers; a gradient over the text's own width.
+    // Shiny gold and Ultimate cyan, as in the extension; a gradient over the text's own width.
     const sheen = (kind, x0, x1) => {
       const g = c.createLinearGradient(x0, 0, x1, 0);
       (kind === "gold" ? [[0, "#fbbf24"], [0.5, "#fff7d6"], [1, "#fbbf24"]] : [[0, "#06b6d4"], [0.3, "#22d3ee"], [0.5, "#a5f3fc"], [0.7, "#22d3ee"], [1, "#06b6d4"]]).forEach(([p, col]) => g.addColorStop(p, col));
       return g;
     };
-    const hltvCol = (r, x0, x1) => (r < 1 ? DOWN : r < 1.1 ? "#fb7a3c" : r < 1.25 ? "#ffffff" : r < 1.6 ? UP : sheen(r < 1.85 ? "gold" : "ult", x0, x1));
+    const kdCol = (r, x0, x1) => (r < 0.9 ? DOWN : r < 1.15 ? "#ffffff" : r < 1.5 ? UP : sheen(r < 1.8 ? "gold" : "ult", x0, x1));
 
     // The flag, in your level's colour (grey-blue without an Elo, e.g. a mode that has none).
-    const lv = data.elo ? M.level(data.elo.to) : null, lc = lv ? lv.color : "rgb(148,163,184)";
+    const lv = data.elo?.to != null ? M.level(data.elo.to) : null, lc = lv ? lv.color : "rgb(148,163,184)";
     const fx = 44, fw = 300, fh = H - 44, mid = fx + fw / 2, notch = fh * 0.12;
     const flag = (i, b) => { c.beginPath(); c.moveTo(fx + i, 0); c.lineTo(fx + fw - i, 0); c.lineTo(fx + fw - i, fh - b); c.lineTo(mid, fh - notch - i); c.lineTo(fx + i, fh - b); c.closePath(); };
     c.fillStyle = lc; flag(0, 0); c.fill();
@@ -127,7 +111,7 @@
     let ns = 42; font(700, ns);
     while (ns > 26 && c.measureText(data.me.name).width > fw - 44) font(700, --ns);
     text(fit(data.me.name, fw - 44), mid, 264, "#f4f4f5", "center");
-    if (data.elo) {
+    if (lv) {
       font(700, 50);
       const n = data.elo.to.toLocaleString("en-US"), nw = c.measureText(n).width, hw = 49, x0 = mid - (hw + 14 + nw) / 2;
       c.save(); c.translate(x0, 298); c.scale(hw / 42, hw / 42);
@@ -139,12 +123,13 @@
       c.fillStyle = lc; c.fillText(t, 21 + (b.actualBoundingBoxLeft - b.actualBoundingBoxRight) / 2, 23 + (b.actualBoundingBoxAscent - b.actualBoundingBoxDescent) / 2);
       c.restore();
       font(700, 50); text(n, x0 + hw + 14, 343, lc);
+    }
+    if (data.elo) {
       const d = data.elo.d, t2 = `${d > 0 ? "+" : d < 0 ? "−" : ""}${Math.abs(d)} Elo`;
       font(700, 36);
       const w2 = c.measureText(t2).width;
       c.fillStyle = "rgba(4,6,8,.78)"; c.beginPath(); c.roundRect(mid - w2 / 2 - 22, 374, w2 + 44, 58, 10); c.fill();
-      if (data.elo.gold) { c.lineWidth = 2; c.strokeStyle = "rgba(251,191,36,.55)"; c.stroke(); }
-      text(t2, mid, 416, data.elo.gold ? sheen("gold", mid - w2 / 2, mid + w2 / 2) : d > 0 ? UP : d < 0 ? DOWN : "#f4f4f5", "center");
+      text(t2, mid, 416, d > 0 ? UP : d < 0 ? DOWN : "#f4f4f5", "center");
     }
 
     // Score, result, map.
@@ -157,10 +142,10 @@
     font(700, 36); text(data.win > 0 ? "Win" : data.win < 0 ? "Loss" : "Draw", R, 86, tone, "right");
     font(600, 36); text(data.map, R, 131, "#f4f4f5", "right");
 
-    // The team, best HLTV first, your row lit in your level's colour.
+    // The team, best K/D first, your row lit in your level's colour.
     const cols = [R - 270, R - 126, R];
     font(600, 25);
-    text("Team", L, 206, MUT); ["K/D/A", "ADR", "HLTV"].forEach((t, i) => text(t, cols[i], 206, MUT, "right"));
+    text("Team", L, 206, MUT); ["K/D/A", "ADR", "K/D"].forEach((t, i) => text(t, cols[i], 206, MUT, "right"));
     rows.forEach((p, i) => {
       const y = 220 + i * 66, base = y + 44;
       if (p.me) { c.fillStyle = shade(lc, 0.17); c.beginPath(); c.roundRect(L - 20, y, R - L + 40, 66, 10); c.fill(); }
@@ -172,7 +157,7 @@
       text(kda, cols[0], base, col, "right");
       text(s ? s.adr.toFixed(1) : "–", cols[1], base, col, "right");
       const r = s ? s.r.toFixed(2) : "–";
-      text(r, R, base, s ? hltvCol(s.r, R - c.measureText(r).width, R) : col, "right");
+      text(r, R, base, s ? kdCol(s.r, R - c.measureText(r).width, R) : col, "right");
     });
     font(600, 24);
     text("Karasu ELO Estimator", R, H - 34, MUT, "right");
@@ -253,13 +238,13 @@
     if (mine.has(k)) return mine.get(k);
     mine.set(k, null);
     try {
-      const d = await gql(`query ($m: uuid!) { matches_by_pk(id: $m) { status } v_player_match_map_hltv(where: { match_id: { _eq: $m } }) { steam_id } }`, { m: id });
-      const rows = d.v_player_match_map_hltv || [], over = d.matches_by_pk?.status === "Finished";
-      const ok = over && rows.some((x) => String(x.steam_id) === steam);
+      const d = await getMatch(id, -1), all = (d.teams || []).flatMap((t) => t.players || []), over = done(d);
+      const own = all.find((x) => String(x.steam_id) === steam), rows = all.filter((x) => x.match?.kills != null);
+      const ok = over && own?.match?.kills != null;
       mine.set(k, ok);
       // Still being played, or its stats aren't in yet: look again in a minute.
       // Someone else's finished match never becomes yours, so it's asked once.
-      if (!ok && !(over && rows.length)) setTimeout(() => mine.delete(k), 60e3);
+      if (!ok && !(over && (rows.length || !own))) setTimeout(() => mine.delete(k), 60e3);
     } catch { setTimeout(() => mine.delete(k), 60e3); }
     return mine.get(k);
   }

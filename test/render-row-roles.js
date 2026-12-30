@@ -33,7 +33,7 @@ const ROLES = { 1: [...R("Entry", 12), ...R("Support", 9), ...R("Rifler", 9)], 2
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1500, height: 700 }, deviceScaleFactor: 1 });
-  require("./gq-split").install(page);
+  await require("./kit").shim(page);
   await page.addInitScript(() => {
     const sync = { featFaceit: true, featHideWL: false, rating: 1.02, ratingAuto: true, myElo: null, ratingLow: 0.52, ratingHigh: 1.41 };
     const fns = [];
@@ -42,15 +42,6 @@ const ROLES = { 1: [...R("Entry", 12), ...R("Support", 9), ...R("Rifler", 9)], 2
     window.chrome = { runtime: { id: "demo" }, storage: { sync: area(sync), local: area({}), onChanged: { addListener(f) { fns.push(f); } } } };
   });
   await page.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: fs.readFileSync(path.join(__dirname, "match-finished.html")) }));
-  let roleReqs = 0;
-  await page.route("https://api.karasu.live/**", (r) => {
-    const req = JSON.parse(r.request().postData() || "{}"), q = req.query || "", v = req.variables || {};
-    let data = {};
-    if (q.includes("matches_by_pk")) data = lineup.data;
-    else if (q.includes("v_player_match_map_roles")) { roleReqs++; Object.keys(v).filter((x) => /^s\d+$/.test(x)).forEach((x) => { data["r" + x.slice(1)] = ROLES[v[x]] || R("Support", 30); }); }
-    else if (q.includes("total_matches")) data = { players: (v.s || []).map((id) => ({ steam_id: id, total_matches: 100 })) };
-    r.fulfill({ contentType: "application/json", body: JSON.stringify({ data }) });
-  });
   await page.route("**/*", (r) => (/karasu\.live/.test(r.request().url()) ? r.fallback() : r.abort()));
   page.on("pageerror", (e) => console.error("page error:", e.message));
   await page.goto(MATCH);
@@ -79,11 +70,11 @@ const ROLES = { 1: [...R("Entry", 12), ...R("Support", 9), ...R("Rifler", 9)], 2
   await page.waitForTimeout(500);
   const off = await page.evaluate(() => document.querySelectorAll('[data-kee-row="role"]').length);
   await browser.close();
-  const want = { rdo1337: [2, "Entry + Support"], AREDONE: [1, "Sniper"], Hrdina: [1, "Rifler"], Killua: [1, ""] };
+  const want = { rdo1337: [1, "Entry"], AREDONE: [1, ""], Hrdina: [1, "Support"], Killua: [1, "Rifler"], Vlasticekk: [1, ""], hidan: [1, "Entry"], "Sannis Livisa enjoyer": [1, "Sniper"], Sevollta: [1, "Rifler"], Torturak: [1, ""] };
   const bad = res.filter((r) => { const w = want[r.name] || [1, "Support"];
     return r.ems !== w[0] || r.names !== w[1] || (r.tile && (!r.first || Math.abs(r.h - r.sibH) > 1 || r.moreW !== 0)); });
   if (bad.length) { console.error("FAIL", bad); process.exit(1); }
   if (!(hov.moreW > 30)) { console.error("FAIL hover did not open", hov); process.exit(1); }
   if (off) { console.error("FAIL tiles left with Display Roles off:", off); process.exit(1); }
-  console.log(`OK (${roleReqs} roles request${roleReqs === 1 ? "" : "s"})`);
+  console.log("OK");
 })();

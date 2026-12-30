@@ -10,7 +10,7 @@ const id = (i) => "765611980000000" + String(i).padStart(2, "0");
 async function background(sync, granted, answer) {
   let calls = 0; const listen = [], ev = { addListener() {} };
   vm.runInNewContext(fs.readFileSync(F("background.js"), "utf8"), { Date, fetch: async () => { calls++; return answer; },
-    chrome: { runtime: { onMessage: { addListener: (f) => listen.push(f) } }, storage: { sync: { get: async (d) => ({ ...d, ...sync }) }, local: {} },
+    chrome: { runtime: { onMessage: { addListener: (f) => listen.push(f) }, onInstalled: ev, onStartup: ev }, storage: { sync: { get: async (d) => ({ ...d, ...sync }) }, local: {} },
       permissions: { contains: async () => granted, onAdded: ev, onRemoved: ev } } });
   const r = await new Promise((res) => listen.forEach((f) => f({ type: "kee-steam-friends" }, { tab: { id: 1 } }, res)));
   return { ...r, calls };
@@ -28,23 +28,19 @@ const steam = (json, extra) => ({ ok: true, status: 200, url: "https://steamcomm
   const open = async (state) => {
     const page = await browser.newPage({ viewport: { width: 1000, height: 900 }, deviceScaleFactor: 2 });
     page.on("pageerror", (e) => { bad++; console.error("page error:", e.message); });
-    const asked = [];
     await page.route("https://karasu.live/**", (x) => x.fulfill({ contentType: "text/html", body: fs.readFileSync(path.join(__dirname, "friends-panel.html"), "utf8") }));
-    await page.route("https://api.karasu.live/**", (x) => {
-      const s = JSON.parse(x.request().postData()).variables.s; asked.push(...s);
-      const P = [[id(1), "stanly", 524], [id(20), "kite", 1740], [id(21), "nova", 2210], [id(22), "a_very_long_player_name_here", 905], [id(23), "mls", 3150]];
-      x.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { players: P.filter((p) => s.includes(p[0])).map(([steam_id, name, e]) => ({ steam_id, name, avatar_url: null, elo: { competitive: e } })) } }) });
-    });
-    await page.addInitScript(({ state, ids, id1, id22, me }) => {
+    const w = require("./kit").world({ players: { [id(22)]: { player: { steam_id: id(22), name: "a_very_long_player_name_here" }, elo: { current: 905 } } } });
+    const asked = await require("./kit").shim(page, w);
+    await page.addInitScript(({ state, ids, id1, id22, me, on }) => {
       const subs = [], sync = { featSteamFriends: state !== "off" }, local = {}; window.sent = 0;
       const area = (d, n) => ({ get: (q, cb) => { const v = typeof q === "string" ? (q in d ? { [q]: d[q] } : {}) : { ...q, ...d }; if (cb) cb(v); return Promise.resolve(v); },
         set: async (o) => { Object.assign(d, o); subs.forEach((f) => f(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { newValue: v }])), n)); } });
       window.chrome = { runtime: { id: "demo", sendMessage: async () => { window.sent++; return state === "ok" ? { state, ids } : { state }; } },
         storage: { sync: area(sync, "sync"), local: area(local, "local"), onChanged: { addListener: (f) => subs.push(f) } } };
       addEventListener("DOMContentLoaded", () => { const n = document.createElement("div"); n.id = "__nuxt"; document.body.append(n);
-        const mm = { friends: [{ steam_id: id1, name: "stanly", status: "Accepted" }], friendsLoaded: true, onlinePlayerSteamIds: [id22], joinedMatchmakingQueues: {}, inviteToLobby() {} };
+        const mm = { friends: [{ steam_id: id1, name: "stanly", status: "Accepted" }], friendsLoaded: true, onlinePlayerSteamIds: [id22], playersOnline: on.map(([steam_id, name, elo]) => ({ steam_id, name, elo: { competitive: elo } })), joinedMatchmakingQueues: {}, inviteToLobby() {} };
         n.__vue_app__ = { config: { globalProperties: { $pinia: { _s: new Map([["matchmaking", mm]]), state: { value: { auth: { me: { steam_id: me } }, matchmaking: mm } } } } } }; });
-    }, { state, ids: [1, 20, 21, 22, 23, 30].map(id), id1: id(1), id22: id(22), me: id(9) });
+    }, { state, ids: [1, 20, 21, 22, 23, 30].map(id), id1: id(1), id22: id(22), me: id(9), on: [[id(1), "stanly", 524], [id(20), "kite", 1740], [id(21), "nova", 2210], [id(23), "mls", 3150], [id(77), "stranger", 1000]] });
     await page.goto("https://karasu.live/play");
     for (const f of ["page-bridge.js", "model.js", "steam.js"]) await page.addScriptTag({ path: F(f) });
     await page.waitForTimeout(3600);
@@ -52,17 +48,17 @@ const steam = (json, extra) => ({ ok: true, status: 200, url: "https://steamcomm
   };
   const [ok, login, off] = await Promise.all(["ok", "login", "off"].map(open));
   const tab = (o) => o.page.locator("[data-kee-steam-tab]"), shown = (o, q) => o.page.locator(q).isVisible();
-  check("tab with online count", (await tab(ok).innerText()).replace(/\s+/g, " ").trim() === "STEAM 1/4", await tab(ok).innerText());
+  check("tab with online count", (await tab(ok).innerText()).replace(/\s+/g, " ").trim() === "STEAM 4", await tab(ok).innerText());
   check("between Friends and Find players", (await ok.page.locator("[role=tablist] [role=tab]").allInnerTexts()).map((t) => t.split(/\s/)[0]).join() === "Friends,STEAM,Find");
   check("Karasu's list until it's clicked", await shown(ok, "#pf") && !(await ok.host.isVisible()));
   await tab(ok).click();
   check("click shows ours, hides Karasu's", !(await shown(ok, "#pf")) && await ok.host.isVisible());
   const names = () => ok.host.locator(".nm").allInnerTexts();
-  check("online first, then by Elo, Karasu friends left out", String(await names()) === "a_very_long_player_name_here,mls,nova,kite", await names());
-  check("one lookup, one Steam read", ok.asked.length === 6 && (await ok.page.evaluate(() => sent)) === 1, ok.asked);
+  check("by Elo, Karasu friends and strangers left out", String(await names()) === "mls,nova,kite,a_very_long_player_name_here", await names());
+  check("only the player the page has no name for is looked up, one Steam read", ok.asked.join() === `/players/${id(22)}` && (await ok.page.evaluate(() => sent)) === 1, ok.asked);
   await ok.page.locator(".friends-panel").screenshot({ path: path.join(__dirname, "steam.png") });
   await ok.host.locator("input").pressSequentially("NOV"); check("its search box, focus kept", String(await names()) === "nova", await names());
-  await ok.host.locator("input").fill(""); await ok.host.locator(".hd").last().click(); check("groups fold", (await names()).length === 1);
+  await ok.host.locator("input").fill(""); await ok.host.locator(".hd").last().click(); check("groups fold", (await names()).length === 0);
   await ok.page.locator(".tb", { hasText: "Find" }).first().click(); check("Find players works", await shown(ok, "#pp") && !(await ok.host.isVisible()));
   await tab(ok).click(); await ok.page.locator(".tb", { hasText: "Find" }).first().click(); check("back to the tab Karasu still has active", await shown(ok, "#pp") && !(await ok.host.isVisible()));
   await tab(ok).click(); await ok.page.evaluate(() => chrome.storage.sync.set({ featSteamFriends: false }));

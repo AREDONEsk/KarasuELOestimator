@@ -7,15 +7,15 @@
   // FEATURES can be switched off; every other feature is always on, so an "off" value stored by an
   // older version (featPanel, featRows, featParties, featLeaderboard, featClashes, featOverviewElo,
   // featQueue, or the old master "on" key) is ignored.
-  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featSynergy: true, featTilt: true, featHidePromos: true, featSession: true, featSanctions: true, featXp: true, featFancyQueue: true };
+  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featTilt: true, featHidePromos: true, featSession: true, featXp: true, featFancyQueue: true };
   let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
-  // No API mode (v7.8.9, Miroslav; noapi.js: the popup switch, or by itself while Karasu's API doesn't answer): nothing is
-  // asked from Karasu (noapi.js blocks it).
-  // What the page itself shows keeps working: Elo, win chance, form on profiles and in the match room, and the form of
-  // players seen there on the queue page and leaderboard (seenForms). Everything that needs an answer is hidden:
-  // the features in API_FEATS, and whatever asks apiFeat().
-  const noApi = () => settings.noApi === true || globalThis.KeeNoApi?.on === true;
-  const API_FEATS = new Set(["featMaps", "featFaceit", "featSynergy", "featTilt", "featSession", "featSanctions", "featXp", "featParties", "featClashes", "featOverviewElo"]);
+  // Page only (noapi.js: no API key yet, a refused one, No API mode by hand, or Karasu's API doesn't answer): nothing is asked
+  // from Karasu. What the page itself shows keeps working: Elo, win chance, form on profiles and in the match room, premades,
+  // and the form of players seen there on the queue page and leaderboard (seenForms). Everything that needs an answer of
+  // Karasu's public API (api.js) is hidden: the features in API_FEATS, and whatever asks apiFeat().
+  const Api = globalThis.KeeApi;
+  const noApi = () => settings.noApi === true || !Api || globalThis.KeeNoApi?.on !== false;
+  const API_FEATS = new Set(["featMaps", "featTilt", "featSession", "featXp", "featOverviewElo"]);
   const feat = (k) => (!(k in FEATURES) || settings[k] !== false) && !(API_FEATS.has(k) && noApi());
   const apiFeat = (k) => !noApi() && feat(k);
   const rolesOn = () => !!settings.queueRoles && !noApi();
@@ -50,7 +50,7 @@
   let ladderAnim = null; // queue ladder after-game slide { k, from, to, t0, sched } (v3.6.7)
   const resultViews = new Set(); // shown rows waiting for the form: { k, form }
   const RANK_KEY = "myRank";     // your leaderboard places as last seen: { steam, elo, g, c, cc, at } (v4.6.6)
-  let rankSnap = null, rankAsk = 0;
+  let rankSnap = null;
   const xpViews = new Set();     // queue strips waiting for the game's XP: { k, set(r) } (v8.0.2)
   const rankViews = new Set();   // queue strips waiting for the after-game places: { k, set(r) }
   let swLiveM = null;             // v4.8.0: your live match for the session bar (chrome.storage.local "liveMatch"); here, not in that section, so the match room can use it early
@@ -103,7 +103,7 @@
   };
   // Panels you opened or closed (v6.2.1): stay that way after a reload and in other tabs.
   const FOLD_KEY = "uiFold";
-  const saveFold = () => save("local", { [FOLD_KEY]: { conGraph, bmOpen } });
+  const saveFold = () => save("local", { [FOLD_KEY]: { bmOpen } });
 
   // ---------- Performance mode + Diagnostics (v6.1.8, the popup's Tools tab) ----------
   // Performance mode (sync key perfMode, off unless turned on) is for slow PCs: our animations jump straight
@@ -156,7 +156,7 @@
   // chrome.storage.local under "diag:<random id>" so every open tab reports on its own and the popup adds
   // them up. Written at most every 3 s, and only after something changed. Nothing leaves your PC.
   const DIAG_KEY = "diag:" + Math.random().toString(36).slice(2, 10);
-  const diagZero = () => ({ req: 0, ok: 0, err: 0, r429: 0, ms: 0, slowMs: 0, merged: 0, hit: 0, stale: 0, miss: 0,
+  const diagZero = () => ({ req: 0, ok: 0, err: 0, r429: 0, ms: 0, slowMs: 0, hit: 0, stale: 0, miss: 0,
     draws: 0, drawMs: 0, maxDrawMs: 0, skipped: 0, jsErr: 0, lastOk: 0, lastErr: null, since: Date.now() });
   let diag = diagZero(), diagTimer = 0;
   const diagPage = () => {
@@ -174,6 +174,18 @@
       save("local", { [DIAG_KEY]: { ...diag, t: Date.now(), page: diagPage(), perf: perfOn, v } });
     }, 3000);
   }
+  Api?.onNote((what, x) => diagNote((d) => {
+    if (what === "hit") d.hit++;
+    else if (what === "stale") d.stale++;
+    else if (what === "miss") d.miss++;
+    else if (what === "fail") { d.req++; d.err++; d.lastErr = { t: Date.now(), where: "api", msg: x?.message === "Failed to fetch" ? "No connection to Karasu" : String(x?.message || x).slice(0, 160) }; }
+    else {
+      d.req++; d.ms += x.ms; d.slowMs = Math.max(d.slowMs, x.ms);
+      if (x.ok) { d.ok++; d.lastOk = Date.now(); return; }
+      d.err++; if (x.status === 429) d.r429++;
+      d.lastErr = { t: Date.now(), where: "api", msg: `HTTP ${x.status}` };
+    }
+  }));
   const diagErr = (where, e) => diagNote((d) => { d.lastErr = { t: Date.now(), where, msg: String(e?.message || e || "error").slice(0, 160) }; });
   try {
     chrome.storage.onChanged.addListener((c, area) => {
@@ -264,42 +276,6 @@
     return names;
   }
 
-  // Finished match. The overview cards show each player's Elo as it is *now*, which drifts as they
-  // play more games. Karasu's public Elo history has the Elo each player started this match with, so
-  // the panel uses that: one small request per finished match (v7.8.2; before, it was worked out from
-  // the Match Stats tab, which has since switched to showing the pre-match Elo itself).
-  const PRE_QUERY = `query ($m: uuid!) { v_player_elo(where: { match_id: { _eq: $m } }) { player_steam_id current_elo } }`;
-  const preElos = new Map(); // match ID -> Map(steam -> Elo before the match), null while loading
-  async function loadPreElo(id) {
-    preElos.set(id, null);
-    const again = () => setTimeout(() => { preElos.delete(id); if (alive() && pageMatchId() === id) refresh(false); }, MIN);
-    try {
-      const d = await lq(PRE_QUERY, { m: id }, TTL.done, (x) => x.v_player_elo?.length > 0);
-      const map = new Map();
-      for (const x of d?.v_player_elo || []) if (x.player_steam_id != null && x.current_elo != null) map.set(String(x.player_steam_id), Number(x.current_elo));
-      preElos.set(id, map);
-      if (!map.size) again(); // just finished: Karasu hasn't recorded the Elo yet
-    } catch { preElos.set(id, new Map()); again(); }
-    if (alive() && pageMatchId() === id) refresh(true);
-  }
-  // { avg: [avgTeam0, avgTeam1], byName: Map(player name -> pre-match Elo) }, or null until every
-  // player's pre-match Elo is known.
-  function preMatch(teams) {
-    const id = pageMatchId();
-    if (!id || noApi()) return null;
-    if (!preElos.has(id)) loadPreElo(id);
-    const got = preElos.get(id);
-    if (!got?.size) return null;
-    const byName = new Map();
-    for (const p of teams.flatMap((t) => t.players)) {
-      const v = got.get(String(lineupInfo(p.name)?.steam));
-      if (!Number.isFinite(v)) return null;
-      byName.set(p.name, v);
-    }
-    if (teams.some((t) => !t.players.length)) return null;
-    return { avg: teams.map((t) => t.players.reduce((a, p) => a + byName.get(p.name), 0) / t.players.length), byName };
-  }
-
   // Each player in one overview card: name, shown Elo, and Karasu's own last-30 HLTV rating with
   // how many games it covers, from
   //   <li class="match-overview__player"> ... <button class="match-overview__player-name">Name</button>
@@ -338,13 +314,6 @@
   }
 
   // ---------- HLTV rating colours (one look everywhere, v3.5.1) ----------
-  // Red below 1.00, orange-red 1.00–1.09, white 1.10–1.24, green 1.25–1.59, shiny gold 1.60–1.84,
-  // Ultimate cyan shimmer from 1.85 (v5.6.0, Miroslav: "everywhere")
-  // (a still gold-to-pale gradient; it was a moving sweep for one version, v3.5.7, but Miroslav preferred it still, v3.5.8).
-  // Our own boxes put class "kee-hl kee-hl-<tier>" on the number (HL_CSS is in each shadow root);
-  // Karasu's own rating numbers get data-kee-hl="<tier>" and the page-level copy of HL_CSS, whose
-  // !important rules beat the site's own colouring.
-  const HL_TIERS = ["bad", "low", "mid", "good", "gold", "ult"];
   const hltvTier = (r) => (r < 1 ? "bad" : r < 1.1 ? "low" : r < 1.25 ? "mid" : r < 1.6 ? "good" : r < 1.85 ? "gold" : "ult");
   const hltvTone = (r) => `kee-hl kee-hl-${hltvTier(r)}`;
   const HL_COL = { bad: "#f87171", low: "#fb7a3c", mid: "#ffffff", good: "#4ade80" };
@@ -725,7 +694,6 @@
   };
 
   const HEX = "M21 2 39 12.5v21L21 44 3 33.5v-21Z";
-  const tierClass = (label) => (label === "Ultimate" ? "ult" : label === "Level 10" ? "l10" : "");
 
   // Where a win or loss would leave you: "→ 1,646 · Level 5", or "▼ Level 4" if it changes level.
   function proj(elo, change) {
@@ -955,16 +923,10 @@
     const capElo = who ? elo : finished ? undefined : elo ?? undefined;
     // Hot streak (v4.2.7): yours from your Steam ID, a picked player's from their lineup entry.
     // v4.2.9: read from the games just before THIS match, so an old match shows the streak they had then.
-    const steam = who ? lineupInfo(who.name)?.steam : settings.mySteam;
-    if (steam && !playerHot.has(hotKey(String(steam)))) loadHot(String(steam)).then((got) => got && alive() && refresh(true));
-    if (who && steam && !playerRanges.has(String(steam))) loadPlayerRange(String(steam)).then((got) => got && alive() && refresh(true));
-    const seen = noApi(); // the streak comes from Karasu's flame on the page
-    const hot = seen ? pageHot(who ? who.name : myName()) : steam ? hotStreak(String(steam)) : 0;
-    const cold = steam ? coldStreak(String(steam)) : 0; // v7.6.3: Karasu's loss-streak penalty on the next win
+    const { hot, cold, sure } = streakOf(who ? who.name : null, finished);
     const est = (a, b, x) => M.estimate(a, b, x, capElo ?? undefined, hot, cold);
     const now = est(ownAvg, enemyAvg, r);
-    const theirs = who && playerRanges.get(lineupInfo(who.name)?.steam);
-    const range = who ? (theirs && Number.isFinite(who.rating) ? [Math.min(theirs[0], r), Math.max(theirs[1], r)] : null) : usualRange();
+    const range = who ? null : usualRange();
     // Bar ends: a 0.6 and a 1.69 game, widened to take in the range and average, so the
     // range in the big number never sits outside the bar.
     const lowR = Math.min(RANGE.bad, r, ...(range ? [range[0]] : []));
@@ -986,8 +948,8 @@
       const x = M.streakBonus(hot, 9).toFixed(2).replace(/0$/, "");
       const plain = (rr) => M.estimate(ownAvg, enemyAvg, rr, capElo ?? undefined, 0).win;
       streak = { x, hi: plain(range ? range[1] : highR), at: plain(r),
-        title: seen ? `Karasu shows ${who ? who.name : "you"} on a win streak. If those wins were above the team's average, Karasu multiplies the next win by ×${x} (after the 40 cap) when this game is above it too, about HLTV 1.15+.`
-          : `${who ? who.name : "You"} won the last ${hot} games above the team's average. Karasu multiplies a win by ×${x} (after the 40 cap) when this game is above the team's average too, about HLTV 1.15+. Below that the win is normal.` };
+        title: sure ? `You won your last ${hot} games, probably above the team's average (kills and deaths). Karasu multiplies a win by ×${x} (after the 40 cap) when this game is above the team's average too, about HLTV 1.15+.`
+          : `${who ? `${who.name} is` : "You are"} on a win streak. If those wins were above the team's average, Karasu multiplies the next win by ×${x} (after the 40 cap) when this game is above it too, about HLTV 1.15+.` };
     }
     // Loss streak (v7.6.3): the same tile the other way round, a pale number and the lost Elo striped red.
     let cut = null;
@@ -995,7 +957,7 @@
       const x = M.lossPenalty(cold);
       const plain = (rr) => M.estimate(ownAvg, enemyAvg, rr, capElo ?? undefined, 0).win;
       cut = { x, hi: plain(range ? range[1] : highR), best: plain(highR),
-        title: `${who ? who.name : "You"} lost the last ${cold >= 6 ? "6 or more" : cold} games playing below the team's average. Karasu cuts the next win to ×${x}, however well this game goes. The Elo shown already counts it.` };
+        title: `You lost your last ${cold >= 6 ? "6 or more" : cold} games, probably playing below the team's average (kills and deaths). Karasu then cuts the next win to ×${x}, however well this game goes. The Elo shown already counts it.` };
     }
     const tw = tile("w", `If ${nm} win${who ? "s" : ""}`, "+", now.win, bad.win, great.win, range && { lo: lo.win, hi: hi.win }, flame, streak, cut);
     const tl = tile("l", `If ${nm} lose${who ? "s" : ""}`, "−", now.loss, bad.loss, great.loss, range && { lo: lo.loss, hi: hi.loss });
@@ -1037,9 +999,8 @@
     const id = pageMatchId();
     if (!id) return;
     const r = myMapRating ?? settings.rating;
-    const hot = noApi() ? pageHot(myName()) : settings.mySteam ? hotStreak(String(settings.mySteam)) : 0;
+    const { hot, cold } = streakOf(null, false);
     const elo = myElo();
-    const cold = settings.mySteam ? coldStreak(String(settings.mySteam)) : 0;
     const est = (x) => M.estimate(ownAvg, enemyAvg, x, elo ?? undefined, hot, cold);
     const now = est(r), range = usualRange();
     const lo = range && est(range[0]), hi = range && est(range[1]);
@@ -1081,7 +1042,6 @@
 
   function buildCard(team, ownAvg, enemyAvg, finished, approx, form, idx, meIn = true) {
     const card = h("div", "card");
-    const now = M.estimate(ownAvg, enemyAvg, settings.rating);
     // The big win chance uses HLTV form when Karasu shows ratings; the win/lose tiles stay on plain
     // Elo, because Karasu works out the Elo change from plain Elo averages.
     // Both shown chances count the Elo gap at 0.85 (M.shownChance, v2.7.4), so the +/- is form only.
@@ -1133,21 +1093,18 @@
     if (form && form.players.length) {
       // Picking a chip swaps only the tiles, chips and footer line, so nothing else re-animates.
       let chips;
-      const pick = (name, again) => {
-        if (!again) setPicked(idx, name);
-        else if ((pickedFor(idx) || first) !== name || !card.isConnected) return;
+      const pick = (name) => {
+        setPicked(idx, name);
         who = whoFor(name);
-        if (who && !again) loadPlayerRange(lineupInfo(who.name)?.steam).then((got) => got && pick(name, true));
         const next = rangeParts(ownAvg, enemyAvg, finished, who, meIn);
         tiles.replaceWith(next.tiles); foot.replaceWith(next.foot);
         ({ tiles, foot } = next);
         tweenNumbers(tiles);
         const c = playerChips(form, who && who.name, pick, meIn);
         chips.replaceWith(c); chips = c;
-        if (!again) chips.querySelector(".chip.sel")?.focus({ preventScroll: true });
+        chips.querySelector(".chip.sel")?.focus({ preventScroll: true });
       };
       chips = playerChips(form, who && who.name, pick, meIn);
-      if (who) loadPlayerRange(lineupInfo(who.name)?.steam).then((got) => got && pick(who.name, true));
       card.append(chips);
       const legend = h("div", "foot legend", `${form.map ? `HLTV = on ${form.map}, blended with last-30 form · ` : ""}Bar = form Elo vs team average · click a player to see their win/lose Elo`);
       card.append(legend);
@@ -1307,17 +1264,12 @@
         b.setAttribute("aria-pressed", String(on));
       }
     };
-    const showTiles = (again) => {
+    const showTiles = () => {
       const c = cur();
       const next = parts(c);
       next.foot.title = next.foot.textContent;
       if (tiles) { tiles.replaceWith(next.tiles); foot.replaceWith(next.foot); tweenNumbers(next.tiles); }
       ({ tiles, foot } = next);
-      if (!again) {
-        const w = whoOf(c);
-        if (w) loadPlayerRange(lineupInfo(w.name)?.steam).then((got) => got && card.isConnected
-          && cur().name === c.name && cur().team === c.team && showTiles(true));
-      }
     };
     const pick = (team, name) => {
       const c = cur();
@@ -1325,10 +1277,10 @@
       const same = c.team === team && (c.name ?? me) === name;
       Object.assign(wpick, same || isDef ? { team: -1, name: null } : { team, name });
       mark();
-      showTiles(false);
+      showTiles();
       card.querySelector(".pb.sel")?.focus({ preventScroll: true });
     };
-    showTiles(false);
+    showTiles();
     ctr.append(tiles, foot);
 
     card.append(side(0), ctr, side(1));
@@ -1456,7 +1408,7 @@
   // HLTV form for both teams, or null when Karasu shows no ratings at all.
   // Each player's Elo is their pre-match Elo when it is known; otherwise their shown Elo,
   // shifted so the team still averages `avg`. Team form average = avg + the mean form bonus.
-  function teamForms(teams, avg, sb) {
+  function teamForms(teams, avg) {
     if (!teams.some((t) => t.players.some((p) => Number.isFinite(p.rating)))) return null;
     const bonus = (p) => M.formElo(0, p.rating, p.games);
     const base = teams.map((t, i) => {
@@ -1464,7 +1416,7 @@
       if (!ps.length) return { own: avg[i], players: [] };
       const shift = avg[i] - ps.reduce((s, p) => s + p.elo, 0) / ps.length;
       const players = ps.map((p) => {
-        const pre = sb?.byName.get(p.name) ?? p.elo + shift;
+        const pre = p.elo + shift;
         return { ...p, pre, eff: pre + bonus(p) };
       });
       return { own: avg[i] + players.reduce((s, p) => s + bonus(p), 0) / players.length, players };
@@ -1504,12 +1456,7 @@
     const left = HOLD_MS - (Date.now() - holdT0);
     if (left <= 0) return false;
     const lu = lineups.get(id);
-    // Your hot streak changes your win/lose tiles: start it now so the first draw has it.
-    const steam = settings.mySteam ? String(settings.mySteam) : null;
-    if (steam && !playerHot.has(hotKey(steam))) loadHot(steam).then((got) => got && alive() && refresh(true));
-    const waiting = lu === null || preElos.get(id) === null
-      || (lu && lu.size && feat("featMaps") && mapData.get(id) === null)
-      || (steam && playerHot.get(hotKey(steam)) === null);
+    const waiting = lu === null;
     if (!waiting) return false;
     clearTimeout(holdTimer);
     holdTimer = setTimeout(() => { if (alive() && pageMatchId() === id) refresh(true); }, left + 20);
@@ -1539,9 +1486,7 @@
     rememberMyRange();
     rememberMySession();
     refreshProfile();
-    decorateConsistency();
     decorateMercurial();
-    decorateBehaviour();
     decorateTotalMatches();
     decorateBestMap();
     decorateClashes();
@@ -1551,7 +1496,6 @@
     decorateRows();
     compactLeftPills();
     tintSiteRatings();
-    decorateProfileBroke();
     decoratePartyFrames();
     hideRecentResults();
     hideSidebarPromos();
@@ -1575,13 +1519,10 @@
     // so the page doesn't get shorter (v5.0.3). It goes only when you leave the match.
     if (teams.length !== 2 && old.length && location.pathname === panelPath) { dropVeto(); return; }
     if (teams.length !== 2) { old.forEach((b) => b.remove()); panelHost = null; dropVeto(); lastKey = ""; holdFor = ""; return; }
-    // Finished match: each player's Elo from before it. If Karasu doesn't give it, fall back
-    // to the overview's (current) Elo and mark the estimate approximate.
+    // Finished match: the overview's Elo is each player's current one, so the estimate is marked approximate.
     const shownAvg = (t) => t.elos.reduce((a, b) => a + b, 0) / t.elos.length;
-    const sb = finished ? preMatch(teams) : null;
-    const exact = !!sb;
-    const avg = sb ? sb.avg : teams.map(shownAvg);
-    const approx = finished && !exact;
+    const avg = teams.map(shownAvg);
+    const approx = finished;
     // Map picked (and the map switch on): each player's HLTV becomes their map HLTV, blended with
     // their last-30 form, so the chips, the big win chance and the win/lose tiles all use it.
     const playing = feat("featMaps") ? mapData.get(pageMatchId())?.state.map : null;
@@ -1589,12 +1530,12 @@
     const formTeams = rated ? teams.map((t) => ({ ...t, players: t.players.map((p) => ({ ...p,
       usual: p.rating, usualGames: p.games, mapGames: mapRec([p.name], playing.name).n, map: playing.label,
       rating: mapRating(p.name, playing.name, M.formRating(p.rating, p.games)), games: undefined })) })) : teams;
-    const forms = teamForms(formTeams, avg, sb);
+    const forms = teamForms(formTeams, avg);
     if (forms && rated) forms.forEach((f) => { f.map = playing.label; });
     // v4.5.2 caps: usual HLTV form moves the win chance at most FORM_CAP from the Elo-only chance,
     // then the map at most MAP_CAP from that. A one-sided match (Elo-only chance 10% or less for a
     // side, ONE_SIDED) counts no form at all: the cards show the Elo chance only.
-    const usualForms = forms && rated ? teamForms(teams, avg, sb) : null;
+    const usualForms = forms && rated ? teamForms(teams, avg) : null;
     if (forms) {
       forms.forEach((f) => { f.raw = { own: f.own, enemy: f.enemy }; });
       const e0 = Math.round(M.shownChance(avg[0], avg[1]) * 100);
@@ -1617,13 +1558,14 @@
       const row = teams.flatMap((t) => t.players).find((p) => p.name && p.name === myName());
       if (Number.isFinite(row?.rating)) myMapRating = r2(row.rating);
     }
+    readPageLines();
     loadLineup();
     loadMaps();
     const me = myName();
     const meIn = !forms || !forms.some((f) => f && f.players.length) || (!!me && forms.some((f) => f?.players.some((p) => p.name === me)));
     decorateVeto(teams, avg, forms, meIn);
     const key = `${lineups.get(pageMatchId())?.size || 0}|${feat("featMaps") && mapKey()}|${avg}|${finished}|${approx}|${settings.rating}|${settings.myElo}|${settings.ratingLow}|${settings.ratingHigh}|${settings.featLegacy}|${settings.panelMode}`
-      + `|${myName()}|${teams.map((t) => t.players.map((p) => `${p.name}:${p.elo}:${p.rating}:${p.games}${noApi() ? `:${pageHot(p.name)}` : ""}`).join(",")).join(";")}`;
+      + `|${myName()}|${teams.map((t) => t.players.map((p) => `${p.name}:${p.elo}:${p.rating}:${p.games}`).join(",")).join(";")}|${teams.map((t) => t.players.map((p) => Object.values(streakOf(p.name, finished)).join("")).join(",")).join(";")}`;
     if (!force && key === lastKey && old.length === 1 && old[0].isConnected) return;
     if (!old.length && holdFirstDraw(pageMatchId())) return;
     const prev = old.length && panelPath === location.pathname ? old[old.length - 1] : null;
@@ -1692,7 +1634,6 @@
     // Only a change on the same sidebar button is a game ending (v5.0.9, see meBtn).
     if (pageElo !== null && v !== pageElo && !myEloFresh) eloMoved(pageElo, v);
     pageElo = v;
-    rankRemember(karasuMe() || (settings.mySteam ? String(settings.mySteam) : null), v);
     const now = Date.now();
     if (v !== settings.myElo) {
       if (settings.myElo != null) sessionDirty = true; // your Elo moved: a game just ended
@@ -1734,8 +1675,25 @@
     if (!changed && Date.now() - sessionAt < S.FRESH) return;
     sessionAt = Date.now(); sessionDirty = false;
     // Karasu may take a few seconds to record a finished game, so after an Elo change ask again shortly.
-    S.load(steam, () => {}, changed);
-    if (changed) setTimeout(() => alive() && S.load(steam, () => {}, true), 20000);
+    S.load(steam, tookMe, changed);
+    if (changed) setTimeout(() => alive() && S.load(steam, tookMe, true), 25000);
+  }
+
+  // Your own API answer (session.js asks for it): your XP, form, place and maps come with it, and the last game's result strip.
+  let meAns = null; // { steam, d }
+  function tookMe(cache, d) {
+    const steam = String(d?.player?.steam_id || "");
+    if (!steam || steam !== me17() || !alive()) return;
+    meAns = { steam, d };
+    noteForm(steam, d);
+    feedResult(steam, d);
+    const x = xpOf(d), elo = Number(d.elo?.current), pos = Number(d.leaderboard?.position);
+    if (x) { xpCache.set(steam, x.level); xpSeen(steam, x.level, x.xp); }
+    if (Number.isFinite(elo) && pos > 0 && (rankSnap?.steam !== steam || rankSnap.elo !== elo || rankSnap.g !== pos || Date.now() - rankSnap.at > 10 * MIN)) {
+      rankSnap = { steam, elo, g: pos, at: Date.now() };
+      save("local", { [RANK_KEY]: rankSnap });
+    }
+    decorateXpProfile(); decorateMapPrefs(); decorateQueue();
   }
 
   // Your name, from the sidebar block: <div class="truncate min-w-0"><span>AREDONE</span></div>.
@@ -1807,290 +1765,51 @@
     save("local", { ratingSeen: now });
   }
 
-  // Your usual HLTV range: the 10th to 90th percentile of your last 30 games, so one freak game
-  // either way doesn't stretch it. Read from Karasu's public stats API (the same query its profile
-  // page runs) when you open your own profile, at most every 5 minutes.
-  const API = "https://api.karasu.live/v1/graphql";
-
-  // ---------- shared lookup cache (v4.4.1) ----------
-  // Karasu's public answers about other players and matches (line-ups, form, badges, sanctions, map
-  // records, clashes...) are kept for a short time in chrome.storage.local, which the extension's existing
-  // "storage" permission already covers. Every karasu.live tab, a reload, or going back to a page reuses
-  // them instead of asking Karasu again. One storage key per answer ("lc:" + a hash of the request), each
-  // with its own expiry, so tabs never overwrite each other. Your own fresh numbers (post-match Elo and form,
-  // the session tracker, your HLTV range) never go through it. Expired entries are swept once per page.
-  const LC = "lc:";
-  const LC_MAX = 400000; // characters: bigger answers aren't stored
+  // ---------- Karasu's public API ----------
+  // api.js asks, keeps the answers (24 hours at most) and stays within Karasu's 10 requests a minute. How long an answer
+  // counts as fresh here: people change with every game, a finished match doesn't.
   const MIN = 60000;
-  // profile (v5.4.3, Miroslav): a player's recent-games stats (form, history, Consistency, Best map...) keep
-  // 30 minutes; a new game of yours expires them at once (lcSweep "short"). player stays 3 min for live data and the leaderboard.
-  // others (v7.8.7, Miroslav: fewer requests for hover cards): the same stats of anyone but you, on hover cards and profiles, 2 hours.
-  const TTL = { player: 3 * MIN, profile: 30 * MIN, others: 120 * MIN, match: 10 * MIN, sanctions: 30 * MIN, badges: 6 * 60 * MIN, done: 6 * 60 * MIN, names: 60 * MIN };
-  const statTtl = (steam) => (String(steam) === (karasuMe() || String(settings.mySteam || "")) ? TTL.profile : TTL.others);
-  const lcWait = new Map(); // key -> the same request already running in this tab
-  const lcHash = (str) => { // cyrb53
-    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-    for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
-    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  const TTL = { profile: 30 * MIN, others: 120 * MIN, live: 3 * MIN, match: 10 * MIN, done: 24 * 60 * MIN };
+  const me17 = () => karasuMe() || (settings.mySteam ? String(settings.mySteam) : null);
+  const statTtl = (steam) => (String(steam) === me17() ? TTL.profile : TTL.others);
+  // One player's answer (yours comes with your XP). Throws when there is none.
+  const getPlayer = async (steam, o = {}) => (await (String(steam) === me17() ? Api.me(steam, o) : Api.player(steam, o))).data;
+  const matchDone = (d) => !!d?.match?.ended_at && !!d.teams?.some((t) => t.players?.some((p) => p.match));
+  const getMatch = async (id, o = {}) => (await Api.match(id, { ttl: (d) => (matchDone(d) ? TTL.done : o.live || TTL.match), ...o })).data;
+  // Last-20 HLTV of the API as a form: { r, n, t }. Someone with 30+ games counts as a full sample, as with the page's last 30.
+  const apiForm = (d) => {
+    const r = Number(d?.last_20?.rating), n = Number(d?.last_20?.matches) || 0;
+    return { r: d?.last_20?.rating != null && Number.isFinite(r) && n ? r : null, n: n >= 20 ? Math.max(n, Math.min(M.FORM_GAMES, Number(d.total_matches) || n)) : n, r10: null, r30: null };
   };
-  // Instant first paint (v4.8.3): an expired answer is still shown at once (up to LC_STALE old) while the
-  // fresh one is asked for in the background; when that differs, the loader that asked runs again and the
-  // page redraws quietly. Answers just stored in this tab are read from lcMem, so a re-run never waits.
-  const LC_STALE = 24 * 60 * MIN;
-  const lcMem = new Map(); // key -> entry stored by this tab
-  const lcReval = new Map(); // key -> callbacks waiting for the fresh answer of a stale one
-  const lcGet = (k) => new Promise((res) => {
-    if (lcMem.has(k)) return res(lcMem.get(k));
-    if (!alive()) return res(null);
-    try { chrome.storage.local.get(k, (v) => res(chrome.runtime.lastError ? null : v?.[k] || null)); } catch { res(null); }
-  });
-  // mode "old": expired entries; "short": also everything kept 10 minutes or less (players' recent games);
-  // "all": every entry (storage full).
-  function lcSweep(mode) {
-    if (!alive()) return;
-    try {
-      chrome.storage.local.get(null, (v) => {
-        if (chrome.runtime.lastError || !v) return;
-        const now = Date.now();
-        const keys = Object.keys(v).filter((k) => k.startsWith(LC));
-        // Gone for good: too old to show even while refreshing (or everything, when storage is full).
-        const old = keys.filter((k) => mode === "all" || !(v[k]?.t <= now) || now - v[k].t > LC_STALE);
-        if (old.length && alive()) chrome.storage.local.remove(old);
-        if (mode === "all") lcMem.clear();
-        // "short": players' recent games just changed, so mark those answers expired. They still paint at
-        // once and are replaced by the fresh answer a moment later.
-        if (mode !== "short") return;
-        const exp = {};
-        for (const k of keys) if (!old.includes(k) && v[k].x > now && v[k].x - v[k].t <= TTL.profile) exp[k] = { ...v[k], x: 0 };
-        for (const k of Object.keys(exp)) lcMem.delete(k);
-        if (Object.keys(exp).length && alive()) chrome.storage.local.set(exp);
-      });
-    } catch { /* extension reloaded meanwhile */ }
-  }
-  setTimeout(() => lcSweep("old"), 8000);
-  // A new game of yours (session.js noticed it, in any tab) changes the recent games of everyone in it: forget
-  // the short-lived answers so the next match room or profile asks again.
-  try {
-    chrome.storage.onChanged.addListener((c, area) => {
-      if (area !== "local" || !c.sessionCache) return;
-      const o = c.sessionCache.oldValue?.games?.[0]?.id, n = c.sessionCache.newValue?.games?.[0]?.id;
-      if (o && n && o !== n) lcSweep("short");
-    });
-  } catch { /* extension reloaded meanwhile */ }
-  function lcPut(k, ttl, data) {
-    if (!alive()) return;
-    const t = Date.now(), entry = { t, x: t + ttl, d: data };
-    if (JSON.stringify(entry).length > LC_MAX) return;
-    lcMem.set(k, entry);
-    try { chrome.storage.local.set({ [k]: entry }, () => { if (chrome.runtime.lastError) lcSweep("all"); }); } catch { /* reloaded */ }
-  }
-  // Ask for the fresh answer behind a stale one (once per key at a time). Callbacks run only when it differs.
-  function lcRevalidate(k, ttl, run, keep, old) {
-    if (lcReval.has(k)) return;
-    lcReval.set(k, new Set());
-    (async () => {
-      let data = null, ok = false;
-      try { data = await run(); ok = keep(data); } catch { /* offline: keep showing the stale answer */ }
-      const cbs = lcReval.get(k) || [];
-      if (ok) lcPut(k, ttl, data);
-      lcReval.delete(k);
-      if (ok && alive() && JSON.stringify(data) !== JSON.stringify(old)) for (const cb of cbs) { try { cb(data); } catch { /* one caller's redraw failed */ } }
-    })();
-  }
-  // run() does the real request and returns its answer, or throws. keep(answer) says whether it may be stored
-  // (empty answers, e.g. a match that has no Elo rows yet, aren't). fresh(): called once if a stale answer was
-  // returned and the fresh one turned out different. Returns { data, hit, stale }.
-  function cached(req, ttl, run, keep = (d) => d != null, fresh) {
-    const k = LC + lcHash(req);
-    const onStale = (r) => { if (r?.stale && fresh) lcReval.get(k)?.add(fresh); return r; };
-    if (lcWait.has(k)) return lcWait.get(k).then(onStale);
-    const p = (async () => {
-      const got = await lcGet(k), now = Date.now();
-      if (got && got.x > now && got.t <= now) { diagNote((d) => { d.hit++; }); return { data: got.d, hit: true }; }
-      if (got && ttl > MIN && got.t <= now && now - got.t < LC_STALE && got.d != null) {
-        diagNote((d) => { d.stale++; });
-        lcRevalidate(k, ttl, run, keep, got.d);
-        return { data: got.d, hit: true, stale: true };
-      }
-      diagNote((d) => { d.miss++; });
-      const data = await run();
-      if (keep(data)) lcPut(k, ttl, data);
-      return { data, hit: false };
-    })();
-    lcWait.set(k, p);
-    p.finally(() => lcWait.delete(k)).catch(() => {});
-    return p.then(onStale);
-  }
-  // ---------- fewer requests (v4.8.4) ----------
-  // Every request to Karasu goes through kFetch: at most K_LANES at a time, and after a "too many requests"
-  // answer everything waits (Retry-After, else 20 s) instead of piling on. Lookups asked for within GQ_WAIT ms
-  // of each other (a match room asks for line-up, map records, form, totals, sanctions... at once) are sent as
-  // ONE GraphQL request: each query's top-level fields get a "q<i>__" alias and its variables a "__<i>"
-  // suffix, and the answer is split back. If the merged request reports any error, each query is asked
-  // on its own, so one bad query never spoils the others.
-  const K_LANES = 4, GQ_WAIT = 25, GQ_MAX = 8, GQ_CHARS = 30000;
-  let kBusy = 0, kPauseUntil = 0;
-  const kQueue = [];
-  function kFetch(url, opts) {
-    return new Promise((res, rej) => { kQueue.push({ url, opts, res, rej }); kPump(); });
-  }
-  function kPump() {
-    while (kBusy < K_LANES && kQueue.length) {
-      const wait = kPauseUntil - Date.now();
-      if (wait > 0) { setTimeout(kPump, wait + 10); return; }
-      const job = kQueue.shift();
-      kBusy++;
-      const t0 = performance.now();
-      fetch(job.url, job.opts).then((r) => {
-        if (r.status === 429) kPauseUntil = Date.now() + (Number(r.headers.get("retry-after")) * 1000 || 20000);
-        const ms = performance.now() - t0;
-        diagNote((d) => {
-          d.req++; d.ms += ms; d.slowMs = Math.max(d.slowMs, ms);
-          if (r.ok) { d.ok++; d.lastOk = Date.now(); } else { d.err++; if (r.status === 429) d.r429++; }
-        });
-        if (!r.ok) diagErr("api", `HTTP ${r.status}`);
-        job.res(r);
-      }, (e) => { diagNote((d) => { d.req++; d.err++; }); diagErr("api", e?.message === "Failed to fetch" ? "No connection to Karasu" : e); job.rej(e); })
-        .finally(() => { kBusy--; kPump(); });
-    }
-  }
-  const gqPostOne = async (query, variables) => {
-    const res = await kFetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }) });
-    if (res.status === 429) throw new Error("429");
-    return res.json();
-  };
-  // "query ($a: T) { x: f(...) { ... } g { ... } }" -> { defs, fields: [{ key, text }] }, or throws.
-  function gqParse(query) {
-    const m = query.match(/^\s*query\s*(?:\(([^)]*)\))?\s*\{([\s\S]*)\}\s*$/);
-    if (!m) throw new Error("unparsed");
-    const body = m[2], fields = [];
-    let depth = 0, start = 0, str = false;
-    for (let i = 0; i < body.length; i++) {
-      const c = body[i];
-      if (str) { if (c === "\\") i++; else if (c === '"') str = false; continue; }
-      if (c === '"') str = true;
-      else if (c === "{" || c === "(") depth++;
-      else if (c === ")") depth--;
-      else if (c === "}" && --depth === 0) {
-        const text = body.slice(start, i + 1).trim(), h = text.match(/^(\w+)\s*(?::\s*(\w+))?/);
-        if (!h) throw new Error("unparsed");
-        fields.push({ key: h[1], name: h[2] || h[1], rest: text.slice(h[0].length) });
-        start = i + 1;
-      }
-    }
-    if (depth || body.slice(start).trim() || !fields.length) throw new Error("unparsed");
-    return { defs: (m[1] || "").trim(), fields };
-  }
-  let gqQueue = [], gqTimer = 0, gqOff = false;
-  function gqPost(query, variables) {
-    if (gqOff) return gqPostOne(query, variables);
-    return new Promise((res, rej) => {
-      gqQueue.push({ query, variables, res, rej });
-      if (gqQueue.length >= GQ_MAX) gqFlush();
-      else if (!gqTimer) gqTimer = setTimeout(gqFlush, GQ_WAIT);
-    });
-  }
-  function gqFlush() {
-    clearTimeout(gqTimer); gqTimer = 0;
-    const all = gqQueue; gqQueue = [];
-    // Identical requests (two tabs' worth of code asking the same thing) share one answer.
-    const uniq = new Map();
-    for (const it of all) { const k = JSON.stringify([it.query, it.variables || null]); if (uniq.has(k)) uniq.get(k).push(it); else uniq.set(k, [it]); }
-    let batch = [], chars = 0;
-    for (const group of uniq.values()) {
-      const len = group[0].query.length + JSON.stringify(group[0].variables || {}).length;
-      if (batch.length && (batch.length >= GQ_MAX || chars + len > GQ_CHARS)) { gqSend(batch); batch = []; chars = 0; }
-      batch.push(group); chars += len;
-    }
-    if (batch.length) gqSend(batch);
-  }
-  const gqSettle = (group, p) => p.then((j) => group.forEach((it) => it.res(j)), (e) => group.forEach((it) => it.rej(e)));
-  async function gqSend(groups) {
-    const one = (g) => gqSettle(g, gqPostOne(g[0].query, g[0].variables));
-    if (groups.length === 1) return one(groups[0]);
-    let parts;
-    try { parts = groups.map((g) => gqParse(g[0].query)); } catch { return groups.forEach(one); }
-    const defs = [], fields = [], variables = {};
-    parts.forEach((p, i) => {
-      const ren = (t) => t.replace(/\$(\w+)/g, (_, v) => `$${v}__${i}`);
-      if (p.defs) defs.push(ren(p.defs));
-      for (const f of p.fields) fields.push(`q${i}__${f.key}: ${f.name}${ren(f.rest)}`);
-      for (const [k, v] of Object.entries(groups[i][0].variables || {})) variables[`${k}__${i}`] = v;
-    });
-    const query = `query ${defs.length ? `(${defs.join(", ")}) ` : ""}{ ${fields.join("\n")} }`;
-    diagNote((d) => { d.merged += groups.length - 1; }); // requests saved by merging
-    let j;
-    try { j = await gqPostOne(query, variables); } catch (e) {
-      if (e?.message === "429") return groups.forEach((g) => g.forEach((it) => it.rej(e)));
-      j = null; // anything else (a refused or broken answer): ask each query on its own below
-    }
-    if (!j?.data || j.errors) {
-      // Karasu didn't take the merged request: stop merging for this page and ask one by one, as before v4.8.4.
-      if (!j?.data) gqOff = true;
-      return groups.forEach(one);
-    }
-    parts.forEach((p, i) => {
-      const data = Object.fromEntries(p.fields.map((f) => [f.key, j.data[`q${i}__${f.key}`] ?? null]));
-      groups[i].forEach((it) => it.res({ data }));
-    });
-  }
-  // A GraphQL query through the cache: its data, or throws. key: a stable stand-in for the request when the
-  // variables hold something that changes every call (a time).
-  const lookup = (query, variables, ttl, keep, key, fresh) => cached(key || JSON.stringify([query, variables || null]), ttl, async () => {
-    const j = await gqPost(query, variables);
-    if (!j?.data) throw new Error("no data");
-    if (j.errors) return { ...j.data, __partial: true };
-    return j.data;
-  }, (d) => d != null && !d.__partial && (!keep || keep(d)), fresh);
-  const lq = async (...a) => (await lookup(...a)).data;
-  const getCached = async (url, ttl, opts, fresh) => (await cached("GET " + url, ttl, async () => {
-    const res = await kFetch(url, opts);
-    if (!res.ok) throw new Error(res.status);
-    return res.json();
-  }, undefined, fresh)).data;
-  // A stale answer was replaced by a different fresh one: redraw everything once, quietly (the match panel
-  // reuses its old node, see drawPanel's prev; row decorations only rebuild where their key changed).
-  let freshT = 0;
-  function freshRedraw() {
-    clearTimeout(freshT);
-    freshT = setTimeout(() => { if (!alive()) return; profileKey = ""; refresh(true); }, 80);
-  }
-  const RANGE_QUERY = `query ($s: bigint!) { v_player_match_map_hltv(where: { steam_id: { _eq: $s } },
-    order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { hltv_rating } }`;
-  let rangeFetchedAt = 0;
+  // "de_mirage", "Mirage" and "MIRAGE" are the same map.
+  const mapId = (m) => String(m || "").trim().toLowerCase().replace(/^[a-z]{2}_/, "").replace(/[\s_]+/g, "");
+  const mapLabel = (m) => String(m || "").trim().replace(/^[a-z]{2}_/i, "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+  // Your usual HLTV range: the 10th to 90th percentile of the game ratings your own profile shows (Recent matches, or the longer
+  // Matches tab), so one freak game either way doesn't stretch it. With fewer than RANGE_MIN games on the page the last one stays.
+  const RANGE_MIN = 10;
   const pctl = (sorted, p) => {
     const i = (sorted.length - 1) * p, a = Math.floor(i), b = Math.ceil(i);
     return sorted[a] + (sorted[b] - sorted[a]) * (i - a);
   };
   const r2 = (x) => Math.round(Math.min(2.5, Math.max(0.3, x)) * 100) / 100;
-  async function rememberMyRange() {
-    if (noApi()) return false;
-    const id = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    if (!id || Date.now() - rangeFetchedAt < 5 * 60000 || !onMyProfile()) return;
-    rangeFetchedAt = Date.now();
-    try {
-      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ query: RANGE_QUERY, variables: { s: id } }) });
-      const rows = (await res.json())?.data?.v_player_match_map_hltv || [];
-      const xs = rows.map((r) => Number(r.hltv_rating)).filter(Number.isFinite).sort((a, b) => a - b);
-      if (xs.length < 5) return;
-      const low = r2(pctl(xs, 0.1)), high = r2(pctl(xs, 0.9));
-      if (low === settings.ratingLow && high === settings.ratingHigh) return;
-      settings.ratingLow = low; settings.ratingHigh = high;
-      save("sync", { ratingLow: low, ratingHigh: high });
-    } catch { /* offline or Karasu changed its API: keep the last range */ }
+  function rememberMyRange() {
+    if (!onMyProfile()) return;
+    const num = (el) => parseFloat((el?.firstChild?.nodeType === 3 ? el.firstChild.textContent : el?.textContent || "").replace(",", "."));
+    let xs = [...document.querySelectorAll(".profile-form-cell > .sr-only")].filter((x) => x.textContent.trim().toLowerCase() === "rating")
+      .map((x) => num(x.parentElement.querySelector(".profile-form-cell-value")));
+    for (const { cells } of ratingGrids()) if (cells.length > xs.length) xs = cells.map(num);
+    xs = xs.filter((x) => x > 0 && x < 5).slice(0, 30).sort((a, b) => a - b);
+    if (xs.length < RANGE_MIN) return;
+    const low = r2(pctl(xs, 0.1)), high = r2(pctl(xs, 0.9));
+    if (low === settings.ratingLow && high === settings.ratingHigh) return;
+    settings.ratingLow = low; settings.ratingHigh = high;
+    save("sync", { ratingLow: low, ratingHigh: high });
   }
 
-  // Country and Steam ID of each player in this match, by name, from the same public API:
-  // the match page's address ends in the match's ID. Fetched once per match, then the panel redraws.
-  // The same request also says who queued together: players sharing a party_id came from one
-  // matchmaking lobby (a premade), so marking parties costs no extra API call.
-  const LINEUP_QUERY = `query ($m: uuid!) { matches_by_pk(id: $m) {
-    lineup_1 { lineup_players { party_id player { name country steam_id faceit_elo faceit_skill_level faceit_nickname } } }
-    lineup_2 { lineup_players { party_id player { name country steam_id faceit_elo faceit_skill_level faceit_nickname } } } } }`;
-  const lineups = new Map(); // match ID -> Map(name -> { country, steam, party }), or null while loading
+  // The players of this match. From the page itself: country (the flag) and who queued together (Karasu's coloured bracket in
+  // front of a premade's rows). From the public API, one request a match: Steam ID, team, streak and map records.
+  const lineups = new Map(); // match ID -> Map(name -> { steam, team, p: the API's player }), or null while loading
+  let pageLines = new Map(); // name -> { country, party, solo } of the match page being shown
   // One colour (and letter, for colour-blind eyes) per premade in the match. Kept clear of the
   // win/lose green and red.
   const PARTY_COLORS = ["#60a5fa", "#c084fc", "#facc15", "#22d3ee", "#f472b6"];
@@ -2099,122 +1818,99 @@
   const pageMatchId = () => location.pathname.match(/\/matches?\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i)?.[1];
   function lineupInfo(name) {
     const id = noApi() ? null : pageMatchId();
-    return (id && lineups.get(id)?.get(name)) || null;
+    const a = (id && lineups.get(id)?.get(name)) || null, b = pageLines.get(name);
+    return a || b ? { ...b, ...a } : null;
   }
-  async function loadLineup(reId) {
-    if (noApi()) return false;
-    const id = reId || pageMatchId();
-    if (!id || (!reId && lineups.has(id))) return;
-    if (!reId) lineups.set(id, null);
-    try {
-      const m = (await lq(LINEUP_QUERY, { m: id }, TTL.match,
-        (d) => (d.matches_by_pk?.lineup_1?.lineup_players?.length || 0) + (d.matches_by_pk?.lineup_2?.lineup_players?.length || 0) >= 10,
-        null, () => loadLineup(id)))?.matches_by_pk;
-      const map = new Map();
-      const groups = new Map(); // party ID -> names, in lineup order
-      for (const l of [m?.lineup_1, m?.lineup_2]) for (const lp of l?.lineup_players || []) {
-        if (!lp.player?.name) continue;
-        const p = lp.player;
-        // FACEIT Elo and level as Karasu stores them for linked accounts (null when not linked).
-        const fc = Number.isFinite(p.faceit_elo) && p.faceit_elo > 0 ? { elo: p.faceit_elo, lvl: p.faceit_skill_level || 0, nick: p.faceit_nickname || "" } : null;
-        map.set(p.name, { country: p.country || null, steam: p.steam_id || null, party: null, faceit: fc, team: l === m?.lineup_1 ? 1 : 2 });
-        if (lp.party_id) groups.set(lp.party_id, [...(groups.get(lp.party_id) || []), lp.player.name]);
+  const flagCc = (t) => { const c = [...String(t || "").trim()].map((x) => x.codePointAt(0) - 0x1f1e6); return c.length === 2 && c.every((x) => x >= 0 && x < 26) ? String.fromCharCode(...c.map((x) => 65 + x)) : null; };
+  function readPageLines() {
+    const map = new Map(), groups = [];
+    for (const team of document.querySelectorAll("article.match-overview__team")) {
+      let cur = null;
+      for (const li of new Set(team.querySelectorAll(".match-overview__player, .match-overview__roster > li"))) {
+        const name = li.querySelector(".match-overview__player-name")?.textContent.trim();
+        if (!name) continue;
+        map.set(name, { country: flagCc(li.querySelector(".timezone-flag")?.textContent), party: null, solo: false });
+        const br = [...li.querySelectorAll('span[aria-hidden][style*="border-color"]')].find((x) => !x.closest(`[${RBOX}]`) && /\bborder-l-2\b/.test(x.className));
+        if (!br) { cur = null; continue; }
+        const col = br.style.borderColor;
+        // A rounded top is a premade's first row.
+        if (!cur || cur.col !== col || /\brounded-tl/.test(br.className)) groups.push(cur = { col, names: [] });
+        cur.names.push(name);
       }
-      // A party of one is a solo queue; only real premades (2+) get a mark.
-      let n = 0;
-      for (const names of groups.values()) {
-        if (names.length < 2) continue;
-        const party = { tag: String.fromCharCode(65 + n), color: PARTY_COLORS[n % PARTY_COLORS.length], names };
-        for (const nm of names) map.get(nm).party = party;
-        n++;
-      }
-      // Everyone else queued alone, as long as Karasu gave party data for this match at all.
-      if (groups.size) for (const v of map.values()) v.solo = !v.party;
-      lineups.set(id, map);
-      if (map.size && alive()) refresh(true);
-      if (map.size) loadFades(id, [...map.values()].map((p) => p.steam).filter(Boolean).map(String));
-    } catch { if (!reId) setTimeout(() => { lineups.delete(id); if (alive() && pageMatchId() === id) refresh(false); }, 15000); } // Karasu is down: not again on every redraw
+    }
+    const real = groups.filter((g) => g.names.length > 1);
+    real.forEach((g, n) => {
+      const party = { tag: String.fromCharCode(65 + n), color: PARTY_COLORS[n % PARTY_COLORS.length], names: g.names };
+      for (const nm of g.names) map.get(nm).party = party;
+    });
+    if (real.length) for (const v of map.values()) v.solo = !v.party;
+    // The same object while nothing changed, so frames built from a party stay.
+    const key = JSON.stringify([...map]);
+    if (key !== readPageLines.key) { readPageLines.key = key; pageLines = map; }
+  }
+  const rooms = new Map(); // match ID -> the API's answer about it
+  function takeRoom(id, d) {
+    const map = new Map();
+    (d?.teams || []).forEach((t, i) => { for (const p of t.players || []) if (p?.name) map.set(p.name, { steam: p.steam_id ? String(p.steam_id) : null, team: i + 1, p }); });
+    rooms.set(id, d);
+    lineups.set(id, map);
+    mapData.delete(id);
+    if (map.size && alive()) refresh(true);
+  }
+  async function loadLineup() {
+    const id = pageMatchId();
+    if (noApi() || !id || lineups.has(id)) return;
+    lineups.set(id, null);
+    const here = () => pageMatchId() === id;
+    try { takeRoom(id, await getMatch(id, { prio: 5, want: here, fresh: (d) => takeRoom(id, d) })); }
+    // Not shown to others before it starts (404), or Karasu is down: again later, not on every redraw.
+    catch (e) { setTimeout(() => { if (lineups.get(id) === null) lineups.delete(id); if (alive() && here()) refresh(false); }, e?.code === 0 ? 0 : e?.code === 404 ? 90000 : 30000); }
+  }
+  // Win / loss streak going into this match, for the win-streak bonus and the loss-streak penalty: { hot, cold, sure }.
+  // Yours: your recent games with a guess from kills and deaths whether each was above the team's average (session.js, sure).
+  // Anyone else's: the API's streak length, or Karasu's own flame on the row; whether those wins were above average isn't known,
+  // so a loss streak isn't counted for them. A finished match's streaks are the ones of today, so only the flame is used.
+  function streakOf(name, finished) {
+    const S = globalThis.KarasuSession, mine = !name || name === myName();
+    if (mine && !finished && !noApi() && sesCache && String(sesCache.steam) === me17() && sesCache.games?.length) {
+      const hot = S.hotStreak(sesCache.games), cold = S.coldStreak(sesCache.games);
+      return { hot, cold, sure: hot >= 2 };
+    }
+    const nm = name || myName(), st = finished ? null : lineupInfo(nm)?.p?.streak;
+    return { hot: st ? (st.result === "win" ? Number(st.matches) || 0 : 0) : pageHot(nm), cold: 0, sure: false };
   }
 
   // ---------- map records ----------
-  // Each player's wins, losses and HLTV on each map in their last 30 maps, plus the map being played (or the maps
-  // left in the veto). Info only: in a backtest on 1,998 Karasu matches (Nov 2026), map win rate and
-  // map HLTV predicted nothing once Elo and last-30 form were known, so the win chance ignores them.
-  // One request per match for the records (all maps, so the veto needs no refetch); while the map is
-  // still undecided, only the small map/veto query repeats, at most every MAP_POLL ms.
-  const MAP_STATE = `matches_by_pk(id: $m) { match_maps(order_by: { order: asc }) { map { name label } }
-    map_veto_picks { type map { name } } options { map_pool { maps { name label } } } }`;
-  // Each player's last MAP_GAMES maps (v7.8.7, Miroslav; it was their whole history, thousands of rows a match): their newest
-  // wins and newest losses, up to MAP_GAMES of each, of which mapRecs keeps the newest MAP_GAMES together.
-  const MAP_GAMES = 30;
-  const mapRecQuery = (steams) => `query ($m: uuid!) { ${steams.map((s, i) => {
-    const of = `steam_id: { _eq: "${s}" }, match_id: { _neq: $m }`;
-    return `w${i}: v_player_map_wins(where: { ${of} }, order_by: { started_at: desc }, limit: ${MAP_GAMES}) { match_id started_at map { name } }
-    l${i}: v_player_map_losses(where: { ${of} }, order_by: { started_at: desc }, limit: ${MAP_GAMES}) { match_id started_at map { name } }
-    h${i}: v_player_match_map_hltv(where: { ${of} }, order_by: { match: { started_at: desc_nulls_last } }, limit: ${MAP_GAMES}) { match_id hltv_rating match_map { map { name } } }`;
-  }).join("\n")}
-    s: ${MAP_STATE} }`;
-  const MAP_STATE_QUERY = `query ($m: uuid!) { s: ${MAP_STATE} }`;
-  const MAP_POLL = 20000;
-  const mapData = new Map(); // match ID -> { recs, state, t }, or null while loading
-  const mapLabel = (m) => m.label || m.name.replace(/^de_/, "").replace(/^./, (c) => c.toUpperCase());
-  // { map: { name, label } | null, left: [{ name, label }] } — the played map, or the maps not yet banned.
-  function mapState(s) {
-    const played = s?.match_maps?.[0]?.map;
-    if (played) return { map: { name: played.name, label: mapLabel(played) }, left: [], banned: [] };
-    const banned = new Set((s?.map_veto_picks || []).filter((p) => p.type === "Ban").map((p) => p.map?.name));
-    const pool = (s?.options?.map_pool?.maps || []).map((m) => ({ name: m.name, label: mapLabel(m) }));
-    return { map: null, left: pool.filter((m) => !banned.has(m.name)), banned: pool.filter((m) => banned.has(m.name)) };
+  // Each player's record and HLTV on each map (the API's: their last 100 rated 5v5 matches), plus the map being played or, during
+  // the veto, the maps left on Karasu's own veto cards. Info only: in a backtest on 1,998 Karasu matches (Nov 2026), map win rate
+  // and map HLTV predicted nothing once Elo and last-30 form were known.
+  const mapData = new Map(); // match ID -> { recs: Map(Steam ID -> Map(mapId -> { w, l, hs, hn })), state: { map, left, banned } }
+  function recsOf(p) {
+    const m = new Map();
+    for (const x of p?.maps || []) {
+      const n = Number(x.played) || 0, w = Number(x.wins) || 0, r = Number(x.rating);
+      if (n && x.map) m.set(mapId(x.map), { w, l: Math.max(0, n - w), hs: x.rating != null && Number.isFinite(r) ? r * n : 0, hn: x.rating != null && Number.isFinite(r) ? n : 0 });
+    }
+    return m;
   }
-  const gql = async (query, variables) => (await (await fetch(API, { method: "POST",
-    headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }) })).json())?.data;
-  async function loadMaps() {
-    if (noApi()) return false;
+  const MAP_POLL = 60000;
+  let mapPollAt = 0, mapPolls = 0, mapPollFor = "";
+  function loadMaps() {
     const id = pageMatchId();
-    if (!id || !feat("featMaps") || !feat("featPanel")) return;
-    const lu = lineups.get(id);
-    if (!lu) return; // needs the line-up's Steam IDs first; loadLineup redraws when they arrive
-    const cur = mapData.get(id);
-    if (cur === null || cur?.busy) return;
-    if (cur && (cur.state.map || Date.now() - cur.t < MAP_POLL)) return;
-    if (cur) cur.busy = true; else mapData.set(id, null); // keep showing the old records meanwhile
-    try {
-      if (cur) { // records already here; only the veto may have moved on
-        const d = await gql(MAP_STATE_QUERY, { m: id });
-        if (!d?.s) throw new Error("no data");
-        mapData.set(id, { recs: cur.recs, state: mapState(d.s), t: Date.now() });
-      } else {
-        const steams = [...lu.values()].map((p) => String(p.steam || "")).filter((x) => /^\d{5,20}$/.test(x)).sort();
-        const got = await lookup(mapRecQuery(steams), { m: id }, TTL.match, null, null, (fd) => {
-          const c = mapData.get(id);
-          if (c) { c.recs = mapRecs(fd, steams); freshRedraw(); }
-        });
-        const d = got.data;
-        if (!d) throw new Error("no data");
-        // A stored answer's veto may be old: unless the map was already picked, ask for the veto again now.
-        mapData.set(id, { recs: mapRecs(d, steams), state: mapState(d.s), t: got.hit ? 0 : Date.now() });
-      }
-      const now = mapData.get(id);
-      if (!now.state.map) setTimeout(() => { if (alive() && pageMatchId() === id) refresh(false); }, now.t ? MAP_POLL + 200 : 50);
-      if (alive()) refresh(false);
-    } catch { if (cur) mapData.set(id, { recs: cur.recs, state: cur.state, t: Date.now() }); else setTimeout(() => mapData.delete(id), 15000); }
-  }
-  function mapRecs(d, steams) {
-    const recs = new Map(); // Steam ID -> Map(map name -> { w, l, hs, hn })
-    steams.forEach((steam, i) => {
-      const m = new Map();
-      const at = (map) => { if (!m.has(map)) m.set(map, { w: 0, l: 0, hs: 0, hn: 0 }); return m.get(map); };
-      const games = [...(d[`w${i}`] || []).map((x) => ({ ...x, k: "w" })), ...(d[`l${i}`] || []).map((x) => ({ ...x, k: "l" }))]
-        .sort((a, b) => (Date.parse(b.started_at) || 0) - (Date.parse(a.started_at) || 0)).slice(0, MAP_GAMES);
-      for (const x of games) if (x.map) at(x.map.name)[x.k]++;
-      const ids = new Set(games.map((x) => x.match_id));
-      for (const x of d[`h${i}`] || []) {
-        const r = Number(x.hltv_rating), map = x.match_map?.map?.name;
-        if (map && Number.isFinite(r) && ids.has(x.match_id)) { const o = at(map); o.hs += r; o.hn++; }
-      }
-      recs.set(steam, m);
-    });
-    return recs;
+    if (noApi() || !id || !feat("featMaps") || !feat("featPanel")) return;
+    const lu = lineups.get(id), d = rooms.get(id);
+    if (!lu?.size || !d) return;
+    const cards = [...document.querySelectorAll("button.veto-map")].map((b) => ({ name: vetoMapName(b), used: b.classList.contains("is-used") })).filter((x) => x.name);
+    const played = d.maps?.[0]?.map, of = (n) => ({ name: mapId(n), label: mapLabel(n) });
+    const old = mapData.get(id);
+    mapData.set(id, { recs: old?.recs || new Map([...lu.values()].filter((v) => v.steam).map((v) => [v.steam, recsOf(v.p)])),
+      state: { map: played ? of(played) : null, left: cards.filter((x) => !x.used).map((x) => of(x.name)), banned: cards.filter((x) => x.used).map((x) => of(x.name)) } });
+    // The veto is over but the answer is from before it: ask again, once a minute at most, until the map is in.
+    if (mapPollFor !== id) { mapPollFor = id; mapPolls = 0; mapPollAt = Date.now(); }
+    if (!played && !cards.some((x) => !x.used) && mapPolls < 6 && Date.now() - mapPollAt > (mapPolls ? MAP_POLL : 5000)) {
+      mapPollAt = Date.now(); mapPolls++;
+      getMatch(id, { prio: 4, force: true, want: () => pageMatchId() === id }).then((x) => { if (x?.maps?.[0]?.map) takeRoom(id, x); }, () => {});
+    }
   }
   const mapKey = () => { const d = mapData.get(pageMatchId()); return d ? `${d.state.map?.name || ""}:${d.state.left.map((m) => m.name)}` : ""; };
 
@@ -2223,7 +1919,7 @@
     const d = mapData.get(pageMatchId());
     const t = { w: 0, l: 0, hs: 0, hn: 0 };
     for (const name of names) {
-      const r = d?.recs.get(String(lineupInfo(name)?.steam))?.get(map);
+      const r = d?.recs.get(String(lineupInfo(name)?.steam))?.get(mapId(map));
       if (r) { t.w += r.w; t.l += r.l; t.hs += r.hs; t.hn += r.hn; }
     }
     const n = t.w + t.l;
@@ -2263,7 +1959,7 @@
   }
   const mapArt = (name) => `https://karasu.live/_ipx/s_480x270/img/maps/screenshots/${encodeURIComponent(name)}.webp`;
   function mapRating(name, map, base) {
-    const r = mapData.get(pageMatchId())?.recs.get(String(lineupInfo(name)?.steam))?.get(map);
+    const r = mapData.get(pageMatchId())?.recs.get(String(lineupInfo(name)?.steam))?.get(mapId(map));
     return r && r.hn ? (r.hs + MAP_BLEND * base) / (r.hn + MAP_BLEND) : base;
   }
   // Everything a map tile needs, from the side of team `t`.
@@ -2437,11 +2133,9 @@
       background: #dc2626; color: #fff; font-size: 9px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
     @media (prefers-reduced-motion: no-preference) { .top:not(.still) { animation: in .3s ease-out both; } }
     @keyframes in { from { opacity: 0; transform: translateY(-2px); } }`;
-  function vetoMapName(btn, pool) {
+  function vetoMapName(btn) {
     const m = (btn.querySelector("img.veto-map__img")?.getAttribute("src") || "").match(/(de_[a-z0-9_]+)\.(?:webp|png|jpe?g)/i);
-    if (m) return m[1].toLowerCase();
-    const label = (btn.querySelector(".veto-map__name")?.textContent || "").trim().toLowerCase();
-    return pool.find((p) => p.label.toLowerCase() === label || p.name.replace(/^de_/, "") === label)?.name || null;
+    return mapId(m ? m[1] : btn.querySelector(".veto-map__name")?.textContent) || null;
   }
   const vetoSeen = new Set(); // "match|map" boxes already faded in once
   function decorateVeto(teams, avg, forms, meIn) {
@@ -2449,11 +2143,10 @@
     const d = mapData.get(pageMatchId());
     const ctx = tiles.length && d && !d.state.map && feat("featMaps") && feat("featPanel") ? vetoCtx(teams, avg, forms, meIn) : null;
     if (!ctx) { document.querySelectorAll(`[${VBOX}]`).forEach((x) => x.remove()); return; }
-    const pool = [...d.state.left, ...(d.state.banned || [])];
     const items = [];
     for (const btn of tiles) {
       const host = btn.querySelector(`:scope > [${VBOX}]`);
-      const name = btn.classList.contains("is-used") ? null : vetoMapName(btn, pool);
+      const name = btn.classList.contains("is-used") ? null : vetoMapName(btn);
       if (!name) { host?.remove(); continue; }
       items.push({ btn, host, name, e: mapEstimate(name, ctx) });
     }
@@ -2502,50 +2195,7 @@
     }
   }
 
-  // Another player's usual HLTV range (10th–90th percentile of their last 30 games), like yours.
-  // Resolves true when it newly loaded.
-  const playerRanges = new Map(); // Steam ID -> [low, high], or null when unknown
-  const playerFades = new Map(); // Steam ID -> { r: faded last-30 HLTV, n } (v4.6.3), for the profile's Plays like
-  const playerTrends = new Map(); // Steam ID -> M.formTrend() from the same 30 games
-  const PLAYER_QUERY = `query ($s: bigint!) { v_player_match_map_hltv(where: { steam_id: { _eq: $s } },
-    order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { hltv_rating } }`;
-  // (Until v6.0.8 it also fetched the last 15 results for the profile's Level outlook, now removed.)
-  // Hot streak (v4.2.7; v4.2.9 per match): their Competitive games just before this match, newest
-  // first, for M.streakBonus and M.lossPenalty. Keyed by Steam ID + match, so an old match uses the games before it.
-  const playerHot = new Map(); // "steam|match" -> [{ win, pm }], or null while loading
-  const matchTimes = new Map(); // match ID -> its start time (ISO), or now while it has no result
-  const hotKey = (steam) => `${steam}|${pageMatchId() || ""}`;
-  const HOT_QUERY = `query ($s: bigint!, $t: timestamptz!) { v_player_elo(where: { player_steam_id: { _eq: $s },
-    match_created_at: { _lt: $t }, type: { _eq: "Competitive" } }, order_by: { match_created_at: desc }, limit: 6) {
-    match_result performance_multiplier } }`; // 6: the loss-streak penalty bottoms out there
-  async function loadHot(steam, re) {
-    if (noApi()) return false;
-    const key = hotKey(steam), mid = pageMatchId();
-    if (!re && playerHot.has(key)) return false;
-    if (!re) playerHot.set(key, null);
-    try {
-      let t = mid && matchTimes.get(mid), live = false;
-      if (!t) {
-        const d = mid ? await lq(`query ($m: uuid!) { v_player_elo(where: { match_id: { _eq: $m } }, limit: 1) { match_created_at } }`, { m: mid },
-          TTL.done, (x) => x.v_player_elo?.length > 0) : {};
-        t = d.v_player_elo?.[0]?.match_created_at;
-        if (t) matchTimes.set(mid, t); else { t = new Date().toISOString(); live = true; }
-      }
-      // A finished match's "games before it" never change; a live one's are the player's latest games.
-      const d = await lq(HOT_QUERY, { s: steam, t }, live ? TTL.player : TTL.done, null, live ? `hot|${steam}|${mid || ""}|live` : null,
-        () => { if (hotKey(steam) === key) loadHot(steam, true).then((g) => g && freshRedraw()); });
-      playerHot.set(key, (d.v_player_elo || []).map((r) => ({ win: r.match_result === "win", loss: r.match_result === "loss",
-        pm: r.performance_multiplier == null ? NaN : Number(r.performance_multiplier) })));
-      return true;
-    } catch { if (!re) playerHot.delete(key); return false; }
-  }
-  // How many Competitive wins in a row, each above their team's average, they had before this match.
-  function hotStreak(steam) {
-    let k = 0;
-    for (const x of playerHot.get(hotKey(steam)) || []) { if (x.win && x.pm >= 1) k++; else break; }
-    return k;
-  }
-  // No API mode (v7.9.4, Miroslav): the win streak from Karasu's own flame on the player's match row (.is-streak). Its
+  // The win streak from Karasu's own flame on the player's match row (.is-streak). Its
   // number when it shows one, otherwise 3 (Karasu shows a streak from 3 wins). The page doesn't say whether those wins
   // were above the team's average, so the bonus may turn out not to apply; the tile's hover text says so.
   function pageHot(name) {
@@ -2561,63 +2211,6 @@
     }
     return 0;
   }
-  // How many Competitive losses in a row, each below their team's average, they had before this match
-  // (v7.6.3, M.lossPenalty). A game without a multiplier ends the count.
-  function coldStreak(steam) {
-    let k = 0;
-    for (const x of playerHot.get(hotKey(steam)) || []) { if (x.loss && x.pm < 1) k++; else break; }
-    return k;
-  }
-  async function loadPlayerRange(steam, re) {
-    if (noApi()) return false;
-    if (!steam || (!re && playerRanges.has(steam))) return false;
-    if (!re) playerRanges.set(steam, null);
-    try {
-      const data = (await lq(PLAYER_QUERY, { s: steam }, TTL.profile, null, null,
-        () => loadPlayerRange(steam, true).then((g) => g && freshRedraw()))) || {};
-      const rows = data.v_player_match_map_hltv || [];
-      const recent = rows.map((r) => Number(r.hltv_rating)).filter(Number.isFinite); // newest first
-      const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-      if (recent.length) playerTrends.set(steam, M.formTrend(mean(recent.slice(0, 10)), mean(recent), recent.length));
-      if (recent.length) playerFades.set(steam, { r: Math.round(M.fadeAvg(recent) * 1000) / 1000, n: recent.length });
-      const xs = [...recent].sort((a, b) => a - b);
-      if (xs.length < 5) return recent.length > 0;
-      playerRanges.set(steam, [r2(pctl(xs, 0.1)), r2(pctl(xs, 0.9))]);
-      return true;
-    } catch { if (!re) playerRanges.delete(steam); return false; }
-  }
-
-  // Form history (v3.1.4): form Elo after each of their last 30 games, for the sparkline on the
-  // profile's Plays like card. Each point is the Elo after that game plus the form bonus of the
-  // 30 rated games up to and including it (so 59 HLTV rows), the same formula as the card.
-  // One request per profile, kept apart from loadPlayerRange so match rooms stay one light call each.
-  const HISTORY_GAMES = 30;
-  const formHistories = new Map(); // Steam ID -> [{ fe, elo, r, n, res }] oldest first, or null while loading / unknown
-  const HISTORY_QUERY = `query ($s: bigint!) { v_player_match_map_hltv(where: { steam_id: { _eq: $s } },
-    order_by: { match: { started_at: desc_nulls_last } }, limit: ${HISTORY_GAMES * 2 - 1}) { hltv_rating match_id }
-    v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: ${HISTORY_GAMES}) { match_id match_result updated_elo } }`;
-  async function loadFormHistory(steam, re) {
-    if (noApi()) return false;
-    if (!steam || (!re && formHistories.has(steam))) return false;
-    if (!re) formHistories.set(steam, null);
-    try {
-      const data = await lq(HISTORY_QUERY, { s: steam }, TTL.profile, null, null,
-        () => loadFormHistory(steam, true).then((g) => g && freshRedraw()));
-      if (!data) throw new Error("no data");
-      const hl = (data.v_player_match_map_hltv || []).map((r) => ({ m: r.match_id, r: Number(r.hltv_rating) }))
-        .filter((r) => Number.isFinite(r.r)); // newest first
-      const pts = [];
-      for (const e of [...(data.v_player_elo || [])].reverse()) {
-        const elo = Number(e.updated_elo), j = hl.findIndex((r) => r.m === e.match_id);
-        if (!Number.isFinite(elo) || j < 0) continue; // no rating for that game (abandoned, no demo)
-        const win = hl.slice(j, j + HISTORY_GAMES), r = M.fadeAvg(win.map((x) => x.r));
-        pts.push({ fe: Math.max(0, Math.round(M.formElo(elo, r, win.length))), elo, r, n: win.length, res: e.match_result, own: hl[j].r });
-      }
-      formHistories.set(steam, pts.length >= 2 ? pts : []);
-      return pts.length >= 2;
-    } catch { if (!re) formHistories.delete(steam); return false; }
-  }
-
   // "SK" -> 🇸🇰 (Karasu loads a flag font, so this shows as a flag on Windows too).
   const flagEmoji = (cc) => /^[A-Za-z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0))) : "";
   function countryName(cc) {
@@ -2671,25 +2264,6 @@
   }
 
   // ---------- match overview rows: level badge by the name, form Elo by the Elo ----------
-  // Karasu's own player rows ("rdo1337 · 1 548 Elo · W L L L L"). Next to each name goes a small
-  // level hexagon for the level their form Elo would be, and after the Elo their form Elo: Elo + 700 × (last-30
-  // HLTV − 1.10), the same form the win chance uses, with the difference in green or red.
-  // Form trend arrow: ↗ increasing / ↘ decreasing / → stable, last-10 HLTV against last-30.
-  // Fewer than 15 games: a grey "?" instead, since the last 10 would be most of the sample.
-  const TREND = { up: ["↗", "#4ade80", "increasing"], down: ["↘", "#f87171", "decreasing"], flat: ["→", "#8a8b96", "stable"],
-    few: ["?", "#6f707b", "too few games"] };
-  function trendArrow(t) {
-    const [ch, color, word] = TREND[t.dir];
-    const x = h("span", "tr", ch);
-    x.style.color = color;
-    if (t.dir === "few") {
-      x.title = `Form trend needs 15 games: only ${t.games} so far (${t.need} more)`;
-      return x;
-    }
-    x.title = `Form ${word}: last 10 games ${t.last10.toFixed(2)} HLTV vs ${t.last30.toFixed(2)} over the last 30 (${t.d >= 0 ? "+" : "−"}${Math.abs(t.d).toFixed(2)})`;
-    return x;
-  }
-  const trendOf = (c) => (c ? M.formTrend(c.r10, c.r30 ?? c.r, c.n) : null);
   // Form Elo this far above real Elo gets a highlight (profile card, leaderboard), in two tiers:
   // "Strong form" (+250, a last-30 HLTV of 1.40, v5.2.7; +200 before) is the quiet version,
   // "Overperforming" (+450, about 1.55) the full animated one, and "Unstoppable" (+660, 1.65,
@@ -2845,7 +2419,7 @@
   const RCSS = TIER_CSS + `
     :host { display: inline-flex; align-items: center; vertical-align: middle; font-family: inherit; }
     :host([data-kee-row="lv"]) { margin-left: 6px; }
-    :host([data-kee-row="form"]) { margin: 0 0 0 3px; } /* tighter so Form, last-5 and FACEIT fit one line (v3.0.0) */
+    :host([data-kee-row="form"]) { margin: 0 0 0 3px; } /* tighter so Form and last-5 fit one line (v3.0.0) */
     .hx { --lc: #8a8b96; position: relative; width: 17px; height: 19px; flex: none; }
     .hx svg { display: block; width: 100%; height: 100%; }
     .hx path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3.5; }
@@ -2865,38 +2439,7 @@
     const rating = parseFloat(li.querySelector(".match-overview__rating dd")?.textContent.replace(",", ".") || "");
     const hist = li.querySelector(".match-overview__history");
     const games = parseInt((hist?.getAttribute("aria-label") || hist?.title || "").match(/(\d+)\s+(?:completed\s+|rated\s+)?match/i)?.[1] ?? "", 10);
-    const name = li.querySelector(".match-overview__player-name")?.textContent.trim();
-    const f = name ? fadeOf(name) : null;
-    if (f) return { rating: f.r, games: f.n };
     return { rating: rating > 0 && rating < 5 ? rating : NaN, games };
-  }
-  // Faded last-30 form per player for one match (v4.6.3): one request with the 10 players' last 30
-  // rated games with this match left out (the same games Karasu's own row average covers), cached
-  // like the line-up.
-  const matchFades = new Map(); // match ID -> Map(steam -> { r, n }), or null while loading
-  function fadeOf(name) {
-    const id = pageMatchId(), steam = lineupInfo(name)?.steam;
-    const f = id && steam ? matchFades.get(id)?.get(String(steam)) : null;
-    return f && f.n ? f : null;
-  }
-  async function loadFades(id, steams, re) {
-    if (!id || (!re && matchFades.has(id)) || !steams.length) return;
-    if (!re) matchFades.set(id, null);
-    const want = steams.filter((x) => /^\d{5,20}$/.test(x));
-    const query = `query ($m: uuid!) {${want.map((x, i) => ` p${i}: v_player_match_map_hltv(where: { steam_id: { _eq: "${x}" },`
-      + ` match_id: { _neq: $m } }, order_by: { match: { started_at: desc_nulls_last } }, limit: ${M.FORM_GAMES}) { hltv_rating }`).join("")} }`;
-    try {
-      const d = await lq(query, { m: id }, TTL.match, null, null, () => loadFades(id, steams, true));
-      if (!d) throw new Error("no data");
-      const out = new Map();
-      want.forEach((x, i) => {
-        const xs = (d[`p${i}`] || []).map((r) => Number(r.hltv_rating)).filter(Number.isFinite);
-        const mean = (a) => (a.length ? a.reduce((p, q) => p + q, 0) / a.length : NaN);
-        out.set(x, { r: xs.length ? Math.round(M.fadeAvg(xs) * 1000) / 1000 : NaN, n: xs.length, r10: mean(xs.slice(0, 10)), r30: mean(xs) });
-      });
-      matchFades.set(id, out);
-      if (alive() && pageMatchId() === id) { refresh(true); decorateRows(); }
-    } catch { if (!re) setTimeout(() => { matchFades.delete(id); if (alive() && pageMatchId() === id) loadFades(id, steams); }, MIN); }
   }
   // Put (or keep) one decoration of `kind` right after `anchor`; rebuilt only when `key` changes.
   function rowDeco(li, anchor, kind, key, build) {
@@ -2953,25 +2496,25 @@
       const dd = dt.parentElement.querySelector("dd");
       if (dd) markHltv(dd, num(dd));
     }
+    for (const { cells } of ratingGrids()) for (const cell of cells) markHltv(cell, num(cell));
     // The match page's Match Stats scoreboard (v3.5.5): HLTV column = .match-scoreboard__rating with the
     // number in a .flip-stat (one span per character, coloured inline by the site).
     for (const r of document.querySelectorAll(".match-scoreboard__rating")) {
       const v = r.querySelector(".flip-stat") || r;
       markHltv(v, parseFloat(v.textContent.replace(",", ".")));
     }
-    // The profile's Matches tab (v3.5.4): a Tailwind grid table with an "HLTV Rating" header cell and no
-    // semantic classes. Find the header grid, take that column's index, and mark the same cell in every
-    // row grid that shares its grid-cols-[…] template.
+  }
+  // The profile's Matches tab (v3.5.4): a Tailwind grid table with an "HLTV Rating" header cell and no semantic classes.
+  // Find the header grid, take that column's index, and take the same cell of every row grid that shares its grid-cols-[…] template.
+  function* ratingGrids() {
     for (const hdr of document.querySelectorAll("div.grid")) {
       if (!hdr.textContent.includes("HLTV Rating")) continue;
       const idx = [...hdr.children].findIndex((c) => c.textContent.trim() === "HLTV Rating");
       const tok = [...hdr.classList].find((c) => c.startsWith("grid-cols-["));
       if (idx < 0 || !tok) continue;
-      for (const row of hdr.parentElement?.parentElement?.querySelectorAll("div.grid") || []) {
-        if (row === hdr || !row.classList.contains(tok)) continue;
-        const cell = row.children[idx];
-        if (cell && /^\d+[.,]\d+$/.test(cell.textContent.trim())) markHltv(cell, num(cell));
-      }
+      yield { cells: [...hdr.parentElement?.parentElement?.querySelectorAll("div.grid") || []]
+        .filter((row) => row !== hdr && row.classList.contains(tok)).map((row) => row.children[idx])
+        .filter((cell) => cell && /^\d+[.,]\d+$/.test(cell.textContent.trim())) };
     }
   }
 
@@ -3008,8 +2551,7 @@
         x.append(hexSvg(lv, 22));
         return x;
       });
-      const nm = li.querySelector(".match-overview__player-name")?.textContent.trim();
-      rowTier(li, hasForm ? fe - elo : 0, rating, games, elo, hasForm ? heatOfC(nm ? fadeOf(nm) : null, elo) : null);
+      rowTier(li, hasForm ? fe - elo : 0, rating, games, elo, null);
       if (!rank) { li.querySelector(`[${RBOX}="form"]`)?.remove(); continue; }
       // No trend arrow in the match room (v4.6.4, Miroslav): just the form level and number.
       rowDeco(li, rank, "form", `${fe}|${elo}|${hasForm}`, () => {
@@ -3029,20 +2571,17 @@
       });
     }
     decorateMvp(rows);
-    decorateTotals(rows);
-    decorateFaceit(rows);
-    decorateVerified(rows);
     decorateXp(rows);
-    decorateSanctions(rows);
-    decorateLeft(rows);
     decorateRowRoles(rows);
+    decorateLeft(rows);
+    watchTeams();
     fitNamesSoon();
   }
 
   // ---------- Karasu's "Left match" pill, compact (v5.8.5) ----------
   // Karasu puts a wide red "Left match" pill on the name line of a player who abandoned the match.
   // Next to our Verified / PC checked / tier pills it pushed the match room name line over the
-  // FACEIT block and the Role tile, and on the Match Stats scoreboard over the role pill. It now
+  // Role tile, and on the Match Stats scoreboard over the role pill. It now
   // reads "ABANDONED" (v5.8.6; "LEFT" in v5.8.5), same red, and both name lines may shrink (the name
   // truncates) instead of running over their neighbours.
   const LEFT_CSS = `
@@ -3076,7 +2615,7 @@
     if (rowsOn !== document.documentElement.hasAttribute("data-kee-rows-on")) document.documentElement.toggleAttribute("data-kee-rows-on", rowsOn);
     fitNameLines();
   }
-  // v7.6.1: the name line must hold the name, the flag and up to six badges beside FACEIT. When they don't all fit
+  // v7.6.1: the name line must hold the name, the flag and up to six badges beside the Role tile. When they don't all fit
   // (lobby chat open, small window), the badges give way before the name does: Verified / PC checked go icon-only
   // first, then the MVP pill keeps only its trophy, then the gaps close up. Hover still explains each one. Everything
   // comes back as soon as there is room. Widths are worked out from the text, not from a badge that is still sliding.
@@ -3192,57 +2731,6 @@
     nameRow.append(host);
   }
 
-  // ---------- Total matches next to the last-5 strip (v3.2.7) ----------
-  // Its own switch since v4.0.5 (featMatches; before that it followed featHideWL). One batched
-  // request per set of players (players.total_matches), cached for the page's lifetime. The count
-  // goes inside Karasu's strip button, last, so it stays on the strip's own line; with the strip
-  // hidden, only the strip's results are hidden and the count keeps that line to itself.
-  const totalCache = new Map(); // Steam ID -> total matches, or null while loading
-  async function loadTotals(ids, re) {
-    if (noApi()) return false;
-    if (!re) ids.forEach((s) => totalCache.set(s, null));
-    try {
-      const d = await lq("query ($s: [bigint!]) { players(where: { steam_id: { _in: $s } }) { steam_id total_matches } }", { s: ids }, TTL.profile,
-        null, null, () => loadTotals(ids, true));
-      for (const r of d?.players || []) if (Number.isFinite(r.total_matches)) totalCache.set(String(r.steam_id), r.total_matches);
-      if (alive()) decorateRows();
-    } catch { setTimeout(() => ids.forEach((s) => totalCache.get(s) === null && totalCache.delete(s)), 60000); }
-  }
-  const TOTCSS = `
-    :host { display: inline-flex; align-items: center; margin-left: 8px; font-family: inherit; }
-    .n { font-size: 8.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #71717a; white-space: nowrap; line-height: 1; }
-    .n b { font-size: 10.5px; letter-spacing: 0; color: #d4d4d8; font-variant-numeric: tabular-nums; margin-left: 4px; }
-  `;
-  function decorateTotals(rows) {
-    const on = feat("featMatches");
-    const want = [];
-    for (const li of new Set(rows)) {
-      const btn = li.querySelector(".match-overview__form");
-      let host = li.querySelector("kee-total");
-      const name = li.querySelector(".match-overview__player-name")?.textContent.trim();
-      // Karasu's rows now have their own Matches cell (Dec 2026), shown in the compact stat row
-      // (v4.4.6), so our count is only a fallback for rows without it.
-      const steam = on && btn && name && !li.querySelector('.match-overview__history > :is([title="Matches"], [data-karasu-title="Matches"])') ? lineupInfo(name)?.steam : null;
-      if (steam && !totalCache.has(String(steam))) want.push(String(steam));
-      const n = steam ? totalCache.get(String(steam)) : undefined;
-      if (!on || !btn || !Number.isFinite(n)) { host?.remove(); continue; }
-      if (host && host.dataset.n === String(n) && host.parentElement === btn && !host.nextElementSibling) continue;
-      host?.remove();
-      host = document.createElement("kee-total");
-      host.setAttribute(RBOX, "total");
-      host.dataset.n = String(n);
-      const root = host.attachShadow({ mode: "open" });
-      const st = document.createElement("style");
-      st.textContent = TOTCSS;
-      const t = h("span", "n", "Matches");
-      t.append(h("b", "", n.toLocaleString()));
-      t.title = `${n.toLocaleString()} matches played on Karasu`;
-      root.append(st, t);
-      btn.append(host);
-    }
-    if (want.length) loadTotals(want);
-  }
-
   // ---------- MVP (v3.2.1) ----------
   // Karasu marks the MVP row with li.is-mvp and a small amber "MVP" icon (hidden in decorateRows).
   // Ours is a cyan pill (Ultimate level colour, v3.2.2) with that player's HLTV rating for this match (rounds-weighted over its maps,
@@ -3269,24 +2757,6 @@
       filter: drop-shadow(0 0 3px rgba(251,191,36,.45)) drop-shadow(0 0 3px rgba(34,211,238,.45)); animation: keeMvpSpin 3.2s linear infinite; }
     @keyframes keeMvpSpin { to { --kee-mvp-a: 360deg; } }
     @media (prefers-reduced-motion: reduce) { .match-overview__player.is-mvp::after, .match-overview__player.is-mvp::before { animation: none; } }`;
-  const MVP_QUERY = `query ($m: uuid!) { v_player_match_map_hltv(where: { match_id: { _eq: $m } }) { steam_id hltv_rating rounds_played } }`;
-  const mvpRatings = new Map(); // match id -> Map(steam -> rating), or null while loading
-  async function loadMatchRatings(id) {
-    if (noApi()) return false;
-    mvpRatings.set(id, null);
-    try {
-      const d = await lq(MVP_QUERY, { m: id }, TTL.done, (x) => x.v_player_match_map_hltv?.length >= 10);
-      const sum = new Map();
-      for (const r of d?.v_player_match_map_hltv || []) {
-        const v = Number(r.hltv_rating), n = Number(r.rounds_played) || 1;
-        if (r.steam_id == null || !Number.isFinite(v)) continue;
-        const a = sum.get(String(r.steam_id)) || [0, 0];
-        sum.set(String(r.steam_id), [a[0] + v * n, a[1] + n]);
-      }
-      mvpRatings.set(id, new Map([...sum].map(([k, [t, n]]) => [k, t / n])));
-      if (alive()) decorateRows();
-    } catch { setTimeout(() => mvpRatings.delete(id), 60000); }
-  }
   const MVPCSS = `
     :host { display: inline-flex; align-items: center; flex: none; font-family: inherit; }
     .m { display: inline-flex; align-items: center; gap: 4px; height: 18px; box-sizing: border-box; padding: 0 6px 0 5px; border-radius: 4px;
@@ -3304,33 +2774,23 @@
   `;
   const TROPHY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 17.75 7 20 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 17.75 17 20 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>';
   function decorateMvp(rows) {
-    const id = pageMatchId();
-    let ratings = id ? mvpRatings.get(id) : null;
-    if (id && ratings === undefined && document.querySelector(".match-overview__player.is-mvp")) loadMatchRatings(id);
     for (const li of new Set(rows)) {
       let host = li.querySelector(`[${RBOX}="mvp"]`);
       const nameRow = li.querySelector(".match-overview__name");
       if (!li.classList.contains("is-mvp") || !nameRow) { host?.remove(); continue; }
-      const name = li.querySelector(".match-overview__player-name")?.textContent.trim();
-      const steam = name ? lineupInfo(name)?.steam : null;
-      const r = ratings && steam ? ratings.get(String(steam)) : undefined;
-      const key = r === undefined ? "" : r.toFixed(2);
       // Last on the name line (only our tier pill may follow it).
       const nx = host?.nextElementSibling;
-      if (host && host.dataset.key === key && host.parentElement === nameRow && (!nx || nx.getAttribute(RBOX) === "tier")) continue;
+      if (host && host.parentElement === nameRow && (!nx || nx.getAttribute(RBOX) === "tier")) continue;
       host?.remove();
       host = document.createElement("span");
       host.setAttribute(RBOX, "mvp");
-      host.dataset.key = key;
       const root = host.attachShadow({ mode: "open" });
       const st = document.createElement("style");
       st.textContent = MVPCSS;
       const m = h("span", "m");
       m.innerHTML = TROPHY_SVG;
       m.append(h("span", "w", "MVP"));
-      if (key) m.append(h("b", "", key));
-      m.title = "MVP: the best scoreboard rating on the server (Karasu's pick, from KAST, kills, deaths, assists and damage)"
-        + (key ? ` · HLTV ${key} this match` : "");
+      m.title = "MVP: the best scoreboard rating on the server (Karasu's pick, from KAST, kills, deaths, assists and damage)";
       root.append(st, m);
       const tierHost = nameRow.querySelector(`:scope > [${RBOX}="tier"]`);
       if (tierHost) tierHost.before(host); else nameRow.append(host);
@@ -3342,7 +2802,6 @@
   // Karasu's public REST endpoint gives anyone's level ({ level, equippedTitle, medals }); the colours are
   // Karasu's own table (it changes every 50 levels) and level 1000 gets its turning rainbow ring.
   // Level 0 (no XP yet this year) keeps the plain frame. Miroslav: colour only, no XP text on the card.
-  const XP_API = "https://api.karasu.live/identity/progress/players/";
   const XP_MAX = 1000;
   const XP_STEP = 600; // XP per level
   const XP_WAIT = 2 * 60e3; // how long the Last match strip waits for a game's XP
@@ -3353,13 +2812,18 @@
     [300, "#5e98d9"], [350, "#4b69ff"], [400, "#6c5cff"], [450, "#8847ff"], [500, "#b03cf0"], [550, "#d32ce6"], [600, "#e83aa8"],
     [650, "#f0466e"], [700, "#eb4b4b"], [750, "#f0703a"], [800, "#f5992e"], [850, "#e4ae39"], [900, "#ffd75e"], [950, "#0ea5c9"], [1000, "#ffd75e"]];
   const xpColour = (lv) => { let c = XP_COLOURS[0][1]; for (const [at, col] of XP_COLOURS) if (lv >= at) c = col; return c; };
+  // Your XP this year from the API's /me answer: { level, xp (all of it) }, or null (only the key's owner gets it).
+  function xpOf(d) {
+    const p = d?.progress, lv = Number(p?.level), xp = Number(p?.xp);
+    return p && Number.isFinite(lv) && p.level != null ? { level: lv, xp: Number.isFinite(xp) && p.xp != null ? xp : null } : null;
+  }
   const xpCache = new Map(); // Steam ID -> level, or null while loading
   // "XP rank visuals" switch (featXp, v7.2.6, on by default): off = no level to draw from, so every XP visual clears
   // itself, and no request. Not part of it: the Karasu+ moment, which needs your own level (own = ask for it anyway).
   function xpLevel(steam, own) {
     if (!steam) return undefined;
     const lv = xpCache.get(String(steam)), on = feat("featXp");
-    if (lv === undefined && (on || own)) loadXp(String(steam));
+    if (lv === undefined && (on || own) && String(steam) === me17()) loadXp(String(steam));
     return on ? lv : undefined;
   }
   async function loadXp(steam, re) {
@@ -3367,10 +2831,8 @@
     if (!re && xpCache.has(steam)) return;
     if (!re) xpCache.set(steam, null);
     try {
-      const d = await getCached(XP_API + encodeURIComponent(steam), TTL.player, { credentials: "omit" }, () => loadXp(steam, true));
-      const lv = Number(d?.level);
+      const lv = xpOf(await getPlayer(steam, { ttl: TTL.live, fresh: () => loadXp(steam, true) }))?.level;
       xpCache.set(steam, Number.isFinite(lv) ? lv : 0);
-      if (Number.isFinite(lv)) xpSeen(steam, lv);
       if (alive()) { decorateXp(); decorateXpProfile(); decorateQueueXp(); decorateFan(); }
     } catch { if (!re) setTimeout(() => xpCache.delete(steam), 60000); }
   }
@@ -3581,10 +3043,10 @@
   function decorateXpProfile() {
     const old = document.querySelectorAll(`[${XPP}]`);
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    // v6.9.0 (Miroslav): inside the Elo card, above Plays like (our form card), Behavior;
+    // v6.9.0 (Miroslav): inside the Elo card, above Plays like (our form card);
     // at the end of the card when none of those is there yet.
     const standing = document.querySelector(".profile-identity-standing");
-    const spot = standing?.querySelector(`:scope > [${PBOX}], :scope > [${BEH_BOX}]`) || null;
+    const spot = standing?.querySelector(`:scope > [${PBOX}]`) || null;
     const lv = xpLevel(steam);
     // null = still loading or failed (before v7.5.3 that drew "null / 1000").
     if (!steam || !standing || lv == null) { old.forEach((x) => x.remove()); xppKey = ""; return; }
@@ -3629,119 +3091,7 @@
     if (spot) spot.before(host); else standing.append(host);
   }
 
-  // ---------- Verified / PC-checked badges on each match row (v3.0.5) ----------
-  // Karasu's profile badges come from a small public REST endpoint, one request per player
-  // (no batch call exists), cached for the page's lifetime. Only two badges are shown: "Verified"
-  // (system_key verified) and "Verified by Karasu Staff" (pc_checked, a full PC/DMA check).
-  // Staff, moderator and streamer roles are never shown on purpose (Miroslav: stream sniping).
-  const BADGE_API = "https://api.karasu.live/identity/badges/players/";
-  const badgeCache = new Map(); // Steam ID -> { verified, pc } (each { desc } or null), or null while loading
-  async function loadBadges(steam, re) {
-    if (noApi()) return false;
-    if (!re && badgeCache.has(steam)) return;
-    if (!re) badgeCache.set(steam, null);
-    try {
-      const list = await getCached(BADGE_API + encodeURIComponent(steam), TTL.badges, undefined, () => loadBadges(steam, true));
-      const pick = (k) => { const b = Array.isArray(list) && list.find((x) => x?.system_key === k); return b ? { name: b.name || "", desc: b.description || "" } : null; };
-      badgeCache.set(steam, { verified: pick("verified"), pc: pick("pc_checked") });
-      if (alive()) decorateVerified();
-    } catch { if (!re) setTimeout(() => badgeCache.delete(steam), 60000); }
-  }
-  const VBCSS = `
-    :host { display: inline-flex; align-items: center; flex: none; gap: 4px; font-family: inherit; }
-    .kp { display: inline-flex; align-items: center; gap: 3px; font-size: 9px; font-weight: 600; line-height: 1; border-radius: 4px;
-      padding: 2px 5px 2px 3px; min-height: 18px; box-sizing: border-box; white-space: nowrap; cursor: help; }
-    .kp svg { display: block; flex: none; }
-    .v { background: rgba(0,165,203,.12); border: 1px solid rgba(0,165,203,.35); color: #7fdcf2; }
-    .v svg { filter: drop-shadow(0 0 3px rgba(0,165,203,.6)); }
-    .pc { background: rgba(143,0,255,.12); border: 1px solid rgba(143,0,255,.35); color: #c9a8ff; }
-    .pc svg { filter: drop-shadow(0 0 3px rgba(143,0,255,.6)); }
-    /* v5.8.6 (Miroslav): on a row with Karasu's Abandoned pill the badges are icon-only; hover shows the word. */
-    .lb { display: inline-block; max-width: 80px; overflow: hidden; }
-    :host([data-short]) .kp { padding: 2px 3px; gap: 0; }
-    :host([data-short]) .lb { max-width: 0; opacity: 0; } /* v7.6.1: only the hover slides, so the name gets its room at once */
-    :host([data-short]) .kp:hover { padding: 2px 5px 2px 3px; }
-    :host([data-short]) .kp:hover .lb { max-width: 80px; opacity: 1; margin-left: 3px; transition: max-width .25s ease, opacity .2s ease, margin-left .25s ease; }
-    @media (prefers-reduced-motion: reduce) { .lb { transition: none !important; } }
-  `;
-  // Karasu's own Verified badge shape (heptagon + check), shrunk; and a small monitor with a check.
-  const VB_SVG = `<svg viewBox="70 57 360 351" width="11" height="11"><defs><linearGradient id="kee-vg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fe3f5"/><stop offset="1" stop-color="#00a5cb"/></linearGradient></defs><path d="M250 67 L386 133 L420 280 L325 398 L175 398 L80 280 L114 133 Z" fill="url(#kee-vg)" stroke="rgba(255,255,255,.45)" stroke-width="14"/><path d="M371 189 L220 333 L217 333 L129 249 L129 247 L150 227 L152 227 L219 291 L349 167 L353 167 L371 184 Z" fill="#fff" transform="translate(250 250) scale(.8) translate(-250 -250)"/></svg>`;
-  const PC_SVG = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><path d="m8.5 10 2.5 2.5 4.5-4.5"/></svg>`;
-  function vbPill(cls, svg, label, b, fallback) {
-    const s = h("span", "kp " + cls);
-    s.innerHTML = svg;
-    s.append(h("span", "lb", label));
-    s.title = `${b.name || fallback}: ${b.desc}`.replace(/: $/, "");
-    return s;
-  }
-  function decorateVerified(rows) {
-    rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
-    for (const li of new Set(rows)) {
-      const nameBtn = li.querySelector(".match-overview__player-name");
-      const name = nameBtn?.textContent.trim();
-      const steam = name ? lineupInfo(name)?.steam : null;
-      const b = steam ? badgeCache.get(String(steam)) : undefined;
-      if (steam && b === undefined) loadBadges(String(steam));
-      let host = li.querySelector(`[${RBOX}="vb"]`);
-      if (!b || (!b.verified && !b.pc)) { host?.remove(); continue; }
-      const key = `${!!b.verified}|${!!b.pc}`;
-      // Right after the name (or after our level hex when that sits next to the name).
-      const lvHost = nameBtn.nextElementSibling?.getAttribute?.(RBOX) === "lv" ? nameBtn.nextElementSibling : null;
-      const anchor = lvHost || nameBtn;
-      if (host && host.dataset.key === key && host.previousElementSibling === anchor) continue;
-      host?.remove();
-      host = document.createElement("span");
-      host.setAttribute(RBOX, "vb");
-      host.dataset.key = key;
-      const root = host.attachShadow({ mode: "open" });
-      const st = document.createElement("style");
-      st.textContent = VBCSS;
-      root.append(st);
-      if (b.verified) root.append(vbPill("v", VB_SVG, "Verified", b.verified, "Verified"));
-      if (b.pc) root.append(vbPill("pc", PC_SVG, "PC checked", b.pc, "Verified by Karasu Staff"));
-      anchor.after(host);
-    }
-    fitNamesSoon();
-  }
-
-  // Test hook (v3.0.8): open a match with #kee-as=<Steam ID> to view the match room as that player
-  // would. Remembered for this tab until #kee-as=off.
-  function aeViewAs() {
-    const m = location.hash.match(/kee-as=(\d+|off)/);
-    try {
-      if (m) m[1] === "off" ? sessionStorage.removeItem("kee-as") : sessionStorage.setItem("kee-as", m[1]);
-      return sessionStorage.getItem("kee-as");
-    } catch { return m && m[1] !== "off" ? m[1] : null; }
-  }
-  // ---------- BROKE STREAK stamp (v5.1.4; trigger changed v5.2.0) ----------
-  // Miroslav picked mockup 3a (2026-12-10): a faint tilted outline stamp in the free space of a
-  // player's row, plus a small gold "×1.15 BONUS LOST" (×1.2 at 3+) line. v5.2.0 (Miroslav): it marks
-  // the end of Karasu's win-streak bonus. Shown when the player went in with the bonus (2+ Competitive
-  // wins in a row above their team's average, the same count as hotStreak) and this match ended it:
-  // a loss, or a win below their team's average (performance_multiplier < 1).
-  // v7.6.4 (Miroslav: clutter): only on profiles now. Match room rows keep just the ABANDONED line.
-  // games: the Competitive games before the match, newest first ({ match_result | win, performance_multiplier | pm }).
-  function streakBefore(games) {
-    let hot = 0, wins = 0, cold = 0;
-    const w = (x) => x.win ?? x.match_result === "win", pm = (x) => Number(x.pm ?? x.performance_multiplier ?? NaN);
-    for (const x of games) { if (w(x) && pm(x) >= 1) hot++; else break; }
-    for (const x of games) { if (!w(x) && pm(x) < 1) cold++; else break; } // v7.6.3: M.lossPenalty
-    for (const x of games) { if (w(x)) wins++; else break; }
-    return { hot, wins, cold };
-  }
-  const BSCSS = `
-    :host { position: absolute; top: 50%; left: 0; z-index: 0; pointer-events: none; font-family: inherit; visibility: hidden; }
-    :host(.on) { visibility: visible; }
-    .s { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 3px 9px; box-sizing: border-box; white-space: nowrap;
-      border: 1.5px solid rgba(248,113,113,.18); border-radius: 4px; transform: translateY(-50%) rotate(-7deg); pointer-events: auto; cursor: help; }
-    .w { color: transparent; -webkit-text-stroke: .7px rgba(248,113,113,.42); font-size: 13px; font-weight: 900; line-height: 1; letter-spacing: .12em; }
-    .b { color: rgba(251,191,36,.48); font-size: 8px; font-weight: 800; line-height: 1; letter-spacing: .16em; }
-    .sm { padding: 2px 4px; gap: 2px; border-width: 1px; }
-    .sm .w { font-size: 8px; -webkit-text-stroke-width: .55px; letter-spacing: .05em; }
-    .xs { padding: 2px 3px; gap: 1px; border-width: 1px; transform: translateY(-50%) rotate(-8deg); }
-    .xs .w { color: rgba(248,113,113,.55); -webkit-text-stroke: 0; font-size: 7px; font-weight: 800; letter-spacing: .04em; }
-    .sm .b { font-size: 6.5px; letter-spacing: .12em; }
-  `;
+  // ---------- ABANDONED line (v5.8.8) ----------
   // Match room (v5.8.8, Miroslav): the player abandoned the match. Karasu's "Left match" pill moves off the
   // name line into a tiny ABANDONED line under the Elo / FORM line, with a faint red wash behind the row.
   const BS_ROW_CSS = `
@@ -3785,34 +3135,6 @@
     li.style.paddingBottom = "";
     delete li.dataset.keeBsPad;
   }
-  // The trigger (v5.1.5; v5.2.0 bonus streaks only).
-  // p: { hot, wins } before the match, win, pm (their performance multiplier in it). Returns { key, bonus, title } or null.
-  function brokeCheck(p) {
-    if (!p || p.hot < 2 || (p.win && !(p.pm < 1))) return null;
-    const bonus = p.hot >= 3 ? "1.2" : "1.15";
-    const how = p.win ? `won below the team's average (×${p.pm.toFixed(2)} performance)` : "lost";
-    const title = `Broke streak: went in on a ${Math.max(p.hot, p.wins)}-win streak with the ×${bonus} Elo bonus, then ${how}. `
-      + "The bonus is gone until they win 2 in a row above their team's average again.";
-    return { key: `${bonus}|${p.hot}|${p.win ? p.pm.toFixed(2) : "L"}`, bonus, title };
-  }
-  // The stamp element: data-kee-row="bs", shadow DOM. small: the profile's Recent matches card.
-  // size: "" (wide Matches tab), "sm" (small), "xs" (v5.2.3: tiny two-line BROKE / STREAK, the
-  // bonus only in the hover text, for the narrow Recent matches card with Windows display scaling).
-  function brokeHost(b, size = "") {
-    const host = document.createElement("span");
-    host.setAttribute(RBOX, "bs");
-    host.dataset.key = `${b.key}|${size}`;
-    const root = host.attachShadow({ mode: "open" });
-    const st = document.createElement("style");
-    st.textContent = BSCSS;
-    const s = h("span", `s ${size}`);
-    if (size === "xs") s.append(h("span", "w", "BROKE"), h("span", "w", "STREAK"));
-    else s.append(h("span", "w", "BROKE STREAK"));
-    if (b.bonus && size !== "xs") s.append(h("span", "b", `×${b.bonus} BONUS LOST`));
-    s.title = b.title;
-    root.append(st, s);
-    return host;
-  }
   function decorateLeft(rows) {
     rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
     for (const li of new Set(rows)) {
@@ -3829,495 +3151,18 @@
     }
   }
 
-  // ---------- BROKE STREAK on the profile (v5.1.5; v5.2.0 bonus streaks only) ----------
-  // The same stamp on the profile's Recent matches card (small) and its Matches tab rows. One request
-  // per profile: their last 80 Competitive results with performance multipliers, newest first; every
-  // listed match's streak going in comes from that list.
-  const PB_ELO = 80;
-  const pbCache = new Map(); // Steam ID -> [{ id, win, pm }] | null while loading
-  async function loadProfileBroke(steam, re) {
-    if (noApi()) return false;
-    if (!re) pbCache.set(steam, null);
-    try {
-      const d = await lq(`query ($s: bigint!) { v_player_elo(where: { player_steam_id: { _eq: $s }, type: { _eq: "Competitive" } },
-        order_by: { match_created_at: desc }, limit: ${PB_ELO}) { match_id match_result performance_multiplier } }`,
-        { s: steam }, TTL.profile, null, null, () => loadProfileBroke(steam, true).then(() => alive() && decorateProfileBroke()));
-      if (!d) throw new Error("no data");
-      pbCache.set(steam, (d.v_player_elo || []).map((x) => ({ id: x.match_id, win: x.match_result === "win", pm: Number(x.performance_multiplier) })));
-      if (alive()) decorateProfileBroke();
-    } catch { if (!re) setTimeout(() => pbCache.delete(steam), 60000); }
-  }
-  // v5.2.3 (Miroslav): a win that got Karasu's win-streak bonus (2+ wins above the team's average going
-  // in, and this one above it too) has its +Elo in gold. Returns "1.15" / "1.2" or "".
-  function profileBonusWin(hist, id) {
-    const i = hist.findIndex((x) => x.id === id);
-    if (i < 0 || !hist[i].win || !(hist[i].pm >= 1)) return "";
-    const { hot } = streakBefore(hist.slice(i + 1));
-    return hot >= 2 ? (hot >= 3 ? "1.2" : "1.15") : "";
-  }
-  const GOLD_ELO_CSS = `
-    button[data-kee-gold] { color: #fbbf24 !important; border-color: rgba(251,191,36,.55) !important;
-      background: linear-gradient(180deg, rgba(251,191,36,.20), rgba(251,191,36,.07)) !important; }
-    button[data-kee-gold]:hover { box-shadow: 0 0 0 1px rgba(251,191,36,.25), 0 6px 16px -6px rgba(251,191,36,.6) !important; }
-    /* v5.2.4 (Miroslav): the same shiny gold text as HLTV 1.70+ ([data-kee-hl="gold"]). */
-    button[data-kee-gold] > span, .profile-form-elo[data-kee-gold] > span:first-child { color: #fbbf24 !important; -webkit-text-fill-color: transparent !important;
-      background-image: linear-gradient(90deg, #fbbf24, #fff7d6, #fbbf24) !important; background-size: 200% 100% !important;
-      background-repeat: repeat !important; background-position: 0 0 !important;
-      -webkit-background-clip: text !important; background-clip: text !important; }`;
-  function goldElo(el, bonus) {
-    if (!el) return;
-    if (!bonus) { if (el.hasAttribute("data-kee-gold")) { el.removeAttribute("data-kee-gold"); if (el.dataset.keeTitle != null) { el.title = el.dataset.keeTitle; delete el.dataset.keeTitle; } } return; }
-    if (el.getAttribute("data-kee-gold") === bonus) return;
-    if (el.dataset.keeTitle == null) el.dataset.keeTitle = el.getAttribute("title") || "";
-    el.setAttribute("data-kee-gold", bonus);
-    el.title = `Win-streak bonus: this win counted ×${bonus} Elo`;
-  }
-  function profileBroke(hist, id) {
-    const i = hist.findIndex((x) => x.id === id);
-    if (i < 0) return null;
-    return brokeCheck({ ...streakBefore(hist.slice(i + 1)), win: hist[i].win, pm: hist[i].pm });
-  }
-  // Puts the stamp in cell (made relative) at its right end, if the cell has room beside its content.
-  function placeInCell(cell, b, size) {
-    let host = cell.querySelector(`:scope > [${RBOX}="bs"]`);
-    const key = `${b.key}|${size}`;
-    if (!host || host.dataset.key !== key) { host?.remove(); host = brokeHost(b, size); cell.append(host); }
-    if (getComputedStyle(cell).position === "static") cell.style.position = "relative";
-    host.style.left = "auto";
-    host.style.right = "4px";
-    const s = host.shadowRoot.querySelector(".s"), box = cell.getBoundingClientRect();
-    let used = box.left;
-    for (const c of cell.querySelectorAll(":scope > *")) {
-      if (c === host || c.classList.contains("sr-only")) continue;
-      // Measure the content, not the box (block cells span the whole column).
-      const rg = document.createRange();
-      rg.selectNodeContents(c);
-      const r = rg.getBoundingClientRect(), cr = c.getBoundingClientRect();
-      if (!r.width) continue;
-      used = Math.max(used, Math.min(r.right, cr.right));
-    }
-    const on = box.right - 4 - used >= s.offsetWidth + (size === "xs" ? 0 : size ? 6 : 14);
-    host.classList.toggle("on", on);
-    return on;
-  }
-  function decorateProfileBroke() {
-    const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    const all = () => document.querySelectorAll(`.profile-form-match [${RBOX}="bs"], [data-kee-pbrow] [${RBOX}="bs"]`);
-    if (!steam || !apiFeat("featProfile") || !feat("featRows")) { all().forEach((x) => x.remove()); document.querySelectorAll("[data-kee-gold]").forEach((x) => goldElo(x, "")); return; }
-    const recent = [...document.querySelectorAll("a.profile-form-match")];
-    // The Matches tab: rows of the grid table that has an "HLTV Rating" header (see tintSiteRatings).
-    const rows = [];
-    for (const hdr of document.querySelectorAll("div.grid")) {
-      if (![...hdr.children].some((c) => c.textContent.trim() === "HLTV Rating")) continue;
-      const tok = [...hdr.classList].find((c) => c.startsWith("grid-cols-["));
-      for (const row of tok ? hdr.parentElement?.parentElement?.querySelectorAll("div.grid") || [] : []) if (row !== hdr && row.classList.contains(tok)) rows.push(row);
-    }
-    if (!recent.length && !rows.length) return;
-    const hist = pbCache.get(steam);
-    if (hist === undefined) { loadProfileBroke(steam); return; }
-    if (!hist) return;
-    const idOf = (a) => a?.getAttribute("href")?.match(/\/matches\/([0-9a-f-]{36})/i)?.[1];
-    const keep = new Set();
-    // The first spot (cell, size) that has room gets the stamp; the others lose theirs.
-    const fit = (b, tries) => {
-      tries = tries.filter(([c]) => c);
-      let at = null;
-      for (const [c, size] of tries) if (placeInCell(c, b, size)) { at = c; break; }
-      for (const [c] of tries) if (c !== at) c.querySelector(`:scope > [${RBOX}="bs"]`)?.remove();
-      if (at) keep.add(at.querySelector(`:scope > [${RBOX}="bs"]`));
-    };
-    if (!document.getElementById("kee-gold-elo")) {
-      const st = document.createElement("style");
-      st.id = "kee-gold-elo";
-      st.textContent = GOLD_ELO_CSS;
-      document.head.append(st);
-    }
-    for (const a of recent) goldElo(a.querySelector(".profile-form-elo"), profileBonusWin(hist, idOf(a)));
-    for (const row of rows) {
-      const elo = [...row.querySelectorAll("button")].find((x) => /^[▲▼]?\s*[+\-−]\d+$/.test(x.textContent.trim()));
-      goldElo(elo, profileBonusWin(hist, idOf(row.querySelector('a[href*="/matches/"]'))));
-    }
-    for (const a of recent) {
-      const b = profileBroke(hist, idOf(a));
-      const cell = a.querySelector(".profile-form-cell.is-kda");
-      if (b && cell) fit(b, [[cell, "sm"], [cell, "xs"]]);
-    }
-    for (const row of rows) {
-      const b = profileBroke(hist, idOf(row.querySelector('a[href*="/matches/"]')));
-      const cell = [...row.children].find((c) => c.querySelector('img[src*="/maps/"]'));
-      if (!b || !cell) continue;
-      row.setAttribute("data-kee-pbrow", "");
-      // v5.2.2: with Windows display scaling the map column can be ~110px (Miroslav), too narrow for the
-      // stamp. Smaller stamps, and the Result cell after the score, are the fallbacks.
-      const res = cell.previousElementSibling;
-      fit(b, [[cell, ""], [cell, "sm"], [res, "sm"], [cell, "xs"], [res, "xs"]]);
-    }
-    all().forEach((x) => keep.has(x) || x.remove());
-  }
-
-  // ---------- Misbehaviour: players' past conduct sanctions (v4.1.3; all 10 players + switch featSanctions in v4.1.4) ----------
-  // Karasu's sanction history is public (GraphQL player_sanctions, since Aug 2026). One request per match for
-  // all 10 players, under the Extra features switch "Show players' sanctions" (on by default). Only the four conduct
-  // reasons Miroslav picked count: Toxicity, Griefing, Ghosting, Hate speech, and (v4.1.5) the automatic
-  // "Left a match before it ended" (staff types them as free text,
-  // sometimes combined like "Toxicity & Griefing", which counts once). Missed accepts, cheating bans etc.
-  // are ignored. At rest a bare red triangle after the name; on hover it opens into "Misbehaviour ×N" with a card
-  // listing the latest 5 (date, reason, length) and "+N more" (v4.1.6). Hidden on you and your own party (v4.1.9).
-  const SC_RE = /toxic|grief|ghost|hate\s*speech|left a match|unsportsman/i; // unsportsmanlike added v4.2.2
-  const scCache = new Map(); // matchId -> Map(steam -> [{ reason, type, at, until }]) | null while loading
-  async function loadSanctions(key, ids, re) {
-    if (noApi()) return false;
-    if (!re) scCache.set(key, null);
-    const query = `query ($ids: [bigint!]!) { player_sanctions(where: { player_steam_id: { _in: $ids }, deleted_at: { _is_null: true } },
-      order_by: { created_at: desc }) { player_steam_id type reason created_at remove_sanction_date } }`;
-    try {
-      const list = (await lq(query, { ids: [...ids].sort() }, TTL.sanctions, null, null, () => loadSanctions(key, ids, true)))?.player_sanctions;
-      if (!Array.isArray(list)) throw new Error("no data");
-      const out = new Map();
-      for (const s of list) {
-        if (!SC_RE.test(s.reason || "")) continue;
-        const id = String(s.player_steam_id);
-        if (!out.has(id)) out.set(id, []);
-        out.get(id).push({ reason: s.reason, type: s.type, at: Date.parse(s.created_at), until: s.remove_sanction_date ? Date.parse(s.remove_sanction_date) : null });
-      }
-      for (const l of out.values()) l.sort((a, b) => b.at - a.at); // newest first
-      scCache.set(key, out);
-      if (alive()) decorateSanctions();
-    } catch { if (!re) setTimeout(() => scCache.delete(key), 60000); }
-  }
-  const SCCSS = `
-    :host { display: inline-flex; align-items: center; flex: none; margin-left: 4px; font-family: inherit; }
-    .sc { display: inline-flex; align-items: center; height: 18px; box-sizing: border-box; padding: 0 2px; border-radius: 4px;
-      font-size: 9px; font-weight: 700; line-height: 1; white-space: nowrap; cursor: help; color: #fecaca;
-      border: 1px solid transparent; background: transparent; transition: background-color .2s ease, border-color .2s ease, padding .25s ease; }
-    .sc svg { display: block; flex: none; width: 16px; height: 16px; filter: drop-shadow(0 0 4px rgba(239,68,68,.8)); animation: scPulse 1.8s ease-in-out infinite; }
-    @keyframes scPulse { 0%, 100% { filter: drop-shadow(0 0 2px rgba(239,68,68,.5)); } 50% { filter: drop-shadow(0 0 6px rgba(239,68,68,.95)); } }
-    .sc .lbl { display: inline-block; max-width: 0; opacity: 0; overflow: hidden; margin-left: 0;
-      transition: max-width .25s ease, opacity .2s ease, margin-left .25s ease; }
-    .sc .lbl b { font-weight: 800; color: #fff; }
-    .sc:hover { padding: 0 6px 0 3px; background: rgba(239,68,68,.16); border-color: rgba(239,68,68,.45); }
-    .sc:hover .lbl { max-width: 140px; opacity: 1; margin-left: 4px; }
-    .sc.open { padding: 0 6px 0 3px; background: rgba(239,68,68,.16); border-color: rgba(239,68,68,.45); }
-    .sc.open .lbl { max-width: 140px; opacity: 1; margin-left: 4px; }
-    /* Hover card (v4.1.6): fixed so Karasu's row/card overflow can't clip it; placed by scOpen(). */
-    .dd { position: fixed; z-index: 2147483000; width: 320px; box-sizing: border-box; display: none;
-      background: #16171d; border: 1px solid rgba(239,68,68,.45); border-radius: 8px; padding: 8px 10px 9px;
-      box-shadow: 0 10px 28px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.4); font: 500 11px/1.3 Inter, "Segoe UI", system-ui, sans-serif;
-      color: #d4d4d8; text-align: left; white-space: normal; pointer-events: none; }
-    .dd.on { display: block; }
-    .dd .hd { font-size: 9px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #fca5a5; margin-bottom: 6px; }
-    .dd .r { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; align-items: baseline; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.06); }
-    .dd .r:first-of-type { border-top: 0; }
-    .dd .d { color: #8a8b96; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .dd .why { justify-self: start; padding: 1px 6px; border-radius: 4px; color: #fecaca; font-weight: 600; overflow-wrap: anywhere;
-      background: rgba(239,68,68,.08); box-shadow: inset 0 0 0 1px rgba(239,68,68,.7); } /* reasons in a red stroke (v4.2.1) */
-    .dd .ln { font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 3px; white-space: nowrap; background: rgba(239,68,68,.14); color: #fca5a5; }
-    .dd .ln.w { background: rgba(245,158,11,.16); color: #fcd34d; } /* warnings amber (v4.1.7) */
-    .dd .ln.ok { background: rgba(34,197,94,.14); color: #86efac; } /* "Proven innocent" (v4.3.4) */
-    .dd .why.inn { text-decoration: line-through; text-decoration-thickness: 1.5px; opacity: .6; }
-    /* "Abandoned match" itself gets an amber stroke (v4.2.0; v4.1.8 had it on the length tag by mistake). */
-    .dd .why.tx { color: #e9d5ff; background: rgba(168,85,247,.1); box-shadow: inset 0 0 0 1px rgba(168,85,247,.75); } /* toxicity / unsportsmanlike: purple (v4.2.2) */
-    .dd .why.ab { color: #fcd34d; background: rgba(245,158,11,.08); box-shadow: inset 0 0 0 1px rgba(245,158,11,.7); }
-    .dd .more { padding: 5px 0 0; border-top: 1px solid rgba(255,255,255,.06); color: #a1a1aa; font-weight: 600; }
-    .dd .ft { margin-top: 6px; font-size: 10px; color: #71717a; }
-    @media (prefers-reduced-motion: reduce) { .sc, .sc .lbl { transition: none; } .sc svg { animation: none; } }
-  `;
-  const SC_SHOW = 5; // latest 5 in the hover card, then "+N more" (Miroslav)
-  // Neon warning triangle (v4.2.2, Miroslav's pick "B"): dark glass inside, glowing red edge and !, slow pulse.
-  const SC_SVG = `<svg viewBox="0 0 24 24"><defs><linearGradient id="kee-sc-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a0d0d"/><stop offset="1" stop-color="#1a0606"/></linearGradient></defs><path d="M12 2.6c.5 0 1 .3 1.3.8l9 15.6c.6 1-.1 2.3-1.3 2.3H3c-1.2 0-1.9-1.3-1.3-2.3l9-15.6c.3-.5.8-.8 1.3-.8z" fill="url(#kee-sc-g)" stroke="#f87171" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 8.4v5.4" stroke="#fca5a5" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.3" fill="#fca5a5"/></svg>`;
-  // Hover card rows: date, reason, length (or Warning / Ban / permanent). The latest SC_SHOW, then "+N more".
-  // noLen (v4.3.2, leaderboard): reason only, no length column (Miroslav).
-  function scCard(list, noLen) {
-    const dd = h("div", "dd");
-    dd.append(h("div", "hd", `${noLen ? "Queue restrictions" : "Karasu sanctions"} · ${list.length}`)); // leaderboard header (v4.3.3, Miroslav)
-    for (const e of list.slice(0, SC_SHOW)) {
-      let len;
-      if (e.type === "warn") len = "Warning";
-      else if (!e.until) len = e.type === "ban" ? "Ban" : "Permanent";
-      else {
-        const m = Math.round((e.until - e.at) / 60000);
-        len = m >= 2880 ? `${Math.round(m / 1440)} days` : m >= 120 ? `${Math.round(m / 60)} h` : `${m} min`;
-      }
-      const r = h("div", "r");
-      const ab = /left a match/i.test(e.reason); // shown as "Abandoned match" (v4.1.8, Miroslav's wording)
-      r.append(h("span", "d", new Date(e.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })),
-        h("span", "why" + (ab ? " ab" : /toxic|unsportsman/i.test(e.reason) && !/grief|ghost|hate/i.test(e.reason) ? " tx" : ""), ab ? "Abandoned match" : e.reason));
-      // Leaderboard (v4.3.4, Miroslav): an expired cheating / anti-cheat sanction is struck through and tagged
-      // "Proven innocent". Other expired reasons stay as they are.
-      const innocent = noLen && !!e.until && e.until < Date.now() && /mercurial|aim\s*assist|anti-?cheat|cheat/i.test(e.reason || "");
-      if (innocent) { r.lastElementChild.classList.add("inn"); r.append(h("span", "ln ok", "Proven innocent")); }
-      else if (noLen) r.style.gridTemplateColumns = "52px 1fr";
-      else r.append(h("span", "ln" + (e.type === "warn" ? " w" : ""), len));
-      dd.append(r);
-    }
-    if (list.length > SC_SHOW) dd.append(h("div", "more", `+${list.length - SC_SHOW} more`));
-    dd.append(h("div", "ft", noLen ? "Since Aug 2026" : "Queue restrictions unless marked otherwise · since Aug 2026"));
-    return dd;
-  }
-  // The card lives in one page-level host (v4.2.4): inside the row it was trapped in the row's stacking
-  // context, so the next rows (MVP glow, stripes) painted over it. Closes on scroll.
-  let scPortal = null;
-  function scOpen(p, dd, on) {
-    if (p.classList.contains("sc")) p.classList.toggle("open", on); // only our pill (the leaderboard anchors on a Karasu cell)
-    if (!on) { dd.remove(); return; }
-    // v5.8.5: never on top of a player hover card. The leaderboard's row card waits while one is
-    // open; pointing at the match room's red triangle itself closes the hover card instead.
-    if (hcHost) { if (p.classList.contains("sc")) hcClose(); else return; }
-    if (!scPortal || !scPortal.isConnected) {
-      scPortal = document.createElement("div");
-      scPortal.setAttribute(RBOX, "sc-card");
-      scPortal.style.cssText = "position: fixed; inset: 0 auto auto 0; width: 0; height: 0; z-index: 2147483000;";
-      const r = scPortal.attachShadow({ mode: "open" });
-      const st = document.createElement("style");
-      st.textContent = SCCSS;
-      r.append(st);
-      document.documentElement.append(scPortal);
-      addEventListener("scroll", () => scPortal?.shadowRoot.querySelectorAll(".dd").forEach((x) => x.remove()), { capture: true, passive: true });
-    }
-    scPortal.shadowRoot.querySelectorAll(".dd").forEach((x) => x !== dd && x.remove());
-    dd.classList.add("on");
-    scPortal.shadowRoot.append(dd);
-    const r = p.getBoundingClientRect(), w = dd.offsetWidth, hgt = dd.offsetHeight;
-    const left = Math.max(8, Math.min(r.left, innerWidth - w - 8));
-    const below = r.bottom + 6 + hgt <= innerHeight - 8;
-    dd.style.left = left + "px";
-    dd.style.top = (below ? r.bottom + 6 : Math.max(8, r.top - 6 - hgt)) + "px";
-  }
-  // Red striped row for sanctioned teammates outside your party (v4.2.3, Miroslav's pick "subtle"): faint diagonal
-  // stripes + a red left edge, inset like the premade frame. MVP rows keep their own fill (their ::after is taken).
-  const SC_ROW_CSS = `
-    .match-overview__player[data-kee-sc-row]:not(.is-mvp) { position: relative; isolation: isolate; }
-    .match-overview__player[data-kee-sc-row]:not(.is-mvp)::after { content: ""; position: absolute; inset: 3px; z-index: -1; pointer-events: none; border-radius: 10px;
-      background: repeating-linear-gradient(135deg, rgba(239,68,68,.10) 0 6px, rgba(239,68,68,.035) 6px 12px);
-      box-shadow: inset 3px 0 0 rgba(239,68,68,.9); }`;
-  function scRowCss() {
-    if (document.getElementById("kee-sc-row-css")) return;
-    const st = document.createElement("style");
-    st.id = "kee-sc-row-css";
-    st.textContent = SC_ROW_CSS;
-    (document.head || document.documentElement).append(st);
-  }
-  function decorateSanctions(rows) {
-    rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
-    const matchId = pageMatchId();
-    const lu = matchId ? lineups.get(matchId) : null;
-    const on = feat("featSanctions");
-    // Never on you or the friends you queued with (v4.1.9, Miroslav): you know them. Other stacks still show.
-    const me = aeViewAs() || (settings.mySteam ? String(settings.mySteam) : null);
-    const mine = lu && me ? [...lu.values()].find((v) => String(v.steam) === me) : null;
-    const known = (info) => !!mine && (info === mine || (!!mine.party && info?.party === mine.party));
-    let res;
-    if (lu && on) {
-      res = scCache.get(matchId);
-      if (res === undefined) {
-        const ids = [...lu.values()].map((v) => v.steam && String(v.steam)).filter(Boolean);
-        if (ids.length) loadSanctions(matchId, ids);
-      }
-    }
-    for (const li of new Set(rows)) {
-      const nameBtn = li.querySelector(".match-overview__player-name");
-      const name = nameBtn?.textContent.trim();
-      const steam = name ? lineupInfo(name)?.steam : null;
-      const info = lineupInfo(name);
-      const list = on && res && steam && !known(info) ? res.get(String(steam)) : null;
-      // Stripes only on your teammates (same team, not your party); never enemies, never when you're not in the match.
-      const stripe = !!(list && list.length && mine && info && info.team === mine.team);
-      if (stripe) scRowCss();
-      if (li.hasAttribute("data-kee-sc-row") !== stripe) li.toggleAttribute("data-kee-sc-row", stripe);
-      let host = li.querySelector(`[${RBOX}="sc"]`);
-      if (!list || !list.length) { host?.remove(); continue; }
-      const key = list.map((e) => e.at).join(",");
-      const next = (el) => el?.nextElementSibling;
-      let anchor = nameBtn;
-      for (const k of ["lv", "vb"]) if (next(anchor)?.getAttribute?.(RBOX) === k) anchor = next(anchor);
-      if (host && host.dataset.key === key && host.previousElementSibling === anchor) continue;
-      host?.remove();
-      host = document.createElement("span");
-      host.setAttribute(RBOX, "sc");
-      host.dataset.key = key;
-      const root = host.attachShadow({ mode: "open" });
-      const st = document.createElement("style");
-      st.textContent = SCCSS;
-      const p = h("span", "sc");
-      p.innerHTML = SC_SVG;
-      const lbl = h("span", "lbl", "Misbehavior");
-      if (list.length > 1) lbl.append(" ", h("b", "", "×" + list.length));
-      p.append(lbl);
-      const dd = scCard(list);
-      p.addEventListener("mouseenter", () => scOpen(p, dd, true));
-      p.addEventListener("mouseleave", () => scOpen(p, dd, false));
-      root.append(st, p);
-      anchor.after(host);
-    }
-  }
-
-  // ---------- FACEIT Elo + level on each match row (Settings switch, off by default) ----------
-  // Karasu itself keeps each player's linked FACEIT account (Elo, level, nickname), so it comes
-  // with the match line-up request: no FACEIT API, no extra request.
-  // FACEIT's own level colours (1 grey, 2–3 green, 4–7 yellow, 8–9 orange, 10 red).
-  const fcColor = (l) => (l >= 10 ? "#fe1f00" : l >= 8 ? "#ff6309" : l >= 4 ? "#ffc800" : l >= 2 ? "#1ce400" : "#eeeeee");
-  // Elo number tint (Miroslav's bands): under 1,100 soft red (v2.8.2), up to 1,600 soft yellow,
-  // 1,601–2,199 white, 2,200–3,000 soft green, above 3,000 cyan (v2.8.3).
-  const fcEloTint = (e) => (e < 1100 ? "#fca5a5" : e <= 1600 ? "#fde68a" : e < 2200 ? "#ffffff" : e <= 3000 ? "#9ff0b8" : "#67e8f9");
-  // Above 3,000 the cyan gets the same still gradient as a gold HLTV rating, in cyan tones (v3.5.7, still since v3.5.8).
-  const FC_CY_RULE = `color: #67e8f9 !important; -webkit-text-fill-color: transparent !important;
-      background-image: linear-gradient(90deg, #67e8f9, #e6fdff, #67e8f9) !important; background-size: 200% 100% !important;
-      background-repeat: repeat !important; background-position: 0 0 !important;
-      -webkit-background-clip: text !important; background-clip: text !important;`;
-  const FC_CY_CSS = `
-    .fc-cy, [data-kee-fc-cy] { ${FC_CY_RULE} }`;
-  // Colour one of Karasu's own elements (the podium copy) with the FACEIT Elo tint, cyan gradient included.
-  function fcTintSite(el, e) {
-    const cy = e > 3000;
-    el.style.color = fcEloTint(e);
-    el.toggleAttribute("data-kee-fc-cy", cy);
-    if (cy && !document.getElementById("kee-fc-css")) {
-      const st = document.createElement("style");
-      st.id = "kee-fc-css";
-      st.textContent = FC_CY_CSS;
-      (document.head || document.documentElement).append(st);
-    }
-  }
-  const FCCSS = `
-    :host { display: inline-flex; margin-left: auto; padding-left: var(--kee-fcpl, 8px); align-self: center; font-family: inherit; }
-    .fc { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .fc.off { opacity: .35; } /* v7.6.9 (Miroslav): no FACEIT account linked, so it steps back */
-    .tx { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
-    .lb { font-size: 8.5px; font-weight: 800; letter-spacing: .12em; color: #8a8b96; }
-    .el { display: inline-block; min-width: 4.6ch; text-align: right; font-size: 13px; font-weight: 800; color: #e5e7eb; } /* fixed width so the rings line up (v2.8.1) */
-    .lv { --c: #eee; position: relative; width: 18px; height: 18px; flex: none; }
-    .vr { display: inline-flex; align-items: center; gap: 4px; }
-    .lv svg { display: block; width: 100%; height: 100%; }
-    .lv .bg { fill: #16181e; stroke: #2a2d36; stroke-width: 2.5; }
-    .lv .arc { fill: none; stroke: var(--c); stroke-width: 2.5; stroke-linecap: round; }
-    .lv text { fill: var(--c); font: 800 11px Oxanium, "Segoe UI", system-ui, sans-serif; }
-    .none { display: inline-block; min-width: calc(4.6ch + 22px); text-align: right; font-size: 13px; font-weight: 700; color: #7a7d88; } /* as wide as ring + number (v3.0.0) */
-    ${FC_CY_CSS}
-  `;
-  function fcBadge(lvl) {
-    const ns = "http://www.w3.org/2000/svg";
-    const el = (t, a) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
-    const wrap = h("span", "lv");
-    wrap.style.setProperty("--c", fcColor(lvl));
-    const svg = el("svg", { viewBox: "0 0 22 22" });
-    const r = 9.5, c = 2 * Math.PI * r, part = Math.min(1, Math.max(0.1, lvl / 10));
-    svg.append(el("circle", { class: "bg", cx: 11, cy: 11, r }),
-      el("circle", { class: "arc", cx: 11, cy: 11, r, "stroke-dasharray": `${c * part} ${c}`, transform: "rotate(135 11 11)" }));
-    const t = el("text", { x: 11, y: 11.5, "text-anchor": "middle", "dominant-baseline": "central" });
-    t.textContent = String(lvl);
-    svg.append(t);
-    wrap.append(svg);
-    return wrap;
-  }
-  // Level ring right in front of the tinted number (v2.7.9); shared by match rows and the leaderboard.
-  function fcValue(v) {
-    const vr = h("span", "vr");
-    if (v.lvl) vr.append(fcBadge(v.lvl));
-    const el = h("span", "el", v.elo.toLocaleString());
-    el.style.color = fcEloTint(v.elo);
-    if (v.elo > 3000) el.classList.add("fc-cy");
-    vr.append(el);
-    return vr;
-  }
-  const fcTitle = (v) => `FACEIT${v.nick ? ` (${v.nick})` : ""}: ${v.elo.toLocaleString()} Elo${v.lvl ? ` · level ${v.lvl}` : ""}`;
   // v7.6.0: a live room's team chat opens beside the teams after the rows are drawn, which narrows them with no
-  // window resize and no change inside the rows. Watch each team's width and fit the FACEIT block again.
-  const fcTeamW = new WeakMap(); // team article -> its last seen width
-  const fcRO = new ResizeObserver((entries) => {
+  // window resize and no change inside the rows. Watch each team's width and fit the name lines again.
+  const teamW = new WeakMap(); // team article -> its last seen width
+  const teamRO = new ResizeObserver((entries) => {
     if (!alive()) return;
     let changed = false;
     for (const { target, contentRect } of entries) {
-      if (Math.abs(contentRect.width - (fcTeamW.get(target) || 0)) > 1) { fcTeamW.set(target, contentRect.width); changed = true; }
+      if (Math.abs(contentRect.width - (teamW.get(target) || 0)) > 1) { teamW.set(target, contentRect.width); changed = true; }
     }
-    if (!changed) return;
-    // FACEIT first: it decides how much room the name line has.
-    requestAnimationFrame(() => { if (!alive()) return; if (feat("featFaceit")) decorateFaceit(); fitNameLines(); });
+    if (changed) fitNamesSoon();
   });
-  const fcWatch = (t) => { if (!fcTeamW.has(t)) { fcTeamW.set(t, 0); fcRO.observe(t); } };
-  function decorateFaceit(rows) {
-    rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
-    const teams = document.querySelectorAll("article.match-overview__team");
-    if (!feat("featFaceit")) {
-      document.querySelectorAll(`[${RBOX}="fc"]`).forEach((x) => x.remove());
-      // v7.6.1: give the name line back the room it kept free for FACEIT.
-      for (const li of new Set(rows)) if (li.style.getPropertyValue("--kee-fcw")) li.style.removeProperty("--kee-fcw");
-      teams.forEach((t) => { t.removeAttribute("data-kee-tight"); fcWatch(t); });
-      return;
-    }
-    teams.forEach(fcWatch);
-    for (const t of document.querySelectorAll(".match-overview__team[data-kee-tight]")) {
-      if (Math.abs(t.getBoundingClientRect().width - Number(t.dataset.keeTight)) > 1) t.removeAttribute("data-kee-tight");
-    }
-    for (const li of new Set(rows)) {
-      const meta = li.querySelector(".match-overview__meta");
-      const name = li.querySelector(".match-overview__player-name")?.textContent.trim();
-      const info = name ? lineupInfo(name) : null;
-      // Nothing until the line-up has loaded; a dash once we know there's no FACEIT account.
-      if (!meta || !info) { li.querySelector(`[${RBOX}="fc"]`)?.remove(); continue; }
-      const v = info.faceit;
-      const key = v ? `${v.elo}|${v.lvl}` : "none";
-      let host = meta.querySelector(`:scope > [${RBOX}="fc"]`);
-      if (host && host.dataset.key === key && !host.nextElementSibling) { fcAlign(li, host); continue; }
-      host?.remove();
-      host = document.createElement("span");
-      host.setAttribute(RBOX, "fc");
-      host.dataset.key = key;
-      const root = host.attachShadow({ mode: "open" });
-      const st = document.createElement("style");
-      st.textContent = FCCSS;
-      const fc = h("span", "fc");
-      const tx = h("span", "tx");
-      if (!v) {
-        tx.append(h("span", "lb", "FACEIT"), h("span", "none", "–"));
-        fc.classList.add("off");
-        fc.append(tx);
-        fc.title = "No FACEIT account linked on Karasu";
-      } else {
-        tx.append(h("span", "lb", "FACEIT"), fcValue(v));
-        fc.append(tx);
-        fc.title = fcTitle(v);
-      }
-      root.append(st, fc);
-      meta.append(host);
-      fcAlign(li, host);
-    }
-  }
-  // Line the FACEIT number up with Karasu's stat numbers (Rating, K/D, ...) on the same row
-  // (v2.8.8): shift the block vertically so the number's middle matches the Rating value's middle.
-  function fcAlign(li, host) {
-    const dd = li.querySelector(".match-overview__rating dd") || li.querySelector(".match-overview__history dd");
-    const num = host.shadowRoot?.querySelector(".el, .none");
-    if (!dd || !num) return;
-    const cur = Number(host.dataset.dy || 0);
-    const a = dd.getBoundingClientRect(), b = num.getBoundingClientRect();
-    if (!a.height || !b.height) return;
-    // b is measured with the current shift applied; work out the shift from the unshifted position.
-    const dy = Math.round((a.top + a.height / 2) - (b.top - cur + b.height / 2));
-    // Only when the stats sit beside the identity column (wide layout), not when they wrap below it.
-    const beside = a.left > b.right - 4 && Math.abs(dy) < 40;
-    // If the meta row wrapped and the block landed on a line of its own, leave it there
-    // (right-aligned) instead of lifting it onto the last-5 strip (v3.0.0).
-    const rank = li.querySelector(".match-overview__rank")?.getBoundingClientRect();
-    const hb = host.getBoundingClientRect();
-    const wrapped = !!rank && rank.height > 0 && hb.top - cur >= rank.bottom - 2;
-    // v7.5.9: no room beside the stat tiles. Drop the word FORM for the whole team (COMPACT_CSS) and measure
-    // again; it stays dropped until the team's width changes, so it can't flip back and forth.
-    const team = li.closest(".match-overview__team");
-    if (wrapped && beside && team && !team.hasAttribute("data-kee-tight") && document.getElementById("kee-compact")) {
-      team.setAttribute("data-kee-tight", String(Math.round(team.getBoundingClientRect().width)));
-      return fcAlign(li, host);
-    }
-    if (wrapped !== host.hasAttribute("data-wrap")) host.toggleAttribute("data-wrap", wrapped);
-    const want = beside && !wrapped ? dy : 0;
-    // v5.8.5: while the FACEIT block is lifted next to the name line, that line must stop short of
-    // it (a long name line with Left match + badges ran over "FACEIT" and the Role tile).
-    const fcw = beside && !wrapped ? `${Math.ceil(hb.width) + 8}px` : "";
-    if (li.style.getPropertyValue("--kee-fcw") !== fcw) { if (fcw) li.style.setProperty("--kee-fcw", fcw); else li.style.removeProperty("--kee-fcw"); }
-    if (want === cur) return;
-    host.dataset.dy = String(want);
-    host.style.transform = want ? `translateY(${want}px)` : "";
-  }
-
+  const watchTeams = () => document.querySelectorAll("article.match-overview__team").forEach((t) => { if (!teamW.has(t)) { teamW.set(t, 0); teamRO.observe(t); } });
 
   // Karasu's last-5 W/L strip next to each player's Elo, hidden by default (Settings: "Hide last-5
   // results") because it mostly fuels blaming. One page-level style rule; removed when switched off.
@@ -4344,8 +3189,8 @@
     document.head.append(st);
   }
   // When the last-5 strip is shown (v3.1.2): it gets a line of its own under Elo / Form, inside
-  // Karasu's wrapping meta row (order + a 100% right margin, so the button stays only as wide as the strip), so FACEIT stays on the Elo / Form line
-  // instead of being pushed below the strip. Karasu wraps the button in a display:contents span,
+  // Karasu's wrapping meta row (order + a 100% right margin, so the button stays only as wide as the strip).
+  // Karasu wraps the button in a display:contents span,
   // so the button itself is the flex item (hence the descendant selectors).
   const WL_SLOT_CSS = `
     .match-overview__meta { row-gap: 4px; }
@@ -4390,12 +3235,12 @@
   // hovered cell hid itself and flickered (v4.4.7). This is the "Matches
   // played" switch: off = Karasu's full grid (it has its own Matches cell).
   // v4.5.9 (Miroslav's pick, option 5): each stat is a soft tile, label over value, grouped at the
-  // right. When the roster is wide enough the tiles move up onto the name row, right after FACEIT,
+  // right. When the roster is wide enough the tiles move up onto the name row,
   // so each player is one line; on a narrow roster (chat open) they keep their own line.
   // v4.6.0: tiles hug their content (no 62px minimum, Miroslav found them too big) and the
   // one-line cutoff is 500px, because Windows display scaling made his roster ~530 CSS px.
-  // v7.5.9: between 500 and 620px the Role tile (v5.2.5) left too little room for Elo + FORM + FACEIT, so
-  // FACEIT dropped onto a line of its own and every row grew. Gaps and paddings are tighter there, and if
+  // v7.5.9: between 500 and 620px the Role tile (v5.2.5) left too little room for Elo + FORM, so
+  // every row grew. Gaps and paddings are tighter there, and if
   // that still isn't enough fcAlign sets data-kee-tight on the team, which drops the word FORM.
   const PAD_ICON = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6C2.6 9.4 2 14.5 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.4-1.4a2 2 0 0 1 1.4-.6h4.4a2 2 0 0 1 1.4.6L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.500-.6-6.600-.7-7.300A4 4 0 0 0 17.300 5z"/></svg>');
   const COMPACT_CSS = `
@@ -4779,31 +3624,18 @@
   }
 
   // ---------- leaderboard: a Form column ----------
-  // Karasu's leaderboard has no ratings, so the last-30 HLTV average of every player on the page
-  // is fetched in ONE request (a GraphQL query with one small server-side average per player, about
-  // 2 KB back for 50 players). Results are kept in chrome.storage.local for 30 minutes, so paging
-  // back and forth or reopening the board within that time costs nothing; only players not seen
-  // lately are asked for. The column shows their form Elo (Elo + 700 × (HLTV − 1.10), more above 1.30, like the match
-  // rows), coloured and badged by the level that form Elo would be.
+  // Karasu's leaderboard has no ratings and its API answers for one player at a time, so the column shows the form of
+  // players you have come across in the last 24 hours (match rooms, profiles, hover cards) and a dash for the rest.
+  // It is their form Elo, coloured and badged by the level that form Elo would be.
   const LB_KEY = "lbForm";
-  const LB_TTL = 30 * 60000;
-  const LB_BATCH = 50; // Karasu shows 50 rows a page
   const LB_SORT = "lbSortForm";
   let lbSort = false; // sort the page's rows by form (remembered)
-  const LB_SORT_FC = "lbSortFaceit";
-  let lbSortFc = false; // or by FACEIT Elo (v2.8.5, only while the FACEIT Elo switch is on); never both
-  let lbCache = null; // steam ID -> { r: faded last-30 HLTV or null, n: games, r10 / r30: plain last-10 / last-30 avg or null, t: fetched at }
-  // One cache entry from a player's HLTV ratings, newest first (v4.6.3).
+  let lbCache = null; // steam ID -> { r: last-20 HLTV or null, n: games, r10, r30: null, t: as of } from the API's answers
   const r3 = (x) => Math.round(x * 1000) / 1000;
-  const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-  function formEntry(xs) {
-    if (!xs.length) return { r: null, n: 0, r10: null, r30: null };
-    return { r: r3(M.fadeAvg(xs)), n: xs.length, r10: r3(mean(xs.slice(0, 10))), r30: r3(mean(xs)) };
-  }
-  // Forms seen on Karasu's pages (v7.8.9, Miroslav: No API mode's FORM on the queue page and leaderboard). Match rooms and
+  // Forms seen on Karasu's pages (v7.8.9, Miroslav: No API mode's FORM on the queue page and leaderboard; everyone's since v8.0.9). Match rooms and
   // profiles show a player's Elo and last-30 HLTV, so they are noted as you see them, by Steam ID when it's known
-  // (profiles; match rooms outside No API mode) and by name. A name counts only near the same Elo, because names aren't unique.
-  const SEEN_KEY = "seenForms", SEEN_MAX = 600, SEEN_FOR = 14 * 24 * 3600e3, SEEN_ELO = 250;
+  // (profiles; match rooms with an API key) and by name. A name counts only near the same Elo, because names aren't unique.
+  const SEEN_KEY = "seenForms", SEEN_MAX = 600, SEEN_FOR = 24 * 3600e3 /* Karasu: 24 hours at most */, SEEN_ELO = 250;
   let seenForms = null; // "s:<Steam ID>" | "n:<name>" -> { r: last-30 HLTV, n: games, e: Elo, t: seen at }
   let seenT = 0;
   const seenTrim = (m) => Object.fromEntries(Object.entries(m).filter(([, v]) => Date.now() - v.t < SEEN_FOR).sort((a, b) => b[1].t - a[1].t).slice(0, SEEN_MAX));
@@ -4823,47 +3655,43 @@
       }, 1500);
     }
   }
-  // A player's form for the queue page and leaderboard: the answer cached by loadForms, or in No API mode the newest one
-  // known from that cache or from the pages you saw (.seen: when).
+  // A player's form for the queue page and leaderboard: the newest one known, from the API or from the pages you saw (.seen: when).
   function knownForm(steam, name, elo) {
-    const c = steam ? lbCache?.[steam] : null;
-    if (!noApi()) return c || null;
-    const byName = name ? seenForms?.[`n:${name}`] : null;
-    const got = [c, steam && seenForms?.[`s:${steam}`], byName && Math.abs(byName.e - elo) <= SEEN_ELO ? byName : null]
-      .filter((x) => x && x.r != null && Date.now() - x.t < SEEN_FOR).sort((a, b) => b.t - a.t)[0];
-    return got ? { ...got, seen: got.t } : null;
+    const byName = name ? seenForms?.[`n:${name}`] : null, now = Date.now();
+    const got = [steam && lbCache?.[steam], steam && seenForms?.[`s:${steam}`], byName && Math.abs(byName.e - elo) <= SEEN_ELO ? byName : null]
+      .filter((x) => x && now - x.t < SEEN_FOR).sort((a, b) => b.t - a.t)[0];
+    return got ? { r10: null, r30: null, ...got, seen: got.t } : null;
   }
   function seenAgo(c) {
-    if (!c?.seen) return "";
-    const m = Math.round((Date.now() - c.seen) / 60000);
-    return ` Last seen ${m < 60 ? "within the hour" : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`} (No API mode).`;
+    const m = c?.seen ? Math.round((Date.now() - c.seen) / 60000) : 0;
+    return m < 60 ? "" : ` Seen ${Math.round(m / 60)} h ago.`;
   }
-  const lbAsking = new Set();
-  let lbFailedAt = 0;
-  // "r30" marks v4.6.3 entries (r faded, r30 the flat last-30 for the trend), so older ones refetch.
-  const lbFresh = (s) => lbCache?.[s] && "r30" in lbCache[s] && Date.now() - lbCache[s].t < LB_TTL;
-  // Also used by the match rows (all 10 players in one request) for the form trend arrow.
+  let lbSaveT = 0;
+  function noteForm(steam, d) {
+    if (!lbCache || !steam || !d?.last_20) return;
+    const now = Date.now(), at = Date.parse(d.updated_at), t = at > 0 && at < now ? at : now;
+    if (now - t > SEEN_FOR || lbCache[steam]?.t >= t) return;
+    lbCache[steam] = { ...apiForm(d), t };
+    if (!lbSaveT) lbSaveT = setTimeout(() => {
+      lbSaveT = 0;
+      for (const [k, v] of Object.entries(lbCache)) if (Date.now() - v.t > SEEN_FOR) delete lbCache[k];
+      save("local", { [LB_KEY]: lbCache });
+    }, 1000);
+  }
+  // Your party's forms on the queue page: one request a player, at most five.
+  const formAsked = new Map(); // steam -> asked at
+  const partyAns = new Map(); // steam -> the API's player (streak and role on the party cards)
   async function loadForms(ids) {
     if (noApi()) return false;
-    const want = ids.filter((s) => /^\d{5,20}$/.test(s) && !lbFresh(s) && !lbAsking.has(s)).slice(0, LB_BATCH);
-    if (!want.length || Date.now() - lbFailedAt < 60000) return;
-    want.forEach((s) => lbAsking.add(s));
-    const query = `query {${want.map((s, i) => ` p${i}: v_player_match_map_hltv(where: { steam_id: { _eq: "${s}" } },`
-      + ` order_by: { match: { started_at: desc_nulls_last } }, limit: ${M.FORM_GAMES}) { hltv_rating }`).join("")} }`;
-    try {
-      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query }) });
-      const data = (await res.json())?.data;
-      if (!data) throw new Error("no data");
-      const now = Date.now();
-      want.forEach((s, i) => { lbCache[s] = { ...formEntry((data[`p${i}`] || []).map((x) => Number(x.hltv_rating)).filter(Number.isFinite)), t: now }; });
-      // Keep the stored cache small: drop anything older than a day.
-      for (const [s, v] of Object.entries(lbCache)) if (now - v.t > 24 * 3600000) delete lbCache[s];
-      save("local", { [LB_KEY]: lbCache });
-      if (alive()) { decorateLeaderboard(); decorateRows(); decorateQueue(); }
-    } catch { lbFailedAt = Date.now(); } finally { want.forEach((s) => lbAsking.delete(s)); }
+    const now = Date.now(), want = ids.filter((s) => /^\d{5,20}$/.test(s) && !(now - formAsked.get(s) < 10 * MIN)).slice(0, 5);
+    for (const s of want) {
+      formAsked.set(s, now);
+      const put = (d) => { partyAns.set(s, d); noteForm(s, d); if (alive()) decorateQueue(); };
+      getPlayer(s, { ttl: statTtl(s), prio: 4, want: () => !!document.querySelector(".party-slots"), fresh: put }).then(put, () => formAsked.set(s, Date.now() - 9 * MIN));
+    }
   }
 
-  // ELO / Form / FACEIT headers look like sort buttons (v2.8.7, ELO v3.7.1): a pill with a sort icon, lit up when that
+  // ELO / Form headers look like sort buttons (v2.8.7, ELO v3.7.1): a pill with a sort icon, lit up when that
   // sort is on, so people can tell they're clickable. One page-level style rule.
   const SORT_ICON = '<svg viewBox="0 0 12 12" aria-hidden="true"><path class="u" d="M3.5 5 6 2.5 8.5 5"/><path class="d" d="M3.5 7 6 9.5 8.5 7"/></svg>';
   function sortHead(th, label, on) {
@@ -4890,32 +3718,21 @@
     th.append(b);
   }
 
-  // ---------- leaderboard: Friends board + any country's board (v6.6.6, Miroslav's QoL picks 48 + 49) ----------
-  // Two extra boards next to Karasu's Global / Weekly / Country tabs:
-  //  - "Friends": you and your Karasu friends ranked by Elo. The friend list is the one Karasu's own page
-  //    already holds (its matchmaking store, read by page-bridge.js in the page's world, Steam IDs only);
-  //    names, Elo and W-L come from the public players table in one request.
-  //  - a country picker: any country's board (/api/leaderboard?board=country&country=XX), 50 a page,
-  //    with your place shown when it's your country. Picking your own country opens Karasu's Country tab.
-  // Our board is our own table with Karasu's classes, in place of Karasu's results (hidden, never edited),
-  // so the Form / FACEIT columns, sorting and sanctions marks work on it too. Any Karasu tab goes back.
-  let lbx = null; // null | { kind: "friends" } | { kind: "country", cc: "SK" }
+  // ---------- leaderboard: Friends board (v6.6.6, Miroslav's QoL pick 48) ----------
+  // An extra board next to Karasu's Global / Weekly / Country tabs: you and your Karasu friends ranked by Elo. Names, pictures
+  // and Elo are the ones Karasu's own page already holds in its friend list (page-bridge.js reads them there), so it asks for nothing.
+  // It is our own table with Karasu's classes, in place of Karasu's results (hidden, never edited), so the Form column and
+  // sorting work on it too. Any Karasu tab goes back.
+  let lbx = null; // null | { kind: "friends" }
   try { lbx = JSON.parse(sessionStorage.getItem("kee-lbx") || "null"); } catch { lbx = null; }
-  let lbxPage = 0, lbxQuery = "", lbxData = null, lbxErr = "", lbxRun = 0, lbxBusy = false, lbxSearchT = 0;
-  let lbxCountries = null, lbxCcAsked = false;
-  let lbxHead = ["#", "Player", "ELO", "Lvl", "W–L", "W/L%", "Country"];
-  let lbxFlagAttr = null; // Karasu's scoped style attribute of its flag (data-v-...), so our flags use its flag font
+  if (lbx?.kind !== "friends") lbx = null;
+  let lbxQuery = "", lbxData = null, lbxErr = "", lbxRun = 0, lbxBusy = false, lbxSearchT = 0;
+  let lbxHead = ["#", "Player", "ELO", "Lvl"];
   const LBX_TH = "px-4 py-2.5 text-left font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground";
-  const LBX_BTN = "inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 hover:bg-accent hover:text-accent-foreground h-8 rounded-md px-3 text-xs relative";
-  const lbxFlagEmoji = (cc) => String(cc || "").toUpperCase().replace(/[A-Z]/g, (c) => String.fromCodePoint(127397 + c.charCodeAt(0)));
-  const lbxCcName = (cc) => {
-    try { return new Intl.DisplayNames([document.documentElement.lang || "en", "en"], { type: "region" }).of(cc) || cc; } catch { return cc; }
-  };
-  const lbxMyCountry = () => { try { return JSON.parse(localStorage.getItem("karasu:me") || "null")?.country || null; } catch { return null; } };
   const lbxMe = () => karasuMe() || (settings.mySteam ? String(settings.mySteam) : null);
   function lbxSet(v) {
     lbx = v;
-    lbxPage = 0; lbxData = null; lbxErr = ""; lbxRun++; lbxBusy = false;
+    lbxData = null; lbxErr = ""; lbxRun++; lbxBusy = false;
     lbxQuery = (document.querySelector(".leaderboard-search input")?.value || "").trim();
     try { if (v) sessionStorage.setItem("kee-lbx", JSON.stringify(v)); else sessionStorage.removeItem("kee-lbx"); } catch { /* private mode */ }
     if (!v) { document.documentElement.removeAttribute("data-kee-lbx"); document.querySelector("[data-kee-lbx-panel]")?.remove(); }
@@ -4925,48 +3742,37 @@
   // The friend list from Karasu's page (page-bridge.js). null if the bridge didn't answer.
   const lbxAskFriends = () => new Promise((res) => {
     const on = (e) => {
-      if (e.source !== window || !e.data || e.data.keeFriends !== true) return;
+      if (e.source !== window || !e.data || e.data.keeFriendElo !== true) return;
       window.removeEventListener("message", on); clearTimeout(t); res(e.data);
     };
     const t = setTimeout(() => { window.removeEventListener("message", on); res(null); }, 1500);
     window.addEventListener("message", on);
-    window.postMessage({ keeAsk: "friends" }, location.origin);
+    window.postMessage({ keeAsk: "friendElo" }, location.origin);
   });
   async function lbxFriends() {
+    const me = lbxMe();
+    if (!me) throw new Error("login");
     let a = null;
     for (let i = 0; i < 8; i++) { // Karasu fills its friend list a moment after the page loads
       a = await lbxAskFriends();
-      if (!a || !a.ok || a.loaded) break;
+      if (!a || a.list?.length) break;
       await new Promise((r) => setTimeout(r, 700));
     }
-    const me = a?.me || lbxMe();
-    if (!me) throw new Error("login");
-    if (!a?.ok) throw new Error("bridge");
-    const ids = [...new Set([...(a.ids || []).filter((s) => /^\d{5,20}$/.test(s)), me])].slice(0, 500);
-    const d = await lq(`query ($s: [bigint!]) { players(where: { steam_id: { _in: $s } }) { steam_id name avatar_url custom_avatar_url country elo wins losses } }`,
-      { s: ids }, TTL.player);
-    const rows = (d?.players || []).map((p) => ({ steam_id: String(p.steam_id), name: p.name || "", avatar_url: p.custom_avatar_url || p.avatar_url || "",
-      country: p.country || null, elo: Number(p.elo?.competitive ?? p.elo) || 0, wins: Number(p.wins) || 0, losses: Number(p.losses) || 0 }))
-      .sort((x, y) => y.elo - x.elo || x.name.localeCompare(y.name)).map((r, i) => ({ ...r, rank: i + 1 }));
-    return { rows, me, friends: a.ids.length };
+    if (!a) throw new Error("bridge");
+    const rows = (a.list || []).filter((f) => !f.pending && /^\d{5,20}$/.test(f.id) && f.id !== me && Number.isFinite(f.elo)).map((f) => ({ steam_id: f.id, name: f.name, avatar_url: f.avatar, elo: f.elo }));
+    let self = null;
+    try { self = JSON.parse(localStorage.getItem("karasu:me") || "null"); } catch { /* not there */ }
+    const elo = myElo() ?? settings.myElo;
+    if (Number.isFinite(elo)) rows.push({ steam_id: me, name: self?.name || sidebarName() || "You", avatar_url: self?.avatar_url || "", elo });
+    rows.sort((x, y) => y.elo - x.elo || x.name.localeCompare(y.name)).forEach((r, i) => { r.rank = i + 1; });
+    return { rows, me };
   }
   async function lbxLoad() {
-    if (noApi()) return false;
-    const v = lbx;
-    if (!v) return;
+    if (!lbx) return;
     const run = ++lbxRun;
     lbxBusy = true;
     try {
-      let data;
-      if (v.kind === "friends") data = await lbxFriends();
-      else {
-        const p = new URLSearchParams({ board: "country", country: v.cc, page: String(lbxPage) });
-        if (lbxQuery) p.set("q", lbxQuery);
-        const me = lbxMe();
-        if (me) p.set("me", me);
-        const d = await getCached(new URL(`/api/leaderboard?${p}`, location.origin).href, TTL.player, { credentials: "omit" });
-        data = { rows: d?.rows || [], total: Number(d?.total) || 0, matches: Number(d?.matches ?? d?.total) || 0, page: Number(d?.page) || 0, mine: d?.mine || null, me };
-      }
+      const data = await lbxFriends();
       if (run !== lbxRun) return;
       lbxData = data; lbxErr = "";
     } catch (e) {
@@ -4976,17 +3782,6 @@
     lbxBusy = false;
     if (alive()) decorateLeaderboard();
   }
-  async function lbxLoadCountries() {
-    if (noApi()) return false;
-    if (lbxCcAsked) return;
-    lbxCcAsked = true;
-    try {
-      const d = await lq(`query { players(distinct_on: country, where: { country: { _is_null: false } }) { country } }`, null, TTL.badges);
-      lbxCountries = [...new Set((d?.players || []).map((p) => String(p.country || "").toUpperCase()).filter((c) => /^[A-Z]{2}$/.test(c)))]
-        .map((cc) => ({ cc, name: lbxCcName(cc) })).sort((a, b) => a.name.localeCompare(b.name));
-    } catch { lbxCcAsked = false; return; }
-    if (alive()) decorateLeaderboard();
-  }
   function lbxCss() {
     if (document.getElementById("kee-lbx-css")) return;
     const st = document.createElement("style");
@@ -4994,11 +3789,6 @@
     st.textContent = `
       html[data-kee-lbx] .leaderboard-results:not([data-kee-lbx-panel]), html[data-kee-lbx] .leaderboard-podium { display: none !important; }
       html[data-kee-lbx] .leaderboard-board.is-active:not([data-kee-lbt]) { color: rgb(143,140,132) !important; background: rgba(244,243,239,.035) !important; }
-      select.leaderboard-board[data-kee-lbt="cc"] { appearance: none; -webkit-appearance: none; cursor: pointer; max-width: 190px; padding-right: 30px;
-        text-overflow: ellipsis; outline: none; border: 0;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238f8c84' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-        background-repeat: no-repeat; background-position: right 12px center; }
-      select.leaderboard-board[data-kee-lbt="cc"] option { background: #141416; color: #e7e5e4; }
       [data-kee-lbx-panel] .kee-lbx-info { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid hsl(var(--border));
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
       [data-kee-lbx-panel] .kee-lbx-info b { color: hsl(var(--foreground)); font-weight: 700; letter-spacing: .06em; }
@@ -5009,14 +3799,13 @@
   }
   function lbxToolbar() {
     const boards = document.querySelector(".leaderboard-boards");
-    const on = /^\/leaderboard/.test(location.pathname) && !!boards && apiFeat("featLeaderboard");
+    const on = /^\/leaderboard/.test(location.pathname) && !!boards && feat("featLeaderboard");
     if (!on) {
       document.documentElement.removeAttribute("data-kee-lbx");
       document.querySelectorAll("[data-kee-lbt], [data-kee-lbx-panel]").forEach((x) => x.remove());
       return false;
     }
     lbxCss();
-    lbxLoadCountries();
     const kb = [...boards.querySelectorAll(".leaderboard-board:not([data-kee-lbt])")];
     if (kb.length < 3) return false;
     if (!boards.dataset.keeLbx) {
@@ -5031,21 +3820,9 @@
         if (!lbx) return;
         clearTimeout(lbxSearchT);
         lbxSearchT = setTimeout(() => {
-          lbxQuery = input.value.trim(); lbxPage = 0;
-          if (lbx?.kind === "country") lbxLoad(); else decorateLeaderboard();
+          lbxQuery = input.value.trim();
+          decorateLeaderboard();
         }, 300);
-      });
-    }
-    let sel = boards.querySelector('[data-kee-lbt="cc"]');
-    if (!sel) {
-      sel = h("select");
-      sel.setAttribute("data-kee-lbt", "cc");
-      sel.title = "Any country's leaderboard (Karasu ELO Estimator)";
-      sel.addEventListener("change", () => {
-        const cc = sel.value;
-        if (!cc) { if (lbx?.kind === "country") lbxSet(null); return; }
-        if (cc === lbxMyCountry()) { sel.value = ""; lbxSet(null); boards.querySelectorAll(".leaderboard-board:not([data-kee-lbt])")[2]?.click(); return; }
-        lbxSet({ kind: "country", cc });
       });
     }
     let fb = boards.querySelector('[data-kee-lbt="friends"]');
@@ -5056,55 +3833,31 @@
       fb.title = "You and your Karasu friends, ranked by Elo (Karasu ELO Estimator)";
       fb.addEventListener("click", () => { if (lbx?.kind !== "friends") lbxSet({ kind: "friends" }); });
     }
-    // After Karasu's own buttons (outside its list), in this order: Global Weekly Country | country picker | Friends.
-    if (sel.parentElement !== boards || fb.previousElementSibling !== sel || boards.lastElementChild !== fb) boards.append(sel, fb);
-    const cls = (act) => "leaderboard-board " + (act ? "is-active" : "text-muted-foreground hover:text-foreground");
-    const isF = lbx?.kind === "friends", isC = lbx?.kind === "country";
-    if (fb.className !== cls(isF)) fb.className = cls(isF);
-    fb.setAttribute("aria-pressed", String(isF));
-    if (sel.className !== cls(isC)) sel.className = cls(isC);
-    const list = lbxCountries || (isC ? [{ cc: lbx.cc, name: lbxCcName(lbx.cc) }] : []);
-    const optKey = list.map((c) => c.cc).join(",");
-    if (sel.dataset.opts !== optKey) {
-      sel.dataset.opts = optKey;
-      sel.textContent = "";
-      sel.append(new Option("Other country", ""));
-      for (const c of list) sel.append(new Option(c.name, c.cc));
-    }
-    const want = isC ? lbx.cc : "";
-    if (sel.value !== want) sel.value = want;
+    // After Karasu's own buttons (outside its list).
+    if (boards.lastElementChild !== fb) boards.append(fb);
+    const cls = "leaderboard-board " + (lbx ? "is-active" : "text-muted-foreground hover:text-foreground");
+    if (fb.className !== cls) fb.className = cls;
+    fb.setAttribute("aria-pressed", String(!!lbx));
     if (lbx) document.documentElement.setAttribute("data-kee-lbx", lbx.kind); else document.documentElement.removeAttribute("data-kee-lbx");
     return true;
-  }
-  function lbxFlag(cc) {
-    const d = h("div", "timezone-flag inline-block");
-    if (lbxFlagAttr) d.setAttribute(lbxFlagAttr, "");
-    d.setAttribute("role", "img");
-    const name = lbxCcName(cc);
-    d.title = name; d.setAttribute("aria-label", name);
-    d.textContent = lbxFlagEmoji(cc);
-    return d;
   }
   // Our board's results box (built after Karasu's, which our CSS hides). Returns its table, or null.
   function lbxPanel(onPage) {
     const orig = document.querySelector(".leaderboard-results:not([data-kee-lbx-panel])");
     let panel = document.querySelector("[data-kee-lbx-panel]");
     if (!lbx || !onPage || !orig) { panel?.remove(); return null; }
-    // Header words and the flag style from Karasu's own table (its language, its flag font).
+    // Header words from Karasu's own table (its language).
     const kt = orig.querySelector("table.leaderboard-table");
     if (kt?.tHead?.rows[0]) {
       const t = [...kt.tHead.rows[0].cells].filter((c) => !c.hasAttribute(RBOX)).map((c) => c.textContent.trim());
-      if (t.length === 7) lbxHead = t;
+      if (t.length >= 4) lbxHead = t.slice(0, 4);
     }
-    const fl = document.querySelector(".timezone-flag");
-    if (fl) lbxFlagAttr = [...fl.attributes].find((a) => /^data-v-/.test(a.name))?.name || lbxFlagAttr;
     if (!lbxData && !lbxBusy && !lbxErr) lbxLoad();
     const me = lbxMe();
     let rows = lbxData?.rows || [];
     const q = lbxQuery.toLowerCase();
-    if (lbx.kind === "friends" && q) rows = rows.filter((r) => String(r.name).toLowerCase().includes(q));
-    const key = JSON.stringify([lbx, lbxPage, q, lbxErr, !!lbxData, lbxHead, me, lbxFlagAttr,
-      rows.map((r) => [r.rank, r.steam_id, r.name, r.elo, r.wins, r.losses, r.country, r.avatar_url])]);
+    if (q) rows = rows.filter((r) => String(r.name).toLowerCase().includes(q));
+    const key = JSON.stringify([q, lbxErr, !!lbxData, lbxHead, me, rows.map((r) => [r.rank, r.steam_id, r.name, r.elo, r.avatar_url])]);
     if (panel && panel.dataset.key === key && panel.previousElementSibling === orig) return panel.querySelector("table");
     panel?.remove();
     panel = h("div", "leaderboard-results mt-6");
@@ -5112,35 +3865,29 @@
     panel.dataset.key = key;
     // Info line: which board, how many players, your place.
     const info = h("div", "kee-lbx-info");
-    if (lbx.kind === "friends") {
-      info.append(h("b", "", "Friends"), `·  ${lbxData ? `${lbxData.rows.length} player${lbxData.rows.length === 1 ? "" : "s"}` : "…"}`);
-      const mine = lbxData?.rows.find((r) => r.steam_id === lbxData.me);
-      if (mine) info.append(h("span", "you", `·  You #${mine.rank}`));
-    } else {
-      info.append(lbxFlag(lbx.cc), h("b", "", lbxCcName(lbx.cc)), `·  ${lbxData ? `${lbxData.total.toLocaleString()} ranked` : "…"}`);
-      if (lbxData?.mine?.rank && lbx.cc === lbxMyCountry()) info.append(h("span", "you", `·  You #${lbxData.mine.rank}`));
-    }
+    info.append(h("b", "", "Friends"), `·  ${lbxData ? `${lbxData.rows.length} player${lbxData.rows.length === 1 ? "" : "s"}` : "…"}`);
+    const mine = lbxData?.rows.find((r) => r.steam_id === lbxData.me);
+    if (mine) info.append(h("span", "you", `·  You #${mine.rank}`));
     panel.append(info);
     const msg = (title, text) => { const m = h("div", "kee-lbx-msg"); m.append(h("b", "", title), text || ""); panel.append(m); };
     let table = null;
     if (lbxErr === "login") msg("Log in to see your friends", "Your friend list comes from your Karasu account.");
-    else if (lbxErr) msg("Couldn't load this board", "Karasu didn't answer. Try again in a moment.");
+    else if (lbxErr) msg("Couldn't read your friend list", "Reload the page and try again.");
     else if (!lbxData) msg("Loading…");
     else if (!rows.length) {
       if (q) msg("No players found");
-      else if (lbx.kind === "friends") msg("No friends yet", "Add friends on Karasu and they'll show up here.");
-      else msg("No ranked players", "Nobody from this country has a ranked game yet.");
+      else msg("No friends yet", "Add friends on Karasu and they'll show up here.");
     } else {
       const wrap = h("div", "overflow-x-auto");
       table = h("table", "leaderboard-table w-full border-collapse");
       const htr = h("tr", "border-b border-border");
-      const thx = ["w-14 text-center", "", "text-right", "text-center", "text-center", "text-center", "text-center"];
+      const thx = ["w-14 text-center", "", "text-right", "text-center"];
       lbxHead.forEach((t, i) => htr.append(h("th", `${LBX_TH} ${thx[i]}`.trim(), t)));
       table.createTHead().append(htr);
       const body = table.createTBody();
       for (const r of rows) {
         const steam = String(r.steam_id || "");
-        const elo = Number(r.elo) || 0, w = Number(r.wins) || 0, l = Number(r.losses) || 0;
+        const elo = Number(r.elo) || 0;
         const tr = h("tr", "leaderboard-row relative cursor-pointer transition-colors " + (steam === me ? "bg-primary/10" : "hover:bg-muted/40"));
         tr.tabIndex = 0;
         const go = () => { if (/^\d+$/.test(steam)) location.assign(`/players/${steam}`); };
@@ -5170,36 +3917,11 @@
         const ls = h("span", "leaderboard-level font-mono text-xs font-bold", lv.label);
         ls.style.color = lv.color;
         const c3 = h("td", "px-4 py-3 text-center"); c3.append(ls);
-        const c4 = h("td", "px-4 py-3 text-center font-mono text-xs text-muted-foreground [font-variant-numeric:tabular-nums]", `${w}–${l}`);
-        const wr = w + l > 0 ? Math.round((w / (w + l)) * 100) : null;
-        const ws = h("span", "font-mono text-xs font-semibold [font-variant-numeric:tabular-nums]", wr === null ? "—" : `${wr}%`);
-        ws.style.color = wr === null ? "hsl(var(--muted-foreground))" : wr >= 55 ? "hsl(142 70% 45%)" : wr < 45 ? "hsl(var(--destructive))" : "hsl(var(--foreground))";
-        const c5 = h("td", "px-4 py-3 text-center"); c5.append(ws);
-        const c6 = h("td", "px-4 py-3 text-center");
-        if (r.country && /^[A-Za-z]{2}$/.test(r.country)) c6.append(lbxFlag(r.country)); else c6.append(h("span", "text-xs text-muted-foreground", "—"));
-        tr.append(c0, c1, c2, c3, c4, c5, c6);
+        tr.append(c0, c1, c2, c3);
         body.append(tr);
       }
       wrap.append(table);
       panel.append(wrap);
-      // Pages (country boards are 50 a page, like Karasu's).
-      const pages = lbx.kind === "country" ? Math.max(1, Math.ceil((lbxData.matches || 0) / 50)) : 1;
-      if (pages > 1) {
-        const foot = h("div", "flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3");
-        const from = lbxPage * 50 + 1;
-        foot.append(h("span", "font-mono text-[11px] text-muted-foreground [font-variant-numeric:tabular-nums]", `${from}–${from + rows.length - 1} of ${lbxData.matches.toLocaleString()}`));
-        const nav = h("div", "flex items-center gap-2");
-        const btn = (txt, to, off) => {
-          const b = h("button", LBX_BTN, txt);
-          b.type = "button"; b.disabled = off;
-          b.addEventListener("click", () => { lbxPage = to; lbxLoad(); });
-          return b;
-        };
-        nav.append(btn("Prev", lbxPage - 1, lbxPage === 0), h("span", "font-mono text-[11px] text-muted-foreground [font-variant-numeric:tabular-nums]", `${lbxPage + 1} / ${pages}`),
-          btn("Next", lbxPage + 1, lbxPage >= pages - 1));
-        foot.append(nav);
-        panel.append(foot);
-      }
     }
     orig.after(panel);
     return table;
@@ -5209,9 +3931,9 @@
     const lbxOn = lbxToolbar();
     const lbxT = lbxPanel(lbxOn);
     const table = lbx && lbxOn ? lbxT : document.querySelector("table.leaderboard-table");
-    const ours = table ? table.querySelectorAll(`[${RBOX}="lbh"], [${RBOX}="lb"], [${RBOX}="lbfh"], [${RBOX}="lbfc"], [${RBOX}="lbeh"]`) : [];
+    const ours = table ? table.querySelectorAll(`[${RBOX}="lbh"], [${RBOX}="lb"], [${RBOX}="lbeh"]`) : [];
     const unhideElo = () => table?.querySelectorAll("th[data-kee-elo-hidden]").forEach((x) => { x.style.display = ""; x.removeAttribute("data-kee-elo-hidden"); });
-    if (!table || !feat("featLeaderboard") || !/^\/leaderboard/.test(location.pathname)) { ours.forEach((x) => x.remove()); unhideElo(); formPodium(null); table?.querySelectorAll("tr[data-kee-lbsc]").forEach((tr) => { tr.removeAttribute("data-kee-lbsc"); tr.keeLbs = null; }); return; }
+    if (!table || !feat("featLeaderboard") || !/^\/leaderboard/.test(location.pathname)) { ours.forEach((x) => x.remove()); unhideElo(); formPodium(null); return; }
     if (!lbCache) return; // still reading the stored cache
     const head = table.tHead?.rows[0];
     const ths = head ? [...head.cells].filter((c) => !c.hasAttribute(RBOX)) : [];
@@ -5219,7 +3941,7 @@
     const lvlCol = ths.findIndex((c) => /^lvl$/i.test(c.textContent.trim()));
     if (eloCol < 0) { ours.forEach((x) => x.remove()); unhideElo(); return; }
     // ELO header as a sort button too (v3.7.1): lit while the page is in Karasu's own Elo order;
-    // clicking it switches the Form / FACEIT sort off. Karasu's own header is only hidden (never
+    // clicking it switches the Form sort off. Karasu's own header is only hidden (never
     // edited, so its re-renders keep working) and our copy stands in its place.
     let eth = head.querySelector(`[${RBOX}="lbeh"]`);
     if (!eth || eth.nextElementSibling !== ths[eloCol]) {
@@ -5229,11 +3951,11 @@
       eth.setAttribute(RBOX, "lbeh");
       eth.style.cursor = "pointer";
       eth.style.userSelect = "none";
-      eth.addEventListener("click", () => { if (!lbSort && !lbSortFc) return; lbSort = lbSortFc = false; save("local", { [LB_SORT]: false, [LB_SORT_FC]: false }); decorateLeaderboard(); });
+      eth.addEventListener("click", () => { if (!lbSort) return; lbSort = false; save("local", { [LB_SORT]: false }); decorateLeaderboard(); });
       ths[eloCol].before(eth);
     }
     if (ths[eloCol].style.display !== "none") { ths[eloCol].style.display = "none"; ths[eloCol].setAttribute("data-kee-elo-hidden", ""); }
-    const byElo = !lbSort && !(lbSortFc && feat("featFaceit"));
+    const byElo = !lbSort;
     sortHead(eth, "ELO", byElo);
     eth.title = byElo ? "Karasu's Elo order (sorted by Elo)." : "Click to sort this page by Elo again (Karasu's order).";
     const after = lvlCol >= 0 ? lvlCol : eloCol;
@@ -5243,13 +3965,12 @@
       th.setAttribute(RBOX, "lbh");
       th.style.cursor = "pointer";
       th.style.userSelect = "none";
-      th.addEventListener("click", () => { lbSort = !lbSort; if (lbSort) lbSortFc = false; save("local", { [LB_SORT]: lbSort, [LB_SORT_FC]: lbSortFc }); decorateLeaderboard(); });
+      th.addEventListener("click", () => { lbSort = !lbSort; save("local", { [LB_SORT]: lbSort }); decorateLeaderboard(); });
       ths[after].after(th);
     }
     sortHead(th, "Form", lbSort);
-    th.title = "Form: the Elo each player's last-30 HLTV plays like, and the level that would be. A 1.10 HLTV plays like their own Elo. "
+    th.title = "Form: the Elo each player's HLTV plays like, and the level that would be, for players you came across in the last 24 hours. A 1.10 HLTV plays like their own Elo. "
       + (lbSort ? "Sorted by form on this page; click to go back to Karasu's order." : "Click to sort this page by form.");
-    const missing = [];
     for (const tr of table.querySelectorAll("tr.leaderboard-row")) {
       const steam = tr.querySelector('a[href*="/players/"]')?.getAttribute("href").match(/\/players\/(\d+)/)?.[1];
       const cells = [...tr.cells].filter((c) => !c.hasAttribute(RBOX));
@@ -5258,9 +3979,8 @@
       if (!steam || !Number.isFinite(elo) || !cells[after]) { td?.remove(); continue; }
       const link = tr.querySelector('a[href*="/players/"]');
       const c = knownForm(steam, tr.querySelector("img[role=img]")?.alt || link.textContent.trim(), elo);
-      if (!lbFresh(steam)) missing.push(steam);
       tr.dataset.keeFe = !c ? "" : c.r !== null ? Math.max(0, Math.round(M.formElo(elo, c.r, c.n))) : elo;
-      const key = c ? `${steam}|${elo}|${c.r}|${c.n}|${c.r10}` : `${steam}|${elo}|${noApi() ? "-" : "…"}`;
+      const key = c ? `${steam}|${elo}|${c.r}|${c.n}` : `${steam}|${elo}|-`;
       if (td && td.dataset.key === key && td.previousElementSibling === cells[after]) continue;
       td?.remove();
       td = cells[after].cloneNode(false);
@@ -5274,8 +3994,8 @@
         font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 118px; text-align: left; vertical-align: middle; } .lbf.wait { color: #4b4c55; font-weight: 600; }
 `;
       if (!c) {
-        root.append(style, h("span", "lbf wait", noApi() ? "–" : "…"));
-        if (noApi()) td.title = "No API mode: their form shows here after you've seen them on their profile or in a match room.";
+        root.append(style, h("span", "lbf wait", "–"));
+        td.title = "Not seen lately. Their form shows here after you've seen them in a match room or opened their profile.";
       } else if (c.r === null) {
         // No rated games yet (v2.7.7): form = their Elo, with their real level and no tier or trend.
         const lv = M.level(elo);
@@ -5295,186 +4015,18 @@
         const x = h("span", "hx");
         x.style.setProperty("--lc", lv.color);
         x.append(hexSvg(lv, 22));
-        const heat = heatOfC(c, elo), gap = fe - elo, tier = formTier(gap, elo, heat);
+        const gap = fe - elo, tier = formTier(gap, elo);
         const v = h("span", "", fe.toLocaleString());
         v.style.color = lv.color;
-        box.append(x, tierMark(v, gap, elo, heat));
-        const tr = trendOf(c);
-        if (tr) box.append(trendArrow(tr));
+        box.append(x, tierMark(v, gap, elo));
         root.append(style, box);
-        td.title = (tier ? `${tierWhy(gap, elo, heat)}. ` : "") + formPlain(elo, fe, c.r, c.n) + seenAgo(c);
+        td.title = (tier ? `${tierWhy(gap, elo)}. ` : "") + formPlain(elo, fe, c.r, c.n) + seenAgo(c);
       }
       td.append(host);
       cells[after].after(td);
     }
-    lbFaceitColumn(table);
-    lbSanctions(table);
     sortLeaderboard(table);
     formPodium(table, eloCol);
-    if (missing.length) loadForms(missing);
-  }
-
-  // FACEIT column on the leaderboard (v2.8.4), right after Form, only while the "FACEIT Elo" switch
-  // is on. Karasu stores each player's linked FACEIT Elo/level, so the whole page is ONE request
-  // (players by Steam ID), cached 30 min in local storage like the form cache.
-  const LBF_KEY = "lbFaceit";
-  let lbfCache = null; // steam ID -> { elo, lvl, nick } | { none: true }, plus t: fetched at
-  const lbfAsking = new Set();
-  let lbfFailedAt = 0;
-  const lbfFresh = (s) => lbfCache?.[s] && Date.now() - lbfCache[s].t < LB_TTL;
-  async function loadLbFaceit(ids) {
-    if (noApi()) return false;
-    if (!lbfCache) {
-      lbfCache = await new Promise((res) => { try { chrome.storage.local.get({ [LBF_KEY]: {} }, (v) => res(v?.[LBF_KEY] || {})); } catch { res({}); } });
-      if (alive()) decorateLeaderboard(); // draws what the stored cache already has, then asks for the rest
-      return;
-    }
-    const want = ids.filter((s) => /^\d{5,20}$/.test(s) && !lbfFresh(s) && !lbfAsking.has(s)).slice(0, 100);
-    if (!want.length) return;
-    if (Date.now() - lbfFailedAt < 60000) return;
-    want.forEach((s) => lbfAsking.add(s));
-    try {
-      const d = await gql(`query ($s: [bigint!]) { players(where: { steam_id: { _in: $s } }) { steam_id faceit_elo faceit_skill_level faceit_nickname } }`, { s: want });
-      if (!d?.players) throw new Error("no data");
-      const now = Date.now();
-      for (const s of want) lbfCache[s] = { none: true, t: now };
-      for (const p of d.players) {
-        lbfCache[String(p.steam_id)] = Number.isFinite(p.faceit_elo) && p.faceit_elo > 0
-          ? { elo: p.faceit_elo, lvl: p.faceit_skill_level || 0, nick: p.faceit_nickname || "", t: now } : { none: true, t: now };
-      }
-      for (const [s, v] of Object.entries(lbfCache)) if (now - v.t > 24 * 3600000) delete lbfCache[s];
-      save("local", { [LBF_KEY]: lbfCache });
-      if (alive()) decorateLeaderboard();
-    } catch { lbfFailedAt = Date.now(); } finally { want.forEach((s) => lbfAsking.delete(s)); }
-  }
-  function lbFaceitColumn(table) {
-    const head = table.tHead?.rows[0];
-    const formTh = head?.querySelector(`[${RBOX}="lbh"]`);
-    if (!feat("featFaceit") || !formTh) { table.querySelectorAll(`[${RBOX}="lbfh"], [${RBOX}="lbfc"]`).forEach((x) => x.remove()); return; }
-    let th = head.querySelector(`[${RBOX}="lbfh"]`);
-    if (!th || th.previousElementSibling !== formTh) {
-      th?.remove();
-      th = formTh.cloneNode(false);
-      th.setAttribute(RBOX, "lbfh");
-      th.addEventListener("click", () => { lbSortFc = !lbSortFc; if (lbSortFc) lbSort = false; save("local", { [LB_SORT]: lbSort, [LB_SORT_FC]: lbSortFc }); decorateLeaderboard(); });
-      formTh.after(th);
-    }
-    sortHead(th, "FACEIT", lbSortFc);
-    th.title = "FACEIT Elo and level of the account linked on Karasu (Karasu ELO Estimator). "
-      + (lbSortFc ? "Sorted by FACEIT Elo on this page; click to go back to Karasu's order." : "Click to sort this page by FACEIT Elo.");
-    const missing = [];
-    for (const tr of table.querySelectorAll("tr.leaderboard-row")) {
-      const steam = tr.querySelector('a[href*="/players/"]')?.getAttribute("href").match(/\/players\/(\d+)/)?.[1];
-      const formTd = tr.querySelector(`[${RBOX}="lb"]`);
-      let td = tr.querySelector(`[${RBOX}="lbfc"]`);
-      if (!steam || !formTd) { td?.remove(); continue; }
-      const v = lbfCache?.[steam];
-      tr.dataset.keeFc = v && !v.none ? v.elo : "";
-      if (!lbfFresh(steam)) missing.push(steam);
-      const key = !v ? "…" : v.none ? "none" : `${v.elo}|${v.lvl}`;
-      if (td && td.dataset.key === key && td.previousElementSibling === formTd) continue;
-      td?.remove();
-      td = formTd.cloneNode(false);
-      td.setAttribute(RBOX, "lbfc");
-      td.dataset.key = key;
-      td.removeAttribute("title");
-      const host = h("span");
-      const root = host.attachShadow({ mode: "open" });
-      const st = h("style");
-      st.textContent = FCCSS + `:host { margin-left: 0; padding-left: 0; vertical-align: middle; } .vr { min-width: 70px; } .wait { color: #4b4c55; font-weight: 600; font-size: 13px; }`;
-      if (!v) root.append(st, h("span", "wait", "…"));
-      else if (v.none) { root.append(st, h("span", "none", "–")); td.title = "No FACEIT account linked on Karasu"; }
-      else { root.append(st, fcValue(v)); td.title = fcTitle(v); }
-      td.append(host);
-      formTd.after(td);
-    }
-    if (missing.length) loadLbFaceit(missing);
-  }
-
-  // Cheating-type sanctions on the leaderboard (v4.3.0, Miroslav): rows of players Karasu's anti-cheat flagged
-  // ("Mercurial: high/extreme suspicion", "Possible AI aim assist") or that staff sanctioned for cheating, multiple
-  // accounts, account sharing or smurfing get the same red striped background (+ a faint lock since v4.3.1) as sanctioned teammates in the match
-  // room. Conduct reasons (toxicity etc.) are left out here. The whole page is ONE request (player_sanctions by Steam
-  // ID), cached 30 min in local storage like the form cache. Under the "Show players' sanctions" switch.
-  const LBS_KEY = "lbSanc";
-  const LBS_RE = /mercurial|aim\s*assist|anti-?cheat|cheat|multiple\s*accounts|multi-?account|account\s*shar|smurf/i;
-  const LBS_FLAG_RE = /mercurial|aim\s*assist|anti-?cheat/i; // automatic anti-cheat flags (not a staff ban)
-  let lbsCache = null; // steam ID -> { l: [{ reason, type, at, until }], t: fetched at }
-  const lbsAsking = new Set();
-  let lbsFailedAt = 0;
-  const lbsFresh = (s) => lbsCache?.[s] && Date.now() - lbsCache[s].t < LB_TTL;
-  async function loadLbSanctions(ids) {
-    if (noApi()) return false;
-    if (!lbsCache) {
-      lbsCache = await new Promise((res) => { try { chrome.storage.local.get({ [LBS_KEY]: {} }, (v) => res(v?.[LBS_KEY] || {})); } catch { res({}); } });
-      if (alive()) decorateLeaderboard();
-      return;
-    }
-    const want = ids.filter((s) => /^\d{5,20}$/.test(s) && !lbsFresh(s) && !lbsAsking.has(s)).slice(0, 100);
-    if (!want.length || Date.now() - lbsFailedAt < 60000) return;
-    want.forEach((s) => lbsAsking.add(s));
-    try {
-      const d = await gql(`query ($ids: [bigint!]!) { player_sanctions(where: { player_steam_id: { _in: $ids }, deleted_at: { _is_null: true } },
-        order_by: { created_at: desc }) { player_steam_id type reason created_at remove_sanction_date } }`, { ids: want });
-      if (!Array.isArray(d?.player_sanctions)) throw new Error("no data");
-      const now = Date.now();
-      for (const s of want) lbsCache[s] = { l: [], t: now };
-      for (const x of d.player_sanctions) {
-        const id = String(x.player_steam_id);
-        if (!LBS_RE.test(x.reason || "") || !lbsCache[id]) continue;
-        lbsCache[id].l.push({ reason: x.reason, type: x.type, at: Date.parse(x.created_at), until: x.remove_sanction_date ? Date.parse(x.remove_sanction_date) : null });
-      }
-      for (const [s, v] of Object.entries(lbsCache)) if (now - v.t > 24 * 3600000) delete lbsCache[s];
-      save("local", { [LBS_KEY]: lbsCache });
-      if (alive()) decorateLeaderboard();
-    } catch { lbsFailedAt = Date.now(); } finally { want.forEach((s) => lbsAsking.delete(s)); }
-  }
-  // Faint queue-lock watermark in the empty space between the name and the Elo (v4.3.1, Miroslav's pick "A").
-  const LBS_LOCK = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#ef4444' stroke-opacity='.22' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='4' y='10.5' width='16' height='11' rx='2.5' fill='#ef4444' fill-opacity='.055'/><path d='M8 10.5V7a4 4 0 0 1 8 0v3.5'/><circle cx='12' cy='15.5' r='1.4' fill='#ef4444' fill-opacity='.22' stroke='none'/><path d='M12 16.5v2'/></svg>`)}")`;
-  const LBS_CSS = `
-    tr.leaderboard-row[data-kee-lbsc] { background-image: repeating-linear-gradient(135deg, rgba(239,68,68,.10) 0 6px, rgba(239,68,68,.035) 6px 12px); }
-    tr.leaderboard-row[data-kee-lbsc] > td:first-child { box-shadow: inset 3px 0 0 rgba(239,68,68,.9); }
-    tr.leaderboard-row[data-kee-lbsc] > td:has(> a.leaderboard-player) { background: ${LBS_LOCK} no-repeat right 6px center / 52px 52px; }`;
-  function lbSanctions(table) {
-    const rows = table.querySelectorAll("tr.leaderboard-row");
-    const on = feat("featSanctions");
-    if (on && !lbsCache) { loadLbSanctions([]); }
-    const missing = [];
-    for (const tr of rows) {
-      const steam = tr.querySelector('a[href*="/players/"]')?.getAttribute("href").match(/\/players\/(\d+)/)?.[1];
-      // Whole history again since v4.3.4 (the 30-day limit of v4.3.3 was dropped once "Proven innocent" marks lifted cheating sanctions).
-      const list = on && steam ? lbsCache?.[steam]?.l : null;
-      if (on && steam && lbsCache && !lbsFresh(steam)) missing.push(steam);
-      // v6.8.1 (Miroslav): a row whose only marks are anti-cheat flags Karasu has already lifted (Mercurial /
-      // AI aim assist, "Proven innocent") isn't marked at all; staff cheating / smurf / account sanctions still are.
-      const now = Date.now();
-      const counts = list?.some((e) => !(LBS_FLAG_RE.test(e.reason || "") && e.until != null && e.until <= now));
-      const key = counts ? `${steam}|${list.map((e) => e.at).join(",")}` : "";
-      if ((tr.getAttribute("data-kee-lbsc") || "") === key) continue;
-      if (!key) { tr.removeAttribute("data-kee-lbsc"); tr.keeLbs = null; continue; }
-      if (!document.getElementById("kee-lbsc-css")) {
-        const st = document.createElement("style");
-        st.id = "kee-lbsc-css";
-        st.textContent = LBS_CSS;
-        (document.head || document.documentElement).append(st);
-      }
-      tr.setAttribute("data-kee-lbsc", key);
-      // Hover card like the match room's Misbehaviour card (v4.3.1): same scCard / page-level scOpen portal,
-      // anchored under the player cell. Vue reuses rows for other players, so the card is built from tr.keeLbs.
-      tr.keeLbs = list;
-      if (!tr.keeLbsOn) {
-        tr.keeLbsOn = true;
-        let dd = null, cell = null;
-        tr.addEventListener("mouseenter", () => {
-          if (!tr.keeLbs?.length || !tr.hasAttribute("data-kee-lbsc")) return;
-          cell = tr.querySelector("td:has(> a.leaderboard-player)") || tr.cells[1] || tr;
-          dd = scCard(tr.keeLbs, true);
-          scOpen(cell, dd, true);
-        });
-        tr.addEventListener("mouseleave", () => { if (dd) scOpen(cell, dd, false); dd = null; });
-      }
-    }
-    if (missing.length) loadLbSanctions(missing);
   }
 
   // While the page is sorted by form, Karasu's top-3 podium is hidden and a copy of it shows the
@@ -5486,25 +4038,22 @@
     const orig = document.querySelector(".leaderboard-podium:not([data-kee-podium])");
     let copy = document.querySelector("[data-kee-podium]");
     const off = () => { copy?.remove(); if (orig && orig.style.display === "none") orig.style.display = ""; };
-    // Form sort: top 3 by form Elo. FACEIT sort (v2.8.6): top 3 by FACEIT Elo, tinted like the column.
-    const byFc = !lbSort && lbSortFc && feat("featFaceit");
-    if (!table || !(lbSort || byFc) || !orig) return off();
-    const attr = byFc ? "keeFc" : "keeFe";
+    if (!table || !lbSort || !orig) return off();
     const head = [...table.tHead.rows[0].cells].filter((c) => !c.hasAttribute(RBOX));
     const wlCol = head.findIndex((c) => /w\/l\s*%/i.test(c.textContent));
     const top = [...table.querySelectorAll("tr.leaderboard-row")]
-      .filter((tr) => tr.dataset[attr] !== "" && tr.dataset[attr] !== undefined)
-      .sort((a, b) => Number(b.dataset[attr]) - Number(a.dataset[attr])).slice(0, 3)
+      .filter((tr) => tr.dataset.keeFe !== "" && tr.dataset.keeFe !== undefined)
+      .sort((a, b) => Number(b.dataset.keeFe) - Number(a.dataset.keeFe)).slice(0, 3)
       .map((tr) => {
         const cells = [...tr.cells].filter((c) => !c.hasAttribute(RBOX));
         const link = tr.querySelector('a[href*="/players/"]');
         const img = tr.querySelector("img[role=img]") || tr.querySelector("img");
         return { tr, link, href: link?.getAttribute("href") || "", avatar: img?.src || "", name: img?.alt || link?.textContent.trim() || "",
-          flag: tr.querySelector(".timezone-flag"), elo: toInt(cells[eloCol]?.textContent || ""), fe: Number(tr.dataset[attr]),
+          flag: tr.querySelector(".timezone-flag"), elo: toInt(cells[eloCol]?.textContent || ""), fe: Number(tr.dataset.keeFe),
           wl: wlCol >= 0 ? (cells[wlCol]?.textContent.trim() || "") : "" };
       });
     if (top.length < 3) return off();
-    const key = attr + ":" + top.map((t) => `${t.href}|${t.fe}|${t.elo}|${t.wl}`).join(",");
+    const key = top.map((t) => `${t.href}|${t.fe}|${t.elo}|${t.wl}`).join(",");
     if (copy && copy.dataset.keePodium === key && copy.previousElementSibling === orig) { orig.style.display = "none"; return; }
     copy?.remove();
     copy = orig.cloneNode(true);
@@ -5513,8 +4062,7 @@
     copy.style.display = ""; // the original is usually hidden by now, and the clone would inherit that
     copy.style.opacity = "1";
     copy.style.transform = "none";
-    copy.title = byFc ? "Top 3 of this page by FACEIT Elo (Karasu ELO Estimator). Click the FACEIT header to go back to Karasu's podium."
-      : "Top 3 of this page by form (Karasu ELO Estimator). Click the Form header to go back to Karasu's podium.";
+    copy.title = "Top 3 of this page by form (Karasu ELO Estimator). Click the Form header to go back to Karasu's podium.";
     for (const card of copy.querySelectorAll("a.podium-card")) {
       const place = toInt(card.querySelector(".podium-placement")?.textContent || "");
       const t = top[place - 1];
@@ -5538,10 +4086,10 @@
       const score = card.querySelector(".podium-score");
       if (score) {
         const strong = score.querySelector("strong"), unit = score.querySelector("span");
-        if (strong) { strong.textContent = t.fe.toLocaleString(); if (byFc) fcTintSite(strong, t.fe); else { strong.style.color = lv.color; strong.removeAttribute("data-kee-fc-cy"); } }
-        if (unit) unit.textContent = byFc ? "FACEIT" : "FORM";
+        if (strong) { strong.textContent = t.fe.toLocaleString(); strong.style.color = lv.color; }
+        if (unit) unit.textContent = "FORM";
       }
-      card.title = byFc ? `${t.name}: FACEIT ${t.fe.toLocaleString()} Elo (Karasu ${t.elo.toLocaleString()} Elo)` : `${t.name}: form ${t.fe.toLocaleString()} (${t.fe - t.elo >= 0 ? "+" : "−"}${Math.abs(t.fe - t.elo).toLocaleString()} on their ${t.elo.toLocaleString()} Elo)`;
+      card.title = `${t.name}: form ${t.fe.toLocaleString()} (${t.fe - t.elo >= 0 ? "+" : "−"}${Math.abs(t.fe - t.elo).toLocaleString()} on their ${t.elo.toLocaleString()} Elo)`;
     }
     orig.style.display = "none";
     orig.after(copy);
@@ -5582,11 +4130,10 @@
   // restores Karasu's ranks.
   function sortLeaderboard(table) {
     const rows = [...table.querySelectorAll("tr.leaderboard-row")];
-    const byFc = lbSortFc && feat("featFaceit");
-    const on = lbSort || byFc;
+    const on = lbSort;
     if (!rows.length || (!on && !table.dataset.keeSorted)) return;
     const val = (x) => (x ? Number(x) : -1);
-    const keyed = rows.map((tr, i) => ({ tr, rank: origRank(tr, i), fe: val(byFc ? tr.dataset.keeFc : tr.dataset.keeFe) }));
+    const keyed = rows.map((tr, i) => ({ tr, rank: origRank(tr, i), fe: val(tr.dataset.keeFe) }));
     keyed.sort((a, b) => (on ? b.fe - a.fe : 0) || a.rank - b.rank);
     const first = Math.min(...keyed.map((k) => k.rank).filter((r) => r < 1e6));
     keyed.forEach((k, i) => {
@@ -5606,7 +4153,7 @@
   // ---------- profile page: Plays like (form Elo) ----------
   // Under "Level 3 · 294 to next" on any player's profile: the same HLTV-form Elo the match room uses
   // (Elo + 700 x (rating − 1.10)) as the level they're playing at. The Level outlook card that sat under it
-  // (Elo per game, games to the next level, leaderboard race) was removed in v6.0.9; Behavior sits there now.
+  // (Elo per game, games to the next level, leaderboard race) was removed in v6.0.9.
   const PBOX = "data-kee-profile";
   const PCSS = `
     :host { display: block; margin-top: 8px; font-family: inherit; }
@@ -5718,41 +4265,13 @@
     .pl .why { margin-top: 2px; font-size: 10.5px; font-weight: 500; color: #8a8b96; font-variant-numeric: tabular-nums;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .pl .why b { font-weight: 700; color: #d4d4d8; } .pl .why .up { color: #4ade80; } .pl .why .dn { color: #f87171; }
-    /* v3.5.3: the trend arrow sits in the top-right corner, beside the tag and level lines, so the
-       "why" line below runs the full width instead of being cut short by the arrow column. */
-    .pl .side { position: absolute; top: 9px; right: 11px; z-index: 1; text-align: right; }
-    .pl.sided .tag, .pl.sided .big { padding-right: 68px; }
-    .pl .side .tr { display: block; font-size: 20px; font-weight: 800; line-height: 1; cursor: help; }
-    .pl .side small { display: block; margin-top: 2px; font-size: 10px; font-weight: 600; color: #6f707b; }
-    /* Form history sparkline (v3.1.4), the full width under the Plays like text. */
-    .pl { flex-wrap: wrap; }
-    .pl .spark { flex: 0 0 100%; margin-top: 1px; }
-    .pl .spark .plot { position: relative; height: 40px; }
-    .pl .spark svg { display: block; width: 100%; height: 100%; overflow: visible; }
-    .pl .spark .lvl { stroke-width: 1; stroke-dasharray: 2 3; opacity: .35; vector-effect: non-scaling-stroke; }
-    .pl .spark .real { fill: none; stroke: #6f707b; stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
-    .pl .spark .form { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke;
-      filter: drop-shadow(0 0 3px color-mix(in srgb, var(--lc) 55%, transparent)); }
-    .pl .spark .win { fill: #4ade80; opacity: .7; } .pl .spark .loss { fill: #f87171; opacity: .7; }
-    .pl .spark .hit { fill: transparent; cursor: help; }
-    .pl .spark .hit:hover { fill: rgba(255,255,255,.05); }
-    .pl .spark .end { position: absolute; right: 0; width: 7px; height: 7px; margin: -3.5px -3.5px 0 0; border-radius: 50%;
-      background: var(--ec); box-shadow: 0 0 0 2px #0f1116, 0 0 8px var(--ec); pointer-events: none; }
-    .pl .spark .cap { display: flex; justify-content: space-between; margin-top: 3px; font-size: 10px; font-weight: 600;
-      color: #6f707b; font-variant-numeric: tabular-nums; }
-    .pl .spark .cap b { color: #d4d4d8; } .pl .spark .cap .up { color: #4ade80; } .pl .spark .cap .dn { color: #f87171; }
-    /* Make "Plays like" stand out: the hex breathes in its level colour and the trend arrow nudges
-       in its direction. (The sweeping sheen across the card was removed in v2.5.2.) */
+    /* Make "Plays like" stand out: the hex breathes in its level colour. (The sweeping sheen across the card was removed in v2.5.2.) */
     .pl .hex svg { animation: plGlow 2.6s ease-in-out infinite; }
     @keyframes plGlow {
       0%, 100% { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--lc) 35%, transparent)); }
       50% { filter: drop-shadow(0 0 9px color-mix(in srgb, var(--lc) 85%, transparent)); } }
     .pl .big .lvn { animation: plText 2.6s ease-in-out infinite; }
     @keyframes plText { 50% { text-shadow: 0 0 14px color-mix(in srgb, var(--lc) 70%, transparent); } }
-    .pl .side .tr.up { animation: plUp 1.6s ease-in-out infinite; }
-    .pl .side .tr.down { animation: plDown 1.6s ease-in-out infinite; }
-    @keyframes plUp { 50% { transform: translate(2px, -2px); } }
-    @keyframes plDown { 50% { transform: translate(2px, 2px); } }
     /* Overperforming (form Elo 450+ above real Elo; 500+ before v2.4.9): a light runs round the card's border in
        the form level's colour and gold, the card glows, and the tag and +diff shimmer gold. */
     .pl.hot { border-color: transparent; animation: in .35s ease-out both, hotGlow 2.4s ease-in-out infinite; }
@@ -5846,114 +4365,16 @@
     return { standing, elo, wins, losses, rating: Number(rt[0]), gained: gained ? Number(gained[0]) : null };
   }
 
-  // Sparkline of form Elo over the last 30 games (v3.1.4), across the bottom of the Plays like card.
-  // The line takes each game's level colour; the dashed grey line is their real Elo; faint lines
-  // mark level borders; a green or red tick per game shows the result. The last point is the
-  // card's own number, so the two always agree. Hover a game for its numbers.
-  function formSpark(hist, feNow, eloNow) {
-    const ns = "http://www.w3.org/2000/svg", W = 300, H = 40, PAD = 4, TICK = 3;
-    const pts = hist.map((x, i) => (i === hist.length - 1 ? { ...x, fe: feNow, elo: eloNow } : x));
-    const vals = pts.flatMap((x) => [x.fe, x.elo]);
-    let lo = Math.min(...vals), hi = Math.max(...vals);
-    if (hi - lo < 120) { const c = (hi + lo) / 2; lo = c - 60; hi = c + 60; }
-    const X = (i) => (i / (pts.length - 1)) * W;
-    const Y = (v) => PAD + (1 - (v - lo) / (hi - lo)) * (H - PAD * 2 - TICK - 2);
-    const el = (tag, attrs) => { const e = document.createElementNS(ns, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
-    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none" });
-    const gid = `keeSpark${Math.random().toString(36).slice(2, 8)}`;
-    const defs = el("defs", {});
-    const grad = el("linearGradient", { id: gid, x1: 0, x2: 1, y1: 0, y2: 0 });
-    pts.forEach((x, i) => grad.append(el("stop", { offset: (i / (pts.length - 1)).toFixed(4), "stop-color": M.level(x.fe).color })));
-    const fill = el("linearGradient", { id: gid + "f", x1: 0, x2: 0, y1: 0, y2: 1 });
-    fill.append(el("stop", { offset: 0, "stop-color": M.level(feNow).color, "stop-opacity": 0.22 }),
-      el("stop", { offset: 1, "stop-color": M.level(feNow).color, "stop-opacity": 0 }));
-    defs.append(grad, fill);
-    svg.append(defs);
-    // Level borders inside the range.
-    for (const [min] of M.levels) if (min > lo && min < hi) {
-      svg.append(el("line", { x1: 0, x2: W, y1: Y(min), y2: Y(min), class: "lvl", stroke: M.level(min).color }));
-    }
-    const line = (key) => pts.map((x, i) => `${i ? "L" : "M"}${X(i).toFixed(1)} ${Y(x[key]).toFixed(1)}`).join(" ");
-    const base = H - TICK - 2;
-    svg.append(el("path", { d: `${line("fe")} L${W} ${base} L0 ${base} Z`, fill: `url(#${gid}f)`, class: "area" }),
-      el("path", { d: line("elo"), class: "real" }),
-      el("path", { d: line("fe"), stroke: `url(#${gid})`, class: "form" }));
-    const step = W / pts.length;
-    pts.forEach((x, i) => {
-      if (x.res === "win" || x.res === "loss") svg.append(el("rect", { x: X(i) - 1, y: H - TICK, width: 2, height: TICK, class: x.res }));
-      const hit = el("rect", { x: X(i) - step / 2, y: 0, width: step, height: H, class: "hit" });
-      const t = el("title", {});
-      t.textContent = `${pts.length - i === 1 ? "Latest game" : `${pts.length - i} games ago`}`
-        + `${x.res === "win" ? " · Win" : x.res === "loss" ? " · Loss" : ""}: ${x.fe.toLocaleString()} form Elo (${M.level(x.fe).label})`
-        + ` · ${x.elo.toLocaleString()} Elo · HLTV ${x.own.toFixed(2)} that game, ${x.r.toFixed(2)} over ${x.n}`;
-      hit.append(t);
-      svg.append(hit);
-    });
-    const wrap = h("div", "spark");
-    const plot = h("div", "plot");
-    plot.append(svg);
-    const end = h("i", "end");
-    end.style.top = `${(Y(feNow) / H) * 100}%`;
-    end.style.setProperty("--ec", M.level(feNow).color);
-    plot.append(end);
-    const first = pts[0].fe, d = feNow - first;
-    const cap = h("div", "cap");
-    const right = h("span");
-    right.append(`${first.toLocaleString()} → `, h("b", "", feNow.toLocaleString()), " ",
-      h("span", d > 0 ? "up" : d < 0 ? "dn" : "", `${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.abs(d).toLocaleString()}`));
-    cap.append(h("span", "", `Form · last ${pts.length} games`), right);
-    wrap.append(plot, cap);
-    wrap.title = "Form Elo after each game: the Elo after it plus the form bonus of the 30 rated games up to it. Dashed: real Elo. Ticks: win / loss.";
-    return wrap;
-  }
-
-  // Ladder chasing (v3.3.0 at Ultimate; v3.4.1 at every level; top 100 since v3.5.6, Miroslav): from Karasu's own
-  // /api/leaderboard (50 a page). Steam ID -> { rank, elo, above, below, top } (above/below: the places right
-  // next to them, top: #1; each { rank, name, elo } or null), false when not found, null while loading.
-  const ULT_PAGES = 2; // the top 100
-  const ultRanks = new Map();
-  async function loadUltRank(steam, re) {
-    if (noApi()) return false;
-    if (!re) ultRanks.set(steam, null);
-    try {
-      const rows = [];
-      for (let pg = 0; pg < ULT_PAGES; pg++) {
-        const got = (await getCached(new URL(`/api/leaderboard?page=${pg}`, location.origin).href, TTL.player, { credentials: "omit" },
-          () => loadUltRank(steam, true).then((g) => g && freshRedraw())))?.rows || [];
-        rows.push(...got);
-        const i = rows.findIndex((r) => String(r.steam_id) === steam);
-        // Found and not the last row we have (so the place below is known too), or nothing more to load.
-        if ((i >= 0 && i < rows.length - 1) || got.length < 50) break;
-      }
-      const i = rows.findIndex((r) => String(r.steam_id) === steam);
-      if (i < 0) { ultRanks.set(steam, false); return true; }
-      const pick = (r) => (r ? { rank: r.rank, name: r.name || "", elo: Number(r.elo), steam: r.steam_id ? String(r.steam_id) : null } : null);
-      // ahead: up to three places above, nearest first (queue page ladder, v3.6.5).
-      ultRanks.set(steam, { rank: rows[i].rank, elo: Number(rows[i].elo), above: pick(rows[i - 1]), below: pick(rows[i + 1]), top: pick(rows[0]),
-        ahead: rows.slice(Math.max(0, i - 3), i).reverse().map(pick), at: Date.now() });
-      return true;
-    } catch { if (!re) ultRanks.delete(steam); return false; }
-  }
-
   let profileKey = "";
   function refreshProfile() {
     const old = document.querySelectorAll(`[${PBOX}]`);
     const p = feat("featProfile") && /^\/players\//.test(location.pathname) ? readProfile() : null;
     if (!p) { old.forEach((b) => b.remove()); profileKey = ""; return; }
-    // The API answer brings the trend arrow and the faded last-30 rating; the card redraws when it arrives.
     const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1] || null;
-    if (steam && !playerRanges.has(steam)) loadPlayerRange(steam).then((got) => { if (got && alive()) { profileKey = ""; refreshProfile(); } });
-    // Plays like uses the faded last 30 (newest games count more, v4.6.3) once the API answers.
-    const fd = steam ? playerFades.get(steam) : null;
-    if (fd && Number.isFinite(fd.r)) p.rating = fd.r;
-    if (steam && !formHistories.has(steam)) loadFormHistory(steam).then((got) => { if (got && alive()) { profileKey = ""; refreshProfile(); } });
-    const hist = steam ? formHistories.get(steam) || null : null;
     if (steam) seeForm(steam, document.querySelector(".profile-identity-name")?.getAttribute("title"), p.elo, p.rating, p.wins + p.losses);
-    const key = `${location.pathname}|${p.elo}|${p.wins}|${p.losses}|${p.rating}|${p.gained}|${playerTrends.get(steam)?.dir}|${hist?.length}`;
+    const key = `${location.pathname}|${p.elo}|${p.wins}|${p.losses}|${p.rating}|${p.gained}`;
     if (key === profileKey && old.length === 1 && p.standing.contains(old[0])) return;
-    // The Level outlook card that sat under Plays like was removed in v6.0.9 (Miroslav): Behavior takes its place.
-    // A redraw goes back where the old card was, ahead of Behavior.
-    const spot = old[0]?.parentElement === p.standing ? old[0].nextElementSibling : p.standing.querySelector(`:scope > [${BEH_BOX}]`);
+    const spot = old[0]?.parentElement === p.standing ? old[0].nextElementSibling : null;
     old.forEach((b) => b.remove());
     profileKey = key;
     const games = p.wins + p.losses;
@@ -5970,7 +4391,6 @@
     };
     const fe = Math.max(0, Math.round(M.formElo(p.elo, p.rating, games)));
     const flv = M.level(fe);
-    const ftr = steam ? playerTrends.get(steam) : null;
 
     // "Plays like": their form Elo (Elo + 700 x (HLTV − 1.10), the number the match-room win chance
     // uses) as the level they're playing at right now, in its own card above the outlook.
@@ -5987,10 +4407,8 @@
       ` ${onMyProfile() ? "your" : "their"} ${real.label} · `, h("b", "", `${diff >= 0 ? "+" : "−"}${Math.abs(diff)}`), " · HLTV ", h("span", `hlv ${hltvTone(p.rating)}`, p.rating.toFixed(2)));
     // Overperforming: form 450+ Elo above their real Elo gets the animated "hot" card;
     // Strong form (300+) gets the red "on fire" one: a heat line and tiny embers on the bottom edge.
-    const tr = steam ? playerTrends.get(steam) : null;
-    const heat = tr && tr.dir !== "few" ? heatOf(tr.last10, tr.last30, games, p.elo) : null;
-    const tier = formTier(diff, p.elo, heat), hot = tier === "hot" || tier === "ultra";
-    const whyTier = tierWhy(diff, p.elo, heat, onMyProfile() ? "your" : "their");
+    const tier = formTier(diff, p.elo), hot = tier === "hot" || tier === "ultra";
+    const whyTier = tierWhy(diff, p.elo, null, onMyProfile() ? "your" : "their");
     const plTag = h("div", "tag", "Plays like");
     if (tier === "warm") {
       pl.classList.add("warm");
@@ -6021,600 +4439,58 @@
     }
     plMid.append(plTag, plBig, plWhy);
     pl.append(hexOf(flv, false), plMid);
-    if (ftr) {
-      const side = h("div", "side");
-      const arrow = trendArrow(ftr);
-      arrow.classList.add(ftr.dir);
-      side.append(arrow, h("small", "", TREND[ftr.dir][2]));
-      pl.append(side);
-      pl.classList.add("sided");
-    }
-    if (hist?.length >= 2) pl.append(formSpark(hist, fe, p.elo));
-    pl.title = formPlain(p.elo, fe, p.rating, games)
-      + (ftr && ftr.dir !== "few" ? ` Lately ${ftr.last10 > ftr.last30 + 0.02 ? "better" : ftr.last10 < ftr.last30 - 0.02 ? "worse" : "steady"}: ${ftr.last10.toFixed(2)} over the last 10.` : "");
+    pl.title = formPlain(p.elo, fe, p.rating, games);
     root.append(style, pl);
     if (spot && spot.parentElement === p.standing) spot.before(host); else p.standing.append(host);
   }
 
-  // ---------- Consistency: how steady a player's last 30 games are (v5.3.2) ----------
-  // A small section at the bottom of Karasu's "Last 30 games" card on profiles: a 0–100 score in a ring,
-  // a 5-step bar per stat and one plain sentence. One request per profile (cached like the others).
-  // The score (Miroslav picked mockup 3, 2026-12-10) mixes four parts, each compared with 731 Karasu
-  // players' last 30 games (Dec 2026) so 50 is a typical player:
-  //   rating swing 40%, bad games 25%, ADR swing 20% (v5.4.6: big games as a clear favourite count less), K/D swing 15%.
-  // A swing is the spread (±, standard deviation) of that stat over the games, divided by the spread usual
-  // for players with the same average (better players swing more in raw numbers). A bad game is one 0.35+
-  // below the player's own average (a fixed line like 0.85 just measures skill). v5.3.4 tried dips-only
-  // (great games ignored); Miroslav went back to ± in v5.3.7, keeping the underdog weights. Elo change spread is left out:
-  // it is ~±23 for everyone, because each game is a win or a loss. Needs 15 games with 10+ rounds.
-  const CON_BOX = "data-kee-consistency";
-  const CON_MIN = 15;
-  const conQuery = (n) => `query ($s: bigint!) { v_player_match_map_hltv(where: { steam_id: { _eq: $s } },
-    order_by: { match: { started_at: desc_nulls_last } }, limit: ${n}) { hltv_rating adr kpr dpr kast_pct rounds_played match_id }
-    v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: ${n}) { match_id expected_score } }`;
-  // v7.8.8 (Miroslav): 35 games for the score (30 that count, some spare for short ones); the Graph's 70 only when it's open.
-  const CON_QUERY = conQuery(35), CON_GRAPH_QUERY = conQuery(70);
-  // v5.5.2 (Miroslav): 70 games so the Graph can show the score after each of the last 30 (each over its own 30).
-  // Underdog games count less (v5.3.5, Miroslav): a bad game in a match the team was expected to lose badly (the ones
-  // where a loss costs only ~3 Elo) says little about the player. Weight by Karasu's own win chance for that game:
-  // full from CON_DOG_FULL up, down to CON_DOG_MIN at CON_DOG_ZERO and below (10% → about a quarter).
-  const CON_DOG_FULL = 0.35, CON_DOG_ZERO = 0.05, CON_DOG_MIN = 0.15;
-  const conDogW = (e) => (Number.isFinite(e) ? Math.max(CON_DOG_MIN, Math.min(1, (e - CON_DOG_ZERO) / (CON_DOG_FULL - CON_DOG_ZERO))) : 1);
-  // Quantiles (0,5,10,20,…,90,95,100th percentile) of each part across the 731 players (± model, v5.3.2).
-  const CON_PS = [0, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100];
-  const CON_Q = {
-    // KAST (v5.4.9, Miroslav: replaces the rating swing, which overlapped ADR and bad games): 635 players, 2026-12-11.
-    t: [0.57, 0.786, 0.815, 0.876, 0.914, 0.948, 0.988, 1.026, 1.077, 1.122, 1.193, 1.273, 1.543],
-    a: [0.607, 0.77, 0.811, 0.87, 0.918, 0.951, 0.99, 1.022, 1.067, 1.117, 1.202, 1.296, 1.534],
-    // K/D (v5.5.1): spread of the games around their total kills ÷ deaths (same 30 games as the rest), 635 players.
-    k: [0.482, 0.679, 0.725, 0.786, 0.848, 0.903, 0.958, 1.026, 1.101, 1.206, 1.331, 1.445, 2.418],
-    // Bad games under the scaled gap (v5.5.0), 635 players.
-    b: [0, 0.063, 0.075, 0.1, 0.111, 0.131, 0.136, 0.163, 0.167, 0.196, 0.222, 0.238, 0.333],
-  };
-  const CON_W = { t: 0.4, b: 0.25, a: 0.2, k: 0.15 };
-  // v5.5.0 (Miroslav: high-rated players could hardly score): a bad game is CON_BAD[0] + CON_BAD[1]·average below the
-  // player's average rating, so the gap grows with the average the way rating swings do (0.35 at 1.15, 0.43 at 1.65).
-  // With a fixed 0.35 the Bad games part fell from 73 (avg < 1.00) to 42 (1.40–1.60); now 49–53 up to 1.60.
-  const CON_BAD = [0.15, 0.17];
-  const conBadGap = (mr) => CON_BAD[0] + CON_BAD[1] * mr;
-  const CON_TIERS = [ // score floor, word, colour (HLTV tier colours; the top band in Ultimate cyan)
-    [80, "Locked in", "#22d3ee"], [60, "Reliable", "#34d399"], [40, "Average", "#e4e4e7"], [20, "Shaky", "#fb7a3c"], [0, "Coinflip", "#f05252"]];
-  const conTier = (s) => CON_TIERS.find((t) => s >= t[0]);
-  // Percentile of x in a quantile table (ties take the middle of their run).
-  function conPct(q, x) {
-    if (x <= q[0]) return 0;
-    if (x >= q[q.length - 1]) return 100;
-    let lo = -1, hi = -1;
-    for (let i = 0; i < q.length; i++) if (q[i] === x) { if (lo < 0) lo = i; hi = i; }
-    if (lo >= 0) return (CON_PS[lo] + CON_PS[hi]) / 2;
-    const i = q.findIndex((v) => v > x);
-    return CON_PS[i - 1] + ((x - q[i - 1]) / (q[i] - q[i - 1])) * (CON_PS[i] - CON_PS[i - 1]);
-  }
-  const conMean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-  // ± spread around the average; w: per-game weights, applied to games BELOW the average only (an underdog
-  // game's drop counts less, a great game always counts in full).
-  const conSd = (a, w) => { const m = conMean(a); return Math.sqrt(conMean(a.map((x, i) => (w && x < m ? w[i] : 1) * (x - m) ** 2))); };
-  // Spread usual for players with the same average (fitted on the 731 players).
-  const CON_FIT = { t: [35.019, -0.3024], a: [8.69, 0.154], k: [0.0255, 0.5087] };
-  // K/D (v5.4.7, Miroslav): the profile-style K/D (total kills ÷ total deaths), and how far single games land from it.
-  // v5.5.1: over the same games as the other parts (it was the last 15).
-  // Favourite stomps (v5.4.6, Miroslav; replaces v5.4.5's drops-only ADR): a big ADR game in a match the team was
-  // clearly expected to win says little about steadiness, so ADR games ABOVE the average count less there: full up to
-  // CON_FAV_FULL win chance, down to CON_FAV_MIN from CON_FAV_ZERO up. Drops keep the underdog weights.
-  const CON_FAV_FULL = 0.58, CON_FAV_ZERO = 0.72, CON_FAV_MIN = 0.15;
-  const conFavW = (e) => (Number.isFinite(e) ? Math.max(CON_FAV_MIN, Math.min(1, 1 - ((e - CON_FAV_FULL) / (CON_FAV_ZERO - CON_FAV_FULL)) * (1 - CON_FAV_MIN))) : 1);
-  // ± spread with separate weights for games below (wDown) and above (wUp) the average.
-  const conSd2 = (a, wDown, wUp) => { const m = conMean(a); return Math.sqrt(conMean(a.map((x, i) => (x < m ? wDown[i] : wUp[i]) * (x - m) ** 2))); };
-  function consistencyOf(rows, elos) {
-    const exp = new Map((elos || []).map((e) => [e.match_id, Number(e.expected_score)]));
-    const g = rows.map((x) => ({ r: Number(x.hltv_rating), t: x.kast_pct == null ? NaN : Number(x.kast_pct), a: Number(x.adr), kpr: Number(x.kpr), dpr: Number(x.dpr), n: Number(x.rounds_played), e: exp.get(x.match_id) }))
-      .filter((x) => x.n >= 10 && [x.r, x.a, x.kpr, x.dpr].every(Number.isFinite)).slice(0, 30);
-    if (g.length < CON_MIN) return { games: g.length };
-    const r = g.map((x) => x.r), a = g.map((x) => x.a), k = g.map((x) => Math.min(4, x.kpr / Math.max(0.05, x.dpr)));
-    const mr = conMean(r), ma = conMean(a);
-    // KAST %: games without it (rare) are left out of this part only.
-    const ti = g.map((x, i) => i).filter((i) => Number.isFinite(g[i].t)), t = ti.map((i) => g[i].t);
-    const mt = t.length ? conMean(t) : NaN;
-    const gk = g, kn = gk.length;
-    const mk = gk.reduce((s, x) => s + x.kpr * x.n, 0) / Math.max(1e-9, gk.reduce((s, x) => s + x.dpr * x.n, 0));
-    const w = g.map((x) => conDogW(x.e));
-    const wf = g.map((x) => conFavW(x.e));
-    const st = t.length ? conSd(t, ti.map((i) => w[i])) : NaN, sa = conSd2(a, w, wf);
-    const sk = Math.sqrt(conMean(k.slice(0, kn).map((x, i) => (x < mk ? w[i] : 1) * (x - mk) ** 2)));
-    const favUp = a.filter((x, i) => x > ma && wf[i] < 1).length;
-    const badIdx = r.map((x, i) => i).filter((i) => r[i] < mr - conBadGap(mr));
-    const badW = badIdx.reduce((s, i) => s + w[i], 0);
-    const bad = badIdx.length, dogBad = badIdx.filter((i) => w[i] < 1).length;
-    const usual = { t: Math.max(3, CON_FIT.t[0] + CON_FIT.t[1] * mt), a: CON_FIT.a[0] + CON_FIT.a[1] * ma, k: Math.max(0.1, CON_FIT.k[0] + CON_FIT.k[1] * mk) };
-    // Each part as 0–100, higher = steadier than more players.
-    const part = {
-      t: t.length >= CON_MIN ? 100 - conPct(CON_Q.t, st / usual.t) : 50,
-      a: 100 - conPct(CON_Q.a, sa / usual.a),
-      k: 100 - conPct(CON_Q.k, sk / usual.k),
-      b: 100 - conPct(CON_Q.b, badW / g.length),
-    };
-    const score = Math.round(Object.keys(CON_W).reduce((s, x) => s + CON_W[x] * part[x], 0));
-    return { games: g.length, score, part, mr, ma, mk, kn, mt, st, sa, sk, favUp, bad, dogBad, badShown: Math.round(badW), usual };
-  }
-  // A profile card whose request failed stays away and is asked for again a minute later (v7.8.2).
+  // A card whose data couldn't be loaded: asked again after a minute.
   function failedCard(map, steam, draw) {
     map.set(steam, { failed: true });
     setTimeout(() => { if (map.get(steam)?.failed) map.delete(steam); if (alive() && location.pathname.startsWith(`/players/${steam}`)) draw(); }, MIN);
   }
-  const consistencies = new Map(); // steam -> result, null while loading, { failed } on error
-  // The score as it stood after each of the last CON_TREND games (oldest first), each over the 30 games up to it.
-  const CON_TREND = 30;
-  function conTrend(rows, elos) {
-    const v = rows.filter((x) => Number(x.rounds_played) >= 10 && [x.hltv_rating, x.adr, x.kpr, x.dpr].every((y) => Number.isFinite(Number(y))));
-    const out = [];
-    for (let i = 0; i < CON_TREND && v.length - i >= CON_MIN; i++) {
-      const c = consistencyOf(v.slice(i), elos);
-      if (c.score !== undefined) out.push({ ago: i, score: c.score, games: c.games });
-    }
-    return out.reverse();
-  }
-  const conTrends = new Map(); // steam -> conTrend() for the open Graph, null while loading, { failed } on error
-  async function loadConTrend(steam, re) {
-    if (!re) conTrends.set(steam, null);
-    try {
-      const data = await lq(CON_GRAPH_QUERY, { s: steam }, statTtl(steam), null, null, () => loadConTrend(steam, true));
-      if (!data?.v_player_match_map_hltv) throw new Error("no data");
-      conTrends.set(steam, conTrend(data.v_player_match_map_hltv, data.v_player_elo));
-    } catch { if (!re) failedCard(conTrends, steam, decorateConsistency); }
-    if (alive()) decorateConsistency();
-  }
-  let conGraph = false; // Graph toggle; v6.2.1 remembered across reloads (local uiFold.conGraph)
-  async function loadConsistency(steam, re) {
-    if (!re) consistencies.set(steam, null);
-    try {
-      const data = await lq(CON_QUERY, { s: steam }, statTtl(steam), null, null, () => loadConsistency(steam, true));
-      if (!data?.v_player_match_map_hltv) throw new Error("no data");
-      const res = consistencyOf(data.v_player_match_map_hltv, data.v_player_elo);
-      consistencies.set(steam, res);
-    } catch { if (!re) failedCard(consistencies, steam, decorateConsistency); }
-    if (alive()) decorateConsistency();
-  }
-  const CMP_ICO = {
-    "Locked in": `<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>`,
-    "Reliable": `<path d="M7 10v10H4V10zM7 10l4-6c1.5 0 2.5 1 2 3l-.6 3H19a1.6 1.6 0 0 1 1.5 2l-1.6 6.3a2 2 0 0 1-2 1.7H7"/>`,
-    "Average": `<path d="M6 9.5h12M6 14.5h12"/>`,
-    "Shaky": `<path d="M4 14l3.5-6 3.5 10 3.5-10 3.5 6 2-2"/>`,
-    "Coinflip": `<circle cx="12" cy="12" r="7.5"/><path d="M10 10a2 2 0 1 1 2.8 1.8c-.6.3-.8.7-.8 1.4"/><circle cx="12" cy="16" r=".5" fill="currentColor"/>`,
-  };
-  // v6.1.1 (Miroslav): the Compare panel's tier symbols, shared with the profile's own Consistency header.
-  // cc = solid colour; px = drawn size. (Impact and its square badges went in v7.8.8, Miroslav: it loaded the most data.)
-  function tierSym(word, cc, px) {
-    const frame = `<circle cx="22" cy="22" r="19" fill="${cc}22" stroke="${cc}" stroke-width="2.2"/>`;
-    const ico = CMP_ICO[word] || "";
-    return `<svg width="${px}" height="${px}" viewBox="0 0 44 44" aria-hidden="true">${frame}<g transform="translate(10 10)" fill="none" stroke="${cc}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="color:${cc}">${ico}</g></svg>`;
-  }
-  function tierSymEl(score) {
-    const [, word, c3] = conTier(score);
-    const el = h("span", "sym");
-    el.title = word;
-    el.innerHTML = tierSym(word, c3, 20);
-    return el;
-  }
-  const CON_CSS = `
-    :host { display: block; font-family: inherit; }
-    .cs { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
-    @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
-    @media (prefers-reduced-motion: reduce) { .cs, .ring .arc { animation: none; } }
-    .rw { display: flex; gap: 16px; align-items: center; }
-    .ring { position: relative; width: 84px; height: 84px; flex: none; }
-    .ring svg { display: block; }
-    .ring .arc { animation: draw .8s cubic-bezier(.16,1,.3,1) both; }
-    @keyframes draw { from { stroke-dasharray: 0 999; } }
-    .ring .in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-    .ring .n { font-size: 24px; font-weight: 800; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
-    .ring .w { font-size: 10px; max-width: 72px; overflow: hidden; text-overflow: ellipsis; font-weight: 700; margin-top: 4px; white-space: nowrap; }
-    .rows { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-    .ttl { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 2px; }
-    .gb { margin-left: auto; font: inherit; font-size: 10.5px; font-weight: 700; color: #a1a1aa; background: #1b1b20; border: 1px solid #2c2c33;
-      border-radius: 5px; padding: 2px 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
-    .gb:hover, .gb.on { color: #fff; border-color: #3f3f48; } .gb svg { display: block; }
-    .gr { margin-top: 12px; animation: in .3s ease-out both; }
-    .gr svg { display: block; width: 100%; height: auto; overflow: visible; }
-    .gr .cap { display: flex; justify-content: space-between; font-size: 10.5px; margin-top: 3px; }
-    .gr .cap b { color: #fff; }
-    .gr circle { cursor: help; }
-    .info { width: 13px; height: 13px; border-radius: 50%; border: 1px solid #55555e; color: #77777f; font-size: 9px; font-weight: 700;
-      display: inline-flex; align-items: center; justify-content: center; cursor: help; }
-    .row { display: grid; grid-template-columns: 70px minmax(0, 1fr) 52px; gap: 8px; align-items: center; font-size: 11.5px; }
-    .row .v { text-align: right; color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .pips { display: flex; gap: 3px; } .pips i { flex: 1; height: 5px; border-radius: 2px; background: #25252b; }
-    .say { font-size: 11.5px; margin-top: 10px; line-height: 1.45; } .say b { color: #fff; }
-    .few { font-size: 11.5px; } .gw { margin-top: 10px; }
-    .sym { display: inline-flex; flex: none; margin-right: 2px; } .sym svg { display: block; }
-  `;
-  let conKey = "";
-  function decorateConsistency() {
-    const old = document.querySelectorAll(`[${CON_BOX}]`);
-    const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    const card = profileFormCard();
-    if (!steam || !card || !apiFeat("featProfile")) { old.forEach((x) => x.remove()); conKey = ""; return; }
-    if (!consistencies.has(steam)) loadConsistency(steam);
-    const c = consistencies.get(steam);
-    const you = onMyProfile();
-    const canGraph = c?.score !== undefined && c.games > CON_MIN; // two points or more
-    if (conGraph && canGraph && !conTrends.has(steam)) loadConTrend(steam);
-    const trend = conGraph && canGraph ? conTrends.get(steam) : null;
-    const key = `${steam}|${you}|${conGraph}|${c ? `${c.games}|${c.score}|${c.bad}|${c.dogBad}|${c.st}` : "…"}|${trend?.failed ? "x" : (trend || []).map((p) => p.score).join(",")}`;
-    // After the Current ELO / Peak block, above the "View history" footer when there is one.
-    const after = card.querySelector(":scope > .profile-rating-range") || card.querySelector(":scope > .profile-form-tiles");
-    const host0 = old[0];
-    if (key === conKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
-    old.forEach((x) => x.remove());
-    conKey = key;
-    if (c == null) { const sk = skeleton(CON_BOX, [38, 100, 80]); if (after) after.after(sk); else card.append(sk); return; } // still loading (v6.2.1)
-    if (!c || c.failed || !c.games) return;
-    const host = document.createElement("div");
-    host.setAttribute(CON_BOX, "");
-    const root = host.attachShadow({ mode: "open" });
-    const st = document.createElement("style");
-    st.textContent = CON_CSS;
-    const box = h("div", "cs");
-    const info = h("span", "info", "i");
-    info.title = `How steady the last ${c.games} games were, from 0 to 100 (50 is a typical player). It looks at how much KAST, ADR and K/D`
-      + " jump around from game to game, compared with players who average about the same,"
-      + ` and at bad games: ones well below the player's average rating (0.35 below at 1.15, 0.43 at 1.65). KAST (rounds with a kill, assist, survival or trade) counts most (40%), then bad games (25%), ADR (20%) and K/D (15%).`
-      + ` Games in matches the team was expected to lose (under ${Math.round(CON_DOG_FULL * 100)}% win chance, where a loss costs only a few Elo) count less, and so do big ADR games when the team was clearly expected to win.`;
-    const ttl = h("div", "ttl");
-    if (c.score !== undefined) ttl.append(tierSymEl(c.score));
-    ttl.append("Consistency", info);
-    if (canGraph) {
-      const gb = h("button", `gb${conGraph ? " on" : ""}`);
-      gb.innerHTML = `<svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 8 4 5l2.5 2L11 2"/></svg>`;
-      gb.append(conGraph ? "Hide" : "Graph");
-      gb.title = `How the score moved over the last ${CON_TREND} games`;
-      gb.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); conGraph = !conGraph; saveFold(); conKey = ""; decorateConsistency(); });
-      ttl.append(gb);
-    }
-    if (c.score === undefined) {
-      box.append(ttl, h("div", "few", `Needs ${CON_MIN} games to score (${c.games} so far).`));
-      root.append(st, box);
-      if (after) after.after(host); else card.append(host);
-      return;
-    }
-    const [, word, col] = conTier(c.score);
-    const R = 37, C = 2 * Math.PI * R;
-    const ring = h("div", "ring");
-    ring.innerHTML = `<svg width="84" height="84" viewBox="0 0 84 84"><circle cx="42" cy="42" r="${R}" fill="none" stroke="#202026" stroke-width="6"/>`
-      + `<circle class="arc" cx="42" cy="42" r="${R}" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round"`
-      + ` stroke-dasharray="${(C * Math.max(1, c.score)) / 100} ${C}" transform="rotate(-90 42 42)"/></svg>`;
-    const inn = h("div", "in");
-    const wd = h("span", "w", word);
-    wd.style.color = col;
-    inn.append(h("span", "n", String(c.score)), wd);
-    ring.append(inn);
-    ring.title = `${c.score} out of 100: steadier than about ${c.score}% of players.`;
-    const rows = h("div", "rows");
-    rows.append(ttl);
-    const line = (label, p, value, tip) => {
-      const row = h("div", "row");
-      const pips = h("div", "pips");
-      const n = Math.max(1, Math.min(5, Math.ceil(p / 20))), pc = conTier(p)[2];
-      for (let i = 0; i < 5; i++) { const x = h("i"); if (i < n) x.style.background = pc; pips.append(x); }
-      row.append(h("span", "", label), pips, h("span", "v", value));
-      row.title = tip;
-      rows.append(row);
-    };
-    const pm = (x, d) => `±${x.toFixed(d)}`;
-    const vs = (p) => (p >= 60 ? "steadier than most" : p >= 40 ? "about as steady as most" : "less steady than most");
-    const dipTip = (what, d, usual, mid, p) => `${what} usually lands within ±${d} of the ${mid} average (players who average the same: ±${usual}), ${vs(p)}. Drops in matches the team was expected to lose count less.`;
-    if (Number.isFinite(c.st)) line("KAST", c.part.t, `±${c.st.toFixed(1)}%`, `KAST (rounds with a kill, assist, survival or trade) usually lands within ±${c.st.toFixed(1)}% of the ${c.mt.toFixed(1)}% average`
-      + ` (players who average the same: ±${c.usual.t.toFixed(1)}%), ${vs(c.part.t)}. Drops in matches the team was expected to lose count less.`);
-    line("Bad games", c.part.b, `${c.badShown} / ${c.games}`, `${c.bad} of the last ${c.games} games were under ${Math.max(0, c.mr - conBadGap(c.mr)).toFixed(2)} rating, well below ${you ? "your" : "their"} ${c.mr.toFixed(2)} average.`
-      + (c.dogBad ? ` ${c.dogBad} of them came in match${c.dogBad === 1 ? "" : "es"} ${you ? "you were" : "they were"} expected to lose (under ${Math.round(CON_DOG_FULL * 100)}% win chance), so ${c.dogBad === 1 ? "it counts" : "they count"} less.` : "")
-      + " A typical player has 5 in 30.");
-    line("ADR", c.part.a, pm(c.sa, 1), dipTip("ADR", c.sa.toFixed(1), c.usual.a.toFixed(1), c.ma.toFixed(1), c.part.a)
-      + ` Big games in matches the team was clearly expected to win (over ${Math.round(CON_FAV_FULL * 100)}% win chance) count less${c.favUp ? ` (${c.favUp} of them here)` : ""}.`);
-    line("K/D", c.part.k, pm(c.sk, 2), `K/D over the last ${c.kn} games is ${c.mk.toFixed(2)} (kills ÷ deaths). A single game usually lands within ±${c.sk.toFixed(2)} of it`
-      + ` (players with the same K/D: ±${c.usual.k.toFixed(2)}), ${vs(c.part.k)}. Drops in matches the team was expected to lose count less.`);
-    const rw = h("div", "rw");
-    rw.append(ring, rows);
-    const say = h("div", "say");
-    const avg = h("b", "", c.mr.toFixed(2));
-    if (c.score >= 60) say.append(`${you ? "You stay" : "Stays"} close to ${you ? "your" : "their"} `, avg, " average more often than most players who average about the same.");
-    else if (c.score >= 40) say.append(`About as steady around ${you ? "your" : "their"} `, avg, " average as most players who average about the same.");
-    else say.append(`${you ? "You swing" : "Swings"} further from ${you ? "your" : "their"} `, avg, " average than most players who average about the same.");
-    box.append(rw, say);
-    if (conGraph) {
-      if (trend?.length >= 2) box.append(conGraphEl(trend));
-      else if (canGraph) box.append(h("div", "few gw", trend ? "Couldn't load the graph. Trying again in a minute." : "Loading the graph…"));
-    }
-    root.append(st, box);
-    if (after) after.after(host); else card.append(host);
-  }
-  // v5.5.2 (Miroslav): the score after each of the last 30 games. The line takes each tier's colour where it runs
-  // through that tier's band (a gradient with hard stops at 20/40/60/80); dots in their own tier colour.
-  function conGraphEl(trend) {
-    const W = 400, H = 112, L = 22, Rr = 6, T = 6, B = 6, n = trend.length;
-    const x = (i) => L + ((W - L - Rr) * i) / Math.max(1, n - 1), y = (v) => T + ((H - T - B) * (100 - v)) / 100;
-    const tiers = [...CON_TIERS].reverse(); // low → high: [floor, word, colour]
-    const id = `cg${Math.random().toString(36).slice(2, 8)}`;
-    let stops = "", bands = "", grid = "";
-    for (let i = tiers.length - 1; i >= 0; i--) { // top (high) to bottom
-      const lo = tiers[i][0], hi = i === tiers.length - 1 ? 100 : tiers[i + 1][0], col = tiers[i][2];
-      const o1 = ((100 - hi) / 100) * 100, o2 = ((100 - lo) / 100) * 100;
-      stops += `<stop offset="${o1}%" stop-color="${col}"/><stop offset="${o2}%" stop-color="${col}"/>`;
-      bands += `<rect x="${L}" y="${y(hi)}" width="${W - L - Rr}" height="${y(lo) - y(hi)}" fill="${col}" opacity=".05"/>`;
-      if (lo > 0) grid += `<line x1="${L}" x2="${W - Rr}" y1="${y(lo)}" y2="${y(lo)}" stroke="#ffffff" stroke-opacity=".07" stroke-dasharray="2 3"/>`
-        + `<text x="${L - 5}" y="${y(lo) + 3}" text-anchor="end" font-size="9" fill="#5f5f68">${lo}</text>`;
-    }
-    const pts = trend.map((p, i) => `${x(i).toFixed(1)},${y(p.score).toFixed(1)}`).join(" ");
-    const dots = trend.map((p, i) => {
-      const [, word, col] = conTier(p.score);
-      const last = i === n - 1;
-      const when = p.ago === 0 ? "Now" : `${p.ago} game${p.ago === 1 ? "" : "s"} ago`;
-      return `<circle cx="${x(i).toFixed(1)}" cy="${y(p.score).toFixed(1)}" r="${last ? 3.6 : 2.2}" fill="${col}" stroke="#0e0e11" stroke-width="${last ? 1.5 : 1}"><title>${when}: ${p.score} ${word}</title></circle>`;
-    }).join("");
-    const g = h("div", "gr");
-    g.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${y(100)}" x2="0" y2="${y(0)}">${stops}</linearGradient></defs>`
-      + `${bands}${grid}<polyline points="${pts}" fill="none" stroke="url(#${id})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${dots}</svg>`;
-    const first = trend[0].score, now = trend[n - 1].score, d = now - first;
-    const cap = h("div", "cap");
-    const right = h("span");
-    right.append("Now ", h("b", "", String(now)), ` (${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.abs(d)})`);
-    cap.append(h("span", "", `${trend[0].ago} games ago: ${first}`), right);
-    g.append(cap);
-    return g;
-  }
-  // ---------- Behaviour index: sanctions in the last 30 days (v5.3.3; 45 from v6.6.2 to v7.1.1) ----------
-  // The score only picks the rank; since v7.1.3 no number is shown anywhere (Miroslav), and no bar since v7.1.4.
-  // Miroslav picked mockup 2 (shield, score bar, count chips). Until v6.0.8 a section under Consistency in the
-  // "Last 30 games" card; since v6.0.9 its own card in the profile's left column, where the Level outlook was
-  // (under Plays like). Starts at 100; each sanction in the last BEH_DAYS days takes points, fading from full
-  // (today) to three quarters (30 days ago). Cheating / anti-cheat / smurf / account sharing caps the score at 10.
-  // (Penalties raised in v6.5.3, Miroslav: dodge 15, abandon 20, team damage 20, toxic 30.) On 1,338 active players (Dec 2026, old points): 85% Clean, 11% Good, ~4% lower; 55% had at least one sanction,
-  // nearly all missed accepts, so those cost little. One request per profile, cached like the others.
-  const BEH_BOX = "data-kee-behaviour";
-  const BEH_DAYS = 30; // back to 30 in v7.1.3 (Miroslav)
-  const BEH_QUERY = `query ($s: bigint!, $d: timestamptz!) { player_sanctions(where: { player_steam_id: { _eq: $s }, created_at: { _gte: $d } },
-    order_by: { created_at: desc }) { type reason created_at remove_sanction_date } }`;
-  // [match, chip label, points, kind]; the first match wins. kind: min (grey), mid (orange), bad (red), rev (purple→red), cap.
-  const BEH_RULES = [
-    [/cheat|aim assist|mercurial|smurf|account shar|multiple acc/, null, 0, "cap"],
-    [/toxic|hate|grief|ghost|unsports|harass|discrim/, null, 30, "bad"],
-    [/team damage/, "Team damage", 20, "bad"],
-    [/left a match/, "Abandoned", 20, "bad"],
-    [/did not join/, "Dodged", 15, "mid"],
-    [/did not accept/, "Missed accept", 1, "min"], // 1 since v6.6.5 (Miroslav: not that harsh)
-    [/under review/, null, 8, "rev"], // purple→red chip, same cost as other reasons (v7.0.6, Miroslav)
-  ];
-  const BEH_LIFTED = 2; // an anti-cheat flag Karasu already lifted: a flat 2, no fade (10 in v6.7.6, 2 since v6.7.7, Miroslav)
-  const BEH_TIERS = [[90, "Trusted", "#34d399"], [75, "Good", "#e4e4e7"], [50, "Sketchy", "#fb7a3c"], [25, "Problematic", "#f05252"], [0, "Toxic", "#c026d3"]]; // Toxic: purple→red combo (v6.5.7, .bh.tox)
-  // The rank as shown, the same on the profile card, hover card and Compare (v7.3.4): [rank, word, colour].
-  // Special words sit below Toxic (rank 0). An "Account under review" sanction, lifted or not, reads Flagged (Miroslav);
-  // a lifted anti-cheat flag on its own doesn't.
-  function behRank(b) {
-    const [min, word, col] = BEH_TIERS.find((t) => b.score >= t[0]);
-    if (b.cheat) return b.flag ? [-1, "Flagged", "#ff2d2d"] : [-4, "Cheating", "#ff2d2d"];
-    if (b.acct) return b.perm ? [-3, "Banned", col] : [-2, "Unsportsmanlike", col]; // permanent account ban reads Banned (v6.5.6, Miroslav)
-    if (b.review) return [-1, "Flagged", "#ff2d2d"];
-    return [min, word, col];
-  }
-  const behaviours = new Map(); // steam -> result, null while loading, { failed }
-  const behTitle = (s) => s.trim().replace(/\s+/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
-  function behaviourOf(rows) {
-    const now = Date.now();
-    let pts = 0, cap = false, cheat = false, perm = false, acct = false, flag = true, review = false, lifted = 0;
-    const chips = new Map(); // label -> { n, kind, dates }
-    let active = null;
-    for (const x of rows) {
-      const reason = (x.reason || "").toLowerCase(), at = new Date(x.created_at).getTime();
-      if (!Number.isFinite(at)) continue;
-      const age = Math.max(0, (now - at) / 86400000);
-      const rule = BEH_RULES.find((r) => r[0].test(reason)) || [null, null, x.type === "warn" ? 15 : 8, x.type === "warn" ? "mid" : "min"];
-      let [, label, p, kind] = rule;
-      if (!label) label = x.type === "warn" && kind !== "cap" ? "Warning" : behTitle(x.reason || x.type || "Sanction");
-      // An anti-cheat flag (Mercurial / AI aim assist, not a staff cheating ban) that Karasu has already lifted
-      // costs a flat BEH_LIFTED points instead of zeroing the score (v6.7.6, Miroslav); its chip stays red (v6.7.8).
-      const liftedAt = x.remove_sanction_date ? new Date(x.remove_sanction_date).getTime() : NaN;
-      if (kind === "cap" && /aim assist|mercurial|anti-?cheat/.test(reason) && liftedAt <= now) {
-        lifted += BEH_LIFTED;
-        const c = chips.get(label + "\u0000lifted") || { n: 0, kind: "bad", dates: [], lifted: true, name: label };
-        c.n++; c.dates.push(at);
-        chips.set(label + "\u0000lifted", c); // its own chip, struck through (v6.7.9), apart from a flag still active
-        continue;
-      }
-      if (x.type === "warn" && kind !== "cap") p = Math.max(p, 15);
-      if (kind === "cap") cap = true;
-      if (/under review/.test(reason)) review = true;
-      // Cheating bans and anti-cheat flags (Mercurial, AI aim assist) read "Cheating" instead of Toxic (v6.5.1).
-      // Anti-cheat flags alone (Mercurial high/extreme suspicion, AI aim assist) read "Flagged" (v6.7.5, Miroslav);
-      // a staff cheating ban still reads "Cheating".
-      if (/cheat|aim assist|mercurial/.test(reason)) { cheat = true; if (!/aim assist|mercurial|anti-?cheat/.test(reason)) flag = false; }
-      // A permanent smurf / multiple accounts / account sharing sanction is 0 too (v6.5.4, Miroslav); a timed one caps at 10.
-      else if (kind === "cap" && x.type !== "warn" && !x.remove_sanction_date) perm = true;
-      // Smurf / multiple accounts / account sharing reads "Unsportsmanlike" instead of the tier word (v6.5.5, Miroslav).
-      if (kind === "cap" && !/cheat|aim assist|mercurial/.test(reason)) acct = true;
-      else pts += p * (1 - 0.25 * age / BEH_DAYS); // full → ¾ over the window (v6.5.3)
-      const c = chips.get(label) || { n: 0, kind: kind === "cap" ? "bad" : kind, dates: [] };
-      c.n++; c.dates.push(at);
-      chips.set(label, c);
-      const until = x.remove_sanction_date ? new Date(x.remove_sanction_date).getTime() : null;
-      if (x.type !== "warn" && (until === null ? kind === "cap" : until > now) && (!active || until === null || (active.until !== null && until > active.until))) active = { until, label };
-    }
-    let score = Math.max(0, Math.round(100 - pts - lifted));
-    if (cap) score = Math.min(10, score);
-    if (cheat || perm) score = 0; // a cheating ban or anti-cheat flag is 0 / 100 (v6.5.2, Miroslav)
-    const order = { bad: 0, rev: 0, mid: 1, min: 2 };
-    return { score, n: rows.length, active, cheat, flag: cheat && flag, acct, perm, review, chips: [...chips].map(([label, c]) => ({ ...c, label: c.name || label })).sort((a, b) => order[a.kind] - order[b.kind] || b.n - a.n) };
-  }
-  async function loadBehaviour(steam, re) {
-    if (!re) behaviours.set(steam, null);
-    try {
-      // Day-rounded start so the cache key stays the same all day.
-      const d = new Date(Date.now() - BEH_DAYS * 86400000); d.setUTCHours(0, 0, 0, 0);
-      const data = await lq(BEH_QUERY, { s: steam, d: d.toISOString() }, TTL.sanctions, null, null, () => loadBehaviour(steam, true));
-      if (!data?.player_sanctions) throw new Error("no data");
-      // The query starts at midnight; keep only the real last BEH_DAYS days.
-      const from = Date.now() - BEH_DAYS * 86400000;
-      behaviours.set(steam, behaviourOf(data.player_sanctions.filter((x) => new Date(x.created_at).getTime() >= from)));
-    } catch { if (!re) failedCard(behaviours, steam, decorateBehaviour); }
-    if (alive()) decorateBehaviour();
-  }
-  const BEH_CSS = `
-    :host { display: block; margin-top: 8px; font-family: inherit; }
-    .bh { --c: #34d399; position: relative; overflow: hidden; padding: 10px 11px 10px 13px; border-radius: 10px; color: #8f8c84;
-      background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--c) 12%, transparent), transparent 55%), linear-gradient(180deg, #16181f, #0f1116);
-      border: 1px solid rgba(255,255,255,.07); box-shadow: 0 8px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04);
-      line-height: 1.3; animation: in .35s ease-out both; }
-    .bh::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--c); box-shadow: 0 0 12px var(--c); }
-    @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
-    @media (prefers-reduced-motion: reduce) { .bh { animation: none; } }
-    .top { display: flex; align-items: center; gap: 11px; }
-    .top svg { flex: none; display: block; }
-    .mid { flex: 1; min-width: 0; }
-    .line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-    .ttl { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #fff; }
-    .info { width: 13px; height: 13px; border-radius: 50%; border: 1px solid #55555e; color: #77777f; font-size: 9px; font-weight: 700;
-      display: inline-flex; align-items: center; justify-content: center; cursor: help; }
-    .sc { white-space: nowrap; } .sc span { font-size: 15px; font-weight: 800; }
-    .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
-    .chip { flex: none; white-space: nowrap; font-size: 11px; padding: 3px 7px; border-radius: 5px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); color: #c9c9cf; cursor: default; }
-    .chip b { color: #fff; margin-left: 2px; }
-    .chip.mid { border-color: rgba(251,122,60,.4); color: #fdba74; background: rgba(251,122,60,.07); }
-    .chip.bad { border-color: rgba(240,82,82,.45); color: #fca5a5; background: rgba(240,82,82,.08); }
-    .chip.rev { border-color: rgba(192,38,211,.55); color: #f0abfc; background: linear-gradient(90deg, rgba(168,85,247,.24), rgba(239,68,68,.22)); }
-    .chip.lifted s { text-decoration: line-through; text-decoration-thickness: 1.5px; }
-    .chip.ok { border-color: rgba(52,211,153,.3); color: #6ee7b7; background: rgba(52,211,153,.06); }
-    .chip.now { border-color: rgba(240,82,82,.6); color: #fff; background: rgba(240,82,82,.18); }
-    .foot { font-size: 11px; color: #6f6f78; margin-top: 6px; }
-    /* Cheating (v6.5.2): the whole card goes red, not just the accent bar. */
-    .bh.cheat { background: radial-gradient(130% 170% at 0% 0%, rgba(255,45,45,.34), transparent 60%), linear-gradient(180deg, #2a1013, #180a0c);
-      border-color: rgba(255,45,45,.55); box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 18px rgba(255,45,45,.28), inset 0 1px 0 rgba(255,120,120,.12); color: #e9a3a3; }
-    .bh.cheat::before { width: 4px; box-shadow: 0 0 16px var(--c), 0 0 4px var(--c); }
-    .bh.cheat .sc span { text-shadow: 0 0 10px rgba(255,45,45,.6); }
-    .bh.cheat .foot { color: #b46a6a; }
-    /* Toxic (v6.5.7, Miroslav): purple→red combo on the word, accent bar and card glow. */
-    .bh.tox { background: radial-gradient(120% 160% at 0% 0%, rgba(168,85,247,.2), transparent 55%), radial-gradient(120% 160% at 100% 100%, rgba(239,68,68,.14), transparent 60%), linear-gradient(180deg, #1a1520, #120f16);
-      border-color: rgba(192,38,211,.35); }
-    .bh.tox::before { background: linear-gradient(180deg, #a855f7, #ef4444); box-shadow: 0 0 12px rgba(192,38,211,.7); }
-    .bh.tox .sc span { background: linear-gradient(90deg, #c084fc, #ef4444); -webkit-background-clip: text; background-clip: text; color: transparent !important; }
-  `;
-  // tox (v6.5.7): purple→red gradient stroke for the Toxic tier.
-  const behShield = (col, ok, tox) => `<svg width="32" height="37" viewBox="0 0 38 44" aria-hidden="true">`
-    + (tox ? `<defs><linearGradient id="kbtx" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c084fc"/><stop offset="1" stop-color="#ef4444"/></linearGradient></defs>` : "")
-    + `<path d="M19 2 L35 8 V21 C35 32 27 39 19 42 C11 39 3 32 3 21 V8 Z" fill="${col}22" stroke="${tox ? "url(#kbtx)" : col}" stroke-width="2.2"/>`
-    + (ok ? `<path d="M12 22 l5 5 l9 -11" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
-      : tox ? `<path d="M19 11.5c-5.2 0-8.4 3.4-8.4 7.9 0 2.7 1.2 4.5 3.1 5.5v2.7c0 .8.6 1.4 1.4 1.4h7.8c.8 0 1.4-.6 1.4-1.4v-2.7c1.9-1 3.1-2.8 3.1-5.5 0-4.5-3.2-7.9-8.4-7.9z" fill="url(#kbtx)"/><circle cx="15.6" cy="20" r="2.1" fill="#140f18"/><circle cx="22.4" cy="20" r="2.1" fill="#140f18"/><path d="M19 22.6l-1.2 2.1h2.4z" fill="#140f18"/><path d="M16.8 26.6v2.4M19 26.6v2.4M21.2 26.6v2.4" stroke="#140f18" stroke-width="0.9"/>` // skull instead of "!" for Toxic (v6.5.7, Miroslav)
-      : `<path d="M19 13 V24" stroke="${col}" stroke-width="3" stroke-linecap="round"/><circle cx="19" cy="30" r="1.9" fill="${col}"/>`) + "</svg>";
-  let behKey = "";
-  function decorateBehaviour() {
-    const old = document.querySelectorAll(`[${BEH_BOX}]`);
-    const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    const card = document.querySelector(".profile-identity-standing");
-    if (!steam || !card || !apiFeat("featProfile")) { old.forEach((x) => x.remove()); behKey = ""; return; }
-    if (!behaviours.has(steam)) loadBehaviour(steam);
-    const b = behaviours.get(steam);
-    // Under Plays like, where the Level outlook was (v6.0.9).
-    const after = card.querySelector(`:scope > [${PBOX}]`);
-    const key = `${steam}|${b ? `${b.score}|${b.n}|${b.active?.until}|${b.cheat}|${b.flag}|${b.acct}|${b.perm}|${b.review}` : "…"}`;
-    const host0 = old[0];
-    if (key === behKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
-    old.forEach((x) => x.remove());
-    behKey = key;
-    if (b == null) { const sk = skeleton(BEH_BOX, [34, 90]); if (after) after.after(sk); else card.append(sk); return; } // still loading (v6.2.1)
-    if (!b || b.failed) return;
-    const [rank, word, col] = behRank(b);
-    const you = onMyProfile();
-    const host = document.createElement("div");
-    host.setAttribute(BEH_BOX, "");
-    const root = host.attachShadow({ mode: "open" });
-    const st = document.createElement("style");
-    st.textContent = BEH_CSS;
-    const box = h("div", "bh");
-    box.style.setProperty("--c", col);
-    if (word === "Cheating" || word === "Flagged") box.classList.add("cheat");
-    else if (word === "Toxic") box.classList.add("tox");
-    const top = h("div", "top");
-    top.innerHTML = behShield(col, rank >= 75, box.classList.contains("tox"));
-    top.title = `Behavior: ${word}`;
-    const mid = h("div", "mid");
-    const line = h("div", "line");
-    const info = h("span", "info", "i");
-    info.title = `How well ${you ? "you have" : "this player has"} behaved in the last ${BEH_DAYS} days, from Karasu's sanctions. Everyone starts at Trusted and drops from there: Good, Sketchy, Problematic, Toxic.`
-      + " Missed accepts barely count. Dodges (not joining) and warnings count more, abandoning a match and team damage more still, and toxicity, griefing, ghosting or hate speech the most."
-      + " Older sanctions count a bit less. A smurf or account sharing sanction shows as Unsportsmanlike (Banned if permanent), a cheating ban as Cheating, and an anti-cheat flag or an account under review as Flagged. An anti-cheat flag Karasu has already lifted barely counts.";
-    const ttl = h("span", "ttl");
-    ttl.append("Behavior", info);
-    const sc = h("span", "sc");
-    const w = h("span", "", word);
-    w.style.color = col;
-    sc.append(w);
-    line.append(ttl, sc);
-    mid.append(line); // the score bar went in v7.1.4 (Miroslav: it gave the score away)
-    top.append(mid);
-    const chips = h("div", "chips");
-    const day = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-    if (b.active && !(word === "Banned" && b.active.until === null)) { // no second "Banned" next to the word
-      const c = h("span", "chip now", b.active.until === null ? "Banned" : `Restricted until ${new Date(b.active.until).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`);
-      c.title = `${you ? "You are" : "This player is"} restricted right now (${b.active.label.toLowerCase()}).`;
-      chips.append(c);
-    }
-    if (!b.chips.length) chips.append(h("span", "chip ok", `No sanctions in the last ${BEH_DAYS} days`));
-    for (const c of b.chips) {
-      const x = h("span", `chip ${c.kind}${c.lifted ? " lifted" : ""}`);
-      x.append(h("s", "", c.label), h("b", "", `×${c.n}`)); // the label element is <s> only on a lifted anti-cheat flag (below)
-      if (!c.lifted) x.firstChild.replaceWith(c.label);
-      x.title = `${c.label}${c.lifted ? " (lifted by Karasu, barely counts)" : ""}: ${c.dates.map(day).join(", ")}`;
-      chips.append(x);
-    }
-    box.append(top, chips);
-    if (b.chips.length) box.append(h("div", "foot", `Sanctions in the last ${BEH_DAYS} days`));
-    root.append(st, box);
-    if (after) after.after(host); else card.append(host);
-  }
 
   // ---------- Best map: under Recent matches (v5.3.3) ----------
   // Miroslav picked mockup 1 (big banner for the best map, a line for the worst) with a toggle that opens
-  // mockup 2 (every map: win-rate bar, W–L, HLTV). Last BM_MAPS maps. Best = win rate plus half the map
+  // mockup 2 (every map: win-rate bar, W–L, HLTV). Karasu's API counts the last 100 rated 5v5 matches. Best = win rate plus half the map
   // HLTV's lead over their overall HLTV, both pulled toward the player's overall numbers by BM_PRIOR
   // games, so one 1–0 map doesn't win; a map needs BM_MIN games to be best or worst.
   const BM_BOX = "data-kee-bestmap";
-  const BM_MAPS = 100, BM_MIN = 3, BM_PRIOR = 3;
-  const BM_QUERY = `query ($s: bigint!) {
-    w: v_player_map_wins(where: { steam_id: { _eq: $s } }, order_by: { started_at: desc }, limit: ${BM_MAPS}) { match_id started_at map { name label } }
-    l: v_player_map_losses(where: { steam_id: { _eq: $s } }, order_by: { started_at: desc }, limit: ${BM_MAPS}) { match_id started_at map { name label } }
-    h: v_player_match_map_hltv(where: { steam_id: { _eq: $s } }, order_by: { match: { started_at: desc_nulls_last } }, limit: ${BM_MAPS}) { match_id hltv_rating adr } }`;
-  const bestMaps = new Map(); // steam -> result, null while loading, { failed }
+  const BM_MIN = 3, BM_PRIOR = 3;
   let bmOpen = false; // "All N maps" open; v6.2.1 remembered across reloads (local uiFold.bmOpen)
-  function bestMapOf(data) {
-    const games = [...(data.w || []).map((x) => ({ ...x, win: 1 })), ...(data.l || []).map((x) => ({ ...x, win: 0 }))]
-      .filter((x) => x.map?.name).sort((a, b) => String(b.started_at).localeCompare(String(a.started_at))).slice(0, BM_MAPS);
-    const hl = new Map((data.h || []).map((x) => [x.match_id, { r: Number(x.hltv_rating), a: Number(x.adr) }]));
-    const by = new Map();
-    for (const g of games) {
-      const m = by.get(g.map.name) || { name: g.map.name, label: mapLabel(g.map), w: 0, l: 0, r: [], a: [] };
-      g.win ? m.w++ : m.l++;
-      const s = hl.get(g.match_id);
-      if (s && Number.isFinite(s.r)) { m.r.push(s.r); if (Number.isFinite(s.a)) m.a.push(s.a); }
-      by.set(g.map.name, m);
-    }
-    if (!games.length) return { games: 0, maps: [] };
-    const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
-    const wAll = games.filter((g) => g.win).length / games.length;
-    const allR = [...by.values()].flatMap((m) => m.r), rAll = avg(allR) ?? 1;
-    const maps = [...by.values()].map((m) => {
-      const n = m.w + m.l, hr = avg(m.r);
-      const ws = (m.w + BM_PRIOR * wAll) / (n + BM_PRIOR);
-      const rs = hr == null ? rAll : (hr * m.r.length + BM_PRIOR * rAll) / (m.r.length + BM_PRIOR);
-      return { ...m, n, wr: m.w / n, hr, adr: avg(m.a), score: ws + 0.5 * (rs - rAll) };
-    }).sort((a, b) => b.n - a.n || b.score - a.score);
-    const ok = maps.filter((m) => m.n >= BM_MIN).sort((a, b) => b.score - a.score);
-    const best = ok[0] || null, worst = ok.length >= 2 ? ok[ok.length - 1] : null;
-    return { games: games.length, maps: [...maps].sort((a, b) => (b.n >= BM_MIN) - (a.n >= BM_MIN) || b.score - a.score), best, worst };
+  function bestMapOf(d) {
+    const num = (x) => (x == null || !Number.isFinite(Number(x)) ? null : Number(x));
+    const all = (d?.maps || []).filter((x) => x?.map && Number(x.played) > 0).map((x) => {
+      const n = Number(x.played), w = Math.min(n, Number(x.wins) || 0);
+      return { name: x.map, label: mapLabel(x.map), n, w, l: n - w, wr: w / n, hr: num(x.rating), adr: num(x.adr) };
+    });
+    const games = all.reduce((t, m) => t + m.n, 0);
+    if (!games) return { games: 0, maps: [] };
+    const rated = all.filter((m) => m.hr != null), rn = rated.reduce((t, m) => t + m.n, 0);
+    const wAll = all.reduce((t, m) => t + m.w, 0) / games, rAll = rn ? rated.reduce((t, m) => t + m.hr * m.n, 0) / rn : 1;
+    const maps = all.map((m) => {
+      const ws = (m.w + BM_PRIOR * wAll) / (m.n + BM_PRIOR);
+      const rs = m.hr == null ? rAll : (m.hr * m.n + BM_PRIOR * rAll) / (m.n + BM_PRIOR);
+      return { ...m, score: ws + 0.5 * (rs - rAll) };
+    }).sort((a, b) => (b.n >= BM_MIN) - (a.n >= BM_MIN) || b.score - a.score);
+    const ok = maps.filter((m) => m.n >= BM_MIN);
+    return { games, maps, best: ok[0] || null, worst: ok.length >= 2 ? ok[ok.length - 1] : null };
   }
-  async function loadBestMap(steam, re) {
-    if (!re) bestMaps.set(steam, null);
-    try {
-      const data = await lq(BM_QUERY, { s: steam }, statTtl(steam), null, null, () => loadBestMap(steam, true));
-      if (!data?.w) throw new Error("no data");
-      bestMaps.set(steam, bestMapOf(data));
-    } catch { if (!re) failedCard(bestMaps, steam, decorateBestMap); }
-    if (alive()) decorateBestMap();
+  // The profile you're looking at, from the API: Best map and Total matches share this one request.
+  const profiles = new Map(); // steam -> the API's player, null while loading, { failed }
+  const profileOf = (steam) => {
+    if (!profiles.has(steam)) loadProfile(steam);
+    return profiles.get(steam);
+  };
+  async function loadProfile(steam) {
+    if (noApi()) return false;
+    profiles.set(steam, null);
+    const here = () => location.pathname.startsWith(`/players/${steam}`), put = (d) => {
+      profiles.set(steam, d);
+      if (alive()) { decorateTotalMatches(); decorateBestMap(); }
+    };
+    try { put(await getPlayer(steam, { ttl: statTtl(steam), prio: 4, want: here, fresh: put })); }
+    catch { failedCard(profiles, steam, () => { decorateTotalMatches(); decorateBestMap(); }); put(profiles.get(steam)); }
   }
   const BM_CSS = `
     :host { display: block; font-family: inherit; }
@@ -6668,8 +4544,7 @@
     const card = document.querySelector('section.profile-summary-panel[aria-label="Recent matches"]')
       || document.querySelector("ul.profile-form-matches")?.closest("section");
     if (!steam || !card || !apiFeat("featProfile")) { old.forEach((x) => x.remove()); bmKey = ""; return; }
-    if (!bestMaps.has(steam)) loadBestMap(steam);
-    const r = bestMaps.get(steam);
+    const p0 = profileOf(steam), r = p0 && (p0.failed ? p0 : bestMapOf(p0));
     const after = card.querySelector(`:scope > [${TM_BOX}]`) || card.querySelector(":scope > ul.profile-form-matches");
     const key = `${steam}|${bmOpen}|${r ? `${r.games}|${r.best?.name}|${r.best?.w}-${r.best?.l}|${r.worst?.name}` : "…"}`;
     const host0 = old[0];
@@ -6687,10 +4562,10 @@
     const head = h("div", "head");
     const ttl = h("span", "ttl");
     const info = h("span", "info", "i");
-    info.title = `The map with the best mix of win rate and HLTV rating in the last ${r.games} maps. Maps with few games are pulled toward the`
+    info.title = `The map with the best mix of win rate and HLTV rating in the last ${r.games} rated 5v5 matches. Maps with few games are pulled toward the`
       + ` player's usual numbers, and a map needs ${BM_MIN} games to count as best or worst.`;
     ttl.append("Best map", info);
-    head.append(ttl, h("small", "", `last ${r.games} map${r.games === 1 ? "" : "s"}`));
+    head.append(ttl, h("small", "", `last ${r.games} match${r.games === 1 ? "" : "es"}`));
     const b = r.best;
     const hero = h("div", "art hero");
     hero.style.backgroundImage = `url("${mapArt(b.name)}")`;
@@ -6701,9 +4576,9 @@
     if (b.hr != null) ms.append(stat(b.hr.toFixed(2), "HLTV", hltvTone(b.hr)));
     if (b.adr != null) ms.append(stat(String(Math.round(b.adr)), "ADR"));
     const wr = h("div", "wr");
-    const p = h("div", "p", `${Math.round(b.wr * 100)}%`);
-    p.style.color = bmWinCol(b.wr);
-    wr.append(p, h("small", "", `win rate · ${b.n} maps`));
+    const pc = h("div", "p", `${Math.round(b.wr * 100)}%`);
+    pc.style.color = bmWinCol(b.wr);
+    wr.append(pc, h("small", "", `win rate · ${b.n} game${b.n === 1 ? "" : "s"}`));
     hero.append(sh, h("span", "crown", "★ BEST MAP"), h("div", "mn", b.label), ms, wr);
     hero.title = `${b.label}: won ${b.w} of ${b.n}${b.hr != null ? `, average HLTV ${b.hr.toFixed(2)}` : ""}.`;
     box.append(head, hero);
@@ -6747,44 +4622,10 @@
     if (after) after.after(host); else card.append(host);
   }
 
-  // ---------- Mercurial: moved from the profile's left card to under Consistency (v7.9.8, Miroslav) ----------
+  // ---------- Mercurial: moved from the profile's left card to the middle (v7.9.8, Miroslav) ----------
   // Karasu's own button (left card) is hidden while ours stands in the middle; a click on ours clicks it, so it still opens
-  // the Mercurial tab. One row per score with how many demos got it and when the latest one was scanned. Karasu's summary
-  // answer holds the counts and the 5 newest demos, so only a score older than those needs one more small request.
-  const MC_BOX = "data-kee-mercurial", MC_API = "https://api.karasu.live/mercurial/players/";
-  const MC_BANDS = [["clean", "Clean", "hsl(142 70% 45%)"], ["low", "Low", "hsl(88 60% 48%)"], ["moderate", "Moderate", "hsl(45 95% 55%)"],
-    ["high", "High", "hsl(25 90% 55%)"], ["extreme", "Extreme", "hsl(0 80% 58%)"]]; // Karasu's own names and colours
-  const mercurials = new Map(); // steam -> { total, n: { band: count }, at: { band: ISO date }, last: { b, at, map } }, null while loading, { failed }
-  const mcLatest = (list, band) => (Array.isArray(list) ? list : []).filter((x) => x?.suspicionBand === band && !isNaN(new Date(x.analyzedAt)))
-    .map((x) => x.analyzedAt).sort((a, b) => new Date(b) - new Date(a))[0] || null;
-  async function loadMercurial(steam, re) {
-    if (noApi()) return;
-    if (!re) mercurials.set(steam, null);
-    const ask = async (path) => {
-      const r = await kFetch(MC_API + encodeURIComponent(steam) + path, { credentials: "omit" });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.json();
-    };
-    try {
-      const { data } = await cached(`mercurial2 ${steam}`, statTtl(steam), async () => {
-        const d = await ask(""), g = d?.aggregate;
-        if (!d?.available || !g?.suspicionDistribution) return { total: 0, n: {}, at: {} }; // private, not analysed yet...
-        const out = { total: Number(g.demosAnalyzed) || 0, n: {}, at: {} };
-        const last = (Array.isArray(d.recentReports) ? d.recentReports : []).filter((x) => x && MC_BANDS.some(([b]) => b === x.suspicionBand) && !isNaN(new Date(x.analyzedAt)))
-          .sort((a, b) => new Date(b.analyzedAt) - new Date(a.analyzedAt))[0];
-        if (last) out.last = { b: last.suspicionBand, at: last.analyzedAt, map: String(last.map || "") };
-        await Promise.all(MC_BANDS.map(async ([b]) => {
-          out.n[b] = Number(g.suspicionDistribution[b]) || 0;
-          if (!out.n[b]) return;
-          out.at[b] = mcLatest(d.recentReports, b);
-          if (!out.at[b]) { try { out.at[b] = mcLatest((await ask(`/reports?offset=0&band=${b}`))?.items, b); } catch { /* the row just has no date */ } }
-        }));
-        return out;
-      }, undefined, () => loadMercurial(steam, true));
-      mercurials.set(steam, data);
-    } catch { if (!re) failedCard(mercurials, steam, decorateMercurial); }
-    if (alive()) decorateMercurial();
-  }
+  // the Mercurial tab. It says what Karasu's button says and asks for nothing.
+  const MC_BOX = "data-kee-mercurial";
   const MC_CSS = `
     :host { display: block; font-family: inherit; }
     .mc { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
@@ -6838,16 +4679,14 @@
     const card = profileFormCard(), src = document.querySelector("button.mercurial-summary");
     const show = (b) => { b.style.removeProperty("display"); b.removeAttribute("data-kee-moved"); };
     if (!steam || !card || !src || !feat("featProfile")) { old.forEach((x) => x.remove()); document.querySelectorAll("button.mercurial-summary[data-kee-moved]").forEach(show); mcKey = ""; return; }
-    if (!noApi() && !mercurials.has(steam)) loadMercurial(steam);
-    const m = noApi() ? null : mercurials.get(steam);
     const pill = src.querySelector(".mercurial-summary__band"), band = pill?.textContent.trim() || "", col = pill?.style.getPropertyValue("--band").trim() || "#a1a1aa";
     const note = band ? "" : src.querySelector(".mercurial-summary__note")?.textContent.trim() || "";
-    const key = `${steam}|${band}|${note}|${m ? JSON.stringify(m) : "…"}`;
-    const after = card.querySelector(`:scope > [${CON_BOX}]`) || card.querySelector(":scope > .profile-rating-range") || card.querySelector(":scope > .profile-form-tiles");
+    const key = `${steam}|${band}|${note}`;
+    const after = card.querySelector(":scope > .profile-rating-range") || card.querySelector(":scope > .profile-form-tiles");
     if (!src.hasAttribute("data-kee-moved")) { src.style.setProperty("display", "none", "important"); src.setAttribute("data-kee-moved", ""); }
     const host0 = old[0];
     if (key === mcKey && old.length === 1 && host0.parentElement === card) {
-      if (after && host0.previousElementSibling !== after) after.after(host0); // Consistency just came in or redrew
+      if (after && host0.previousElementSibling !== after) after.after(host0);
       return;
     }
     old.forEach((x) => x.remove());
@@ -6863,69 +4702,15 @@
     img.src = "/partners/mercurial-logo.svg"; img.alt = "";
     hd.append(img, h("span", "nm", "Mercurial"));
     if (band) { const b = h("span", "bd", band); b.style.setProperty("--b", col); hd.append(b); } else if (note) hd.append(h("span", "nt", note));
-    if (m?.total) { const t = h("span", "tt"); const dm = h("span"); dm.append(h("b", "", m.total.toLocaleString()), m.total === 1 ? " demo" : " demos"); t.append(dm);
-      const none = MC_BANDS.filter(([b]) => !m.n[b]).length;
-      if (none) t.append(h("span", "", `· +${none} empty`));
-      hd.append(t); }
     hd.insertAdjacentHTML("beforeend", `<svg class="go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`);
     bx.append(hd);
-    if (m?.total) {
-      const rs = h("div", "rs"), year = new Date().getFullYear();
-      const day = (at) => at.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(at.getFullYear() === year ? {} : { year: "numeric" }) });
-      if (m.last) { // the newest scanned demo; a match Mercurial hasn't scanned yet isn't in Karasu's answer
-        const [, word, c] = MC_BANDS.find(([b]) => b === m.last.b), at = new Date(m.last.at), lm = h("div", "lm"), tag = h("span", "bd", word);
-        tag.style.setProperty("--b", c);
-        const mp = m.last.map.replace(/^(de|cs|ar|aim)_/, "").replace(/^./, (x) => x.toUpperCase());
-        lm.append(h("span", "k", "Last match"), tag);
-        if (mp) lm.append(h("span", "mp", mp));
-        lm.append(h("span", "d", day(at)));
-        lm.title = `The newest match Mercurial has scanned${mp ? ` (${mp})` : ""}: ${word}, scanned ${at.toLocaleString()}. A match played just now shows up once it's scanned.`;
-        rs.append(lm);
-      }
-      const fold = (el) => { const z = h("div", "zf"), zi = h("div"); zi.append(el); z.append(zi); return z; };
-      // The divider stays only where it has a visible score on both sides; otherwise it folds with the empty ones.
-      const some = (bs) => bs.some((b) => m.n[b] > 0), split = some(["clean", "low", "moderate"]) && some(["high", "extreme"]);
-      for (const [b, word, c] of MC_BANDS) {
-        if (b === "high") { const cut = h("div", "cut"); rs.append(split ? cut : fold(cut)); }
-        const n = m.n[b] || 0, at = m.at[b] ? new Date(m.at[b]) : null;
-        const r = h("div", n ? "r" : "r z"), t = h("span", "t"), fill = h("i");
-        r.style.setProperty("--b", c);
-        fill.style.width = `${n ? Math.max(3, Math.min(100, (n / m.total) * 100)) : 0}%`;
-        t.append(fill);
-        r.append(h("span", "k", word), t, h("span", "v", n.toLocaleString()),
-          h("span", "d", at ? day(at) : "–"));
-        r.title = n ? `${n.toLocaleString()} of ${m.total.toLocaleString()} demos scored ${word}${at ? `, the latest scanned ${at.toLocaleString()}` : ""}.` : `No demo scored ${word}.`;
-        rs.append(n ? r : fold(r));
-      }
-      bx.append(rs);
-    }
-    if (bx.querySelector(".zf")) bx.classList.add("fo");
-    const ghost = bx.cloneNode(true), wr = h("div", "wr");
-    ghost.classList.add("gh");
-    ghost.setAttribute("aria-hidden", "true");
-    wr.append(bx, ghost);
-    box.append(wr);
+    box.append(bx);
     root.append(h("style", "", MC_CSS), box);
     if (after) after.after(host); else card.append(host);
   }
 
   // ---------- Total matches played: between Recent matches and Best map (v5.8.9) ----------
-  // All-time count from players.total_matches (same field the match room's Matches count uses), with the
-  // all-time W–L split and the account's first day on Karasu. One small request per profile, cached.
   const TM_BOX = "data-kee-totalmatches";
-  const TM_QUERY = `query ($s: bigint!) { players(where: { steam_id: { _eq: $s } }, limit: 1) { total_matches wins losses
-    wins_competitive losses_competitive wins_wingman losses_wingman wins_duel losses_duel created_at } }`;
-  const totalMatches = new Map(); // steam -> player row, null while loading, { failed }
-  async function loadTotalMatches(steam, re) {
-    if (!re) totalMatches.set(steam, null);
-    try {
-      const d = await lq(TM_QUERY, { s: steam }, TTL.profile, null, null, () => loadTotalMatches(steam, true));
-      const p = d?.players?.[0];
-      if (!p || !Number.isFinite(p.total_matches)) throw new Error("no data");
-      totalMatches.set(steam, p);
-    } catch { if (!re) failedCard(totalMatches, steam, decorateTotalMatches); }
-    if (alive()) { decorateTotalMatches(); decorateBestMap(); }
-  }
   const TM_CSS = `
     :host { display: block; font-family: inherit; }
     .tm { margin-top: 12px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
@@ -6957,17 +4742,16 @@
     const card = document.querySelector('section.profile-summary-panel[aria-label="Recent matches"]')
       || document.querySelector("ul.profile-form-matches")?.closest("section");
     if (!steam || !card || !apiFeat("featProfile")) { old.forEach((x) => x.remove()); tmKey = ""; return; }
-    if (!totalMatches.has(steam)) loadTotalMatches(steam);
-    const p = totalMatches.get(steam);
+    const p = profileOf(steam);
     const after = card.querySelector(":scope > ul.profile-form-matches");
-    const key = `${steam}|${p ? `${p.total_matches}|${p.wins}|${p.losses}` : "…"}`;
+    const key = `${steam}|${p ? p.total_matches : "…"}`;
     const host0 = old[0];
     if (key === tmKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
     old.forEach((x) => x.remove());
     tmKey = key;
     if (p == null) { const sk = skeleton(TM_BOX, [42, 60, 100]); if (after) after.after(sk); else card.append(sk); return; } // still loading (v6.2.1)
-    if (!p || p.failed) return;
-    const n = p.total_matches, w = Number(p.wins) || 0, l = Number(p.losses) || 0, dec = w + l;
+    const n = Number(p.total_matches);
+    if (p.failed || !Number.isFinite(n)) return;
     const host = document.createElement("div");
     host.setAttribute(TM_BOX, "");
     const root = host.attachShadow({ mode: "open" });
@@ -6977,51 +4761,25 @@
     const head = h("div", "head");
     const ttl = h("span", "ttl");
     const info = h("span", "info", "i");
-    info.title = "Every match this player has played on Karasu, all modes, since the account was made.";
+    info.title = "Every match this player has played on Karasu.";
     ttl.append("Total matches played", info);
     head.append(ttl);
-    const since = p.created_at ? new Date(p.created_at) : null;
-    if (since && !isNaN(since)) head.append(h("small", "", `since ${since.toLocaleDateString("en-US", { month: "short", year: "numeric" })}`));
     const body = h("div", "body");
     const big = h("div", "big");
     big.append(h("b", "", n.toLocaleString()), h("span", "", n === 1 ? "match" : "matches"));
     body.append(big);
-    if (dec) {
-      const wl = h("div", "wl");
-      wl.append(h("b", "w", w.toLocaleString()), " W · ", h("b", "l", l.toLocaleString()), " L",
-        h("small", "", `${Math.round((w / dec) * 100)}% win rate`));
-      body.append(wl);
-    }
-    body.title = `${n.toLocaleString()} matches on Karasu${dec ? `: ${w.toLocaleString()} won, ${l.toLocaleString()} lost` : ""}.`;
+    body.title = `${n.toLocaleString()} matches on Karasu.`;
     box.append(head, body);
-    if (dec) {
-      const bar = h("div", "bar");
-      const bw = h("i", "w"); bw.style.width = `${(w / dec) * 100}%`;
-      const bl = h("i", "l"); bl.style.width = `${(l / dec) * 100}%`;
-      bar.append(bw, bl);
-      box.append(bar);
-    }
-    const modes = [["Competitive", "competitive"], ["Wingman", "wingman"], ["Duel", "duel"]]
-      .map(([lab, k]) => [lab, (Number(p[`wins_${k}`]) || 0) + (Number(p[`losses_${k}`]) || 0)]).filter(([, c]) => c > 0);
-    if (modes.length > 1) {
-      const m = h("div", "modes");
-      for (const [lab, c] of modes) { const s = h("span", "", lab); const b = h("b", "", c.toLocaleString()); b.title = `${c.toLocaleString()} ${lab} matches`; s.append(b); m.append(s); }
-      box.append(m);
-    }
     root.append(st, box);
     if (after) after.after(host); else card.append(host);
   }
 
   // ---------- Hover cards on player names (v5.3.6) ----------
   // Hover a player's name anywhere on Karasu (match room, leaderboard, queue party cards, friend lists, any
-  // profile link) for a mini profile: Elo, Plays like (form Elo, in its level's colour), Consistency,
-  // and Behaviour (Best map went in v7.8.7, Miroslav: it loaded the most). Miroslav picked mockup 1 (tiles). Nothing is asked for until the pointer has
-  // rested on a name for HC_DELAY ms, and every query is the same one the profile / match room uses, so
-  // they share the lookup cache (opening the profile afterwards is instant) and go out as one merged request.
+  // profile link) for a mini profile: Elo, Plays like (form Elo, in its level's colour), role and
+  // the last 20 matches. Miroslav picked mockup 1 (tiles). Nothing is asked for until the pointer has
+  // rested on a name for HC_DELAY ms, and the answer is the same one the profile and the match room use (api.js keeps it).
   const HC_DELAY = 600, HC_HIDE = 180;
-  const HC_ELO_QUERY = `query ($s: bigint!) { v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 1) { updated_elo } }`;
-  const HC_WHO_QUERY = `query ($s: bigint!) { players(where: { steam_id: { _eq: $s } }, limit: 1) { name } }`;
-  const HC_NAME_QUERY = "query ($n: String!) { players(where: { name: { _eq: $n } }, limit: 8) { steam_id } }";
   function hcFrame(c, xp) {
     c.classList.remove("xp", "xmax");
     c.style.removeProperty("--xc");
@@ -7031,41 +4789,13 @@
     if (xp >= XP_MAX) { c.classList.add("xmax"); const r = h("i", "ring"); r.append(h("b")); c.prepend(r); }
   }
   const hcData = new Map(); // steam -> Promise of the card's numbers
-  const hcNames = new Map(); // "name|elo" -> Promise of a Steam ID or null (friend lists, queue cards without one)
   async function hcLoad(steam) {
-    const d = new Date(Date.now() - BEH_DAYS * 86400000); d.setUTCHours(0, 0, 0, 0);
-    const safe = (p) => p.catch(() => null);
-    // v5.9.7: the player's role, same query and rule as the queue cards / match room Role tile (pickRoles),
-    // merged into the card's one request; skipped when the Display Roles switch is off.
-    const roleQ = settings.queueRoles === false ? null : `query ($s: bigint!) { v_player_match_map_roles(where: { steam_id: { _eq: $s },`
-      + ` match: { status: { _eq: Finished }, source: { _eq: "5stack" } } }, order_by: { match: { started_at: desc_nulls_last } }, limit: ${ROLE_LIMIT}) { role rounds } }`;
-    // v7.8.7: the last 30 ratings come with the Consistency query instead of a lookup of their own.
-    const ttl = statTtl(steam);
-    const [e, c, b, w, ro, xp] = await Promise.all([
-      safe(lq(HC_ELO_QUERY, { s: steam }, ttl)),
-      safe(lq(CON_QUERY, { s: steam }, ttl)),
-      safe(lq(BEH_QUERY, { s: steam, d: d.toISOString() }, TTL.sanctions)),
-      safe(lq(HC_WHO_QUERY, { s: steam }, TTL.names)),
-      roleQ ? safe(lq(roleQ, { s: steam }, ttl)) : null,
-      feat("featXp") ? safe(getCached(XP_API + encodeURIComponent(steam), TTL.player, { credentials: "omit" })) : null,
-    ]);
-    const elo = Number(e?.v_player_elo?.[0]?.updated_elo);
-    const recent = (c?.v_player_match_map_hltv || []).slice(0, 30).map((r) => Number(r.hltv_rating)).filter(Number.isFinite);
-    const out = { elo: Number.isFinite(elo) ? Math.round(elo) : null, n: recent.length, name: w?.players?.[0]?.name || null };
-    if (recent.length) out.r = Math.round(M.fadeAvg(recent) * 1000) / 1000;
-    if (out.elo !== null && recent.length) out.fe = Math.max(0, Math.round(M.formElo(out.elo, out.r, recent.length)));
-    if (out.elo !== null && recent.length) {
-      const mean = (a) => a.reduce((p, q) => p + q, 0) / a.length;
-      out.heat = heatOf(mean(recent.slice(0, 10)), mean(recent), recent.length, out.elo);
-    }
-    if (c?.v_player_match_map_hltv) out.con = consistencyOf(c.v_player_match_map_hltv, c.v_player_elo);
-    if (b?.player_sanctions) {
-      const from = Date.now() - BEH_DAYS * 86400000;
-      out.beh = behaviourOf(b.player_sanctions.filter((x) => new Date(x.created_at).getTime() >= from));
-    }
-    if (ro?.v_player_match_map_roles) { out.role = pickRoles(ro.v_player_match_map_roles); roleCache.set(steam, out.role); }
-    if (Number.isFinite(Number(xp?.level))) out.xp = Number(xp.level);
-    if (!e && !c && !b) throw new Error("no data");
+    const d = await getPlayer(steam, { ttl: statTtl(steam), prio: 6 }), num = (x) => (x == null || !Number.isFinite(Number(x)) ? null : Number(x));
+    const l = d?.last_20 || {}, f = apiForm(d), elo = num(d?.elo?.current), games = num(l.matches) || 0;
+    const out = { elo: elo === null ? null : Math.round(elo), n: games, r: f.r, name: d?.player?.name || null, xp: xpOf(d)?.level,
+      kd: num(l.kd), adr: num(l.adr), wr: num(l.win_rate), hs: num(l.hs_pct), total: num(d?.total_matches), streak: d?.streak || null, role: roleOf(d?.role), bm: bestMapOf(d) };
+    noteForm(steam, d);
+    if (out.elo !== null && f.r !== null) out.fe = Math.max(0, Math.round(M.formElo(out.elo, f.r, f.n)));
     return out;
   }
   function hcGet(steam) {
@@ -7073,26 +4803,9 @@
       const p = hcLoad(steam);
       hcData.set(steam, p);
       p.catch(() => hcData.delete(steam));
-      setTimeout(() => { if (hcData.get(steam) === p) hcData.delete(steam); }, TTL.player); // the cache keeps it across tabs
+      setTimeout(() => { if (hcData.get(steam) === p) hcData.delete(steam); }, TTL.live); // the cache keeps it across tabs
     }
     return hcData.get(steam);
-  }
-  // Friend lists and some queue cards show only a name (and Elo): look the name up, and when several
-  // players share it, keep the one whose latest Elo matches the row.
-  function hcSteamByName(name, elo) {
-    const key = `${name}|${elo ?? ""}`;
-    if (!hcNames.has(key)) {
-      hcNames.set(key, (async () => {
-        const d = await lq(HC_NAME_QUERY, { n: name }, TTL.names);
-        const ids = [...new Set((d?.players || []).map((r) => String(r.steam_id)))];
-        if (ids.length <= 1) return ids[0] || null;
-        if (elo == null) return null;
-        const got = await Promise.all(ids.slice(0, 8).map((s) => lq(HC_ELO_QUERY, { s }, TTL.profile).catch(() => null)));
-        const hit = ids.filter((s, i) => Math.round(Number(got[i]?.v_player_elo?.[0]?.updated_elo)) === elo);
-        return hit.length === 1 ? hit[0] : null;
-      })().catch(() => { hcNames.delete(key); return null; }));
-    }
-    return hcNames.get(key);
   }
   // The first bit of text in the element: the name, without the Elo or badges next to it.
   function hcNameOf(el) {
@@ -7130,7 +4843,7 @@
       return { el: a, steam };
     }
     // Match room rows (v5.4.1): Karasu's name is a button, not a link, so the Steam ID comes from the
-    // match line-up we already load for the row badges (by name, falling back to a name lookup).
+    // match line-up we already load for the row badges (by name).
     const mb = t.closest(".match-overview__player-name");
     if (mb) {
       const name = mb.textContent.trim();
@@ -7145,7 +4858,7 @@
       const info = nm.parentElement;
       const name = nm.textContent.trim(), elo = elosIn(info)[0] ?? null;
       const own = party.closest(".party-card-own") || party.parentElement?.classList.contains("party-card-own");
-      const steam = cardSteam(party) || steamByName.get(`${name}|${elo ?? ""}`) || (own ? karasuMe() || (settings.mySteam ? String(settings.mySteam) : null) : null);
+      const steam = cardSteam(party) || partySteam(name) || (own ? karasuMe() || (settings.mySteam ? String(settings.mySteam) : null) : null);
       return name ? { el: nm, steam, name, elo } : null;
     }
     const inv = t.closest(".invite-friend-name");
@@ -7264,11 +4977,11 @@
       const hx = hcHexEl(lv);
       hd.append(hx);
       who.append(h("div", "sub", `${d.elo.toLocaleString()} Elo · ${lv.label}`));
-      if (d.role) hcRole(hx, who, d.role, d.name || name || "Player");
+      if (d.role && settings.queueRoles) hcRole(hx, who, d.role, d.name || name || "Player");
     } else if (d) who.append(h("div", "sub", "No rated games yet"));
     hd.append(who);
-    const tier = d?.fe != null ? formTier(d.fe - d.elo, d.elo, d.heat) : "";
-    if (tier) hd.append(Object.assign(h("span", `pill ${tier}`, TIER_NAME[tier]), { title: tierWhy(d.fe - d.elo, d.elo, d.heat) }));
+    const tier = d?.fe != null ? formTier(d.fe - d.elo, d.elo) : "";
+    if (tier) hd.append(Object.assign(h("span", `pill ${tier}`, TIER_NAME[tier]), { title: tierWhy(d.fe - d.elo, d.elo) }));
     c.append(hd);
     if (!d) { // still loading
       const sk = h("div", "sk"); sk.append(h("i"), h("i"), h("i")); sk.lastChild.style.width = "60%";
@@ -7291,55 +5004,36 @@
       c.append(fl);
     } else c.append(h("div", "msg", "Not enough rated games for Plays like yet."));
     const tiles = h("div", "tiles");
-    // Consistency
-    const ct = h("div", "ti");
-    ct.append(h("div", "k", "Consistency"));
-    if (d.con?.score !== undefined) {
-      const [, word, col] = conTier(d.con.score);
-      const v = h("div", "v", String(d.con.score)); v.style.color = col;
-      const s = h("div", "s", word); s.style.color = col;
-      const C = 2 * Math.PI * 14;
-      ct.insertAdjacentHTML("beforeend", `<svg class="ic" viewBox="0 0 34 34"><circle cx="17" cy="17" r="14" fill="none" stroke="#24242a" stroke-width="4.5"/>`
-        + `<circle cx="17" cy="17" r="14" fill="none" stroke="${col}" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${(C * Math.max(1, d.con.score)) / 100} ${C}" transform="rotate(-90 17 17)"/></svg>`);
-      ct.append(v, s);
-      ct.title = `${d.con.score} out of 100 over the last ${d.con.games} games: steadier than about ${d.con.score}% of players.`;
-    } else ct.append(h("div", "none", `Needs ${CON_MIN} games${d.con ? ` (${d.con.games} so far)` : ""}`));
-    // Behaviour
-    const bt = h("div", "ti beh");
-    bt.append(h("div", "k", "Behavior"));
-    if (d.beh) {
-      const [rank, word, col] = behRank(d.beh);
-      const v = h("div", `v wd${word.length > 11 ? " long" : ""}`, word); v.style.color = col; // the rank only, no score (v7.1.3)
-      const s = h("div", "s", d.beh.active ? (d.beh.active.until !== null ? "Restricted" : word === "Banned" ? "" : "Banned") : "");
-      s.style.color = "#f05252";
-      const ok = rank >= 75;
-      bt.insertAdjacentHTML("beforeend", `<svg class="ic" viewBox="0 0 40 40"><path d="M20 4 33 9v10c0 9-6 15-13 17C13 34 7 28 7 19V9Z" fill="${col}" fill-opacity=".14" stroke="${col}" stroke-width="2"/>`
-        + (ok ? `<path d="m14 20 4 4 8-9" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
-          : `<path d="M20 13v9" stroke="${col}" stroke-width="2.8" stroke-linecap="round"/><circle cx="20" cy="27" r="1.7" fill="${col}"/>`) + "</svg>");
-      bt.append(v, s);
-      bt.title = d.beh.chips.length ? `Last ${BEH_DAYS} days: ${d.beh.chips.map((x) => `${x.label} ×${x.n}`).join(", ")}` : `No sanctions in the last ${BEH_DAYS} days`;
-    } else bt.append(h("div", "none", "Couldn't load"));
-    tiles.append(ct, bt);
+    const tile = (k, v, col, sub, tip) => {
+      const t = h("div", "ti"), b = h("div", "v", v);
+      if (col) b.style.color = col;
+      t.append(h("div", "k", k), b);
+      if (sub) t.append(h("div", "s", sub));
+      if (tip) t.title = tip;
+      tiles.append(t);
+    };
+    if (d.kd !== null) tile("K/D", d.kd.toFixed(2), cmpSolid(cmpTier(d.kd, CMP_CUT.kd)));
+    if (d.adr !== null) tile("ADR", String(Math.round(d.adr)), cmpSolid(cmpTier(d.adr, CMP_CUT.adr)));
+    if (d.wr !== null) tile("Win rate", `${Math.round(d.wr)}%`, TINT[winTone(d.wr)]);
+    const sn = Number(d.streak?.matches) || 0, sr = d.streak?.result;
+    if (sn && (sr === "win" || sr === "loss")) tile("Streak", `${sn}${sr === "win" ? "W" : "L"}`, sr === "win" ? TINT.good : TINT.bad, "", `${sn} ${sr === "win" ? (sn === 1 ? "win" : "wins") : (sn === 1 ? "loss" : "losses")} in a row`);
     const foot = h("div", "foot");
-    foot.append(h("span", "", d.n ? `Last ${Math.min(30, d.n)} games` : "No games yet"));
+    foot.append(h("span", "", d.n ? `Last ${d.n} games` : "No games yet"));
+    if (d.total !== null) foot.append(h("span", "", `${d.total.toLocaleString()} matches in all`));
     c.append(tiles, foot);
     if (tg.steam) c.append(hcActs(tg.steam));
   }
-  // v5.9.7: Primary role emblem bottom-right on the hex, Secondary smaller bottom-left (as on queue cards),
-  // and the names on a short line under the Elo. Too few games: just the grey "?" emblem.
-  function hcRole(hx, who, got, name) {
-    const list = got.none ? [{ role: "unknown" }] : got.roles;
-    list.forEach((r, i) => {
-      const e = h("span", `rem ${i ? "r2" : "r1"}`);
-      e.style.setProperty("--rc", ROLE_LOOK[r.role][1]);
-      e.innerHTML = ROLE_ICON[r.role];
-      hx.append(e);
-    });
-    hx.title = roleTip(name, got);
-    if (got.none) return;
-    const rl = h("div", "rl");
-    list.forEach((r, i) => { const t = h("span", "", `${i ? "+ " : ""}${ROLE_LOOK[r.role][0]}`); if (!i) t.style.color = ROLE_LOOK[r.role][1]; rl.append(t); });
-    rl.title = roleTip(name, got);
+  // v5.9.7: the role emblem bottom-right on the hex, and its name on a short line under the Elo.
+  function hcRole(hx, who, role, name) {
+    const e = h("span", "rem r1");
+    e.style.setProperty("--rc", ROLE_LOOK[role][1]);
+    e.innerHTML = ROLE_ICON[role];
+    hx.append(e);
+    hx.title = roleTip(name, role);
+    const rl = h("div", "rl"), t = h("span", "", ROLE_LOOK[role][0]);
+    t.style.color = ROLE_LOOK[role][1];
+    rl.append(t);
+    rl.title = hx.title;
     who.append(rl);
   }
   // Profile, Steam profile, copy Steam ID. Karasu's own chat / invite / remove-friend buttons need its signed-in
@@ -7375,7 +5069,6 @@
     hcHost = document.createElement("div");
     hcHost.setAttribute("data-kee-hc", "");
     hcFor = tg.el;
-    scPortal?.shadowRoot.querySelectorAll(".dd").forEach((x) => x.remove()); // v5.8.5: no sanctions card over it
     const root = hcHost.attachShadow({ mode: "open" });
     const st = document.createElement("style");
     st.textContent = HC_CSS;
@@ -7389,13 +5082,8 @@
     // Scrolling inside our own shadow roots (the STEAM tab) never reaches the document's scroll listener.
     const within = tg.el.getRootNode();
     if (within !== document) within.addEventListener("scroll", hcClose, { passive: true, capture: true, once: true });
-    let steam = tg.steam;
-    if (!steam && tg.name) steam = await hcSteamByName(tg.name, tg.elo);
-    if (seq !== hcSeq) return;
-    if (steam) tg.steam = steam;
     let d;
-    if (!steam) d = { failed: true };
-    else { try { d = await hcGet(steam); } catch { d = { failed: true }; } }
+    try { d = await hcGet(tg.steam); } catch { d = { failed: true }; }
     if (seq !== hcSeq || !hcHost) return;
     hcFill(c, tg, d);
     hcPlace(tg);
@@ -7404,7 +5092,8 @@
     if (!alive() || noApi()) return; // hover cards are always on (v5.6.5, no switch), but need Karasu's answers
     if (hcHost && (e.composedPath?.() || []).includes(hcHost)) { clearTimeout(hcHideT); return; }
     // The innermost element, also inside our own (open) shadow roots, whose events are retargeted to the host.
-    const tg = hcTarget(e.composedPath?.()[0] || e.target);
+    let tg = hcTarget(e.composedPath?.()[0] || e.target);
+    if (!tg?.steam) tg = null; // the API knows players by Steam ID only
     if (tg && tg.el === hcFor) { clearTimeout(hcHideT); return; }
     clearTimeout(hcShowT);
     if (tg && tg.el === hcShut) return;
@@ -7425,59 +5114,10 @@
 
 
   // ---------- Clashes: have you played with or against this player? ----------
-  // On someone else's profile, a full-width "Clashes" button sits in the profile card's standing column,
-  // under the Elo progress bar and above Plays like (v6.8.2: Karasu moved the ⋮ menu next to the flag and
-  // Steam plates, where the old floating button covered them). It asks the
-  // public API (one request per profile) for every match that had both you and them in a lineup,
-  // and opens a list: with or against, the result for you, map and score, your Elo change and
-  // both HLTV ratings. Your Steam ID comes from the sidebar's "My stats" link (rememberMySteam).
+  // On someone else's profile, a full-width "Clashes" button in the profile card's standing column, under the Elo progress
+  // bar and above Plays like. It opens Karasu's own "Have we met?" page for the two of you (v8.0.9: Karasu has it in the
+  // profile's ⋮ menu; before that our own list of shared matches). Your Steam ID comes from rememberMySteam.
   const CBOX = "data-kee-clash";
-  const CLASH_HAS = (v) => `{ _or: [{ lineup_1: { lineup_players: { steam_id: { _eq: ${v} } } } }, { lineup_2: { lineup_players: { steam_id: { _eq: ${v} } } } }] }`;
-  const CLASH_BOTH = `{ _and: [${CLASH_HAS("$a")}, ${CLASH_HAS("$b")}] }`;
-  const CLASH_LIMIT = 50;
-  const CLASH_QUERY = `query ($a: bigint!, $b: bigint!) {
-    m: matches(where: ${CLASH_BOTH}, order_by: { created_at: desc }, limit: ${CLASH_LIMIT}) {
-      id created_at status winning_lineup_id lineup_1_id lineup_2_id
-      lineup_1 { lineup_players(where: { steam_id: { _in: [$a, $b] } }) { steam_id } }
-      match_maps(order_by: { order: asc }) { map { name label } lineup_1_score lineup_2_score winning_lineup_id } }
-    h: v_player_match_map_hltv(where: { steam_id: { _in: [$a, $b] }, match: ${CLASH_BOTH} }) { steam_id match_id hltv_rating rounds_played }
-    e: v_player_elo(where: { player_steam_id: { _eq: $a }, match: ${CLASH_BOTH} }) { match_id elo_change } }`;
-  const clashes = new Map(); // "me|them" -> { list: [...] | null while loading, t }
-  let clashOpen = false, clashKey = "";
-  const mapName = (m) => m?.label || (m?.name || "").replace(/^(de|cs|ar|aim)_/, "").replace(/^./, (c) => c.toUpperCase());
-
-  async function loadClashes(me, them, re) {
-    if (noApi()) return false;
-    const k = `${me}|${them}`;
-    if (!re) clashes.set(k, { list: clashes.get(k)?.failed ? null : clashes.get(k)?.list || null, t: Date.now() }); // refreshing: the old list stays
-    try {
-      const data = await lq(CLASH_QUERY, { a: me, b: them }, 5 * MIN, null, null, () => loadClashes(me, them, true));
-      if (!data?.m) throw new Error("no data");
-      // HLTV per player per match, weighted by rounds when a match has several maps.
-      const hl = new Map();
-      for (const r of data.h || []) {
-        const x = Number(r.hltv_rating), n = Number(r.rounds_played) || 1;
-        if (!Number.isFinite(x)) continue;
-        const key = `${r.steam_id}|${r.match_id}`, a = hl.get(key) || [0, 0];
-        a[0] += x * n; a[1] += n; hl.set(key, a);
-      }
-      const rating = (s, id) => { const a = hl.get(`${s}|${id}`); return a ? a[0] / a[1] : null; };
-      const elo = new Map((data.e || []).map((r) => [r.match_id, r.elo_change]));
-      const list = data.m.map((m) => {
-        const in1 = new Set((m.lineup_1?.lineup_players || []).map((p) => String(p.steam_id)));
-        const mine = in1.has(me) ? m.lineup_1_id : m.lineup_2_id, first = in1.has(me);
-        const maps = (m.match_maps || []).map((mm) => ({ name: mapName(mm.map),
-          us: first ? mm.lineup_1_score : mm.lineup_2_score, them: first ? mm.lineup_2_score : mm.lineup_1_score, win: mm.winning_lineup_id ? mm.winning_lineup_id === mine : null }));
-        return { id: m.id, t: Date.parse(m.created_at), status: m.status || "",
-          with: in1.has(me) === in1.has(them),
-          win: m.winning_lineup_id ? m.winning_lineup_id === mine : null,
-          maps, me: rating(me, m.id), them: rating(them, m.id), d: elo.has(m.id) ? elo.get(m.id) : null };
-      }).filter((m) => m.win !== null || /live|progress|veto|warmup|knife/i.test(m.status));
-      clashes.set(k, { list, t: Date.now() });
-    } catch { if (!re) clashes.set(k, { list: [], t: Date.now(), failed: true }); }
-    if (alive()) decorateClashes();
-  }
-
   const CLASH_CSS = `
     :host { position: relative; display: block; margin-top: 10px; z-index: 30;
       font-family: inherit; color: #e4e4e7; }
@@ -7534,139 +5174,42 @@
   // Two swords in their own groups so each can swing about its hilt (see .sw-a / .sw-b in CLASH_CSS).
   const SWORDS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g class="sw-a"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/></g><g class="sw-b"><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4"/><path d="m7 17-3 3"/><path d="m3 19 2 2"/></g></svg>`;
 
+  let clashKey = "";
   function decorateClashes() {
     const old = document.querySelectorAll(`[${CBOX}]`);
     const them = location.pathname.match(/^\/players\/(\d+)/)?.[1];
-    // The button goes under the Elo progress bar, above Plays like / Behavior.
     const standing = document.querySelector(".profile-identity-standing");
     const after = standing?.querySelector(":scope > .profile-identity-progress") || standing?.querySelector(":scope > .profile-identity-rating-line");
     const me = settings.mySteam ? String(settings.mySteam) : null;
-    if (!feat("featClashes") || !them || !after || !me || me === them) {
-      old.forEach((x) => x.remove()); clashKey = ""; clashOpen = false; return;
-    }
-    const k = `${me}|${them}`;
-    const got = clashes.get(k);
-    if (!got || (got.list && Date.now() - got.t > 5 * 60000)) loadClashes(me, them);
-    const list = got?.list || null;
-    const key = `${k}|${list ? list.map((m) => `${m.id}${m.win}${m.d}`).join(",") : "…"}|${clashOpen}`;
-    const btnHost = [...old].find((x) => x.getAttribute(CBOX) === "btn");
-    if (key === clashKey && old.length === (clashOpen ? 2 : 1) && btnHost?.previousElementSibling === after) return;
+    if (!feat("featClashes") || !them || !after || !me || me === them) { old.forEach((x) => x.remove()); clashKey = ""; return; }
+    const key = `${me}|${them}`;
+    if (key === clashKey && old.length === 1 && old[0].previousElementSibling === after) return;
     old.forEach((x) => x.remove());
     clashKey = key;
-
     const host = document.createElement("span");
     host.setAttribute(CBOX, "btn");
     const root = host.attachShadow({ mode: "open" });
-    const style = document.createElement("style");
-    style.textContent = CLASH_CSS;
     const name = document.querySelector(".profile-identity-name")?.getAttribute("title") || document.querySelector(".profile-identity-heading .profile-name")?.textContent.trim() || "this player";
-    const btn = h("button", `btn${clashOpen ? " open" : ""}${list && !list.length ? " none" : ""}`);
-    btn.type = "button";
+    const btn = h("a", "btn");
+    btn.href = `/have-we-met?a=${me}&b=${them}`;
     btn.innerHTML = SWORDS;
-    btn.append("Clashes", h("span", "n", list ? String(list.length) + (list.length >= CLASH_LIMIT ? "+" : "") : "…"));
-    btn.title = `Matches you and ${name} played together or against each other`;
-    btn.setAttribute("aria-expanded", String(clashOpen));
-    btn.addEventListener("click", (e) => { e.stopPropagation(); clashOpen = !clashOpen; clashKey = ""; decorateClashes(); });
-    root.append(style, btn);
-
-    if (clashOpen) {
-      const pop = h("div", "pop");
-      pop.addEventListener("click", (e) => e.stopPropagation());
-      const ttl = h("div", "ttl");
-      ttl.append(h("b", "", `You & ${name}`), h("small", "", list && list.length >= CLASH_LIMIT ? `latest ${CLASH_LIMIT}` : "Karasu matches"));
-      pop.append(ttl);
-      if (!list) pop.append(h("div", "empty", "Loading…"));
-      else if (got.failed) pop.append(h("div", "empty", "Couldn't load matches from Karasu. Try again in a moment."));
-      else if (!list.length) pop.append(h("div", "empty", `You and ${name} haven't been in a match together yet.`));
-      else {
-        const tally = (xs) => [xs.filter((m) => m.win === true).length, xs.filter((m) => m.win === false).length];
-        const tile = (cls, label, xs) => {
-          const [w, l] = tally(xs);
-          const t = h("div", `tile ${cls}`), v = h("span", "v", String(xs.length));
-          v.append(h("small", "", xs.length ? `${w}W – ${l}L` : "—"));
-          t.append(h("span", "k", label), v);
-          t.title = xs.length ? `${label}: you won ${w} and lost ${l}` : "";
-          return t;
-        };
-        const sum = h("div", "sum");
-        sum.append(tile("with", "Together", list.filter((m) => m.with)), tile("vs", "Against", list.filter((m) => !m.with)));
-        const rows = h("div", "list");
-        const fmtDate = (t) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", ...(new Date(t).getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) });
-        for (const m of list) {
-          const a = h("a", "row");
-          a.href = `/matches/${m.id}`;
-          const res = m.win === null ? h("span", "res live", "LIVE") : h("span", `res ${m.win ? "w" : "l"}`, m.win ? "W" : "L");
-          const mid = h("div", "mid"), top = h("div", "m");
-          if (m.maps.length === 1) top.append(m.maps[0].name || "Map", h("span", "", `${m.maps[0].us}–${m.maps[0].them}`));
-          else if (m.maps.length > 1) {
-            const won = m.maps.filter((x) => x.win === true).length, lost = m.maps.filter((x) => x.win === false).length;
-            top.append(m.maps.map((x) => x.name).join(" · "), h("span", "", `${won}–${lost}`));
-          } else top.append("Match");
-          const s = h("div", "s");
-          s.append(fmtDate(m.t));
-          const hl = (label, r) => { if (r == null) return; s.append(` · ${label} `, h("b", hltvTone(r), r.toFixed(2))); };
-          hl("you", m.me); hl("them", m.them);
-          mid.append(top, s);
-          const d = m.d == null ? h("span", "d z", "") : h("span", `d ${m.d > 0 ? "u" : m.d < 0 ? "n" : "z"}`, m.d > 0 ? `+${m.d}` : m.d < 0 ? `−${-m.d}` : "±0");
-          if (m.d != null) d.title = "Your Elo change";
-          a.append(h("span", `tag ${m.with ? "with" : "vs"}`, m.with ? "WITH" : "VS"), res, mid, d);
-          rows.append(a);
-        }
-        pop.append(sum, rows);
-      }
-      // The list opens beside the profile card, over the "Last 30 games" stats on its right. The
-      // card clips its overflow, so the list lives in the header around it (which doesn't), placed
-      // from the card's edge. Without room on the right (narrow window), it drops below the button.
-      const card = standing.closest(".profile-identity-card") || standing.closest(".profile-identity");
-      const anchor = card?.parentElement;
-      if (anchor) {
-        const ph = document.createElement("div");
-        ph.setAttribute(CBOX, "pop");
-        const pr = ph.attachShadow({ mode: "open" });
-        const ps = document.createElement("style");
-        ps.textContent = CLASH_CSS;
-        pr.append(ps, pop);
-        if (getComputedStyle(anchor).position === "static") anchor.style.position = "relative";
-        const a = anchor.getBoundingClientRect(), c = card.getBoundingClientRect(), b = after.getBoundingClientRect();
-        let scroller = anchor.parentElement;
-        while (scroller && scroller !== document.body && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
-        const edge = scroller && scroller !== document.body ? scroller.getBoundingClientRect().right : innerWidth;
-        const room = edge - c.right - 28;
-        Object.assign(ph.style, { position: "absolute", zIndex: "60", display: "block", height: "auto" });
-        if (room >= 300) {
-          ph.style.left = `${c.right - a.left + 16}px`;
-          ph.style.top = `${c.top - a.top}px`;
-          ph.style.width = `${Math.min(Math.max(c.width, 320), room)}px`; // about the width of the stats card
-        } else {
-          // Under the button, as wide as it (the button is a row of the standing column).
-          ph.style.left = `${b.left - a.left}px`;
-          ph.style.top = `${b.bottom - a.top + 10 + 30 + 6}px`;
-          ph.style.width = `${b.width}px`;
-        }
-        anchor.append(ph);
-      }
-    }
+    btn.append("Clashes");
+    btn.title = `Matches you and ${name} played together or against each other (Karasu's "Have we met?")`;
+    root.append(h("style", "", CLASH_CSS), btn);
     after.after(host);
   }
-  // Close the list on a click anywhere else or on Escape.
-  const closeClashes = () => { if (!clashOpen) return; clashOpen = false; clashKey = ""; decorateClashes(); };
-  document.addEventListener("click", (e) => { if (!e.composedPath().some((n) => n.hasAttribute?.(CBOX))) closeClashes(); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeClashes(); });
-  addEventListener("resize", () => { if (clashOpen) { clashKey = ""; decorateClashes(); } });
 
   // ---------- Compare with me (v5.5.6) ----------
   // A "Compare with me" button in the "Last 30 games" card header on someone else's profile opens a side-by-side panel:
   // you on the left, them on the right. Data is the hover card's loader (hcGet), so it shares the
   // lookup cache and costs nothing extra when the hover card or profile already fetched it.
   // Design picked by Miroslav (2026-12-11): mirrored solid bars, Elo / Form Elo in level colours,
-  // HLTV / ADR / K/D / KAST in 5 tiers (red, white, green, gold shimmer, cyan shimmer), the lower
-  // side a darker shade; Consistency as a tier symbol badge (lock, thumbs up, equals, zigzag, coin),
-  // Behaviour as the profile's shield.
+  // HLTV / ADR / K/D in 5 tiers (red, white, green, gold shimmer, cyan shimmer), the lower side a darker shade.
   const KBOX = "data-kee-cmp";
   let cmpThem = null;
-  const CMP_CUT = { r: [1.0, 1.25, 1.6, 1.85], adr: [65, 80, 95, 105], kd: [0.9, 1.15, 1.5, 1.8], kast: [62, 72, 80, 85] };
-  const CMP_TYP = { r: 1.19, adr: 78, kd: 1.05, kast: 72 }; // typical player (last-30 medians, rough)
-  const CMP_MAX = { r: 1.9, adr: 120, kd: 2, kast: 95 };
+  const CMP_CUT = { r: [1.0, 1.25, 1.6, 1.85], adr: [65, 80, 95, 105], kd: [0.9, 1.15, 1.5, 1.8] };
+  const CMP_TYP = { r: 1.19, adr: 78, kd: 1.05, wr: 50 }; // typical player (medians, rough)
+  const CMP_MAX = { r: 1.9, adr: 120, kd: 2, wr: 100, hs: 100 };
   const cmpTier = (x, cut) => (x < cut[0] ? "#f87171" : x < cut[1] ? "#ffffff" : x < cut[2] ? "#4ade80" : x < cut[3] ? "gold" : "ult");
   const cmpEsc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const CMP_CSS = `
@@ -7729,42 +5272,11 @@
     const val = (v) => (v == null ? `<span class="na">—</span>` : cmpTxt(col(v), fmt(v)));
     return `<div class="br"><div class="vl">${val(a)}</div>${side(a, b, true)}<div class="k">${label}</div>${side(b, a, false)}<div class="vr">${val(b)}</div></div>`;
   }
-  const cmpLead = (a, b, them) => (a == null || b == null ? "" : a === b ? "even" : b > a ? `${cmpEsc(them)} +${b - a}` : `you +${a - b}`);
-  function cmpRow(label, a, b, badge, word, them, lead = cmpLead(a, b, them)) {
-    const one = (v, o, L) => {
-      if (v == null) return `<span class="na">—</span>`;
-      const lo = o != null && v < o, [w, c] = word(v);
-      const wd = `<span class="w${lo ? " lo" : ""}">${cmpTxt(c, w)}</span>`, bd = `<span class="${lo ? "lo" : ""}" title="${w}">${badge(v, c)}</span>`;
-      return L ? wd + bd : bd + wd;
-    };
-    return `<div class="gr"><div class="l">${one(a, b, true)}</div><div class="k">${label}<small>${lead}</small></div><div class="r">${one(b, a, false)}</div></div>`;
-  }
-  const cmpSym = (v, c) => {
-    const cc = cmpSolid(c);
-    return `<span class="badge">${tierSym(conTier(v)[1], cc, 44)}<b style="color:${cc}">${v}</b></span>`;
-  };
-  const cmpShield = (v, c) => {
-    const cc = cmpSolid(c), ok = v >= 75;
-    return `<span class="badge"><svg width="40" height="46" viewBox="0 0 38 44"><path d="M19 2 L35 8 V21 C35 32 27 39 19 42 C11 39 3 32 3 21 V8 Z" fill="${cc}22" stroke="${cc}" stroke-width="2.2"/>`
-      + (ok ? `<path d="M12 22 l5 5 l9 -11" fill="none" stroke="${cc}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
-        : `<path d="M19 13 V24" stroke="${cc}" stroke-width="3" stroke-linecap="round"/><circle cx="19" cy="30" r="1.9" fill="${cc}"/>`) + `</svg></span>`;
-  };
   function cmpHtml(a, b, them) {
-    const g = (d, f) => { const v = d ? f(d) : null; return v == null || !Number.isFinite(v) ? null : v; };
-    const r2 = (x) => Math.round(x * 100) / 100;
-    const S = {
-      elo: [g(a, (d) => d.elo), g(b, (d) => d.elo)],
-      fe: [g(a, (d) => d.fe), g(b, (d) => d.fe)],
-      r: [g(a, (d) => d.r), g(b, (d) => d.r)],
-      adr: [g(a, (d) => d.con?.ma != null ? Math.round(d.con.ma) : null), g(b, (d) => d.con?.ma != null ? Math.round(d.con.ma) : null)],
-      kd: [g(a, (d) => d.con?.mk != null ? r2(d.con.mk) : null), g(b, (d) => d.con?.mk != null ? r2(d.con.mk) : null)],
-      kast: [g(a, (d) => d.con?.mt != null ? Math.round(d.con.mt * 10) / 10 : null), g(b, (d) => d.con?.mt != null ? Math.round(d.con.mt * 10) / 10 : null)],
-      con: [g(a, (d) => d.con?.score), g(b, (d) => d.con?.score)],
-      beh: [a?.beh ? behRank(a.beh) : null, b?.beh ? behRank(b.beh) : null],
-    };
+    const S = Object.fromEntries(["elo", "fe", "r", "adr", "kd", "wr", "hs"].map((k) => [k, [a, b].map((d) => (Number.isFinite(d?.[k]) ? (k === "adr" ? Math.round(d[k]) : d[k]) : null))]));
     const who = (d, name, right) => {
       const hx = d?.elo != null ? cmpHex(d.elo) : "";
-      const tier = d?.fe != null && d.elo != null ? formTier(d.fe - d.elo, d.elo, d.heat) : "";
+      const tier = d?.fe != null && d.elo != null ? formTier(d.fe - d.elo, d.elo) : "";
       const sub = right ? (tier ? TIER_NAME[tier] : d?.elo != null ? `${d.elo.toLocaleString()} Elo` : "") : cmpEsc(d?.name || "");
       const txt = `<div style="min-width:0"><div class="nm">${right ? cmpEsc(name) : "You"}</div><div class="sub">${sub}</div></div>`;
       return `<div class="p${right ? " r" : ""}">${right ? txt + hx : hx + txt}</div>`;
@@ -7776,24 +5288,19 @@
     o += `<div class="sec">ELO &amp; FORM</div>`;
     o += cmpBar("ELO", S.elo[0], S.elo[1], eloMax, lvCol, fmtInt);
     o += cmpBar("Form Elo", S.fe[0], S.fe[1], eloMax, lvCol, fmtInt);
-    o += `<div class="sec">LAST 30 GAMES</div>`;
+    o += `<div class="sec">LAST 20 GAMES</div>`;
     const st = (k) => (v) => cmpTier(v, CMP_CUT[k]);
     o += cmpBar("HLTV", S.r[0], S.r[1], CMP_MAX.r, st("r"), (v) => v.toFixed(2), CMP_TYP.r);
     o += cmpBar("ADR", S.adr[0], S.adr[1], CMP_MAX.adr, st("adr"), (v) => String(v), CMP_TYP.adr);
     o += cmpBar("K/D", S.kd[0], S.kd[1], CMP_MAX.kd, st("kd"), (v) => v.toFixed(2), CMP_TYP.kd);
-    o += cmpBar("KAST", S.kast[0], S.kast[1], CMP_MAX.kast, st("kast"), (v) => `${v.toFixed(1)}%`, CMP_TYP.kast);
-    o += `<div class="sec">SCORES</div>`;
-    o += cmpRow("Consistency", S.con[0], S.con[1], cmpSym, (v) => [conTier(v)[1], conTier(v)[2]], them);
-    o += `<div class="sec">BEHAVIOR</div>`;
-    // Compared by rank, not score: no "+N" lead, and the same rank on both sides is even (v7.1.3).
-    const [rA, rB] = S.beh, bA = rA?.[0] ?? null, bB = rB?.[0] ?? null;
-    o += cmpRow("Behavior", bA, bB, cmpShield, (v) => (v === bA ? rA : rB).slice(1), them, bA != null && bA === bB ? "even" : "");
+    o += cmpBar("Win rate", S.wr[0], S.wr[1], CMP_MAX.wr, (v) => TINT[winTone(v)], (v) => `${Math.round(v)}%`, CMP_TYP.wr);
+    o += cmpBar("Headshots", S.hs[0], S.hs[1], CMP_MAX.hs, () => "#ffffff", (v) => `${Math.round(v)}%`);
     const bmA = a?.bm?.best, bmB = b?.bm?.best;
     if (bmA || bmB) {
       const m = (x) => (x ? `${cmpEsc(x.label)}<small>${Math.round(x.wr * 100)}% won</small>` : `<span class="na">—</span>`);
       o += `<div class="sec">BEST MAP</div><div class="bm"><div class="l">${m(bmA)}</div><div class="k">★</div><div class="r">${m(bmB)}</div></div>`;
     }
-    o += `</div><div class="foot"><span><i></i>typical player</span><span>Last 30 games</span></div>`;
+    o += `</div><div class="foot"><span><i></i>typical player</span><span>Last 20 games</span></div>`;
     return o;
   }
   function cmpClose() {
@@ -7822,17 +5329,14 @@
     root.append(style, panel);
     host.addEventListener("click", (e) => { if (!e.composedPath().includes(panel)) cmpClose(); });
     document.body.append(host);
-    // The hover card's numbers, plus the best map, which only this panel and the profile show since v7.8.7.
-    const best = (s) => lq(BM_QUERY, { s }, statTtl(s)).then((d) => (d?.w ? bestMapOf(d) : null)).catch(() => null);
-    const [a, b, ma, mb] = await Promise.all([hcGet(me).catch(() => null), hcGet(them).catch(() => null), best(me), best(them)]);
+    const [a, b] = await Promise.all([hcGet(me).catch(() => null), hcGet(them).catch(() => null)]);
     if (cmpThem !== them || !host.isConnected) return;
     if (!a && !b) { body.textContent = ""; body.append(h("div", "msg", "Couldn't load the stats from Karasu. Try again in a moment.")); return; }
-    body.innerHTML = cmpHtml(a && { ...a, bm: ma }, b && { ...b, bm: mb }, b?.name || name);
+    body.innerHTML = cmpHtml(a, b, b?.name || name);
   }
 
   // v5.5.7 (Miroslav: the Clashes corner is too busy): the button lives in the "Last 30 games" card.
-  // v5.5.9 (Miroslav): a wide bar just above Consistency. It is the last cell of Karasu's Current ELO /
-  // Peak grid (spanning both columns), so Consistency, which must follow that grid directly, stays put.
+  // v5.5.9 (Miroslav): a wide bar, the last cell of Karasu's Current ELO / Peak grid (spanning both columns).
   const KBTN = "data-kee-cmpbtn";
   const CMPB_CSS = `
     :host { grid-column: 1 / -1; display: block; margin-top: 14px; }
@@ -7869,20 +5373,13 @@
   }
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && cmpThem) cmpClose(); });
   addEventListener("popstate", () => { if (cmpThem) cmpClose(); });
-  addEventListener("resize", () => { if (!alive()) return; if (feat("featFaceit")) decorateFaceit(); if (feat("featRows")) { decorateLeft(); decorateProfileBroke(); } });
+  addEventListener("resize", () => { if (!alive()) return; if (feat("featRows")) { decorateLeft(); fitNamesSoon(); } });
 
   // ---------- Elo change in the Match overview drawer ----------
   // The Matches page opens a quick "Match overview" drawer (div.overview-drawer) with a scoreboard
-  // per team, but no Elo change. For a finished match, ask the public API for each player's change
-  // (v_player_elo, one small request per match) and put a +/- badge in each player cell. Rows are
-  // matched by the player's profile link (/players/<Steam ID>), so names don't matter.
+  // per team, but no Elo change. For a finished match the public API has each player's change (one request a match):
+  // a +/- badge goes in each player cell. Rows are matched by the player's profile link (/players/<Steam ID>).
   const DBOX = "data-kee-delta";
-  const DELTA_QUERY = `query ($m: uuid!) { v_player_elo(where: { match_id: { _eq: $m } }) { player_steam_id elo_change match_result performance_multiplier match_created_at type } }`;
-  // v5.4.8 (Miroslav): a winner whose +Elo got Karasu's win-streak bonus gets the gold badge, as on the profile rows.
-  // Only winners above their team's average (performance_multiplier >= 1) can have it; for them, the 3 Competitive
-  // games before this one tell whether the streak was on (profileBonusWin's rule).
-  const DELTA_PREV_QUERY = `query ($s: bigint!, $t: timestamptz!) { v_player_elo(where: { player_steam_id: { _eq: $s }, type: { _eq: "Competitive" },
-    match_created_at: { _lt: $t } }, order_by: { match_created_at: desc }, limit: 3) { match_result performance_multiplier } }`;
   const DELTA_CSS = `
     :host { display: inline-flex; flex: none; margin-left: 8px; vertical-align: middle; }
     .d { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 34px; padding: 1px 6px; border-radius: 4px; border: 1px solid;
@@ -7900,25 +5397,13 @@
   async function loadDeltas(id) {
     if (noApi()) return false;
     eloDeltas.set(id, { map: null, t: Date.now() });
+    const map = new Map();
     try {
-      const d = await lq(DELTA_QUERY, { m: id }, TTL.done, (x) => x.v_player_elo?.length > 0);
-      const map = new Map();
-      for (const r of d?.v_player_elo || []) {
-        if (r.player_steam_id != null && Number.isFinite(r.elo_change)) map.set(String(r.player_steam_id), r.elo_change);
-      }
-      const bonus = new Map();
-      eloDeltas.set(id, { map, bonus, t: Date.now() });
-      if (map.size && alive()) decorateOverviewDrawer();
-      const hot = (d?.v_player_elo || []).filter((r) => r.match_result === "win" && Number(r.performance_multiplier) >= 1 && r.type === "Competitive" && r.match_created_at);
-      await Promise.all(hot.map(async (r) => {
-        try {
-          const p = await lq(DELTA_PREV_QUERY, { s: r.player_steam_id, t: r.match_created_at }, TTL.done);
-          const n = streakBefore(p?.v_player_elo || []).hot;
-          if (n >= 2) bonus.set(String(r.player_steam_id), n >= 3 ? "1.2" : "1.15");
-        } catch { /* no gold then */ }
-      }));
-      if (bonus.size && alive()) decorateOverviewDrawer();
-    } catch { eloDeltas.set(id, { map: new Map(), t: Date.now() }); }
+      const d = await getMatch(id, { prio: 3, live: 2 * MIN, want: () => !!document.querySelector(`.overview-drawer a[href*="${id}"]`) });
+      for (const p of (d?.teams || []).flatMap((t) => t.players || [])) if (p?.steam_id && Number.isFinite(p.match?.elo_change)) map.set(String(p.steam_id), p.match.elo_change);
+      eloDeltas.set(id, { map, t: Date.now() });
+    } catch (e) { if (e?.code === 0) eloDeltas.delete(id); else eloDeltas.set(id, { map, t: Date.now() }); }
+    if (map.size && alive()) decorateOverviewDrawer();
   }
   function decorateOverviewDrawer() {
     const drawers = document.querySelectorAll(".overview-drawer");
@@ -7930,8 +5415,8 @@
         .match(/\/matches\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i)?.[1];
       if (!id) { dr.querySelectorAll(`[${DBOX}]`).forEach((x) => x.remove()); continue; }
       const got = eloDeltas.get(id);
-      // Karasu may need a moment to record the Elo of a match that just ended: retry every 30 s.
-      if (!got || (got.map && !got.map.size && Date.now() - got.t > 30000)) { loadDeltas(id); continue; }
+      // Live, cancelled or only just ended: asked again after 2 minutes at the earliest.
+      if (!got || (got.map && !got.map.size && Date.now() - got.t > 120000)) { loadDeltas(id); continue; }
       if (!got.map || !got.map.size) continue;
       for (const tr of dr.querySelectorAll("table tbody tr")) {
         const link = tr.querySelector('a[href*="/players/"]');
@@ -7939,8 +5424,7 @@
         const d = steam != null ? got.map.get(steam) : undefined;
         let host = tr.querySelector(`[${DBOX}]`);
         if (d === undefined) { host?.remove(); continue; }
-        const gold = d > 0 ? got.bonus?.get(steam) || "" : "";
-        const key = `${id}|${d}|${gold}`;
+        const key = `${id}|${d}`;
         if (host && host.dataset.key === key && host.previousElementSibling === link) continue;
         host?.remove();
         host = document.createElement("span");
@@ -7949,11 +5433,10 @@
         const root = host.attachShadow({ mode: "open" });
         const style = document.createElement("style");
         style.textContent = DELTA_CSS;
-        const b = h("span", `d ${gold ? "g" : d > 0 ? "u" : d < 0 ? "n" : "z"}`);
+        const b = h("span", `d ${d > 0 ? "u" : d < 0 ? "n" : "z"}`);
         if (d) b.append(h("i", "", d > 0 ? "▲" : "▼"));
-        if (gold) b.append(h("b", "", `+${d}`));
-        else b.append(d > 0 ? `+${d}` : d < 0 ? `−${-d}` : "±0");
-        b.title = gold ? `Win-streak bonus: this win counted ×${gold} Elo` : `Elo ${d > 0 ? "gained" : d < 0 ? "lost" : "change"} in this match (Karasu Elo Estimator)`;
+        b.append(d > 0 ? `+${d}` : d < 0 ? `−${-d}` : "±0");
+        b.title = `Elo ${d > 0 ? "gained" : d < 0 ? "lost" : "change"} in this match (Karasu Elo Estimator)`;
         root.append(style, b);
         link.after(host);
       }
@@ -7969,15 +5452,25 @@
   // amber in the middle, or gold) that fades into the form level colour, blended in OKLCH so it never
   // goes muddy, and slowly drifts a little further down and back (v2.6.6, Miroslav's picks).
   // The numbers themselves never glow.
-  // Party cards carry no profile link, so the Steam ID comes from the card itself when Karasu puts
-  // one in its markup (a link, image or data attribute), and otherwise from the API by name. A name
-  // can belong to several players, so then each one's latest Elo is checked against the Elo on the
-  // card and the one that matches wins (v2.7.3: duplicate names used to get no form at all).
+  // Party cards carry no profile link, so the Steam ID comes from the card itself when Karasu puts one in its markup (a link,
+  // image or data attribute), and otherwise from the party Karasu's own page holds (page-bridge.js "party"), by name.
   const QBOX = "data-kee-queue";
   const QSLOT = "data-kee-qform";
   const QELO = "data-kee-qelo"; // Karasu's Your ELO number we coloured (v3.7.4)
-  const steamByName = new Map(); // "name|elo" -> steam ID, or null while asking / not found
-  let steamAskedAt = 0;
+  let partyIds = {}, partyAskedAt = 0, partyAskT = 0; // name -> Steam ID of the people in your party, null when two share it
+  const partySteam = (name) => partyIds[name] || null;
+  function askParty() {
+    if (partyAskT) return;
+    partyAskT = setTimeout(() => { partyAskT = 0; partyAskedAt = Date.now(); window.postMessage({ keeAsk: "party" }, location.origin); }, Math.max(0, partyAskedAt + 3000 - Date.now()));
+  }
+  window.addEventListener("message", (e) => {
+    if (e.source !== window || e.data?.keeParty !== true || !e.data.ok || !alive()) return;
+    const ids = {};
+    for (const p of Array.isArray(e.data.lobby) ? e.data.lobby : []) if (p?.name && STEAM_RE.test(p.id)) ids[p.name] = p.name in ids && ids[p.name] !== p.id ? null : String(p.id);
+    if (JSON.stringify(ids) === JSON.stringify(partyIds)) return;
+    partyIds = ids;
+    decorateQueue();
+  });
   const STEAM_RE = /\b(7656119\d{10})\b/;
   function cardSteam(card) {
     if (!card) return null;
@@ -7986,44 +5479,6 @@
     }
     return null;
   }
-  const api = async (query, variables, ttl) => {
-    const data = ttl ? await lq(query, variables, ttl) : await (async () => {
-      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query, variables }) });
-      return (await res.json())?.data;
-    })();
-    if (!data) throw new Error("no data");
-    return data;
-  };
-  async function loadSteamIds(people) {
-    if (noApi()) return false;
-    const want = people.filter((p) => p.name && !steamByName.has(p.key)).slice(0, 10);
-    if (!want.length || Date.now() - steamAskedAt < 3000) return;
-    steamAskedAt = Date.now();
-    want.forEach((p) => steamByName.set(p.key, null));
-    try {
-      const vars = Object.fromEntries(want.map((p, i) => [`n${i}`, p.name]));
-      const data = await api(`query (${want.map((_, i) => `$n${i}: String!`).join(", ")}) {`
-        + want.map((_, i) => ` p${i}: players(where: { name: { _eq: $n${i} } }, limit: 8) { steam_id }`).join("") + " }", vars, TTL.names);
-      const ask = []; // [person, candidate steam IDs] for names shared by several players
-      want.forEach((p, i) => {
-        const ids = [...new Set((data[`p${i}`] || []).map((r) => String(r.steam_id)))];
-        if (ids.length === 1) steamByName.set(p.key, ids[0]);
-        else if (ids.length > 1 && p.elo != null) ask.push([p, ids]);
-      });
-      if (ask.length) {
-        const ids = [...new Set(ask.flatMap(([, c]) => c))].slice(0, 24);
-        const elo = await api(`query {${ids.map((s, i) => ` e${i}: v_player_elo(where: { player_steam_id: { _eq: "${s}" } },`
-          + ` order_by: { match_created_at: desc }, limit: 1) { updated_elo }`).join("")} }`);
-        const now = new Map(ids.map((s, i) => [s, elo[`e${i}`]?.[0]?.updated_elo]));
-        for (const [p, cands] of ask) {
-          const hit = cands.filter((s) => now.get(s) != null && Math.round(now.get(s)) === p.elo);
-          if (hit.length === 1) steamByName.set(p.key, hit[0]);
-        }
-      }
-      if (alive()) decorateQueue();
-    } catch { want.forEach((p) => steamByName.delete(p.key)); }
-  }
-
   const QUEUE_CSS = `
     @property --kee-d { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
     [${QSLOT}] > .party-card { background: color-mix(in srgb, var(--kee-lc) 80%, transparent) !important; }
@@ -8075,7 +5530,6 @@
       50% { transform: translate(var(--sx), -14px) scale(.8); }
       100% { opacity: 0; transform: translate(calc(var(--sx) * -.5), -28px) scale(.3); } }
     [${QBOX}="card"] { position: absolute; left: 50%; top: calc(50% - 94px); transform: translateX(-50%); z-index: 25; pointer-events: auto; }
-    [${QBOX}="syn"] { position: absolute; left: 50%; top: 100%; transform: translate(-50%, -50%); z-index: 25; pointer-events: auto; }
     /* Roles inside the card (v5.1.5). */
     [${QBOX}="rtint"] { position: absolute; inset: 0; pointer-events: none;
       background: linear-gradient(180deg, transparent 38%, color-mix(in srgb, var(--rc) 14%, transparent) 76%, color-mix(in srgb, var(--rc) 24%, transparent) 100%); }
@@ -8131,14 +5585,6 @@
        centred in it, so both columns line up with each other and with the digits. */
     :host([${QBOX}="val"]) { display: inline-flex; font: inherit; vertical-align: top; }
     :host([${QBOX}="myhex"]) { display: inline-flex; font: inherit; vertical-align: top; margin-right: .22em; }
-    :host([${QBOX}="syn"]) { display: block; font-family: Oxanium, "Segoe UI", Inter, system-ui, sans-serif; }
-    .syn { --sc: #a1a1aa; display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 6px; white-space: nowrap;
-      background: rgba(10, 11, 15, .88); border: 1px solid color-mix(in srgb, var(--sc) 45%, transparent); font-size: 11px; line-height: 14px; color: #d4d4d8; }
-    .syn .sl { font-size: 9px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8a8b96; }
-    .syn b { font-weight: 700; color: #e4e4e7; font-variant-numeric: tabular-nums; }
-    .syn .sp { font-weight: 700; color: var(--sc); font-variant-numeric: tabular-nums; }
-    .syn.new { border-color: rgba(255,255,255,.1); color: #8a8b96; }
-    .syn.few .sp { opacity: .7; }
     .fi button { font: 700 10.5px/14px Oxanium, "Segoe UI", Inter, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;
       padding: 6px 12px; border-radius: 5px; border: 1px solid rgba(255,255,255,.16); background: rgba(10, 11, 15, .72); color: #a1a1aa; cursor: pointer; }
     .fi button:hover { color: #fff; border-color: rgba(255,255,255,.35); }
@@ -8168,19 +5614,12 @@
     .sv b { font: inherit; font-weight: 700; }
     .sv .hotv { gap: .14em; }
     .sv .hotv svg { width: .26em; height: .32em; } .sv .hotv.warm svg { height: .2em; }
-    /* Fancy Queue Page: the FORM plate and the synergy piece in the flag's notch, in flag units. */
+    /* Fancy Queue Page: the FORM plate, in flag units. */
     :host([${QBOX}="card"]):host-context(html[data-kee-fancy]) .f { height: calc(var(--kee-u) * 46); box-sizing: border-box; padding: 0 calc(var(--kee-u) * 11); gap: calc(var(--kee-u) * 8);
       border-radius: calc(var(--kee-u) * 8); background: #0b0e14; border-color: rgba(255,255,255,.12); }
     :host([${QBOX}="card"]):host-context(html[data-kee-fancy]) .f .hx { width: calc(var(--kee-u) * 26); height: calc(var(--kee-u) * 29); margin: 0; }
     :host([${QBOX}="card"]):host-context(html[data-kee-fancy]) .f .fl { font-size: max(9px, calc(var(--kee-u) * 14)); letter-spacing: .04em; }
-    :host([${QBOX}="card"]):host-context(html[data-kee-fancy]) .f b { font: 700 calc(var(--kee-u) * 23)/1 Quantico, Oxanium, sans-serif; }
-    :host-context(html[data-kee-fancy]) .syn { --n: calc(var(--kee-u) * 40); position: relative; isolation: isolate; box-sizing: border-box; display: flex; justify-content: center; align-items: center;
-      width: 100%; height: calc(var(--kee-u) * 72); padding: calc(var(--kee-u) * 28) 0 0; gap: calc(var(--kee-u) * 8); border: 0; border-radius: 0; font-size: max(10px, calc(var(--kee-u) * 14));
-      background: color-mix(in srgb, var(--sc) 75%, #0b0e14); clip-path: polygon(0 var(--n), 50% 0, 100% var(--n), 100% 100%, 0 100%); }
-    :host-context(html[data-kee-fancy]) .syn::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--sc) 13%, #0b0e14);
-      clip-path: polygon(1.5px calc(var(--n) + 1px), 50% 1.6px, calc(100% - 1.5px) calc(var(--n) + 1px), calc(100% - 1.5px) calc(100% - 1.5px), 1.5px calc(100% - 1.5px)); }
-    :host-context(html[data-kee-fancy]) .syn .sl { font-size: max(9px, calc(var(--kee-u) * 14)); font-weight: 700; letter-spacing: .02em; color: #d5dbe4; }
-    :host-context(html[data-kee-fancy]) .syn .sp { font: 700 calc(var(--kee-u) * 24)/1 Quantico, Oxanium, sans-serif; }`;
+    :host([${QBOX}="card"]):host-context(html[data-kee-fancy]) .f b { font: 700 calc(var(--kee-u) * 23)/1 Quantico, Oxanium, sans-serif; }`;
   function queueCss(on) {
     let st = document.getElementById("kee-queue-css");
     if (!on) { st?.remove(); return; }
@@ -8190,16 +5629,16 @@
     st.textContent = QUEUE_CSS + FANCY_CSS;
     document.head.append(st);
   }
-  // One player's form from the shared batched cache (loadForms): { elo, fe, gap, lv, c }.
+  // One player's form (knownForm): { elo, fe, gap, lv, c }.
   function queueForm(elo, steam, name, own) {
     let c = knownForm(steam, name, elo);
     // Your own card without a note yet: the average saved from your profile.
-    if (!c && own && noApi() && settings.ratingAuto) c = { r: settings.rating, n: M.FORM_GAMES };
+    if (!c && own && settings.ratingAuto) c = { r: settings.rating, n: M.FORM_GAMES };
     if (!c || !Number.isFinite(elo)) return null;
     const fe = Math.max(0, Math.round(M.formElo(elo, c.r ?? NaN, c.n)));
     return { elo, fe, gap: fe - elo, lv: M.level(fe), c };
   }
-  const formWhy = (f) => f.c.r != null ? formPlain(f.elo, f.fe, f.c.r, f.c.n) + seenAgo(f.c) : `No rated games yet, so they play like their own ${f.elo.toLocaleString()} Elo.`;
+  const formWhy = (f) => f.c.r != null ? formPlain(f.elo, f.fe, f.c.r, f.c.n) : `No rated games yet, so they play like their own ${f.elo.toLocaleString()} Elo.`;
   const glowCls = (lv) => (!lv.next ? " ult" : lv.label === "Level 10" ? " l10" : "");
   function formValue(f, cls) {
     const v = h("span", cls + (cls === "sv" ? glowCls(f.lv) : ""));
@@ -8241,145 +5680,23 @@
     return host;
   }
 
-  // ---------- Teammate synergy on queue party cards (v3.1.4) ----------
-  // Under each party member's card: your win rate with them on the SAME team (since v3.1.6 only the
-  // %, wins–losses in the tooltip) from the public API, one request for the whole party. Green from 55%, red at 45% or less;
-  // fewer than 5 games together is drawn fainter. Switch: featSynergy ("Teammate synergy").
-  const SYN_LIMIT = 200;
-  const SYN_LP = (v) => `{ lineup_players: { steam_id: { _eq: ${v} } } }`;
-  // v7.8.7 (Miroslav): an answer stands until you finish a new game (g: your newest game when it was asked), or for a day. Kept in
-  // chrome.storage.local across tabs and reloads, for the last SYN_KEEP teammates.
-  const synergy = new Map(); // "me|mate" -> { w, l, g, t }
-  const SYN_KEY = "synergy", SYN_KEEP = 40, synAsking = new Set();
-  let synRead = false;
-  const synTake = (v) => { if (Array.isArray(v)) for (const [k, x] of v) if (!(synergy.get(k)?.t >= x.t)) synergy.set(k, x); };
-  chrome.storage.local.get({ [SYN_KEY]: null }, (v) => { synTake(v?.[SYN_KEY]); synRead = true; setTimeout(() => alive() && decorateQueue()); });
-  chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c[SYN_KEY]?.newValue) synTake(c[SYN_KEY].newValue); });
-  const synSave = () => save("local", { [SYN_KEY]: [...synergy].sort((a, b) => b[1].t - a[1].t).slice(0, SYN_KEEP) });
-  const synGame = (me) => (String(sesCache?.steam) === me && sesCache.games?.[0]?.id) || null;
-  function synStale(k, me) {
-    const x = synergy.get(k), g = synGame(me);
-    if (!x || Date.now() - x.t > 24 * 3600e3) return true;
-    if (g && !x.g) { x.g = g; synSave(); } // asked before the session list was there
-    return !!g && g !== x.g;
-  }
-  let synAskedAt = 0, synRetry = 0;
-  async function loadSynergy(me, mates) {
-    const want = mates.filter((m) => !synAsking.has(m)).slice(0, 4);
-    if (!want.length || !synRead) return;
-    const wait = synAskedAt + 3000 - Date.now();
-    if (wait > 0) { if (!synRetry) synRetry = setTimeout(() => { synRetry = 0; if (alive()) decorateQueue(); }, wait + 50); return; }
-    synAskedAt = Date.now();
-    want.forEach((m) => synAsking.add(m));
-    const g = synGame(me);
-    try {
-      const vars = { a: me, ...Object.fromEntries(want.map((m, i) => [`b${i}`, m])) };
-      const data = await api(`query ($a: bigint!, ${want.map((_, i) => `$b${i}: bigint!`).join(", ")}) {`
-        + want.map((_, i) => ` s${i}: matches(where: { winning_lineup_id: { _is_null: false }, _or: [`
-          + `{ _and: [{ lineup_1: ${SYN_LP("$a")} }, { lineup_1: ${SYN_LP(`$b${i}`)} }] },`
-          + ` { _and: [{ lineup_2: ${SYN_LP("$a")} }, { lineup_2: ${SYN_LP(`$b${i}`)} }] }] },`
-          + ` order_by: { created_at: desc }, limit: ${SYN_LIMIT}) { winning_lineup_id lineup_1_id lineup_2_id`
-          + ` lineup_1 { lineup_players(where: { steam_id: { _eq: $a } }) { steam_id } } }`).join("") + " }", vars);
-      want.forEach((m, i) => {
-        let w = 0, l = 0;
-        for (const x of data[`s${i}`] || []) {
-          const mine = x.lineup_1?.lineup_players?.length ? x.lineup_1_id : x.lineup_2_id;
-          if (x.winning_lineup_id === mine) w++; else l++;
-        }
-        synergy.set(`${me}|${m}`, { w, l, g, t: Date.now() });
-      });
-      synSave();
-    } catch { synAskedAt = Date.now() + 5 * 60e3; } // not again for 5 minutes; an old answer stays
-    want.forEach((m) => synAsking.delete(m));
-    if (alive()) decorateQueue();
-  }
-  function decorateSynergy(players) {
-    const own = players.find((p) => p.own);
-    const me = karasuMe() || own?.steam || (settings.mySteam ? String(settings.mySteam) : null);
-    const on = feat("featSynergy") && !!me;
-    const mates = [];
-    for (const p of players) {
-      const old = p.w.querySelector(`:scope > [${QBOX}="syn"]`);
-      const got = on && p.steam && !p.own && p.steam !== me ? synergy.get(`${me}|${p.steam}`) : undefined;
-      if (on && p.steam && !p.own && p.steam !== me && synStale(`${me}|${p.steam}`, me)) mates.push(p.steam);
-      if (!got) { old?.remove(); continue; }
-      const n = got.w + got.l, pct = n ? Math.round((100 * got.w) / n) : 0;
-      const key = `${got.w}|${got.l}`;
-      if (old?.dataset.key === key) continue;
-      old?.remove();
-      const host = shadowHost("div", "syn", key, () => {
-        const v = h("span", `syn${!n ? " new" : n < 5 ? " few" : ""}`);
-        if (!n) { v.append("First game together"); return v; }
-        v.style.setProperty("--sc", pct >= 55 ? "#4ade80" : pct <= 45 ? "#f87171" : "#a1a1aa");
-        v.append(h("span", "sl", "With you"), h("span", "sp", `${pct}%`)); // W–L is in the tooltip (v3.1.6)
-        return v;
-      });
-      host.title = n ? `You and ${p.name} on the same team: ${got.w} win${got.w === 1 ? "" : "s"}, ${got.l} loss${got.l === 1 ? "" : "es"}`
-        + `${n >= SYN_LIMIT ? ` (last ${SYN_LIMIT} games)` : ""} · Karasu Elo Estimator`
-        : `No finished games with ${p.name} on your team yet · Karasu Elo Estimator`;
-      p.w.append(host);
-    }
-    if (mates.length) loadSynergy(me, mates);
-  }
-
   // ---------- Player roles on queue party cards (v5.1.5) ----------
-  // On each party card: the player's Primary (and Secondary) role, worked out exactly like the
-  // Combat tab on their Karasu profile (PlayerPreferredRoles): their last 30 finished Karasu maps from the
-  // public v_player_match_map_roles view; Sniper / Entry / Support count when they make up 20%+ of the
-  // rounds, ranked by maps, at most two; otherwise Rifler. Under 30 rounds in all = no role yet.
-  // One request for the whole party. Switch: the popup's "Display Roles" (sync key queueRoles, on by default),
-  // which covers the match room rows too; the button on the page itself went in v7.0.7.
-  const ROLE_LIMIT = 30, ROLE_MIN_ROUNDS = 30, ROLE_SHARE = 0.2;
+  // On each party card: the player's role, as Karasu's API gives it (v8.0.9: one main role; before that also a second one).
+  // Switch: the popup's "Display Roles" (sync key queueRoles, on by default), which covers the match room rows too.
   const ROLE_LOOK = { sniper: ["Sniper", "rgb(167, 139, 250)"], entry: ["Entry", "rgb(248, 113, 113)"],
     support: ["Support", "#38bdf8"], rifler: ["Rifler", "rgb(74, 222, 128)"], // green since v5.6.9 (Miroslav)
-    unknown: ["Role unknown", "rgb(113, 113, 122)"] }; // v5.6.9: grey "?" emblem when there are too few games to tell
-  const roleKey = (r) => { const s = String(r ?? "").toLowerCase(); return s === "sniper" || s === "awper" ? "sniper" : s === "entry" || s === "support" ? s : "rifler"; };
-  function pickRoles(rows) {
-    const by = new Map();
-    let total = 0;
-    for (const x of rows || []) {
-      const k = roleKey(x.role), n = Number(x.rounds ?? 0), s = by.get(k) || { role: k, rounds: 0, maps: 0 };
-      s.rounds += n; s.maps += 1; total += n; by.set(k, s);
-    }
-    if (total < ROLE_MIN_ROUNDS) return { none: true, maps: (rows || []).length };
-    const top = [...by.values()].filter((s) => s.role !== "rifler" && s.rounds / total >= ROLE_SHARE)
-      .sort((a, b) => b.maps - a.maps || b.rounds - a.rounds).slice(0, 2);
-    return { roles: top.length ? top : [{ role: "rifler", maps: by.get("rifler")?.maps || 0, rifler: true }], maps: (rows || []).length };
+    unknown: ["Role unknown", "rgb(113, 113, 122)"] }; // v5.6.9: grey "?" emblem when Karasu has no role for them
+  function roleOf(r) {
+    const k = String(r ?? "").toLowerCase();
+    return k === "awper" ? "sniper" : k !== "unknown" && k in ROLE_LOOK ? k : k ? "rifler" : "unknown";
   }
-  const roleCache = new Map(); // steam -> pickRoles() answer | null while loading
-  let roleAskedAt = 0, roleRetry = 0;
-  // Queue cards ask for a party (5); match room rows (v5.2.5) for all 10 players at once.
-  async function loadRoles(steams, max = 5) {
-    if (noApi()) return false;
-    const want = [...new Set(steams)].filter((s) => !roleCache.has(s)).slice(0, max);
-    if (!want.length) return;
-    const wait = roleAskedAt + 3000 - Date.now();
-    if (wait > 0) { if (!roleRetry) roleRetry = setTimeout(() => { roleRetry = 0; if (alive()) { decorateQueue(); decorateRows(); } }, wait + 50); return; }
-    roleAskedAt = Date.now();
-    want.forEach((s) => roleCache.set(s, null));
-    try {
-      const data = await api(`query (${want.map((_, i) => `$s${i}: bigint!`).join(", ")}) {`
-        + want.map((_, i) => ` r${i}: v_player_match_map_roles(where: { steam_id: { _eq: $s${i} },`
-          + ` match: { status: { _eq: Finished }, source: { _eq: "5stack" } } },`
-          + ` order_by: { match: { started_at: desc_nulls_last } }, limit: ${ROLE_LIMIT}) { role rounds }`).join("") + " }",
-        Object.fromEntries(want.map((s, i) => [`s${i}`, s])), TTL.match);
-      want.forEach((s, i) => roleCache.set(s, pickRoles(data[`r${i}`])));
-    } catch { want.forEach((s) => roleCache.delete(s)); roleAskedAt = Date.now() + 27000; }
-    if (alive()) { decorateQueue(); decorateRows(); }
-  }
-  function roleTip(name, got) {
-    if (got.none) return "Role unknown · not enough games yet"; // short on purpose (v5.7.0, Miroslav)
-    const [a, b] = got.roles;
-    if (a.rifler) return `${name}: Rifler, no Sniper, Entry or Support role in their last ${got.maps} maps · as on the Combat tab of their profile · Karasu Elo Estimator`;
-    return `${name}: Primary ${ROLE_LOOK[a.role][0]} (${a.maps} maps)` + (b ? ` · Secondary ${ROLE_LOOK[b.role][0]} (${b.maps} maps)` : "")
-      + ` · last ${got.maps} maps, as on the Combat tab of their profile · Karasu Elo Estimator`;
-  }
+  const roleTip = (name, role) => (role === "unknown" ? "Role unknown · not enough games yet" // short on purpose (v5.7.0, Miroslav)
+    : `${name}: ${ROLE_LOOK[role][0]} · their main role on Karasu`);
   // v7.0.7 (Miroslav): the normal page asks "Try out the new queue page" / "Keep current design" (Display Roles stays in
   // the popup). Only Keep current hides it; after Revert it asks again (v7.0.9). Under the Queue row since v7.4.8 (fancyAsk).
   const setSync = (o) => { Object.assign(settings, o); try { chrome.storage.sync.set(o); } catch { /* reloaded */ } decorateQueue(); };
-  // Inside the card (v5.1.5, Miroslav picked from mockups): the card's lower half tinted in the main role's
-  // colour, the role names over a split bar (widths = maps per role) along the bottom, and round role
-  // emblems on the avatar (main role bottom-right, second role smaller bottom-left).
+  // Inside the card (v5.1.5, Miroslav picked from mockups): the card's lower half tinted in the role's colour, its name
+  // over a bar along the bottom, and its round emblem on the avatar.
   const ROLE_ICON = {
     sniper: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5"/><path d="M8 1v4M8 11v4M1 8h4M11 8h4"/><circle cx="8" cy="8" r=".8" fill="currentColor"/></svg>',
     entry: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M9.5 1 3 9h4l-1 6 6.5-8h-4z"/></svg>',
@@ -8390,9 +5707,7 @@
   // ---------- Role tile in match room rows (v5.2.5) ----------
   // Miroslav's pick from mockups (style 2, cut down): a tile in front of the row's stat tiles,
   // shaped like Karasu's own (label over value, so it is the same height): "Role" over the main
-  // role's round emblem, with the second role as a small emblem on its corner. Hovering the tile
-  // slides out the role names ("ENTRY" / "+ SUPPORT"); no maps count. Same rule and cache as the
-  // queue cards. The tile copies a Karasu stat cell (its classes and scoped attribute) so the
+  // role's round emblem. Hovering the tile slides out the role's name. It comes with the match's API answer. The tile copies a Karasu stat cell (its classes and scoped attribute) so the
   // label looks like theirs; it is appended and placed first with order, so Vue's own cells keep
   // their places.
   // v5.2.6: with compact stats off (Karasu's full 4-column grid, label and value side by side),
@@ -8434,94 +5749,79 @@
       max-width: 0; overflow: hidden; transition: max-width .25s ease, opacity .2s, margin .25s; }
     html:has(#kee-compact) [${RBOX}="role"]:hover .kee-more { max-width: 120px; margin-left: 9px; }
   `;
-  function rowRoleTile(cell, got, name) {
-    // v5.6.9 (Miroslav): players with too few Karasu games get a grey "?" emblem instead of no tile,
-    // so their row stays lined up with the others.
-    const [a, b] = got.none ? [{ role: "unknown" }] : got.roles;
+  function rowRoleTile(cell, role, name) {
     const t = cell.cloneNode(false);
     t.removeAttribute("title");
     t.removeAttribute("data-karasu-title");
     t.removeAttribute("aria-label");
     t.setAttribute(RBOX, "role");
-    t.style.setProperty("--kc", ROLE_LOOK[a.role][1]);
-    t.style.setProperty("--kc2", ROLE_LOOK[(b || a).role][1]);
+    t.style.setProperty("--kc", ROLE_LOOK[role][1]);
+    t.style.setProperty("--kc2", ROLE_LOOK[role][1]);
     const dt = (cell.querySelector("dt") || document.createElement("dt")).cloneNode(false);
     dt.textContent = "Role";
     const col = h("span", "kee-rc"), ems = h("span", "kee-ems"), em = h("span", "kee-em");
-    em.innerHTML = ROLE_ICON[a.role];
+    em.innerHTML = ROLE_ICON[role];
     ems.append(em);
-    if (b) { const e2 = h("span", "kee-em2"); e2.innerHTML = ROLE_ICON[b.role]; ems.append(e2); }
     col.append(dt, ems);
-    const more = h("span", "kee-more");
-    more.append(h("span", "kee-rn", ROLE_LOOK[a.role][0]));
-    if (b) more.append(h("span", "kee-r2", `+ ${ROLE_LOOK[b.role][0]}`));
     t.append(col);
-    if (!got.none) t.append(more); // no sliding name for the "?" (v5.7.0): the tooltip says it
-    t.title = roleTip(name, got); // v6.2.1: every role tile explains itself on hover
-    t.setAttribute("aria-label", got.none ? "Role unknown" : a.rifler ? "Role: Rifler" : `Role: ${ROLE_LOOK[a.role][0]}${b ? `, secondary ${ROLE_LOOK[b.role][0]}` : ""}`);
+    if (role !== "unknown") { const more = h("span", "kee-more"); more.append(h("span", "kee-rn", ROLE_LOOK[role][0])); t.append(more); } // no sliding name for the "?" (v5.7.0)
+    t.title = roleTip(name, role); // v6.2.1: every role tile explains itself on hover
+    t.setAttribute("aria-label", role === "unknown" ? "Role unknown" : `Role: ${ROLE_LOOK[role][0]}`);
     return t;
   }
   function decorateRowRoles(rows) {
-    // "Display Roles" in the popup's Match room card (v5.2.5) is the same sync key as the queue's
-    // on-page Roles switch (queueRoles, on by default), so one setting covers both pages.
     if (!rolesOn()) { document.querySelectorAll(`[${RBOX}="role"]`).forEach((x) => x.remove()); return; }
-    const ask = [];
     let any = false;
     for (const li of new Set(rows)) {
       const hist = li.querySelector(".match-overview__history");
       const old = hist?.querySelector(`:scope > [${RBOX}="role"]`) || li.querySelector(`[${RBOX}="role"]`);
       const name = li.querySelector(".match-overview__player-name")?.textContent.trim();
-      const steam = hist && name ? lineupInfo(name)?.steam : null;
-      const s = steam ? String(steam) : null;
-      if (s && !roleCache.has(s)) ask.push(s);
-      const got = s ? roleCache.get(s) : null;
+      const p = hist && name ? lineupInfo(name)?.p : null;
       const cell = hist && [...hist.children].find((c) => c.tagName === "DIV" && !c.hasAttribute(RBOX) && !c.classList.contains("match-overview__rating") && c.querySelector("dt"));
-      if (!got || !cell) { old?.remove(); continue; }
+      if (!p || !cell) { old?.remove(); continue; }
       any = true;
-      const key = got.none ? "none" : got.roles.map((r) => r.role).join("|");
+      const key = roleOf(p.role);
       if (old && old.parentElement === hist && old.dataset.key === key) continue;
       old?.remove();
-      const t = rowRoleTile(cell, got, name);
+      const t = rowRoleTile(cell, key, name);
       t.dataset.key = key;
       hist.append(t);
     }
-    let st = document.getElementById("kee-row-roles");
-    if (any && !st) { st = document.createElement("style"); st.id = "kee-row-roles"; st.textContent = ROW_ROLE_CSS; document.head.append(st); }
-    if (ask.length) loadRoles(ask, 10);
+    if (any) ensureCss("kee-row-roles", ROW_ROLE_CSS);
   }
   const ROLE_PARTS = ["rtint", "rbar", "remb"];
   function clearRoles(w) {
     w.querySelectorAll(ROLE_PARTS.map((k) => `[${QBOX}="${k}"]`).join(",")).forEach((x) => x.remove());
     w.removeAttribute("data-kee-qrole");
   }
+  const partyRole = (steam) => {
+    const d = !rolesOn() || !steam ? null : partyAns.get(String(steam)) || (meAns?.steam === String(steam) ? meAns.d : null);
+    return d ? roleOf(d.role) : null;
+  };
   function decorateRoles(players) {
-    const on = rolesOn();
-    const ask = [];
     for (const p of players) {
-      const got = on && p.steam ? roleCache.get(p.steam) : undefined;
-      if (on && p.steam && got === undefined) ask.push(p.steam);
+      const role = partyRole(p.steam);
       const surf = p.card?.querySelector(".party-card-surface") || p.card;
-      if (!got || !surf) { clearRoles(p.w); continue; }
-      const key = got.none ? "none" : got.roles.map((r) => `${r.role}${r.maps}`).join("|");
+      if (!role || !surf) { clearRoles(p.w); continue; }
+      const none = role === "unknown";
       const bar = surf.querySelector(`:scope > [${QBOX}="rbar"]`);
       // Karasu may redraw the card's insides: everything is checked, not only the bar.
       const av = p.card.querySelector('[class*="top-1/2"] > .relative') || p.card.querySelector('[class*="top-1/2"] > *');
       const embOk = !av || av.querySelector(`:scope > [${QBOX}="remb"]`);
-      if (bar?.dataset.key === key && embOk && (got.none || surf.querySelector(`:scope > [${QBOX}="rtint"]`))) continue;
+      if (bar?.dataset.key === role && embOk && (none || surf.querySelector(`:scope > [${QBOX}="rtint"]`))) continue;
       clearRoles(p.w);
       p.w.setAttribute("data-kee-qrole", "");
-      const tip = roleTip(p.name, got);
-      if (got.none && av) { // v5.6.9: grey "?" emblem, like the match room rows
+      const tip = roleTip(p.name, role), c = ROLE_LOOK[role][1];
+      if (av) {
         const e = document.createElement("span");
         e.setAttribute(QBOX, "remb");
         e.className = "r1";
-        e.style.setProperty("--rc", ROLE_LOOK.unknown[1]);
-        e.innerHTML = ROLE_ICON.unknown;
+        e.style.setProperty("--rc", c);
+        e.innerHTML = ROLE_ICON[role];
         e.title = tip;
         av.append(e);
       }
-      if (!got.none) {
-        const c = ROLE_LOOK[got.roles[0].role][1];
+      if (!none) {
         const tint = document.createElement("div");
         tint.setAttribute(QBOX, "rtint");
         tint.style.setProperty("--rc", c);
@@ -8529,36 +5829,20 @@
         // avatar block, so the tint shows over a custom banner too (v5.2.0: prepending put it under the banner).
         const avBox = surf.querySelector(':scope > [class*="top-1/2"]');
         if (avBox) avBox.before(tint); else surf.append(tint);
-        if (av) got.roles.forEach((r, i) => {
-          const e = document.createElement("span");
-          e.setAttribute(QBOX, "remb");
-          e.className = i ? "r2" : "r1";
-          e.style.setProperty("--rc", ROLE_LOOK[r.role][1]);
-          e.innerHTML = ROLE_ICON[r.role];
-          e.title = tip;
-          av.append(e);
-        });
       }
       const b = document.createElement("div");
       b.setAttribute(QBOX, "rbar");
-      b.dataset.key = key;
+      b.dataset.key = role;
       b.title = tip;
-      const lb = h("div", "lb" + (got.none ? " none" : ""));
-      const line = h("div", "bar");
-      if (got.none) { lb.append("No role yet"); const x = h("i"); x.style.flex = "1"; x.style.setProperty("--rc", "#3f3f46"); line.append(x); }
-      else got.roles.forEach((r, i) => {
-        const t = h("span", i ? "r2" : "r1", ROLE_LOOK[r.role][0]);
-        t.style.color = ROLE_LOOK[r.role][1];
-        lb.append(t);
-        const x = h("i");
-        x.style.flex = String(Math.max(1, r.maps));
-        x.style.setProperty("--rc", ROLE_LOOK[r.role][1]);
-        line.append(x);
-      });
+      const lb = h("div", "lb" + (none ? " none" : "")), line = h("div", "bar"), x = h("i"), t = h("span", "r1", none ? "No role yet" : ROLE_LOOK[role][0]);
+      if (!none) t.style.color = c;
+      x.style.flex = "1";
+      x.style.setProperty("--rc", none ? "#3f3f46" : c);
+      lb.append(t);
+      line.append(x);
       b.append(lb, line);
       surf.append(b);
     }
-    if (ask.length) loadRoles(ask);
   }
 
   // ---------- Fancy Queue Page (v7.0.7, Miroslav's "Flags" design; on by default since v7.4.4) ----------
@@ -8688,7 +5972,6 @@
     ${FS} > .party-kick { top: calc(100% + ${FU(50)}) !important; }
     ${FS}[data-kee-fslot="own"] > .party-kick { top: calc(100% + ${FU(22)}) !important; }
     ${FH} [${QBOX}="fan"] { position: absolute; inset: 0; z-index: 22; pointer-events: none; }
-    ${FH} [${QBOX}="syn"] { left: 0; right: 0; top: calc(100% - ${FU(27)}); transform: none; }
     ${FH} [${QBOX}="ladder"] { margin: -10px auto 0 !important; }
     /* Controls: mode and maps on the left, Queue in the middle, the numbers on the right. */
     ${QH} .queue-actions { max-width: var(--kee-fw); grid-template-columns: minmax(0, 1fr) minmax(0, 34%) minmax(0, 1fr) !important; align-items: start !important; padding-top: 14px !important; gap: 0 !important; }
@@ -8773,32 +6056,20 @@
       ${cut ? `<path d="${line}" fill="none" stroke="#ef4444" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>`
         : `<g clip-path="url(#m)"><path d="${band(0, HEM)}" fill="none" stroke="#fbbf24" stroke-width="9"/><g class="shine"><path d="M40 ${H - 140}H110L70 ${H}H0Z" fill="url(#w)"/></g></g>`}</svg>`;
   }
-  // Each player's win-streak bonus going into their next game: Competitive wins in a row above their team's
-  // average (hotStreak's rule). Asked again when their Elo changes or after 3 minutes; one request a party.
-  // v7.6.3: also their loss-streak penalty (cold).
-  const fanHot = new Map(); // "steam|elo" -> { hot, cold, at } | { at } while loading
-  async function loadFanHot(list) {
-    if (noApi()) return false;
-    const now = Date.now();
-    const want = list.filter((k) => { const g = fanHot.get(k); return !g || now - g.at > TTL.player; }).slice(0, 5);
-    if (!want.length) return;
-    want.forEach((k) => fanHot.set(k, { ...fanHot.get(k), at: now }));
-    try {
-      const d = await api(`query (${want.map((_, i) => `$h${i}: bigint!`).join(", ")}) {`
-        + want.map((_, i) => ` h${i}: v_player_elo(where: { player_steam_id: { _eq: $h${i} }, type: { _eq: "Competitive" } },`
-          + ` order_by: { match_created_at: desc }, limit: 6) { match_result performance_multiplier }`).join("") + " }",
-        Object.fromEntries(want.map((k, i) => [`h${i}`, k.split("|")[0]])));
-      want.forEach((k, i) => { const { hot, cold } = streakBefore(d[`h${i}`] || []); fanHot.set(k, { hot, cold, at: now }); });
-    } catch { /* asked again in 3 minutes */ }
-    if (alive()) decorateFan();
+  // Each player's win-streak bonus going into their next game. Yours also counts below-average wins out and shows the loss-streak
+  // penalty (session.js, a guess from your K/D); for teammates the API gives only how many games in a row they won.
+  function fanStreak(steam, own) {
+    if (noApi() || !steam) return { hot: 0, cold: 0 };
+    if (own) return streakOf(null, false);
+    const st = partyAns.get(String(steam))?.streak;
+    return { hot: st?.result === "win" ? Number(st.matches) || 0 : 0, cold: 0 };
   }
   let fanCards = [];
   function decorateFan(players) {
     if (players) fanCards = players;
     if (!isFancy()) return;
-    const ask = [];
     for (const p of fanCards) {
-      const { w, card, name, own, steam, elo, real } = p;
+      const { w, card, name, own, steam, elo } = p;
       if (!w.isConnected) continue;
       const put = (k, v) => { if (w.style.getPropertyValue(k) !== v) w.style.setProperty(k, v); };
       const kind = own ? "own" : name ? "mate" : "free";
@@ -8815,17 +6086,13 @@
       if (aw > 0) put("--kee-az", ((124 * u) / aw).toFixed(3));
       inkCtx.font = `700 34px Oxanium, "Segoe UI", system-ui, sans-serif`;
       put("--kee-nf", Math.max(0.5, Math.min(1, 200 / (inkCtx.measureText(name).width || 1))).toFixed(3));
-      const got = rolesOn() && steam ? roleCache.get(steam) : null;
-      const role = got && !got.none ? got.roles[0].role : null;
+      const role = partyRole(steam);
       const xp = steam && feat("featXp") ? xpCache.get(String(steam)) : null;
-      const hk = steam && !noApi() && Number.isFinite(real) ? `${steam}|${real}` : null;
-      if (hk) ask.push(hk);
-      const hot = hk ? fanHot.get(hk)?.hot || 0 : 0;
+      const { hot, cold } = fanStreak(steam, own);
       const x = hot >= 2 ? String(+M.streakBonus(hot, 9).toFixed(2)) : "";
-      const cold = hk ? fanHot.get(hk)?.cold || 0 : 0;
       const cx = cold >= 3 ? String(M.lossPenalty(cold)) : "";
       w.toggleAttribute("data-kee-ftorn", !!cx);
-      const key = [kind, elo, got ? role || "none" : "", xp, x, hot, cx, cold].join("|");
+      const key = [kind, elo, role, xp, x, hot, cx, cold].join("|");
       if (host?.dataset.key === key) continue;
       host?.remove();
       host = document.createElement("div");
@@ -8845,14 +6112,14 @@
         // In plain words (v7.7.9, Miroslav): "+20% ELO" instead of "×1.2".
         const pc = Math.round(((cx || x) - 1) * 100), off = Math.abs(pc);
         b.append(`${pc < 0 ? "−" : "+"}${off}%`, h("i", "", "ELO"));
-        b.title = cx ? `Loss streak: ${own ? "you" : "they"} lost the last ${cold >= 6 ? "6 or more" : cold} games playing below the team's average, so ${own ? "your" : "their"} next win gives ${off}% less Elo` : `Win-streak bonus: ${own ? "your" : "their"} next win above the team's average gives ${off}% more Elo · ${hot}${hot >= 5 ? "+" : ""} such wins in a row`;
+        b.title = cx ? `Loss streak: you lost the last ${cold >= 6 ? "6 or more" : cold} games, most likely below the team's average, so your next win gives about ${off}% less Elo` : `Win-streak bonus: ${own ? "you" : "they"} won the last ${hot} games. If those were above the team's average, ${own ? "your" : "their"} next win like that gives ${off}% more Elo`;
         row(cx ? "next cut" : "next", "NEXT WIN");
         row(cx ? "bon cut" : "bon", b);
       }
-      if (got) {
-        const s = h("span", "", role ? ROLE_LOOK[role][0] : "No role yet");
-        s.title = roleTip(name, got);
-        row("role", s).style.setProperty("--rc", ROLE_LOOK[role || "unknown"][1]);
+      if (role) {
+        const s = h("span", "", role === "unknown" ? "No role yet" : ROLE_LOOK[role][0]);
+        s.title = roleTip(name, role);
+        row("role", s).style.setProperty("--rc", ROLE_LOOK[role][1]);
       }
       if (lv) {
         const hx = h("span", "hx");
@@ -8865,7 +6132,6 @@
       }
       w.append(host);
     }
-    if (ask.length) loadFanHot(ask);
   }
   // Players in queue and matches live, read from Karasu's hidden stat bar; its Elapsed time goes inside the
   // Queue button while searching (an attribute shown by CSS, so Karasu's button is not touched).
@@ -8920,7 +6186,6 @@
     const br = host.shadowRoot.querySelector(".br"), stay = (fancy ? settings.fancyStay : settings.fancyKeep) === true;
     if (br.hidden !== stay) br.hidden = stay;
   }
-  let partyElo; // your party's average Elo on the play page, for the wait estimate
   function fancyInfo(bar) {
     const act = document.querySelector(".queue-actions");
     let host = document.querySelector(`[${QBOX}="finfo"]`);
@@ -8964,11 +6229,6 @@
     qs.classList.toggle("many", many);
     qs.classList.toggle("few", few);
     if (qn.title !== tip) qn.title = tip;
-    // The estimated wait in a row of its own (v7.8.4, queue-wait.js). 5v5 only: the other modes start too few matches to say anything.
-    globalThis.KeeQueueWait?.mount(host.shadowRoot.querySelector(".p"), {
-      elo: () => partyElo,
-      on: () => !noApi() && !/[12]v[12]/i.test(el?.querySelector(".queue-stat-detail")?.textContent || ""),
-    });
     playTime(/\d/.test(time) ? time : "");
     const one = host.shadowRoot.querySelector(".s.m span").lastChild, word = host.shadowRoot.querySelector(".s.m b").textContent === "1" ? "match live" : "matches live";
     if (one.nodeValue !== word) one.nodeValue = word;
@@ -8999,7 +6259,8 @@
     const fancy = fancyLayout(slots);
     const me = myName();
     const players = [];
-    const people = [], steams = [], qxp = [];
+    const steams = [], qxp = [];
+    let unknown = false;
     for (const w of slots) {
       const card = w.querySelector(":scope > .party-card");
       const info = card?.querySelector(".bottom-0.text-center");
@@ -9008,21 +6269,18 @@
       // Your own card can show a made-up Elo for a while (December, xmMirror): work from the real one.
       const fake = xmOf(own);
       const elo = fake ? fake.real : info ? elosIn(info)[0] : undefined;
-      const nk = `${name}|${elo ?? ""}`;
-      // Your own card: Karasu's signed-in user first, then the card itself (a Steam ID in it, or its
-      // name + Elo looked up), and only then the saved ID, which may be stale.
-      let steam = cardSteam(card) || steamByName.get(nk) || null;
+      // Your own card: Karasu's signed-in user first, then the card itself, and only then the saved ID, which may be stale.
+      let steam = cardSteam(card) || partySteam(name);
       if (own) {
         const signed = karasuMe();
         if (signed) steam = signed;
         else if (steam) learnMySteam(steam);
         else steam = settings.mySteam ? String(settings.mySteam) : null;
-        if (name && !signed && !steamByName.has(nk)) people.push({ name, elo: elo ?? null, key: nk });
-      } else if (name && !steam) people.push({ name, elo: elo ?? null, key: nk });
-      if (steam && !lbFresh(steam)) steams.push(steam);
+      } else if (name && !steam) unknown = true;
+      if (steam && name) steams.push(steam);
       const f = name ? queueForm(elo, steam, name, own) : null;
       // While your card shows a made-up Elo (xmMirror), its form number moves by the same amount.
-      // Display only: the tier, the synergy and everything else keep the real form.
+      // Display only: the tier, and everything else keep the real form.
       const fx = fake && f ? xmForm(f, fake) : f;
       // Ultimate by the Elo on the card (the made-up one while Santa has it).
       const cardElo = fake ? fake.shown : elo;
@@ -9031,7 +6289,7 @@
       qxp.push({ card, steam });
       // The card: glow behind it, border in the form level's colour, form label above the avatar.
       if (!f) {
-        w.querySelectorAll(`:scope > [${QBOX}]:not([${QBOX}="syn"]):not([${QBOX}="fan"])`).forEach((x) => x.remove());
+        w.querySelectorAll(`:scope > [${QBOX}]:not([${QBOX}="fan"])`).forEach((x) => x.remove());
         if (w.hasAttribute(QSLOT)) { w.removeAttribute(QSLOT); w.style.removeProperty("--kee-lc"); }
         continue;
       }
@@ -9085,14 +6343,11 @@
         w.append(host);
       }
     }
-    if (people.length) loadSteamIds(people);
+    if (unknown && !noApi()) askParty();
     if (steams.length && lbCache) loadForms(steams);
     decorateQueueXp(qxp);
-    decorateSynergy(players);
     decorateRoles(players);
     decorateFan(players);
-    const inParty = players.filter((p) => !p.invited && Number.isFinite(p.real)).map((p) => p.real);
-    partyElo = inParty.length ? inParty.reduce((a, b) => a + b, 0) / inParty.length : undefined;
     fancyInfo(bar);
 
     // The stat bar: "Your form". (A "Party form" column was tried in v2.6.4–2.7.0 and removed in
@@ -10158,8 +7413,7 @@
     const fake = xmFaking();
     const elo = fake ? xm.shown : own?.card ? elosIn(own.card.querySelector(".bottom-0.text-center") || own.card)[0] : undefined;
     if (!party || !steam || !Number.isFinite(elo) || !feat("featLadder")) { old?.remove(); return; }
-    const ranked = fake ? null : ladderRanked(steam, elo, () => decorateLadder(own));
-    const key = fake ? "xm" : `${steam}|${elo}|${ranked ? `${ranked.rank}|${ranked.below?.elo}|${(ranked.ahead || []).map((o) => o.elo).join(",")}` : "-"}`;
+    const key = fake ? "xm" : `${steam}|${elo}`;
     const sl = [...party.querySelectorAll(".party-slots > div")].map((x) => x.getBoundingClientRect()).filter((r) => r.width);
     // As wide as the stat bar above (Your ELO … Your form), or the row of cards if that is wider (v3.6.5).
     const cardsW = sl.length ? Math.max(...sl.map((r) => r.right)) - Math.min(...sl.map((r) => r.left)) : 0;
@@ -10167,7 +7421,7 @@
     const width = fancyHtml().hasAttribute(QBAR) ? Math.max(cardsW, parseFloat(fancyHtml().style.getPropertyValue("--kee-fw")) || 0) : Math.max(cardsW, document.querySelector("dl.queue-stats")?.getBoundingClientRect().width || 0);
     if (old && old.dataset.key === key) {
       const mw = `${Math.round(width)}px`;
-      if (width && old.style.maxWidth !== mw) { old.style.maxWidth = mw; requestAnimationFrame(() => ladderSpread(old.shadowRoot)); }
+      if (width && old.style.maxWidth !== mw) old.style.maxWidth = mw;
       return;
     }
     old?.remove();
@@ -10179,83 +7433,9 @@
     const root = host.attachShadow({ mode: "open" });
     const st = document.createElement("style");
     st.textContent = LADDER_CSS;
-    root.append(st, ladderBox(elo, ranked));
+    root.append(st, ladderBox(elo));
     party.after(host);
-    requestAnimationFrame(() => ladderSpread(root));
-    ladderRun(host, root, elo, ranked);
-  }
-  // Tags in front share one line: measured once drawn, overlapping ones slide apart (a stem from the
-  // pin stays on the player's spot), kept inside the bar; if that still doesn't fit, names are dropped.
-  function ladderSpread(root) {
-    const rail = root.querySelector(".rail");
-    if (!rail) return;
-    const lines = [[...rail.querySelectorAll(".pin.up")], [...rail.querySelectorAll(".pin.dn")]].filter((l) => l.length);
-    if (!lines.length) return;
-    const fit = (pins) => {
-      const rr = rail.getBoundingClientRect();
-      const items = pins.map((p) => {
-        const chip = p.querySelector(".chip");
-        chip.style.translate = "";
-        const r = chip.getBoundingClientRect();
-        return { p, chip, px: p.getBoundingClientRect().left - rr.left, left: r.left - rr.left, w: r.width, shift: 0 };
-      }).sort((a, b) => a.left - b.left);
-      const GAP = 14;
-      // Your own Elo label stays put under the dot (v3.6.6): tags before it slide left, tags after it slide right.
-      const a = items.findIndex((it) => it.p.classList.contains("me"));
-      for (let i = a - 1; i >= 0; i--) {
-        const nx = items[i + 1], cur = items[i];
-        const max = nx.left + nx.shift - GAP - cur.w;
-        if (cur.left + cur.shift > max) cur.shift = max - cur.left;
-      }
-      // Nothing past the bar's left end (it would sit on the band's start number under the badge); then
-      // left to right: push each tag clear of the one before it; then right to left: keep inside the bar.
-      if (items[0].left + items[0].shift < -4) items[0].shift = -4 - items[0].left;
-      for (let i = 1; i < items.length; i++) {
-        const prev = items[i - 1], cur = items[i];
-        const min = prev.left + prev.shift + prev.w + GAP;
-        if (cur.left + cur.shift < min) cur.shift = min - cur.left;
-      }
-      let maxRight = rr.width + 20;
-      for (let i = items.length - 1; i >= 0; i--) {
-        const it = items[i];
-        if (it.left + it.shift + it.w > maxRight) it.shift = maxRight - it.w - it.left;
-        maxRight = it.left + it.shift - GAP;
-      }
-      items.forEach((it) => {
-        it.chip.style.translate = it.shift ? `${Math.round(it.shift)}px 0` : "";
-        const cc = Math.round(it.left + it.shift + it.w / 2 - it.px);
-        const ew = Math.abs(it.shift) > 2 && Math.abs(cc) > 8 ? Math.abs(cc) : 0;
-        it.p.style.setProperty("--ex", `${Math.min(0, cc)}px`);
-        it.p.style.setProperty("--ew", `${ew}px`);
-      });
-      return (a < 0 || Math.abs(items[a].shift) < 2) // your Elo bubble stayed under the dot
-        && items.every((it, i) => !i || items[i - 1].left + items[i - 1].shift + items[i - 1].w <= it.left + it.shift + 1)
-        && items[0].left + items[0].shift >= -20;
-    };
-    // Crowded: first drop the words ("to pass", "behind you"), then the names.
-    rail.classList.remove("short");
-    lines.flat().forEach((p) => p.classList.remove("tight"));
-    const bad = lines.filter((l) => !fit(l));
-    if (!bad.length) return;
-    bad.forEach((l) => l.forEach((p) => p.classList.add("tight")));
-    if (bad.every((l) => fit(l))) return;
-    rail.classList.add("short"); lines.forEach((l) => fit(l));
-  }
-  const ladderMiss = new Map(); // steam -> Elo when last found outside the top 100
-  let ladderTry = 0;
-  // Your top-100 neighbours for the ladder, or null while unknown / not in the top 100. Loads (or
-  // reloads once your Elo moved, or after 5 minutes) the top 100 and calls redraw when it arrives.
-  function ladderRanked(steam, elo, redraw) {
-    if (!steam || noApi()) return null;
-    let ult = ultRanks.get(steam);
-    const stale = ult === undefined || (ult && (ult.elo !== elo || Date.now() - ult.at > 5 * 60e3)) || (ult === false && ladderMiss.get(steam) !== elo);
-    if (stale && Date.now() - ladderTry > 30e3) {
-      ladderTry = Date.now(); // at most one leaderboard load every 30 s, even when it fails
-      if (ult === false) ladderMiss.set(steam, elo);
-      loadUltRank(steam).then((got) => { if (got && alive()) redraw(); });
-      if (ult === undefined) ult = null;
-    }
-    return ult && ult.elo === elo ? ult : null;
+    ladderRun(host, root, elo);
   }
   // A level bar's fill at pct% of its track (v4.4.8, Miroslav): the level-colour gradient is sized to the whole
   // track, not the filled part, so a bar a third of the way still shows mostly this level's colour.
@@ -10263,50 +7443,15 @@
     el.style.width = `${pct}%`;
     el.style.backgroundSize = pct > 0 ? `${(100 * 100) / pct}% 100%` : "";
   }
-  function ladderBox(elo, ult) {
+  function ladderBox(elo) {
     const lv = M.level(elo);
     const box = h("div", "lad");
     box.style.setProperty("--lc", lv.color);
     box.style.setProperty("--lc2", lv.color2);
     // No header row (v3.6.5, Miroslav: as thin as possible); your Elo is in the stat bar above.
-    // Band: this level, or at Ultimate up to #1 (ranked) / open-ended.
-    const lo = lv.min, hi = lv.next ? lv.next.at
-      : ult?.top && ult.rank > 1 ? Math.max(ult.top.elo, elo + 1)
-      : ult ? elo + Math.max(15, (elo - lv.min) * 0.05)
-      : Math.max(lv.min + 400, elo + 300);
-    const ahead = ult ? (ult.ahead || []).filter(Boolean) : [];
-    const back = ult?.below || null;
-    const clampE = (e) => Math.max(lo, Math.min(hi, e));
-    const far = ahead.length ? clampE(ahead[ahead.length - 1].elo) : elo;
-    let zlo = (back ? clampE(back.elo) : elo) - 5, zhi = Math.max(far, elo) + 5;
-    if (zhi - zlo < 20) { const m = (zhi + zlo) / 2; zlo = m - 10; zhi = m + 10; }
-    zlo = Math.max(lo, zlo); zhi = Math.min(hi, zhi);
-    const SHARE = 70;
-    const zoom = (ahead.length || back) && (zhi - zlo) / (hi - lo) < SHARE / 100;
-    const zA = zoom ? (100 - SHARE) * (zlo - lo) / (hi - lo - (zhi - zlo)) : 0, zB = zA + SHARE;
-    // Inside the zoom, markers only a few Elo apart get a minimum spacing (v3.6.5, Miroslav): the stretch
-    // between two neighbouring markers is at least MIN_GAP of the window, the rest shrinks to make room.
-    const MIN_GAP = 0.16;
-    const knots = [...new Set([elo, ...(back ? [back.elo] : []), ...ahead.map((o) => o.elo)]
-      .map(clampE).filter((e) => e > zlo && e < zhi))].sort((a, b) => a - b);
-    const kx = [zlo, ...knots, zhi];
-    const kw = kx.slice(1).map((e, i) => (i && i < kx.length - 2 ? Math.max(e - kx[i], (zhi - zlo) * MIN_GAP) : e - kx[i]));
-    const kSum = kw.reduce((a, b) => a + b, 0) || 1;
-    const warp = (e) => {
-      let acc = 0;
-      for (let i = 0; i < kw.length; i++) {
-        if (e <= kx[i + 1] || i === kw.length - 1) return acc + kw[i] * Math.min(1, (e - kx[i]) / ((kx[i + 1] - kx[i]) || 1));
-        acc += kw[i];
-      }
-      return acc;
-    };
-    const at = (e) => {
-      e = clampE(e);
-      if (!zoom) return ((e - lo) / (hi - lo)) * 100;
-      if (e <= zlo) return zlo > lo ? ((e - lo) / (zlo - lo)) * zA : 0;
-      if (e <= zhi) return zA + (warp(e) / kSum) * (zB - zA);
-      return zB + ((e - zhi) / (hi - zhi)) * (100 - zB);
-    };
+    // Band: this level, or open-ended at Ultimate.
+    const lo = lv.min, hi = lv.next ? lv.next.at : Math.max(lv.min + 400, elo + 300);
+    const at = (e) => ((Math.max(lo, Math.min(hi, e)) - lo) / (hi - lo)) * 100;
     const hexOf = (l, dim) => {
       const x = h("span", `hex${dim ? " dim" : ""}`);
       x.style.setProperty("--lc", l.color);
@@ -10314,17 +7459,6 @@
       return x;
     };
     const rail = h("div", "rail");
-    if (zoom) {
-      const lens = h("i", "lens");
-      lens.style.left = `${zA}%`;
-      lens.style.width = `${zB - zA}%`;
-      rail.append(lens);
-      for (let e = Math.ceil(zlo / 5) * 5; e <= zhi; e += 5) {
-        const mk = h("i", "mtk");
-        mk.style.left = `${at(e)}%`;
-        rail.append(mk);
-      }
-    }
     // Tick every 50 Elo of the band (v3.6.5), drawn over the fill.
     for (let e = Math.ceil((lo + 1) / 50) * 50; e < hi; e += 50) {
       const mk = h("i", "mjt");
@@ -10334,29 +7468,6 @@
     const now = h("i", "now");
     fillTo(now, at(elo));
     rail.prepend(now);
-    // Tags: rows for the ones in front so close tags stack instead of overlapping (about 16% of the bar each).
-    const pin = (o, cls, side, words) => {
-      const x = at(o.elo), gap = Math.abs(o.elo - elo), out = o.elo < lo || o.elo > hi;
-      const p = h("i", `pin ${cls} ${side}${x < 12 ? " l" : x > 88 ? " r" : ""}${out ? " out" : ""}`);
-      p.style.left = `${x}%`;
-      const chip = h(o.steam ? "a" : "span", "chip");
-      if (o.steam) chip.href = `/players/${o.steam}`;
-      if (out && o.elo < lo) chip.append(h("span", "oa", "‹"));
-      // The gap in a tinted badge (v3.6.5, Miroslav): words only on the nearest tags, "+3 to pass" for the
-      // next one up and "−6 behind you" for the one chasing you; the further ones just "+6", "+13".
-      const em = h("em", "", `${cls === "f" ? "+" : "−"}${gap.toLocaleString()}`);
-      if (words) em.append(h("small", "", cls === "f" ? "to pass" : "behind you"));
-      chip.append(h("b", "", `#${o.rank}`), h("span", "nm", o.name), em);
-      if (out && o.elo > hi) chip.append(h("span", "oa", "›"));
-      p.title = `#${o.rank} ${o.name}: ${o.elo.toLocaleString()} Elo (${cls === "f" ? "+" : "−"}${gap.toLocaleString()})${o.steam ? " · click to open their profile" : ""}`;
-      p.append(chip);
-      rail.append(p);
-    };
-    // Tags in front take turns above and below the bar, nearest above (Miroslav: no stacked rows, long
-    // names back to back); the one behind is below. ladderSpread() slides tags on a line apart once drawn.
-    const maxRow = ahead.length ? 0 : -1;
-    ahead.forEach((o, i) => pin(o, "f", i % 2 ? "dn" : "up", i === 0));
-    if (back) pin(back, "b", "dn", true);
     const dot = h("i", "dot");
     dot.style.left = `${at(elo)}%`;
     rail.append(dot);
@@ -10368,16 +7479,16 @@
     me.title = `You: ${Math.round(elo).toLocaleString()} Elo`;
     me.append(mc);
     rail.append(me);
-    const track = h("div", `track${maxRow >= 0 ? ` r${maxRow + 1}` : ""}`);
+    const track = h("div", "track");
     let endMark;
     if (lv.next) { endMark = hexOf(M.level(lv.next.at), true); endMark.title = `${lv.next.label} at ${Math.round(lv.next.at).toLocaleString()} Elo · ${lv.next.toGo} to go`; }
     else {
-      endMark = h("span", ult ? "inf" : "inf oo", ult ? "#1" : "∞");
+      endMark = h("span", "inf oo", "∞");
       endMark.style.setProperty("--lc", lv.color);
     }
     track.append(hexOf(lv, false), rail, endMark);
     const ends = h("div", "ends hasb");
-    ends.append(h("span", "", lo.toLocaleString()), h("span", "", lv.next || (ult && ult.rank > 1) ? Math.round(hi).toLocaleString() : ""));
+    ends.append(h("span", "", lo.toLocaleString()), h("span", "", lv.next ? Math.round(hi).toLocaleString() : ""));
     box.append(track, ends);
     // For the after-game slide (v3.6.7): move the dot, fill and Elo bubble to any Elo in this band.
     box._move = (e) => {
@@ -10400,15 +7511,13 @@
     const ease = (x) => 1 - Math.pow(1 - x, 3);
     const val = (t) => (t <= 0 ? a.from : a.sched ? a.sched.val(t) : a.from + (a.to - a.from) * ease(Math.min(1, t / dur)));
     const fin = root.querySelector(".lad");
-    const tall = fin.querySelector(".track")?.classList.contains("r1");
     fin.classList.add("anim");
     let cur = fin;
     const boxFor = (e) => {
       const lv = M.level(e);
       if (lv.min === fin._lv.min) return fin;
-      const b = ladderBox(lv.min === M.level(a.from).min ? a.from : e, null);
+      const b = ladderBox(lv.min === M.level(a.from).min ? a.from : e);
       b.classList.add("anim", "pop");
-      if (tall) b.querySelector(".track")?.classList.add("r1");
       return b;
     };
     const step = () => {
@@ -10425,7 +7534,6 @@
       if (cur !== fin) cur.replaceWith(fin);
       fin._move(a.to);
       fin.classList.remove("anim");
-      requestAnimationFrame(() => ladderSpread(root));
     };
     step();
     return true;
@@ -10434,61 +7542,10 @@
   // ---------- Your map stats on the queue page's map preference cards (v3.6.2) ----------
   // Karasu's MapPreferences grid (button[aria-pressed] > span.map-poster-name) gets a small badge
   // top left, like the veto cards: your win % on that map and your average HLTV there.
-  // All your finished games count (any mode). One request for your whole history, so it is asked for once and then only after a new game
-  // (v7.8.7, Miroslav; it was every 5 minutes), or when it's a day old (games without Elo don't show in the session list).
+  // Your last 100 rated 5v5 matches, from your own API answer (tookMe).
   // Under the Map estimates switch (featMaps).
   const MPBOX = "data-kee-mappref";
-  const MP_TTL = 24 * 3600e3, MP_RETRY = 5 * 60e3;
-  // Which extras show after the win %: "games", "wl", "hltv", "adr", "kd". Miroslav picked win % +
-  // map HLTV on one line from a mockup (no W–L); the rest stay available.
-  const MP_STATS = ["hltv"];
   // Maps you haven't played: "– No games" (Miroslav tried "?" in v3.6.2 and preferred this).
-  const MP_QUERY = `query ($s: bigint!) {
-    w: v_player_map_wins(where: { steam_id: { _eq: $s } }) { map { name label } }
-    l: v_player_map_losses(where: { steam_id: { _eq: $s } }) { map { name label } }
-    h: v_player_match_map_hltv(where: { steam_id: { _eq: $s } }) { hltv_rating adr kpr dpr rounds_played match_map { map { name label } } } }`;
-  // { steam, t, g: your newest rated game when it was asked, recs: Map(card label -> { w, l, hs, hn, adr, kills, deaths, r }) }
-  let mpData = null, mpRead = false, mpFailedAt = 0;
-  // Kept in chrome.storage.local across tabs and reloads (v7.8.7).
-  const MP_KEY = "mapPrefs";
-  const mpSave = () => save("local", { [MP_KEY]: { ...mpData, recs: [...mpData.recs] } });
-  const mpTake = (v) => { if (v?.steam && Array.isArray(v.recs)) mpData = { ...v, recs: new Map(v.recs) }; };
-  chrome.storage.local.get({ [MP_KEY]: null }, (v) => { mpTake(v?.[MP_KEY]); mpRead = true; setTimeout(() => alive() && decorateMapPrefs()); });
-  chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c[MP_KEY]?.newValue) mpTake(c[MP_KEY].newValue); });
-  // Your newest game that has its HLTV rating (the session tracker's list), so one request after a game is enough.
-  const mpNewest = (steam) => (String(sesCache?.steam) === steam && sesCache.games?.find((g) => g.h != null)?.id) || null;
-  function mpStale(steam) {
-    if (!mpData || mpData.steam !== steam || Date.now() - mpData.t > MP_TTL) return true;
-    const g = mpNewest(steam);
-    if (g && !mpData.g) { mpData.g = g; mpSave(); } // asked before the session list was there
-    return !!g && g !== mpData.g;
-  }
-  let mpBusy = false;
-  // The name Karasu prints on the card, so records and cards meet on the same key.
-  const mpKey = (m) => (m?.label || m?.name || "").replace(/^de_/i, "").replace(/_/g, " ").toUpperCase();
-  async function loadMapPrefs(steam) {
-    if (mpBusy || !mpRead || Date.now() - mpFailedAt < MP_RETRY) return;
-    mpBusy = true;
-    const g = mpNewest(steam);
-    try {
-      const d = await api(MP_QUERY, { s: steam });
-      const recs = new Map();
-      const at = (m) => { const k = mpKey(m); if (!recs.has(k)) recs.set(k, { w: 0, l: 0, hs: 0, hn: 0, adr: 0, kills: 0, deaths: 0, r: 0 }); return recs.get(k); };
-      for (const x of d.w || []) if (x.map) at(x.map).w++;
-      for (const x of d.l || []) if (x.map) at(x.map).l++;
-      for (const x of d.h || []) {
-        const m = x.match_map?.map, r = Number(x.hltv_rating), n = Number(x.rounds_played) || 0;
-        if (!m || !Number.isFinite(r)) continue;
-        const o = at(m);
-        o.hs += r; o.hn++;
-        if (n) { o.r += n; o.adr += (Number(x.adr) || 0) * n; o.kills += (Number(x.kpr) || 0) * n; o.deaths += (Number(x.dpr) || 0) * n; }
-      }
-      mpData = { steam, t: Date.now(), g, recs };
-      mpSave();
-    } catch { mpFailedAt = Date.now(); } // the old numbers stay
-    mpBusy = false;
-    if (alive()) decorateMapPrefs();
-  }
   const MP_CSS = `
     :host { all: initial; position: absolute; left: 4px; top: 4px; z-index: 2; pointer-events: auto; cursor: help; max-width: calc(100% - 30px);
       font: 700 11px/1.15 Oxanium, "Segoe UI", Inter, system-ui, sans-serif; color: #e7e7ea; font-variant-numeric: tabular-nums; }
@@ -10507,14 +7564,13 @@
     const cards = [...document.querySelectorAll("button[aria-pressed]")].filter((b) => b.querySelector(":scope > .map-poster-name"));
     const steam = karasuMe() || (settings.mySteam ? String(settings.mySteam) : null);
     if (!cards.length || !steam || !feat("featMaps")) { document.querySelectorAll(`[${MPBOX}]`).forEach((x) => x.remove()); return; }
-    if (mpStale(steam)) loadMapPrefs(steam);
-    if (!mpData || mpData.steam !== steam) return;
+    if (meAns?.steam !== steam) return;
+    const recs = new Map((meAns.d.maps || []).map((x) => [mapId(x.map), x]));
     for (const btn of cards) {
       const label = btn.querySelector(":scope > .map-poster-name").textContent.trim();
-      const o = mpData.recs.get(label.toUpperCase()) || { w: 0, l: 0, hn: 0, r: 0 };
-      const n = o.w + o.l, pct = n ? Math.round((o.w / n) * 100) : null;
-      const hl = o.hn ? o.hs / o.hn : null;
-      const key = `${o.w}|${o.l}|${hl?.toFixed(2)}|${o.r}|${MP_STATS}`;
+      const o = recs.get(mapId(label)), n = Number(o?.played) || 0, w = Number(o?.wins) || 0, pct = n ? Math.round((w / n) * 100) : null;
+      const hl = o?.rating != null && Number.isFinite(Number(o.rating)) ? Number(o.rating) : null;
+      const key = `${w}|${n}|${hl}`;
       const old = btn.querySelector(`:scope > [${MPBOX}]`);
       if (old?.dataset.k === key) continue;
       old?.remove();
@@ -10526,23 +7582,17 @@
       const name = label.charAt(0) + label.slice(1).toLowerCase();
       if (!n) {
         row.append(h("b", "pct dim", "–"), h("span", "sub", "no games"));
-        host.title = `You haven't played ${name} yet.`;
+        host.title = `You haven't played ${name} in your last 100 matches.`;
       } else {
         const t = n >= MAP_MIN ? winTone(pct) : "";
         row.append(h("b", `pct ${t}`, `${pct}%`));
-        if (MP_STATS.includes("games")) row.append(h("span", "sub", `${n} game${n === 1 ? "" : "s"}`));
-        if (MP_STATS.includes("wl")) row.append(h("span", "wl", `${o.w}–${o.l}`));
-        if (MP_STATS.includes("hltv") && hl !== null) row.append(h("i", "", "HLTV"), h("span", `hl ${hltvTone(hl)}`, hl.toFixed(2)));
-        let tip = `Your record on ${name}: ${o.w} win${o.w === 1 ? "" : "s"}, ${o.l} loss${o.l === 1 ? "" : "es"}.`;
-        if (hl !== null) tip += ` Average HLTV ${hl.toFixed(2)} over ${o.hn} game${o.hn === 1 ? "" : "s"}.`;
+        if (hl !== null) row.append(h("i", "", "HLTV"), h("span", `hl ${hltvTone(hl)}`, hl.toFixed(2)));
+        let tip = `Your record on ${name}: ${w} win${w === 1 ? "" : "s"} in ${n} game${n === 1 ? "" : "s"} of your last 100 matches.`;
+        if (hl !== null) tip += ` Average HLTV ${hl.toFixed(2)}.`;
         if (n < MAP_MIN) tip += ` Fewer than ${MAP_MIN} games, so it isn't coloured.`;
         host.title = tip;
       }
       top.append(row);
-      const st = h("div", "st");
-      if (n && MP_STATS.includes("adr") && o.r) st.append(h("i", "", "ADR"), h("span", "", String(Math.round(o.adr / o.r))));
-      if (n && MP_STATS.includes("kd") && o.deaths) st.append(h("i", "", "K/D"), h("span", "", (o.kills / o.deaths).toFixed(2)));
-      if (st.childElementCount) top.append(st);
       root.append(h("style", "", MP_CSS), top);
       btn.append(host);
     }
@@ -10550,7 +7600,7 @@
 
   // ---------- Tilt warning under the queue stat bar (v3.1.6) ----------
   // The popup's session tracker warning, shown here too so you see it before the next game: 3+
-  // losses in a row, or an HLTV falling over your last 3 games, while your session is still going.
+  // losses in a row, while your session is still going.
   // Reads the session cache that rememberMySession keeps fresh (no extra requests).
   let sesCache = null;
   chrome.storage.local.get({ sessionCache: null }, (v) => { sesCache = v.sessionCache; if (alive()) { decorateQueue(); decorateMapPrefs(); } });
@@ -10585,9 +7635,7 @@
     const t = s?.live ? S.tilt(s) : null;
     if (!t) { old?.remove(); return; }
     const sg = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0");
-    const lines = [];
-    if (t.streak) lines.push(`${t.streak} losses in a row (${sg(t.lost)} Elo)`);
-    if (t.drop) lines.push(`HLTV falling: ${t.drop.from.toFixed(2)} → ${t.drop.to.toFixed(2)} in the last ${t.drop.n} games`);
+    const lines = [`${t.streak} losses in a row (${sg(t.lost)} Elo)`];
     const key = lines.join("|");
     let closed = null; try { closed = sessionStorage.getItem("kee-tilt-closed"); } catch {}
     if (closed === key) { old?.remove(); return; }
@@ -10612,8 +7660,7 @@
     lines.forEach((l) => what.append(h("span", "", l)));
     top.append(what);
     x.append(top, h("small", "", "A short break usually helps more than one more game."));
-    // Close (v4.5.3) hides this warning in this tab until it changes (another loss, a new HLTV
-    // drop). "Do not show this again" (v4.5.1; a smaller grey button under Close, same width, since v4.5.4) turns the Tilt warning switch
+    // Close (v4.5.3) hides this warning in this tab until it changes (another loss). "Do not show this again" (v4.5.1; a smaller grey button under Close, same width, since v4.5.4) turns the Tilt warning switch
     // off (featTilt in sync), which also hides it in the session tracker; the popup turns it back on.
     const acts = h("div", "a");
     const close = h("button", "c", "Close");
@@ -10918,21 +7965,15 @@
     // Your places before the game: the last ones seen at the old Elo, if that was in the last 90 minutes.
     const snap = steam && rankSnap && String(rankSnap.steam) === steam ? rankSnap : null;
     const pre = snap && snap.elo === from && now - snap.at < 90 * 60e3 ? snap : null;
-    // Your XP level before the game (v7.0.1): the last one seen this year, for the Karasu+ moment.
-    const xf = steam && xpMine && String(xpMine.steam) === steam && xpMine.y === new Date().getFullYear() ? xpMine.lv : null;
+    // Your XP before the game (v7.0.1): the last level seen this year, for the Karasu+ moment, and the XP itself when it was seen
+    // in the last 3 hours, for what this game brought.
+    const xm0 = steam && xpMine && String(xpMine.steam) === steam && xpMine.y === new Date().getFullYear() ? xpMine : null;
+    const xf = xm0 ? xm0.lv : null, x0 = xm0?.xp != null && now - xm0.at < 3 * 3600e3 ? xm0.xp : null;
     lastResult = { k: String(now), from, to, at: now, id, ff, ft: null, fs: ff === null ? "none" : "wait", cel, floatDone: false, queueDone: false, closed: false,
-      gf: pre?.g ?? null, cf: pre?.c ?? null, cc: snap?.cc ?? null, gt: null, ct: null, lb: steam ? "wait" : "none", xf, kp: null, kpDone: false,
-      xs: steam && feat("featXp") ? "wait" : "none", xp: null, xg: r?.xp?.g || r?.xg || 0 };
+      gf: pre?.g ?? null, gt: null, lb: steam ? "wait" : "none", xf, kp: null, kpDone: false,
+      xs: steam && feat("featXp") ? "wait" : "none", xp: null, x0 };
     saveResult();
-    const k = lastResult.k;
-    if (steam) resultRanks(steam, to, k);
-    if (lastResult.xs === "wait") resultXp(steam, k, lastResult.xg);
-    if (steam && xf !== null) kpWatch(steam, k);
-    if (ff !== null) resultForm(steam, to, (ft) => {
-      const cur = lastResult;
-      if (cur?.k === k) { cur.ft = ft; cur.fs = ft === null ? "none" : "ok"; saveResult(); }
-      for (const v of resultViews) if (v.k === k) { resultViews.delete(v); ft === null ? v.form?.gone() : v.form?.set(ft, 1300); v.done?.(); }
-    });
+    if (steam) resultAsk(steam, lastResult.k, [8000, 50000, 95000]);
     presentResult();
   }
 
@@ -11120,8 +8161,8 @@
     kick();
     return { c, x, fx, formDone: () => formDone || !lastResult || lastResult.k !== r.k || lastResult.fs !== "wait" };
   }
-  // "LEADERBOARD  GLOBAL #57 ▲3 | 🇸🇰 COUNTRY #4 ▲1" (v4.6.6). Shows the places before the game until
-  // start(at) counts them to the new ones, one place at a time (eased when it's a long way), global then country.
+  // "LEADERBOARD  GLOBAL #57 ▲3" (v4.6.6; the country place went in v8.0.9, the API doesn't have it). Shows the place before the
+  // game until start(at) counts it to the new one, one place at a time (eased when it's a long way).
   function rankRow(r) {
     const row = h("div", "lbr");
     const ns = "http://www.w3.org/2000/svg";
@@ -11129,18 +8170,13 @@
     pod.setAttribute("viewBox", "0 0 16 13"); pod.setAttribute("class", "pod"); pod.setAttribute("aria-hidden", "true");
     for (const d of ["M5.5 1.5h5v11h-5z", "M.7 5.5h4.8v7H.7z", "M10.5 8h4.8v4.5h-4.8z"]) { const p = document.createElementNS(ns, "path"); p.setAttribute("d", d); pod.append(p); }
     row.append(pod, h("span", "lh", "Leaderboard"));
-    const part = (label, flag) => {
-      const k = h("span", "lk");
-      if (flag) k.append(h("span", "flg", flag));
-      k.append(label);
+    const part = (label) => {
+      const k = h("span", "lk", label);
       const n = h("span", "rn"), d = h("span", "rd");
       return { k, n, d };
     };
-    const g = part("Global", null);
-    const sep = h("span", "sep", "|");
-    const c = part("Country", flagEmoji(r.cc || ""));
-    if (r.cc) c.k.title = countryName(r.cc);
-    row.append(g.k, g.n, g.d, sep, c.k, c.n, c.d);
+    const g = part("Global");
+    row.append(g.k, g.n, g.d);
     const fmt = (n) => `#${Math.round(n).toLocaleString()}`;
     const show = (pt, n) => { pt.n.className = "rn"; pt.n.textContent = fmt(n); };
     const wait = (pt) => { pt.n.className = "rn wait"; pt.n.textContent = "#···"; };
@@ -11164,12 +8200,9 @@
       pt.d.title = up > 0 ? `Up ${up} place${up === 1 ? "" : "s"}` : up < 0 ? `Down ${-up} place${up === -1 ? "" : "s"}` : "Same place as before the game";
       void pt.d.offsetWidth; pt.d.classList.add("pop");
     };
-    const countryOn = (x) => !!x.cc && x.ct != null;
     // Before: the old places (or a waiting "#···").
     const before = (pt, from) => { if (from != null) pt.d.className = "rd res"; return from != null ? show(pt, from) : wait(pt); };
     before(g, r.gf);
-    before(c, r.cf);
-    if (!r.cc) { sep.remove(); c.k.remove(); c.n.remove(); c.d.remove(); }
     const count = (pt, from, to, done) => {
       if (from == null || from === to) { show(pt, to); pt.n.classList.add("done"); pill(pt, from, to); return done(); }
       const steps = Math.abs(to - from), ms = Math.min(1600, Math.max(500, steps * 140));
@@ -11206,9 +8239,8 @@
       const x = data;
       data = null;
       if (x.gt == null) { row.remove(); return; }
-      if (!countryOn(x)) { sep.remove(); c.k.remove(); c.n.remove(); c.d.remove(); }
-      if (!anim) { show(g, x.gt); pill(g, x.gf, x.gt); g.d.classList.remove("pop"); top10(x, false); if (countryOn(x)) { show(c, x.ct); pill(c, x.cf, x.ct); c.d.classList.remove("pop"); } return; }
-      const next = () => { top10(x, true); if (countryOn(x)) count(c, x.cf, x.ct, () => {}); };
+      if (!anim) { show(g, x.gt); pill(g, x.gf, x.gt); g.d.classList.remove("pop"); top10(x, false); return; }
+      const next = () => top10(x, true);
       // Into the top 10 with this game: the full-screen countdown plays the global place instead of the strip.
       const enter = x.gf != null && ((x.gf > 10 && x.gt <= 10) || (x.gf > 3 && x.gt <= 3)) && !calm();
       setTimeout(() => {
@@ -11227,7 +8259,7 @@
   }
   // "XP  LEVEL 149 [bar] 320 / 600  +450" (v8.0.2, Miroslav): your XP level's own progress, counted from before the
   // game to after it (the bar runs full and starts again at a new level). r.xs: "wait" | "ok" | "none";
-  // r.xp = { to, gain, parts: [[source, xp]], g }: your XP this year, and what this game brought (null: not known).
+  // r.xp = { to, gain }: your XP this year, and what this game brought (null: not known).
   function xpRow(r, eloAt, animate) {
     if (!feat("featXp") || noApi() || (r.xs !== "ok" && !(r.xs === "wait" && Date.now() - r.at < XP_WAIT))) return null;
     const row = h("div", "xpr"), lv = h("span", "xl"), bar = h("span", "xb"), fill = h("i"), n = h("span", "xn wait", "···"), d = h("span", "xd");
@@ -11250,8 +8282,7 @@
       n.className = "xn";
       const from = x.gain ? x.to - x.gain : x.to;
       const l = Math.min(XP_MAX, Math.floor(x.to / XP_STEP));
-      const names = { match: "match", mission: "missions", streak: "daily streak", stand_in: "stand-in" };
-      row.title = [x.gain ? `This game: +${x.gain.toLocaleString()} XP${x.parts.length > 1 ? ` (${x.parts.map(([k, v]) => `${names[k] || "other"} ${v.toLocaleString()}`).join(", ")})` : ""}` : "Your XP level",
+      row.title = [x.gain ? `This game: +${x.gain.toLocaleString()} XP, missions and daily streak included` : "Your XP level",
         l < XP_MAX ? `${((l + 1) * XP_STEP - x.to).toLocaleString()} XP to level ${l + 1}` : "Level 1000: the top of this year"].join("\n");
       const pill = () => { if (x.gain) { d.textContent = `+${x.gain.toLocaleString()}`; if (anim) d.classList.add("pop"); } };
       if (!anim || !x.gain || calm()) { paint(x.to); pill(); return; }
@@ -11312,7 +8343,7 @@
       }
       box.x.addEventListener("click", () => { if (lastResult?.k === r.k) { lastResult.closed = true; saveResult(); } host.remove(); decorateQueue(); });
       if (r.cel === "ult" || r.cel === "back") ultimateMoment(made.root, box, r, animate, host);
-      xpResume(r);
+      resultResume(r);
       host._kee = { root: made.root, box, t0: performance.now(), r };
       if (r.kp) {
         // Drawn in a background tab: it plays when you come back to it.
@@ -11538,8 +8569,6 @@
     s.append(swSvg("path", { d: "M8 1.8 15 14H1Z" }), swSvg("path", { d: "M8 6.2v3.6M8 11.9v.1" }));
     return s;
   };
-  const swHl = (r) => r === null ? "" : `hl-${r < 1 ? "bad" : r < 1.1 ? "low" : r < 1.25 ? "mid" : r < 1.6 ? "good" : r < 1.85 ? "gold" : "ult"}`;
-  const swCol = (a, b) => b > a ? "#4ade80" : b < a ? "#f87171" : "#8a8b96";
   const swYs = (s) => [s.start, ...s.games.map((x) => x.post ?? x.pre + x.d)];
 
   // The Elo across the session, stretched to whatever room it gets: the lines are a 0–100 SVG drawn
@@ -11588,7 +8617,7 @@
     }
     g.append(defs);
     if (!form) {
-      const tn = t ? Math.max(t.streak, t.drop ? 3 : 0) : 0;
+      const tn = t ? t.streak : 0;
       if (tn) { const x0 = X(Math.max(0, all.length - 1 - tn)); g.append(swSvg("rect", { class: "tz", x: x0, y: -6, width: 100 - x0 + 1, height: 112 })); }
     }
     g.append(swSvg("line", { class: "base", x1: 0, x2: 100, y1: Y(vs[0]), y2: Y(vs[0]) }));
@@ -11623,22 +8652,9 @@
     } else {
       dot(0, "s", `Session start · ${s.start.toLocaleString()} Elo`);
       s.games.forEach((x, i) => dot(i + 1, x.win ? "w" : "l",
-        `${swTime(x.t)} · ${x.win ? "Win" : "Loss"} ${signed(x.d)} → ${all[i + 1].toLocaleString()} Elo` + (x.h !== null ? ` · HLTV ${x.h.toFixed(2)}` : "")));
+        `${swTime(x.t)} · ${x.win ? "Win" : "Loss"} ${signed(x.d)} → ${all[i + 1].toLocaleString()} Elo`));
     }
     return box;
-  }
-
-  // Form Elo (your Elo plus the last-30 HLTV form, as everywhere else) for an Elo and the games up to
-  // that point (newest first). null without a rated game.
-  const swForm = (elo, games) => {
-    const r = games.filter((g) => g.h !== null).slice(0, 30);
-    return r.length && Number.isFinite(elo) ? Math.max(0, Math.round(M.formElo(elo, M.fadeAvg(r.map((g) => g.h)), r.length))) : null;
-  };
-  // Your form Elo at each point of the graph (session start, then after each game). v4.7.2.
-  function swFormLine(s, all) {
-    const newest = [...all].sort((a, b) => b.t - a.t);
-    const ys = swYs(s);
-    return ys.map((elo, i) => swForm(elo, i === 0 ? newest.filter((g) => g.t < s.games[0].t) : newest.filter((g) => g.t <= s.games[i - 1].t)));
   }
 
   // A tiny line of the Elo for the strip.
@@ -11656,31 +8672,18 @@
     return g;
   }
 
-  // Every stat tile of the drawer: net Elo, W–L, avg HLTV; K/D, ADR, form Elo (start → now);
-  // current streak, longest W / L runs, avg kills. Kills, deaths and ADR are "–" until the cache has them.
+  // Every stat tile of the drawer: net Elo, W–L, K/D; current streak, longest W / L runs, avg kills.
   function swTiles(s, all) {
     const st = h("div", "st");
     const cell = (b, lbl) => { const d = h("div"); d.append(b, h("small", "", lbl)); if (TIPS[lbl]) d.title = TIPS[lbl]; st.append(d); };
     const wl = h("b", ""); wl.append(h("span", "pos", String(s.w)), h("i", "", "–"), h("span", "neg", String(s.l)));
     cell(h("b", s.net > 0 ? "pos" : s.net < 0 ? "neg" : "", signed(s.net)), "Net Elo");
     cell(wl, "W–L");
-    cell(h("b", swHl(s.hltv), s.hltv === null ? "–" : s.hltv.toFixed(2)), "Avg HLTV");
-    const sg = s.games.filter((g) => g.k !== null && g.k !== undefined && g.n);
-    const kills = sg.reduce((t, g) => t + g.k, 0), deaths = sg.reduce((t, g) => t + g.x, 0), rounds = sg.reduce((t, g) => t + g.n, 0);
+    const sg = s.games.filter((g) => g.k !== null && g.k !== undefined);
+    const kills = sg.reduce((t, g) => t + g.k, 0), deaths = sg.reduce((t, g) => t + g.x, 0);
     const kd = sg.length && deaths ? kills / deaths : null;
-    const adr = sg.length && rounds ? sg.reduce((t, g) => t + g.a * g.n, 0) / rounds : null;
     const ak = sg.length ? kills / sg.length : null;
     cell(h("b", kd === null ? "" : kd >= 1.1 ? "pos" : kd < 0.9 ? "neg" : "", kd === null ? "–" : kd.toFixed(2)), "K/D");
-    cell(h("b", adr === null ? "" : adr >= 85 ? "pos" : adr < 65 ? "neg" : "", adr === null ? "–" : String(Math.round(adr))), "ADR");
-    // Form Elo (your Elo plus the last-30 HLTV form, as everywhere else) before the session's first game and now.
-    const form = swForm;
-    const newest = [...all].sort((a, b) => b.t - a.t);
-    const f0 = form(s.start, newest.filter((g) => g.t < s.games[0].t)), f1 = form(s.end, newest);
-    const fb = h("b", "");
-    if (f1 !== null) fb.style.color = M.level(f1).color; // v4.7.6: in your form's level colour, like the form graph
-    if (f0 !== null && f1 !== null) { fb.textContent = f1.toLocaleString(); fb.append(h("em", f1 > f0 ? "pos" : f1 < f0 ? "neg" : "", signed(f1 - f0))); }
-    else fb.textContent = f1 !== null ? f1.toLocaleString() : "–";
-    cell(fb, "Form Elo");
     let bestW = 0, worstL = 0, run = 0, last = null;
     for (const g of s.games) { run = g.win === last ? run + 1 : 1; last = g.win; if (g.win) bestW = Math.max(bestW, run); else worstL = Math.max(worstL, run); }
     // v4.7.6: with Karasu's win-streak bonus on (2+ wins in a row above your team's average), the
@@ -11703,42 +8706,41 @@
     return st;
   }
 
-  // Right column: tilt warning, best and worst game by HLTV, every game newest first.
+  // Right column: tilt warning, best and worst game by K/D, every game newest first.
   function swRight(s, t) {
     const rc = h("div", "rc");
     if (t) {
       const tl = h("div", "tl"); tl.setAttribute("role", "status");
       const tx = h("div");
       tx.append(h("b", "", "Tilt warning"));
-      if (t.streak) tx.append(h("span", "", `${t.streak} losses in a row (${signed(t.lost)} Elo)`));
-      if (t.drop) tx.append(h("span", "", `HLTV falling: ${t.drop.from.toFixed(2)} → ${t.drop.to.toFixed(2)} in the last ${t.drop.n} games`));
+      tx.append(h("span", "", `${t.streak} losses in a row (${signed(t.lost)} Elo)`));
       tx.append(h("small", "", "A short break usually helps more than one more game."));
       tl.append(swWarn(), tx);
       rc.append(tl);
     }
-    const rated = s.games.filter((g) => g.h !== null);
+    const kd = (g) => g.k / Math.max(1, g.x), kdCol = (v) => (v >= 1.1 ? "pos" : v < 0.9 ? "neg" : "");
+    const rated = s.games.filter((g) => g.k != null && g.x != null);
     if (rated.length >= 2) {
-      const best = rated.reduce((a, b) => (b.h > a.h ? b : a)), worst = rated.reduce((a, b) => (b.h < a.h ? b : a));
+      const best = rated.reduce((a, b) => (kd(b) > kd(a) ? b : a)), worst = rated.reduce((a, b) => (kd(b) < kd(a) ? b : a));
       const bw = h("div", "bw");
       const box = (g, cls, lbl) => {
         const d = h("div", cls);
-        d.append(h("small", "", lbl), h("b", swHl(g.h), g.h.toFixed(2)), h("span", "", `${g.m || "Map ?"} · ${g.win ? "W" : "L"} ${signed(g.d)}`));
-        if (g.k !== null && g.k !== undefined) d.title = `${g.k} kills, ${g.x} deaths, ${g.a} ADR`;
+        d.append(h("small", "", lbl), h("b", kdCol(kd(g)), `${g.k}–${g.x}`), h("span", "", `${g.m || "Map ?"} · ${g.win ? "W" : "L"} ${signed(g.d)}`));
+        d.title = `${g.k} kills, ${g.x} deaths: ${kd(g).toFixed(2)} K/D`;
         return d;
       };
       bw.append(box(best, "bst", "Best game"), box(worst, "wst", "Worst game"));
       rc.append(bw);
     }
     const gh = h("div", "tb gh"), hr = h("div", "r");
-    hr.append(h("span", "", `Games (${s.games.length})`), h("span", "", "Map"), h("span", "rt", "Elo"), h("span", "rt", "HLTV"));
+    hr.append(h("span", "", `Games (${s.games.length})`), h("span", "", "Map"), h("span", "rt", "Elo"), h("span", "rt", "K/D"));
     gh.append(hr);
     const gl = h("div", "tb gl");
     for (const g of [...s.games].reverse()) {
       const r = h("div", "r");
-      r.title = `${g.win ? "Win" : "Loss"} ${signed(g.d)} Elo` + (g.h !== null ? ` · HLTV ${g.h.toFixed(2)}` : "")
-        + (g.k !== null && g.k !== undefined ? ` · ${g.k} kills, ${g.x} deaths, ${g.a} ADR` : "");
+      r.title = `${g.win ? "Win" : g.tie ? "Tie" : "Loss"} ${signed(g.d)} Elo` + (g.k != null ? ` · ${g.k} kills, ${g.x} deaths` : "");
       r.append(h("span", "mu", swTime(g.t)), h("span", "wd " + (g.win ? "w" : "l")), h("span", "", g.m || "–"),
-        h("span", "rt " + (g.d > 0 ? "pos" : g.d < 0 ? "neg" : "mu"), signed(g.d)), h("span", "rt " + swHl(g.h), g.h === null ? "–" : g.h.toFixed(2)));
+        h("span", "rt " + (g.d > 0 ? "pos" : g.d < 0 ? "neg" : "mu"), signed(g.d)), h("span", "rt " + (g.k == null ? "mu" : kdCol(kd(g))), g.k == null ? "–" : kd(g).toFixed(2)));
       gl.append(r);
     }
     const gb = h("div", ""); gb.append(gh, gl);
@@ -11782,8 +8784,6 @@
       h("span", "ago", `Updated ${swAgo(c.t)} · ${s.games.length} game${s.games.length === 1 ? "" : "s"} · ${swTime(s.games[0].t)}–${swTime(s.games[s.games.length - 1].t)}`));
     const gd = h("div", "gd");
     const gw = h("div", "gw");
-    const fs = swFormLine(s, c.games);
-    const fk = fs.filter((v) => v !== null);
     // Each box: its title on the left, start → now on the right, then the graph.
     const cap = (box, title, from, to) => {
       const hd2 = h("div", "gh2");
@@ -11796,12 +8796,6 @@
     gw.append(swGraph(s, t));
     cap(gw, "Elo", s.start, s.end);
     const gc = h("div", "gc"); gc.append(gw);
-    if (fk.length >= 2) {
-      const gf = h("div", "gw gf");
-      gf.append(swGraph(s, null, fs));
-      cap(gf, "Form Elo", fk[0], fk[fk.length - 1]);
-      gc.append(gf);
-    }
     gd.append(swTiles(s, c.games), gc, swRight(s, t));
     pn.append(hd, gd);
     dw.append(pn);
@@ -11849,12 +8843,10 @@
     const r1 = h("div", "r1");
     const wl = h("span", ""); wl.append(h("span", "pos", String(s.w)), h("span", "u", "W"), h("span", "mu", " – "), h("span", "neg", String(s.l)), h("span", "u", "L"));
     r1.append(wl);
-    if (s.hltv !== null) { const hv = h("span", ""); hv.append(h("span", swHl(s.hltv), s.hltv.toFixed(2)), h("span", "u", "HLTV")); r1.append(hv); }
     bd.append(r1);
     if (t) {
       const tw = h("div", "tw"); tw.append(swWarn(), document.createTextNode("TILT WARNING"));
-      tw.title = ["Tilt warning: maybe take a break", t.streak ? `${t.streak} losses in a row (${t.lost > 0 ? "+" : ""}${t.lost} Elo)` : "",
-        t.drop ? `HLTV falling: ${t.drop.from.toFixed(2)} → ${t.drop.to.toFixed(2)} in the last ${t.drop.n} games` : ""].filter(Boolean).join(" · ");
+      tw.title = `Tilt warning: maybe take a break · ${t.streak} losses in a row (${t.lost > 0 ? "+" : ""}${t.lost} Elo)`;
       bd.append(tw);
     }
     // v4.8.0: while you're in a live match (saved by the match room, see saveLiveMatch), the card shows
@@ -12011,12 +9003,12 @@
     const us = h("div", "us", back ? "Back to the top level" : "Top level reached");
     ult.append(uw, us);
     c.append(ult);
-    const steam = settings.mySteam ? String(settings.mySteam) : null;
     const rankLine = () => {
-      const rk = steam ? ultRanks.get(steam) : null;
-      if (rk?.rank) us.textContent = `${back ? "Back to the top level" : "Top level reached"} · #${rk.rank} on the leaderboard`;
+      const rk = { rank: lastResult?.k === r.k && lastResult.gt || (rankSnap?.elo === r.to ? rankSnap.g : null) };
+      if (rk.rank) us.textContent = `${back ? "Back to the top level" : "Top level reached"} · #${rk.rank} on the leaderboard`;
     };
-    if (steam && !ultRanks.has(steam)) loadUltRank(steam).then(rankLine); else rankLine();
+    rankLine();
+    if (r.lb === "wait") rankViews.add({ k: r.k, set: rankLine });
     const sparks = () => stripSparks(root);
     const endState = () => { c.classList.add("cel", "rim"); c.style.setProperty("--tone", ULT_CYAN); levelBadge(t, M.level(r.to), back ? "★ BACK TO ULTIMATE" : "★ ULTIMATE"); sparks(); };
     if (!animate) { endState(); return; }
@@ -12046,46 +9038,18 @@
   // the page dims, a band opens over the strip and Karasu's own Karasu+ badge fills from the bottom in your new XP
   // colour, flashes, and KARASU+ stamps in with "Level N · Free Karasu+ week unlocked"; the strip keeps a turning
   // rim in that colour and soft sparks while it's up. Level 1000: rainbow. XP lands a little after the Elo, so your
-  // level is asked again a few times in the first two minutes. Your level before the game is the last one seen
+  // answer is asked for again in the first two minutes (resultAsk). Your level before the game is the last one seen
   // this year (hover card, party card, profile, or the last game's check), kept in chrome.storage.local "xpMine".
   const KP_STEP = 50;
-  const KP_ASK = [4, 12, 25, 45, 80, 120]; // seconds after the game
   chrome.storage.local.get({ xpMine: null }, (v) => { if (!xpMine) xpMine = v.xpMine; });
-  function xpSeen(steam, lv) {
+  function xpSeen(steam, lv, xp) {
     if (String(settings.mySteam || "") !== String(steam)) return;
     const y = new Date().getFullYear();
-    // Levels only go up within a year. A lower one is an old cached answer (v7.5.3: it made the moment play twice).
-    if (xpMine && String(xpMine.steam) === String(steam) && xpMine.y === y && xpMine.lv >= lv) return;
-    xpMine = { steam: String(steam), lv, y };
+    // XP only goes up within a year. Less of it is an old cached answer (v7.5.3: it made the moment play twice).
+    const same = xpMine && String(xpMine.steam) === String(steam) && xpMine.y === y;
+    if (same && (xpMine.lv > lv || (xpMine.xp ?? -1) > (xp ?? -1) || (xpMine.xp === xp && Date.now() - xpMine.at < 10 * MIN))) return;
+    xpMine = { steam: String(steam), lv, y, xp: xp ?? null, at: Date.now() };
     save("local", { xpMine });
-  }
-  function kpWatch(steam, k) {
-    let i = 0;
-    const ask = async () => {
-      const r = lastResult;
-      if (!alive() || r?.k !== k || r.kp || r.xf == null) return;
-      try {
-        const res = await kFetch(XP_API + encodeURIComponent(steam), { credentials: "omit" });
-        const lv = res.ok ? Number((await res.json())?.level) : NaN;
-        if (Number.isFinite(lv)) {
-          xpCache.set(steam, lv);
-          xpSeen(steam, lv);
-          const cur = lastResult;
-          if (cur?.k !== k) return;
-          if (lv > cur.xf) {
-            if (Math.floor(lv / KP_STEP) > Math.floor(cur.xf / KP_STEP)) {
-              cur.kp = { from: cur.xf, to: lv, at: Math.min(XP_MAX, Math.floor(lv / KP_STEP) * KP_STEP) };
-              cur.kpDone = false;
-              saveResult();
-              kpShow();
-            }
-            return; // the game's XP is in: nothing more to ask
-          }
-        }
-      } catch { /* try again on the next step */ }
-      if (++i < KP_ASK.length) setTimeout(ask, (KP_ASK[i] - KP_ASK[i - 1]) * 1000);
-    };
-    setTimeout(ask, KP_ASK[0] * 1000);
   }
   // Play it on the strip if this tab shows it (now, or when the tab comes back into view).
   function kpShow() {
@@ -12428,156 +9392,60 @@
     setTimeout(() => host.remove(), 3400);
   }
 
-  // Your last-30 HLTV after the game, once Karasu has the game: its Elo row must show the new Elo and
-  // its HLTV rows must include that match. Asked at 3, 10, 20, 35 and 60 s. Calls back with the new
-  // form Elo (and refreshes the cached form, so the queue's Your form is right at once), or null.
-  const RES_Q = `query ($s: bigint!) {
-    e: v_player_elo(where: { player_steam_id: { _eq: $s } }, order_by: { match_created_at: desc }, limit: 1) { match_id updated_elo }
-    h: v_player_match_map_hltv(where: { steam_id: { _eq: $s } }, order_by: { match: { started_at: desc_nulls_last } }, limit: 30) { match_id hltv_rating } }`;
-  // ---------- Leaderboard change (v4.6.6, Miroslav) ----------
-  // Karasu's /api/leaderboard returns `mine` ({ rank, elo }) for any player given me=<Steam ID>, on the
-  // global board and on board=country&country=XX, so this works far below the top 100. Your places are
-  // noted (RANK_KEY) whenever your Elo is read; after a game the places at the new Elo are compared with
-  // those. Your country comes from the public API (players.country).
-  async function rankFetch(steam, cc) {
-    const one = async (q) => {
-      const res = await fetch(new URL(`/api/leaderboard?${q}&page=0&me=${encodeURIComponent(steam)}`, location.origin).href, { credentials: "omit" });
-      if (!res.ok) throw new Error(res.status);
-      return (await res.json())?.mine || null;
-    };
-    const g = await one("board=global");
-    const c = cc ? await one(`board=country&country=${cc}`) : null;
-    return { g, c };
+  // ---------- After a game: form, leaderboard place and XP for the Last match strip ----------
+  // Your own API answer is asked for again a few times in the first two minutes. Once it has the new Elo it brings the form and
+  // your global place (v4.6.6); the XP (v8.0.2) lands a little later. Your place and XP before the game are the last ones seen
+  // (rankSnap, xpMine).
+  const asking = new Set(); // games this tab is asking about
+  function resultAsk(steam, k, at) {
+    if (asking.has(k)) return;
+    asking.add(k);
+    const waits = () => { const r = lastResult; return r?.k === k && [r.fs, r.lb, r.xs].includes("wait"); };
+    at.forEach((ms, i) => setTimeout(async () => {
+      if (!alive() || !waits()) return;
+      try { await new Promise((ok) => globalThis.KarasuSession.load(steam, (c, d) => { tookMe(c, d); if (d || !c) ok(); }, true)); } catch { /* the next one */ }
+      if (i === at.length - 1) setTimeout(() => { if (waits()) feedResult(steam, meAns?.d, true); }, 6000);
+    }, ms));
   }
-  async function rankCountry(steam) {
-    if (rankSnap && String(rankSnap.steam) === steam && rankSnap.cc !== undefined) return rankSnap.cc;
-    const d = await gql("query ($s: bigint!) { players(where: { steam_id: { _eq: $s } }) { country } }", { s: steam });
-    const cc = d?.players?.[0]?.country || "";
-    return /^[A-Za-z]{2}$/.test(cc) ? cc.toUpperCase() : null;
-  }
-  // At most every 2 minutes, and only when the Elo changed or the note is 10+ minutes old (others play too).
-  async function rankRemember(steam, elo) {
-    if (noApi()) return false;
-    const now = Date.now();
-    if (!steam || !Number.isFinite(elo) || now - rankAsk < 2 * MIN || !alive()) return;
-    if (rankSnap && String(rankSnap.steam) === steam && rankSnap.elo === elo && now - rankSnap.at < 10 * MIN) return;
-    rankAsk = now;
-    try {
-      const cc = await rankCountry(steam);
-      const { g, c } = await rankFetch(steam, cc);
-      // Only once the board has this Elo (it can trail a game for a few seconds).
-      if (!g || Number(g.elo) !== elo) return;
-      rankSnap = { steam, elo, g: g.rank, c: c && Number(c.elo) === elo ? c.rank : null, cc, at: Date.now() };
-      save("local", { [RANK_KEY]: rankSnap });
-    } catch { /* next time */ }
-  }
-  // After a game: ask until the board shows the new Elo (about a minute at most), then fill in the result.
-  function resultRanks(steam, to, k) {
-    const waits = [2000, 5000, 10000, 15000, 25000];
-    const done = (gt, ct, cc) => {
-      const cur = lastResult;
-      if (cur?.k !== k) return;
-      Object.assign(cur, { gt, ct, cc: cc ?? cur.cc, lb: gt == null ? "none" : "ok" });
-      saveResult();
-      for (const v of rankViews) if (v.k === k) { rankViews.delete(v); v.set(cur); }
-    };
-    const ask = async () => {
-      if (!alive()) return;
-      try {
-        const cc = await rankCountry(steam);
-        const { g, c } = await rankFetch(steam, cc);
-        if (g && Number(g.elo) === to) {
-          const ct = c && Number(c.elo) === to ? c.rank : null;
-          rankSnap = { steam, elo: to, g: g.rank, c: ct, cc, at: Date.now() };
-          save("local", { [RANK_KEY]: rankSnap });
-          return done(g.rank, ct, cc);
-        }
-      } catch { /* try again */ }
-      if (waits.length) setTimeout(ask, waits.shift());
-      else done(null, null, null);
-    };
-    setTimeout(ask, waits.shift());
-  }
-
-  // Your XP after the game (v8.0.2). Only Karasu's own Progress page data has it (the public answer has the level
-  // alone), so this one request goes with your Karasu sign-in, like that page's own. Only the XP total and the latest
-  // game's gains are used. It only reads: Karasu's "since your last visit" list on the Progress page stays as it is.
-  // Asked at 6, 20, 45 and 90 s, until the game's XP is in; signed out: asked once.
-  const XP_ME = "https://api.karasu.live/identity/progress/me";
-  const xpAsking = new Set(); // games this tab is asking about
-  // A strip drawn while the XP is still awaited, by a tab that isn't asking (the one that was may have been reloaded or
+  // A strip drawn while something is still awaited, by a tab that isn't asking (the one that was may have been reloaded or
   // closed, v8.0.3): a little later, if it's still not there, this one asks.
-  function xpResume(r) {
+  function resultResume(r) {
     const age = Date.now() - r.at;
-    if (r.xs !== "wait" || age >= XP_WAIT || xpAsking.has(r.k) || !settings.mySteam) return;
-    resultXp(String(settings.mySteam), r.k, r.xg || 0, [8000, Math.max(30000, 95000 - age)]);
+    if (![r.fs, r.lb, r.xs].includes("wait") || asking.has(r.k) || !settings.mySteam) return;
+    resultAsk(String(settings.mySteam), r.k, [8000, Math.max(30000, 95000 - age)]);
   }
-  function resultXp(steam, k, seen, waits = [6000, 14000, 25000, 45000]) {
-    xpAsking.add(k);
-    let plain = null;
-    const done = (xp) => {
-      const cur = lastResult;
-      if (cur?.k !== k || cur.xs !== "wait") return;
-      cur.xp = xp; cur.xs = xp ? "ok" : "none";
-      saveResult();
-      for (const v of xpViews) if (v.k === k) { xpViews.delete(v); v.set(cur); }
-    };
-    const ask = async () => {
-      const cur = lastResult;
-      if (!alive() || cur?.k !== k || cur.xs !== "wait") return;
-      if (noApi()) return done(null);
-      try {
-        const res = await kFetch(XP_ME, { credentials: "include" });
-        if (res.status === 401 || res.status === 403) return done(null);
-        const x = res.ok ? xpFrom(await res.json(), cur.at, seen) : null;
-        if (x) { xpSeen(steam, Math.min(XP_MAX, Math.floor(x.to / XP_STEP))); if (x.gain) return done(x); plain = x; }
-      } catch { /* try again */ }
-      if (waits.length) setTimeout(ask, waits.shift());
-      else done(plain); // the game's own XP never showed: just where you stand
-    };
-    setTimeout(ask, waits.shift());
-  }
-  // Karasu's answer → { to, gain, parts, g }. The game is the newest match (or stand-in) gain; missions and the daily
-  // streak it completed land within minutes of it. An older match (or the one before, seen) isn't this game.
-  function xpFrom(d, at, seen) {
-    const to = Number(d?.xp);
-    if (!Number.isFinite(to) || to < 0) return null;
-    const list = (Array.isArray(d.gainsSinceSeen) ? d.gainsSinceSeen : [])
-      .map((g) => ({ s: String(g?.source || ""), xp: Number(g?.xp), t: new Date(g?.at).getTime() })).filter((g) => g.xp > 0 && Number.isFinite(g.t));
-    const game = Math.max(0, ...list.filter((g) => g.s === "match" || g.s === "stand_in").map((g) => g.t));
-    if (!game || game <= seen || game < at - 15 * 60e3) return { to, gain: null, parts: [], g: seen };
-    const by = {};
-    for (const g of list) if (Math.abs(g.t - game) < 5 * 60e3) by[g.s] = (by[g.s] || 0) + g.xp;
-    const parts = Object.entries(by);
-    return { to, gain: Math.min(to, parts.reduce((a, [, v]) => a + v, 0)), parts, g: game };
-  }
-
-  function resultForm(steam, to, cb) {
-    const waits = [3000, 7000, 10000, 15000, 25000];
-    const ask = async () => {
-      if (!alive()) return;
-      try {
-        const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify({ query: RES_Q, variables: { s: steam } }) });
-        const data = (await res.json())?.data;
-        const last = data?.e?.[0];
-        const rows = (data?.h || []).map((x) => ({ id: x.match_id, r: Number(x.hltv_rating) })).filter((x) => Number.isFinite(x.r));
-        if (last && Number(last.updated_elo) === to && rows.some((x) => x.id === last.match_id)) {
-          const ent = formEntry(rows.map((x) => x.r));
-          const r = ent.r;
-          if (lbCache) {
-            lbCache[steam] = { ...ent, t: Date.now() };
-            save("local", { [LB_KEY]: lbCache });
-          }
-          cb(Math.max(0, Math.round(M.formElo(to, r, rows.length))));
-          if (alive()) decorateQueue();
-          return;
-        }
-      } catch { /* try again */ }
-      if (waits.length) setTimeout(ask, waits.shift());
-      else cb(null);
-    };
-    setTimeout(ask, waits.shift());
+  function feedResult(steam, d, end) {
+    const r = lastResult;
+    if (!r || String(settings.mySteam || "") !== steam || Date.now() - r.at > 5 * MIN) return;
+    const there = Math.round(Number(d?.elo?.current)) === r.to, x = xpOf(d);
+    let form = false, rank = false, xp = false, kp = false;
+    if (r.fs === "wait" && (there || end)) {
+      const f = there ? apiForm(d) : null;
+      r.ft = f?.r != null ? Math.max(0, Math.round(M.formElo(r.to, f.r, f.n))) : null;
+      r.fs = r.ft === null ? "none" : "ok";
+      form = true;
+    }
+    if (r.lb === "wait" && (there || end)) {
+      const pos = there ? Number(d.leaderboard?.position) : NaN;
+      r.gt = pos > 0 ? pos : null;
+      r.lb = r.gt === null ? "none" : "ok";
+      rank = true;
+    }
+    if (r.xs === "wait") {
+      const gain = x?.xp != null && r.x0 != null && x.xp > r.x0 ? x.xp - r.x0 : null;
+      if ((gain && there) || end) { r.xp = x?.xp != null ? { to: x.xp, gain } : null; r.xs = r.xp ? "ok" : "none"; xp = true; }
+    }
+    if (x && r.xf != null && !r.kp && Math.floor(x.level / KP_STEP) > Math.floor(r.xf / KP_STEP)) {
+      r.kp = { from: r.xf, to: x.level, at: Math.min(XP_MAX, Math.floor(x.level / KP_STEP) * KP_STEP) };
+      r.kpDone = false;
+      kp = true;
+    }
+    if (!form && !rank && !xp && !kp) return;
+    saveResult();
+    if (form) for (const v of resultViews) if (v.k === r.k) { resultViews.delete(v); r.ft === null ? v.form?.gone() : v.form?.set(r.ft, 1300); v.done?.(); }
+    if (rank) for (const v of rankViews) if (v.k === r.k) { rankViews.delete(v); v.set(r); }
+    if (xp) for (const v of xpViews) if (v.k === r.k) { xpViews.delete(v); v.set(r); }
+    if (kp) kpShow();
   }
 
   // ---------- middle-click a player chip for their profile (v6.2.1) ----------
@@ -12682,8 +9550,8 @@
   });
   watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
 
-  chrome.storage.local.get({ [LB_KEY]: {}, [SEEN_KEY]: {}, [LB_SORT]: false, [LB_SORT_FC]: false, [FOLD_KEY]: {} }, (v) => { lbCache = v[LB_KEY] || {}; seenForms = seenTrim(v[SEEN_KEY] || {}); lbSort = !!v[LB_SORT]; lbSortFc = !lbSort && !!v[LB_SORT_FC];
-    const f = v[FOLD_KEY] || {}; conGraph = f.conGraph === true; bmOpen = f.bmOpen === true;
+  chrome.storage.local.get({ [LB_KEY]: {}, [SEEN_KEY]: {}, [LB_SORT]: false, [FOLD_KEY]: {} }, (v) => { lbCache = v[LB_KEY] || {}; seenForms = seenTrim(v[SEEN_KEY] || {}); lbSort = !!v[LB_SORT];
+    const f = v[FOLD_KEY] || {}; bmOpen = f.bmOpen === true;
     booting--; refresh(true); });
   try { chrome.storage.local.remove?.("scoreboards"); } catch { /* reloaded */ } // saved scoreboard rows, not used since v7.8.2
   // featMatches (v4.0.5) is on until it is set (v4.3.8; before that it started as the last-5 switch was).

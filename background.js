@@ -1,5 +1,32 @@
-// Service worker (v6.4.5): only for the Match found alert (alert.js). Needs no extra permission:
-// switching to a tab and flashing a window in the taskbar are open to every extension.
+// Service worker. Needs no extra permission: opening or switching to a tab and flashing a window in the taskbar are open to
+// every extension.
+
+// ---------- the API key page, and tidying up (v8.0.9) ----------
+// Karasu asks every user to have their own API key, so a new install opens the page that explains it (setup.html). People who
+// already had the extension get a box on Karasu's pages instead (noapi.js).
+const openSetup = () => chrome.tabs.create({ url: chrome.runtime.getURL("setup.html") });
+chrome.runtime.onInstalled.addListener(({ reason }) => { if (reason === "install") openSetup(); tidy(true); });
+chrome.runtime.onStartup.addListener(() => tidy(false));
+// Karasu's rule: player data is kept 24 hours at most. Open Karasu tabs see to that themselves (api.js, content.js); this does it
+// when the browser starts. After an update it also deletes what older versions kept from Karasu's website.
+const OLD = ["lbFaceit", "lbSortFaceit", "lbSanc", "synergy", "queueMatches", "queueWaits", "mapPrefs", "conGraph", "lbForm", "noApiShut"];
+async function tidy(updated) {
+  const all = await chrome.storage.local.get(null), now = Date.now(), DAY = 24 * 3600e3;
+  const old = (t) => !(t <= now && now - t <= DAY);
+  const gone = Object.keys(all).filter((k) => (k.startsWith("ka:") && old(all[k]?.t)) || k.startsWith("lc:") || (updated && OLD.includes(k)));
+  for (const k of ["seenForms", "lbForm"]) {
+    const v = all[k];
+    if (!v || typeof v !== "object" || gone.includes(k)) continue;
+    const keep = Object.fromEntries(Object.entries(v).filter(([, e]) => !old(e?.t)));
+    if (Object.keys(keep).length < Object.keys(v).length) await chrome.storage.local.set({ [k]: keep });
+  }
+  if (updated || old(all.sessionCache?.t)) gone.push("sessionCache");
+  if (updated && all.steamFriends && !Array.isArray(all.steamFriends.ids)) gone.push("steamFriends");
+  if (gone.length) await chrome.storage.local.remove(gone);
+}
+chrome.runtime.onMessage.addListener((msg, sender) => { if (msg?.type === "kee-setup-open" && sender.tab) openSetup(); });
+
+// ---------- Match found alert (v6.4.5, alert.js) ----------
 let last = { t: 0, tab: -1, ok: false };
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {

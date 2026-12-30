@@ -1,5 +1,5 @@
 // v7.5.9: match room rows at the widths Windows display scaling gives (roster 320-900 CSS px), with everything
-// on at once: FACEIT Elo, compact stats and the Role tile. FACEIT must stay on the Elo / FORM line in every row
+// on at once: FORM Elo, compact stats and the Role tile. FORM must stay on the Elo / FORM line in every row
 // (it used to drop onto a line of its own, making the rows tall), and nothing may overlap.
 // Usage: node test/render-room-narrow.js   (writes test/room-narrow-<width>.png)
 const { chromium } = require("playwright");
@@ -48,7 +48,7 @@ const lineup = { matches_by_pk: { lineup_1: team(["rdo1337", "AREDONE", "Hrdina"
   const fails = [];
   for (const strip of [false, true]) {
     const page = await browser.newPage({ viewport: { width: 960, height: 900 }, deviceScaleFactor: 2 });
-    require("./gq-split").install(page);
+    await require("./kit").shim(page);
     await page.addInitScript((strip) => {
       const sync = { featFaceit: true, featHideWL: !strip, featMatches: true, rating: 1.02, ratingAuto: true, myElo: null, ratingLow: 0.52, ratingHigh: 1.41 };
       const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {} });
@@ -85,20 +85,20 @@ const lineup = { matches_by_pk: { lineup_1: team(["rdo1337", "AREDONE", "Hrdina"
       await page.waitForTimeout(700);
       const rows = await page.evaluate(() => [...document.querySelectorAll(".match-overview__player")].map((li) => {
         const R = (s) => li.querySelector(s)?.getBoundingClientRect();
-        const rank = R(".match-overview__rank"), fc = li.querySelector('[data-kee-row="fc"]'), f = fc.getBoundingClientRect(), form = R('[data-kee-row="form"]'), hist = R(".match-overview__history");
-        // Name line: nothing past its end, no two parts on top of each other, nothing over FACEIT, the name still readable.
+        const rank = R(".match-overview__rank"), fc = li.querySelector('[data-kee-row="form"]'), f = fc.getBoundingClientRect(), form = R('[data-kee-row="form"]'), hist = R(".match-overview__history");
+        // Name line: nothing past its end, no two parts on top of each other, nothing over FORM, the name still readable.
         const line = li.querySelector(".match-overview__name"), parts = [...line.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width);
-        const fb = fc.shadowRoot.querySelector(".fc").getBoundingClientRect();
+        const fb = f;
         const nameBad = parts.some((r, i) => r.right > line.getBoundingClientRect().right + 1 || (parts[i + 1] && r.right > parts[i + 1].left + 1)
           || (r.right > fb.left + 1 && r.left < fb.right && r.bottom > fb.top + 2.5 && r.top < fb.bottom)) || line.querySelector(".match-overview__player-name").clientWidth < 24;
-        // Karasu's "Ready" mark (before the match starts) never lands on the stat tiles or FACEIT.
+        // Karasu's "Ready" mark (before the match starts) never lands on the stat tiles or FORM.
         const mk = R(".match-overview__markers"), hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
         const av = R(".av"), inAv = mk.left >= av.left - 1 && mk.right <= av.right + 1 && mk.top >= av.top - 1 && mk.bottom <= av.bottom + 1; // v7.6.8: inside the avatar
         return { nameBad: nameBad || !inAv || hit(mk, hist) || hit(mk, f), h: Math.round(li.getBoundingClientRect().height), own: fc.hasAttribute("data-wrap"), stacked: hist.top > rank.bottom - 2,
-          gapForm: Math.round(f.left - form.right), gapTiles: Math.round(hist.left - f.right), spill: li.scrollWidth > li.clientWidth + 1 };
+          gapForm: Math.round(f.left - rank.right), gapTiles: Math.round(hist.left - f.right), spill: li.scrollWidth > li.clientWidth + 1 };
       }));
       const bad = rows.filter((r) => r.own || r.spill || r.nameBad || r.gapForm < 0 || (!r.stacked && r.gapTiles < 0));
-      console.log(`${bad.length ? "FAIL" : "ok  "} strip ${strip ? "on " : "off"} roster ${w}px: heights ${[...new Set(rows.map((r) => r.h))]}, FACEIT on its own line in ${rows.filter((r) => r.own).length} rows, gap to FORM ${Math.min(...rows.map((r) => r.gapForm))}, to tiles ${Math.min(...rows.map((r) => r.gapTiles))}, overlaps ${rows.filter((r) => r.nameBad).length}${rows[0].stacked ? " (tiles below)" : ""}`);
+      console.log(`${bad.length ? "FAIL" : "ok  "} strip ${strip ? "on " : "off"} roster ${w}px: heights ${[...new Set(rows.map((r) => r.h))]}, FORM on its own line in ${rows.filter((r) => r.own).length} rows, gap to Elo ${Math.min(...rows.map((r) => r.gapForm))}, to tiles ${Math.min(...rows.map((r) => r.gapTiles))}, overlaps ${rows.filter((r) => r.nameBad).length}${rows[0].stacked ? " (tiles below)" : ""}`);
       if (bad.length) fails.push(w);
       if (!strip) await page.locator(".match-overview__team").first().screenshot({ path: path.join(__dirname, `room-narrow-${w}.png`) });
     }
@@ -108,10 +108,10 @@ const lineup = { matches_by_pk: { lineup_1: team(["rdo1337", "AREDONE", "Hrdina"
       await page.evaluate((w) => { document.querySelector(".match-overview").style.width = `${w}px`; }, w);
       await page.waitForTimeout(400);
       const r = await page.evaluate(() => { const lis = [...document.querySelectorAll(".match-overview__player")];
-        return { own: lis.filter((li) => { const f = li.querySelector('[data-kee-row="fc"]').getBoundingClientRect(), k = li.querySelector('[data-kee-row="form"]').getBoundingClientRect(); return f.left < k.right || f.top > k.bottom - 6; }).length,
+        return { own: lis.filter((li) => { const f = li.querySelector('[data-kee-row="form"]').getBoundingClientRect(), k = li.querySelector('.match-overview__rank').getBoundingClientRect(); return f.left < k.right || f.top > k.bottom - 6; }).length,
           tight: document.querySelectorAll("[data-kee-tight]").length, h: [...new Set(lis.map((li) => Math.round(li.getBoundingClientRect().height)))] }; });
       const ok = !r.own && (w < 620 || !r.tight);
-      console.log(`${ok ? "ok  " : "FAIL"} strip ${strip ? "on " : "off"} chat resizes the roster to ${w}px: heights ${r.h}, FACEIT on its own line in ${r.own} rows, teams without the word FORM ${r.tight}`);
+      console.log(`${ok ? "ok  " : "FAIL"} strip ${strip ? "on " : "off"} chat resizes the roster to ${w}px: heights ${r.h}, FORM on its own line in ${r.own} rows, teams without the word FORM ${r.tight}`);
       if (!ok) fails.push(`chat ${w}`);
     }
     await page.close();

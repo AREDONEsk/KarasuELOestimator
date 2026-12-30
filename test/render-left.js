@@ -38,7 +38,7 @@ const ROLES = { 1: [...R("Entry", 12), ...R("Support", 9), ...R("Rifler", 9)], 2
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1500, height: 700 }, deviceScaleFactor: 1 });
-  require("./gq-split").install(page);
+  await require("./kit").shim(page);
   await page.addInitScript(() => {
     const sync = { featFaceit: true, featHideWL: true, rating: 1.02, ratingAuto: true, myElo: null, ratingLow: 0.52, ratingHigh: 1.41 };
     const fns = [];
@@ -76,20 +76,19 @@ const ROLES = { 1: [...R("Entry", 12), ...R("Support", 9), ...R("Rifler", 9)], 2
     tb.innerHTML = `<tr class="match-scoreboard-row"><td style="width:220px;max-width:220px;padding:8px"><div style="display:flex;align-items:center;gap:4px;min-width:0"><div style="min-width:0;flex:1"><div class="match-player-compact" style="display:grid;grid-template-columns:32px 1fr;gap:6px"><div style="width:32px;height:32px;background:#333"></div><div><div class="text-left"><div style="display:flex;align-items:center;gap:8px"><div style="display:flex;align-items:center;gap:8px"><span>🇷🇸</span><button style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;background:none;border:0;color:#fff;padding:0">averyveryverylongname</button><div></div></div><span class="shrink-0 whitespace-nowrap rounded border px-1 text-destructive" style="flex:none;font-size:10px">Left match</span></div><div>1,439 Elo</div></div></div></div></div><span class="role" style="flex:none;font-size:10px;background:#333;padding:2px 4px">RIFLER</span></div></td></tr>`;
     tb.className = "match-scoreboard"; document.body.append(tb);
   });
-  await page.locator('[data-kee-row="fc"]').first().waitFor();
-  await page.locator('[data-kee-row="vb"]').first().waitFor();
+  await page.locator('[data-kee-row="form"]').first().waitFor();
   await page.waitForTimeout(800);
   await page.waitForTimeout(1500);
   const res = await page.evaluate(() => {
     const li = document.querySelector(".match-overview__player");
     const nr = li.querySelector(".match-overview__name").getBoundingClientRect();
-    const fc = li.querySelector('[data-kee-row="fc"]').getBoundingClientRect();
+    const fc = li.querySelector('[data-kee-row="form"]').getBoundingClientRect();
     const hist = li.querySelector(".match-overview__history").getBoundingClientRect();
     const lefts = [...document.querySelectorAll("[data-kee-left]")].map((x) => Math.round(x.getBoundingClientRect().width));
     const sb = document.querySelector(".match-scoreboard-row");
     const sl = [...sb.querySelectorAll("span")].find((x) => /left/i.test(x.textContent)).getBoundingClientRect(), role = sb.querySelector(".role").getBoundingClientRect();
     const bs = li.querySelector('[data-kee-row="bs"]');
-    return { under: bs ? bs.shadowRoot.querySelector(".t").textContent : "", under0: bs ? Math.round(bs.shadowRoot.querySelector(".t").getBoundingClientRect().height) : 0, short: li.querySelector('[data-kee-row="vb"]').hasAttribute("data-short"), lefts, nameRight: Math.round(nr.right), fcLeft: Math.round(fc.left), fcTop: Math.round(fc.top), nameBottom: Math.round(nr.bottom), histLeft: Math.round(hist.left), sbLeftRight: Math.round(sl.right), roleLeft: Math.round(role.left) };
+    return { under: bs ? bs.shadowRoot.querySelector(".t").textContent : "", under0: bs ? Math.round(bs.shadowRoot.querySelector(".t").getBoundingClientRect().height) : 0, lefts, nameRight: Math.round(nr.right), fcLeft: Math.round(fc.left), fcTop: Math.round(fc.top), nameBottom: Math.round(nr.bottom), histLeft: Math.round(hist.left), sbLeftRight: Math.round(sl.right), roleLeft: Math.round(role.left) };
   });
   console.log(res);
   await page.screenshot({ path: path.join(__dirname, "left.png") });
@@ -97,8 +96,7 @@ const ROLES = { 1: [...R("Entry", 12), ...R("Support", 9), ...R("Rifler", 9)], 2
   const bad = [];
   if (res.lefts.length !== 2 || res.lefts[0] !== 0 || !(res.lefts[1] > 0 && res.lefts[1] <= 75)) bad.push("match room pill not hidden / scoreboard pill not compact");
   if (res.under !== "ABANDONED" || !res.under0) bad.push("no ABANDONED line under the row");
-  if (res.short) bad.push("Verified / PC checked should keep their words");
-  if (res.fcTop < res.nameBottom && res.nameRight > res.fcLeft) bad.push("name line runs over FACEIT");
+  if (res.fcTop < res.nameBottom && res.nameRight > res.fcLeft) bad.push("name line runs over FORM");
   if (res.nameRight > res.histLeft) bad.push("name line runs into the stat tiles");
   if (res.sbLeftRight > res.roleLeft) bad.push("scoreboard pill over the role pill");
   if (bad.length) { console.error("FAIL", bad); process.exit(1); }

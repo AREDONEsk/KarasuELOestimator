@@ -8,6 +8,7 @@ const POOL = ["de_ancient", "de_anubis", "de_inferno", "de_mirage", "de_nuke", "
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1140, height: 1300 }, deviceScaleFactor: 2 });
+  await require("./kit").shim(page);
   await page.addInitScript(([veto, POOL]) => {
     window.__keeLegacyTest = true;
     const sync = { featLegacy: true, on: true, rating: 1.02, ratingAuto: true, myElo: null, ratingLow: 0.52, ratingHigh: 1.41 };

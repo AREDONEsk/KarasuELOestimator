@@ -1,37 +1,16 @@
-// Page bridge (v6.6.6): runs in karasu.live's own page world and answers a question from content.js,
-// "who are my friends?", for the Friends leaderboard. Karasu's page already keeps your friend list (its
-// matchmaking store, filled by the site's own friends subscription); this reads that list and passes back
-// only the Steam IDs of accepted friends and your own Steam ID. Nothing is sent anywhere.
-// It also answers ping.js: "what is my ping to each server city?", from the same store. When asked to measure, it calls
-// the store's own warmQueuePings(), exactly what Karasu's Queue page does (Karasu skips it within a minute of the last one).
-// Since v7.3.8 it also serves the queue page's saved parties (parties.js): "party" returns your accepted friends
-// and current party (Steam ID, name, avatar, online), and "invite" calls Karasu's own party invite for the
-// players of the saved party you clicked, the same function its "Invite friends" window uses.
-// "friendElo" gives content.js your friends' names, Steam IDs, avatars and Elo for the Friends panel's rows and hover cards, and
-// "queueMix" gives queue-wait.js three counts for the wait estimate (players in queue, players online and not in a match, and
-// how many of those are near your Elo), and "queueWatch" tells it when your own search starts and when a match is found.
-// "online" tells steam.js which of the Steam friends it lists are online on Karasu, from the same store.
+// Page bridge (v6.6.6): runs in karasu.live's own page world and answers questions from the extension's other scripts out of what
+// Karasu's page has already loaded into its matchmaking store. It asks Karasu for nothing and sends nothing anywhere.
+//  - "pings" (ping.js): your ping to each server city. When asked to measure, it calls the store's own warmQueuePings(), exactly
+//    what Karasu's Queue page does (Karasu skips it within a minute of the last one).
+//  - "party" (parties.js, steam.js, content.js): your accepted friends and current party (Steam ID, name, avatar, online).
+//  - "invite" (parties.js): Karasu's own party invite for the players of the saved party you clicked, the same function its
+//    "Invite friends" window uses.
+//  - "friendElo" (content.js): your friends' names, Steam IDs, avatars and Elo.
+//  - "online" (steam.js): which of the Steam friends it lists are online on Karasu.
 (() => {
   "use strict";
   if (window.__keeBridge) return;
   window.__keeBridge = true;
-  window.addEventListener("message", (e) => {
-    if (e.source !== window || !e.data || e.data.keeAsk !== "friends") return;
-    const out = { keeFriends: true, ok: false, loaded: false, me: null, ids: [] };
-    try {
-      const st = document.querySelector("#__nuxt")?.__vue_app__?.config?.globalProperties?.$pinia?.state?.value;
-      const me = st?.auth?.me;
-      if (me?.steam_id) out.me = String(me.steam_id);
-      const mm = st?.matchmaking;
-      if (mm && Array.isArray(mm.friends)) {
-        out.ok = true;
-        out.loaded = !!mm.friendsLoaded || mm.friends.length > 0;
-        out.ids = mm.friends.filter((f) => f && f.steam_id && f.status !== "Pending").map((f) => String(f.steam_id));
-      }
-    } catch { /* store not there (logged out, or Karasu changed it) */ }
-    window.postMessage(out, location.origin);
-  });
-
   window.addEventListener("message", async (e) => {
     if (e.source !== window || !e.data || e.data.keeAsk !== "pings") return;
     const out = { keePings: true, pings: {} };
@@ -76,64 +55,26 @@
     }
     return res;
   }
-  // ---------- Queue wait estimate (v7.8.3) ----------
-  function queueMix(busy, elo, near) {
-    const out = { keeQueueMix: true, ok: false, queued: 0, free: 0, near: 0 };
-    try {
-      const mm = pinia()?._s?.get("matchmaking"), me = String(pinia()?.state?.value?.auth?.me?.steam_id || "");
-      const n = Number(mm?.queuedPlayers?.Competitive);
-      if (!Number.isFinite(n)) return out;
-      const skip = new Set((Array.isArray(busy) ? busy : []).map(String));
-      const free = (mm.playersOnline || []).filter((p) => p?.steam_id && String(p.steam_id) !== me && !skip.has(String(p.steam_id)));
-      out.queued = n;
-      out.free = free.length;
-      out.near = free.filter((p) => p.elo?.competitive != null && Math.abs(Number(p.elo.competitive) - elo) <= near).length;
-      out.ok = true;
-    } catch { /* Karasu changed its store: no estimate */ }
-    return out;
-  }
-  // Your own searches: a message when one starts and when its match is found. Follows the store's changes, so it also
-  // works in a background tab, where timers hardly run. A search already running when the page loads isn't timed.
-  let watching = false, search = null, lastFound = null;
-  function queueWatch() {
-    if (watching) return true;
-    const mm = pinia()?._s?.get("matchmaking");
-    if (typeof mm?.$subscribe !== "function") return false;
-    const look = () => {
-      try {
-        const j = mm.joinedMatchmakingQueues, d = j?.details, id = j?.confirmation?.confirmationId;
-        if (id && id !== lastFound) {
-          lastFound = id;
-          if (search?.at) window.postMessage({ keeQueueFound: true, id: String(id), secs: (Date.now() - search.at) / 1000 }, location.origin);
-          search = {}; // back in the queue after a missed accept: not timed
-        } else if (d && !search) {
-          const age = Math.abs(Date.now() - new Date(d.joinedAt).getTime());
-          search = age < 60000 ? { at: Date.now() } : {};
-          if (search.at) window.postMessage({ keeQueueStart: true, type: String(d.type || "") }, location.origin);
-        } else if (!d && !id) search = null;
-      } catch { /* Karasu changed its store */ }
-    };
-    mm.$subscribe(look, { detached: true });
-    look();
-    return (watching = true);
-  }
   window.addEventListener("message", async (e) => {
     if (e.source !== window || !e.data) return;
-    if (e.data.keeAsk === "queueMix") window.postMessage(queueMix(e.data.busy, Number(e.data.elo), Number(e.data.near)), location.origin);
-    else if (e.data.keeAsk === "queueWatch") { if (queueWatch()) window.postMessage({ keeQueueWatching: true }, location.origin); }
-    else if (e.data.keeAsk === "friendElo") { // content.js: the Elo Karasu's friend list already holds, for the Friends panel's rows
+    if (e.data.keeAsk === "friendElo") { // content.js: the Elo Karasu's friend list already holds, for the Friends panel's rows, hover cards and the Friends leaderboard
       let list = [];
       try {
-        list = (pinia()?._s?.get("matchmaking")?.friends || []).filter((f) => f?.name).map((f) => ({ id: f.steam_id ? String(f.steam_id) : null, name: String(f.name), avatar: String(f.avatar_url || ""), elo: Number(f.elo?.competitive ?? f.elo) || null }));
+        list = (pinia()?._s?.get("matchmaking")?.friends || []).filter((f) => f?.name).map((f) => ({ id: f.steam_id ? String(f.steam_id) : null, name: String(f.name), pending: f.status === "Pending", avatar: String(f.avatar_url || ""), elo: Number(f.elo?.competitive ?? f.elo) || null }));
       } catch { /* Karasu changed its store: no Elo shown */ }
       window.postMessage({ keeFriendElo: true, list }, location.origin);
-    } else if (e.data.keeAsk === "online") { // steam.js: which of these players are online
-      let ids = [];
+    } else if (e.data.keeAsk === "online") { // steam.js: which of these players are online, with what the page knows about them
+      let list = [];
       try {
-        const now = new Set((pinia()?._s?.get("matchmaking")?.onlinePlayerSteamIds || []).map(String));
-        ids = (Array.isArray(e.data.ids) ? e.data.ids : []).map(String).filter((s) => now.has(s));
-      } catch { /* Karasu changed its store: everyone shows as offline */ }
-      window.postMessage({ keeOnline: true, ids }, location.origin);
+        const mm = pinia()?._s?.get("matchmaking"), want = new Set((Array.isArray(e.data.ids) ? e.data.ids : []).map(String));
+        const known = new Map((mm?.playersOnline || []).filter((p) => p?.steam_id).map((p) => [String(p.steam_id), p]));
+        const now = new Set([...(mm?.onlinePlayerSteamIds || []).map(String), ...known.keys()]);
+        list = [...now].filter((s) => want.has(s)).map((id) => {
+          const p = known.get(id);
+          return { id, name: p?.name ? String(p.name) : "", avatar: /^https:\/\//.test(p?.avatar_url || "") ? p.avatar_url : "", elo: Number(p?.elo?.competitive ?? p?.elo) || null };
+        });
+      } catch { /* Karasu changed its store: nobody is shown as online */ }
+      window.postMessage({ keeOnline: true, list }, location.origin);
     } else if (e.data.keeAsk === "party") window.postMessage(party(), location.origin);
     else if (e.data.keeAsk === "invite") {
       const ids = (Array.isArray(e.data.ids) ? e.data.ids : []).map(String).filter(isId).slice(0, 4);

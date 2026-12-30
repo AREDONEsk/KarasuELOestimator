@@ -12,9 +12,9 @@ const T = [["ddanieru_", 17, 9, 5, 87.0, 1.52], ["AREDONE", 17, 10, 5, 98.9, 1.4
 const me = (row) => T.map((p) => (p[0] === "AREDONE" ? ["AREDONE", ...row] : p));
 const CASES = {
   win: { team: T, score: [7, 13], elo: [910, 29] },
-  streak: { team: me([26, 10, 5, 121.4, 1.72]), score: [5, 13], elo: [2790, 34], hot: true },
-  ultimate: { team: me([31, 9, 4, 140.2, 1.93]), score: [4, 13], elo: [4480, 38], hot: true },
-  loss: { team: [["a_really_very_long_player_name_here", 21, 17, 4, 91, 1.31], ...me([14, 18, 3, 71.3, 0.94]).slice(1, 4), ["ツsRn 艾", 5, 19, 1, 38.2, 0.41]], score: [16, 13], rounds: 29, elo: [3312, -18] },
+  streak: { team: me([26, 10, 5, 121.4, 1.72]), score: [5, 13], elo: [2790, 34], x: 1 },
+  ultimate: { team: me([31, 9, 4, 140.2, 1.93]), score: [4, 13], elo: [4480, 38], x: 1 },
+  loss: { team: [["a_really_very_long_player_name_here", 21, 17, 4, 91, 1.31], ...me([14, 18, 3, 71.3, 0.94]).slice(1, 4), ["ツsRn 艾", 5, 19, 1, 38.2, 0.41]], score: [16, 13], elo: [3312, -18] },
   noelo: { team: T.slice(0, 2), score: [6, 9], elo: null, noAvatar: true },
   sweep: { team: T, score: [7, 13], maps: 3, elo: [910, 29] }, // 3:0 in a best of 5
   notmine: { team: T.map((p) => (p[0] === "AREDONE" ? ["someone", ...p.slice(1)] : p)), score: [7, 13], elo: null },
@@ -22,7 +22,7 @@ const CASES = {
 (async () => {
   const browser = await chromium.launch();
   for (const [name, k] of Object.entries(CASES)) {
-    const n = k.rounds || 20, sid = (p, i) => (p[0] === "AREDONE" ? ME : "7656119900000000" + i);
+    const sid = (p, i) => (p[0] === "AREDONE" ? ME : "7656119900000000" + i);
     const ctx = await browser.newContext({ viewport: { width: 1180, height: 900 }, deviceScaleFactor: 1 });
     await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "https://karasu.live" });
     const page = await ctx.newPage();
@@ -32,19 +32,12 @@ const CASES = {
     await page.route("https://karasu.live/**", (r) => (/font$/.test(r.request().url()) ? r.fulfill({ body: fs.readFileSync(process.env.FONT) })
       : r.fulfill({ contentType: "text/html", body: process.env.FONT ? html.replace("<style>", "<style>@font-face{font-family:Oxanium;font-weight:100 800;src:url(/font)}") : html })));
     await page.route("https://avatars.example/**", (r) => (process.env.AV ? r.fulfill({ headers: { "access-control-allow-origin": "*" }, contentType: "image/jpeg", body: fs.readFileSync(process.env.AV) }) : r.abort()));
-    await page.route("https://api.karasu.live/**", (r) => {
-      const q = JSON.parse(r.request().postData()).query, won = k.score[1] > k.score[0];
-      const h = k.team.map((p, i) => ({ steam_id: sid(p, i), hltv_rating: String(p[5]), adr: String(p[4]), kpr: (p[1] / n).toFixed(3), dpr: (p[2] / n).toFixed(3), apr: (p[3] / n).toFixed(3), rounds_played: n }));
-      const line = (t) => ({ lineup_players: t.map((p, i) => ({ steam_id: sid(p, i), player: { name: p[0], avatar_url: k.noAvatar ? null : "https://avatars.example/a.jpg", custom_avatar_url: null } })) });
-      const past = { match_result: "win", performance_multiplier: "1.2" };
-      const data = /limit: 2\)/.test(q) ? { v_player_elo: [past, k.hot ? past : { ...past, match_result: "loss" }] }
-        : /limit: 1\) \{ match_id/.test(q) ? { v_player_elo: [{ match_id: ID, updated_elo: k.elo && k.elo[0] + k.elo[1] }] }
-        : /\{ status \}/.test(q) ? { matches_by_pk: { status: "Finished" }, v_player_match_map_hltv: h.map((x) => ({ steam_id: x.steam_id })) }
-        : { h, m: { status: "Finished", winning_lineup_id: won ? "b" : "a", lineup_1_id: "a", lineup_2_id: "b", match_maps: Array(k.maps || 1).fill({ lineup_1_score: k.score[0], lineup_2_score: k.score[1], map: { name: "de_mirage", label: null } }),
-            lineup_1: { lineup_players: [] }, lineup_2: line(k.team) },
-            e: k.elo ? [{ type: "Competitive", match_result: won ? "win" : "loss", elo_change: k.elo[1], current_elo: k.elo[0], updated_elo: k.elo[0] + k.elo[1], performance_multiplier: "1.36", match_created_at: "2026-12-04T17:43:45+00:00" }] : [] };
-      r.fulfill({ headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ data }) });
-    });
+    const won = k.score[1] > k.score[0], kit = require("./kit"), w = kit.world({ elo: k.elo ? k.elo[0] + k.elo[1] : 1000 });
+    w.games = k.elo ? [{ match_id: ID, result: won ? "win" : "loss", elo_change: k.elo[1], map: "de_mirage", kills: 1, deaths: 1, played_at: kit.iso(Date.now()) }] : [];
+    w.answer = (p) => (!p.startsWith("/matches/") ? undefined : { match: { match_id: ID, status: "Finished", type: "Competitive", best_of: k.maps ? 5 : 1 }, maps: Array(k.maps || 1).fill({ map: "de_mirage", score: k.score }),
+      teams: [{ won: !won, players: [] }, { won, players: k.team.map((p, i) => ({ steam_id: sid(p, i), name: p[0], avatar_url: k.noAvatar ? null : "https://avatars.example/a.jpg",
+        match: { elo_change: p[0] === "AREDONE" && k.elo ? k.elo[1] : null, kills: p[1], deaths: p[2], assists: p[3], adr: p[4], kd: +(p[1] / p[2]).toFixed(2), hs_pct: 40 } })) }] });
+    await kit.shim(page, w);
     await page.goto(`https://karasu.live/matches/${ID}`);
     for (const f of ["model.js", "share.js"]) await page.addScriptTag({ path: F(f) });
     await page.waitForTimeout(1600);

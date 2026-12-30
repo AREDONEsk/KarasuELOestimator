@@ -21,19 +21,15 @@ const page = (steam) => `<!doctype html><html><head><meta charset="utf-8"><style
   const shots = [];
   for (const lv of LEVELS) {
     const p = await browser.newPage({ viewport: { width: 600, height: 500 }, deviceScaleFactor: 2 });
+    await require("./kit").shim(p, require("./kit").world({ xp: { level: lv, into: 100 } }));
     await p.addInitScript(() => {
       const area = (data) => ({ get: (d, cb) => cb(typeof d === "string" ? {} : { ...d, ...Object.fromEntries(Object.keys(d || {}).filter((k) => k in data).map((k) => [k, data[k]])) }), set: (o) => Object.assign(data, o), remove() {} });
-      window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ on: true }), local: area({}), onChanged: { addListener(f) { (window.__kl ||= []).push(f); } } } };
+      window.chrome = { runtime: { id: "demo" }, storage: { sync: area({ mySteam: "76561198082306844" }), local: area({}), onChanged: { addListener(f) { (window.__kl ||= []).push(f); } } } };
     });
     p.on("pageerror", (e) => console.error("page error:", e.message));
     await p.route("https://karasu.live/badges/**", (r) => r.fulfill({ contentType: "image/svg+xml", body: PLUS }));
     await p.route("https://karasu.live/players/**", (r) => r.fulfill({ contentType: "text/html", body: page() }));
-    await p.route("https://api.karasu.live/**", (r) => {
-      const u = r.request().url();
-      if (u.includes("/identity/progress/players/")) return r.fulfill({ contentType: "application/json", body: JSON.stringify({ level: lv, equippedTitle: null, medals: [] }) });
-      r.fulfill({ contentType: "application/json", body: r.request().method() === "GET" ? "[]" : JSON.stringify({ data: {} }) });
-    });
-    await p.goto("https://karasu.live/players/76561198000000042");
+    await p.goto("https://karasu.live/players/76561198082306844");
     await p.addScriptTag({ path: path.join(__dirname, "..", "model.js") });
     await p.addScriptTag({ path: path.join(__dirname, "..", "content.js") });
     const ok = await p.waitForFunction(() => document.querySelector("[data-kee-xpprof]")?.shadowRoot.querySelector(".b"), null, { timeout: 8000 }).then(() => true, () => false);
@@ -61,10 +57,10 @@ const page = (steam) => `<!doctype html><html><head><meta charset="utf-8"><style
   // v7.5.3: while the level is loading, or when Karasu doesn't answer, there is no block (it said "null / 1000").
   {
     const p = await browser.newPage();
-    await p.addInitScript(() => { const a = { get: (d, cb) => cb({ ...d }), set() {}, remove() {} }; window.chrome = { runtime: { id: "demo" }, storage: { sync: a, local: a, onChanged: { addListener() {} } } }; });
+    await require("./kit").shim(p, require("./kit").world({ status: 500 }));
+    await p.addInitScript(() => { const a = { get: (d, cb) => cb({ ...d, mySteam: "76561198082306844" }), set() {}, remove() {} }; window.chrome = { runtime: { id: "demo" }, storage: { sync: a, local: a, onChanged: { addListener() {} } } }; });
     await p.route("https://karasu.live/**", (r) => r.fulfill({ contentType: "text/html", body: page() }));
-    await p.route("https://api.karasu.live/**", (r) => (r.request().url().includes("/identity/progress/") ? r.fulfill({ status: 500, body: "" }) : r.fulfill({ contentType: "application/json", body: "{}" })));
-    await p.goto("https://karasu.live/players/76561198000000042");
+    await p.goto("https://karasu.live/players/76561198082306844");
     for (const f of ["model.js", "content.js"]) await p.addScriptTag({ path: path.join(__dirname, "..", f) });
     let seen = 0;
     for (let i = 0; i < 20; i++) { await p.evaluate(() => document.body.append(document.createElement("i"))); await p.waitForTimeout(150); seen += await p.locator("[data-kee-xpprof]").count(); }

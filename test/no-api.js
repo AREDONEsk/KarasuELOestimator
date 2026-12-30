@@ -29,7 +29,7 @@ ${row(1, "rdo1337", "76561198000000001", "1,530")}${row(2, "Kowal", THEM, "1,430
   });
   await page.addInitScript(([ME]) => {
     window.PARTY = [["AREDONE", 785, true], ["Kowal", 1415], ["Unknown", 1000], null, null];
-    const subs = [], boot = { sync: { mySteam: ME, noApi: true, rating: 1.1, ratingAuto: true, featFancyQueue: true }, local: {} };
+    const subs = [], boot = { sync: { mySteam: ME, noApi: true, rating: 1.1, ratingAuto: true, featFancyQueue: true }, local: { obsKey: "test-key-test-key-test-key" } };
     const all = (a) => ({ ...boot[a], ...JSON.parse(localStorage.getItem(`t-${a}`) || "{}") });
     const set = (a) => (o, cb) => {
       const x = all(a), c = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { oldValue: x[k], newValue: v }]));
@@ -52,7 +52,7 @@ ${row(1, "rdo1337", "76561198000000001", "1,530")}${row(2, "Kowal", THEM, "1,430
 
   await go("/matches/0b6d0f1e-1234-4abc-9def-0123456789ab");
   none("match room");
-  assert.match(await box(), /No API mode is on.*might not work/, "red box");
+  assert.match(await box(), /No API mode is on.*some features are hidden/, "red box");
   const panel = await page.evaluate(() => document.querySelector("[data-kee-box]")?.shadowRoot.querySelector(".grid, .wide, div")?.innerText.replace(/\s+/g, " "));
   console.log("match panel:", panel?.slice(0, 260));
   assert.match(panel || "", /\d+\s?%/, "win chance");
@@ -102,7 +102,7 @@ ${row(1, "rdo1337", "76561198000000001", "1,530")}${row(2, "Kowal", THEM, "1,430
   assert.match(lb[1], /\d,\d{3}/, "seen on their profile");
   assert.equal(lb[2], "–", "same name but a very different Elo: not them");
   assert.equal(lb[3], "–");
-  assert.equal(await page.locator("[data-kee-lbt]").count(), 0, "no Friends / country boards");
+  assert.equal(await page.locator("[data-kee-lbt]").count(), 1, "the Friends board reads Karasu's page, so it stays");
   await shot("leaderboard");
 
   // Closing the box keeps it closed; turning the mode off and on works in an open tab.
@@ -110,7 +110,7 @@ ${row(1, "rdo1337", "76561198000000001", "1,530")}${row(2, "Kowal", THEM, "1,430
   assert.equal(await box(), null, "closed");
   await go("/leaderboard", 800);
   assert.equal(await box(), null, "stays closed after a reload");
-  assert.equal(await page.evaluate(() => window.__all("local").noApiShut), true, "closed for every tab");
+  assert.equal(await page.evaluate(() => window.__all("local").noApiShut), "hand", "closed for every tab");
   none("so far");
   await page.evaluate(() => window.__set("sync", { noApi: false }));
   await page.waitForTimeout(1500);
@@ -121,7 +121,6 @@ ${row(1, "rdo1337", "76561198000000001", "1,530")}${row(2, "Kowal", THEM, "1,430
   assert.match(await box(), /No API mode/, "on again: the box is back");
   await page.waitForTimeout(4000);
   none("on again");
-  assert.match(await box(), /closed its public API/, "says why");
   assert.equal(await page.evaluate(() => document.querySelector("[data-kee-noapi]").shadowRoot.querySelector(".off")), null, "no turn-off button in the box");
   await page.evaluate(() => window.__set("sync", { noApi: false }));
   await page.waitForTimeout(300);

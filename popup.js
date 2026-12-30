@@ -191,8 +191,8 @@ $("acceptDelay").addEventListener("change", (e) => {
   chrome.storage.sync.set({ acceptDelay: Number(e.target.value) });
 });
 // Settings tab: feature switches; the page scripts read the same keys.
-// Defaults (v4.5.1): every switch starts on, FACEIT Elo and the tilt warning included, except Saved parties (off since v7.8.6, Miroslav); a saved choice is kept. Every other feature is always on.
-const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featTilt: true, featSynergy: true, featHidePromos: true, featSanctions: true, featXp: true, featSavedParties: false, queueRoles: true };
+// Defaults (v4.5.1): every switch starts on, the tilt warning included, except Saved parties (off since v7.8.6, Miroslav); a saved choice is kept. Every other feature is always on.
+const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featTilt: true, featHidePromos: true, featXp: true, featSavedParties: false, queueRoles: true };
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
 // Fancy Queue Page (v7.0.7): on for everyone since v7.4.4, unless switched off here, on the queue page or with the Minimal preset.
 const fancyBox = document.querySelector('[data-opt="featFancyQueue"]');
@@ -201,9 +201,9 @@ const boxKey = (b) => b.dataset.feat || b.dataset.opt;
 // Presets (v4.8.6): one click sets every feature switch (auto-accept is left alone). The button
 // whose set matches the switches lights up; after changing a switch by hand none does (custom).
 const PRESETS = {
-  minimal: { on: ["featHideWL", "featMatches", "featMaps", "featHidePromos", "featProfile", "featSynergy"],
-    tip: "The match room (hide last-5, compact stats, map estimates), profile outlook, teammate synergy and no sidebar promos. No FACEIT Elo, session tracker, tilt warning, sanctions, Level Bar, XP rank visuals or Fancy Queue Page." },
-  standard: { on: ["featHideWL", "featMatches", "featMaps", "featFaceit", "queueRoles", "featHidePromos", "featLadder", "featProfile", "featSynergy", "featSanctions", "featXp", "featFancyQueue"],
+  minimal: { on: ["featHideWL", "featMatches", "featMaps", "featHidePromos", "featProfile"],
+    tip: "The match room (hide last-5, compact stats, map estimates), profile outlook and no sidebar promos. No roles, session tracker, tilt warning, Level Bar, XP rank visuals or Fancy Queue Page." },
+  standard: { on: ["featHideWL", "featMatches", "featMaps", "queueRoles", "featHidePromos", "featLadder", "featProfile", "featXp", "featFancyQueue"],
     tip: "Everything except the session tracker and tilt warning." },
   fancy: { on: [...Object.keys(FEATS).filter((k) => k !== "featSavedParties"), "featFancyQueue"], tip: "Every feature switch on, the Fancy Queue Page included. Saved parties stays as you set it." },
 };
@@ -270,7 +270,7 @@ chrome.storage.local.remove("ladderPreview");
 chrome.storage.sync.remove("previewTier");
 // Before v2.7.5 these features had switches too (and v1.x had a master "on" switch); clear any
 // "off" value left behind. content.js ignores these keys anyway, so this is only tidying up.
-chrome.storage.sync.remove(["on", "featPanel", "featRows", "featParties", "featLeaderboard", "featClashes", "featOverviewElo", "featQueue", "featHover", "featNemeses", "featHideNemeses"]);
+chrome.storage.sync.remove(["on", "featPanel", "featRows", "featParties", "featLeaderboard", "featClashes", "featOverviewElo", "featQueue", "featFaceit", "featSynergy", "featSanctions", "featHover", "featNemeses", "featHideNemeses"]);
 
 // Overview / Settings / Tools tabs; the popup always opens on Settings (v4.3.9). Tools (v6.1.8) holds
 // Performance mode, Diagnostics and any later tool cards: new switches go there, never on Settings.
@@ -305,9 +305,9 @@ rating.addEventListener("change", () => chrome.storage.sync.set({ rating: clean(
 
 // Stream overlay (v5.9.8): saves overlay.html with your Steam ID filled in, for an OBS Browser source
 // (Local file). OBS can't run the extension, so the file reads Karasu's public player API by itself.
-// v7.9.7: that API needs a personal key. Yours is kept in local storage only (obsKey, never synced), and goes
-// nowhere but into the saved file.
-const obsKeyOk = (k) => /^[\w.~+/=-]{20,}$/.test(k);
+// v7.9.7: that API needs a personal key: the one the whole extension uses since v8.0.9 (setup.html). It is kept in local
+// storage only (obsKey, never synced), and goes to Karasu's API and into the saved file.
+const obsKeyOk = KeeApi.okKey;
 chrome.storage.sync.get({ mySteam: null }, ({ mySteam }) => chrome.storage.local.get({ obsKey: "" }, ({ obsKey }) => {
   const ok = /^\d{17}$/.test(String(mySteam || ""));
   const field = $("obsKey"), hint = $("obsHint"), usual = hint.textContent;
@@ -323,8 +323,8 @@ chrome.storage.sync.get({ mySteam: null }, ({ mySteam }) => chrome.storage.local
   field.addEventListener("input", () => {
     draw();
     const k = value();
-    if (!k) chrome.storage.local.remove("obsKey");
-    else if (obsKeyOk(k)) chrome.storage.local.set({ obsKey: k });
+    if (!k) chrome.storage.local.remove(["obsKey", "apiKeyBad"]);
+    else if (obsKeyOk(k)) chrome.storage.local.set({ obsKey: k, apiKeyBad: 0 });
   });
   $("obsSave").addEventListener("click", async () => {
     const html = (await (await fetch(chrome.runtime.getURL("overlay.html"))).text())
@@ -346,24 +346,40 @@ chrome.storage.sync.get({ perfMode: false }, (v) => { $("perfMode").checked = v.
 $("perfMode").addEventListener("change", () => chrome.storage.sync.set({ perfMode: $("perfMode").checked }));
 // No API mode (v7.8.9, noapi.js): the switch (sync noApi, off unless turned on) blocks every request to Karasu's API in open
 // Karasu tabs. It also turns itself on while the API doesn't answer (local noApiAuto); a good "Test now" ends that.
-let napiHand = false, napiAuto = null, toolsOn = false;
+// Since v8.0.9 it is also on without a working API key (local obsKey, apiKeyBad); setup.html is where the key goes.
+let napiHand = false, napiAuto = null, keyThere = false, keyBad = 0, toolsOn = false;
+const openSetup = () => { chrome.tabs.create({ url: chrome.runtime.getURL("setup.html") }); window.close(); };
+$("keyBtn").addEventListener("click", openSetup);
+$("napiGo").addEventListener("click", openSetup);
 function napiShow() {
-  const on = napiHand || !!napiAuto;
+  const why = napiHand ? "hand" : !keyThere ? "key" : keyBad ? "bad" : napiAuto ? "auto" : "";
   $("noApi").checked = napiHand;
-  $("napiNote").hidden = !on;
-  $("napiT").textContent = napiHand ? "No API mode is on." : "No API mode turned itself on.";
-  $("napiS").textContent = napiHand ? "Some features are hidden or might not work. Turn it off in the Tools tab."
-    : "Karasu's API isn't answering, so some features are hidden or might not work. It switches back when Karasu answers; the extension tries once a day.";
-  $("napiCard").classList.toggle("on", on);
-  $("hTest").disabled = napiHand;
+  $("napiNote").hidden = !why;
+  $("napiNote").classList.toggle("info", why === "key");
+  $("napiGo").hidden = why !== "key" && why !== "bad";
+  $("napiGo").textContent = why === "bad" ? "Change my key" : "Set up my key";
+  [$("napiT").textContent, $("napiS").textContent] = {
+    hand: ["No API mode is on.", "Some features are hidden. Turn it off in the Tools tab."],
+    key: ["Add your free Karasu API key.", "Without it, only win chance, Elo estimates and FORM work."],
+    bad: ["Your Karasu API key doesn't work.", "Until you change it, only win chance, Elo estimates and FORM work."],
+    auto: ["No API mode turned itself on.", "Karasu's API isn't answering, so some features are hidden. It switches back when Karasu answers; the extension tries once a day."],
+  }[why] || ["", ""];
+  $("napiCard").classList.toggle("on", napiHand || why === "auto");
+  $("keyCard").className = `card ky ${keyThere && !keyBad ? "ok" : "no"}`;
+  $("keyHint").textContent = !keyThere ? "Not set up: many features are hidden" : keyBad ? (keyBad === 403 ? "Karasu turned off API access for it" : "Karasu didn't accept it") : "Saved on this computer";
+  $("keyBtn").textContent = keyThere ? "Change" : "Set up";
+  $("hTest").disabled = napiHand || !keyThere;
   if (toolsOn) renderDiag();
 }
-chrome.storage.sync.get({ noApi: false }, (v) => { napiHand = v.noApi === true; chrome.storage.local.get({ noApiAuto: null }, (w) => { napiAuto = w.noApiAuto || null; napiShow(); }); });
+chrome.storage.sync.get({ noApi: false }, (v) => { napiHand = v.noApi === true; chrome.storage.local.get({ noApiAuto: null, obsKey: "", apiKeyBad: 0 }, (w) => { napiAuto = w.noApiAuto || null; keyThere = KeeApi.okKey(w.obsKey); keyBad = Number(w.apiKeyBad) || 0; napiShow(); }); });
 $("noApi").addEventListener("change", () => { napiHand = $("noApi").checked; chrome.storage.sync.set({ noApi: napiHand }); napiShow(); });
 chrome.storage.onChanged.addListener((c, area) => {
   if (area === "sync" && c.noApi) napiHand = c.noApi.newValue === true;
-  else if (area === "local" && c.noApiAuto) napiAuto = c.noApiAuto.newValue || null;
-  else return;
+  else if (area === "local" && (c.noApiAuto || c.obsKey || c.apiKeyBad)) {
+    if (c.noApiAuto) napiAuto = c.noApiAuto.newValue || null;
+    if (c.obsKey) keyThere = KeeApi.okKey(c.obsKey.newValue);
+    if (c.apiKeyBad) keyBad = Number(c.apiKeyBad.newValue) || 0;
+  } else return;
   napiShow();
 });
 // Display (v6.2.0): Mute animations (sync featMuteAnim, off unless turned on) stops our glows, pulses and
@@ -461,14 +477,14 @@ function readDiag(cb) {
     const now = Date.now(), tabs = [], old = [];
     let lc = 0, lcChars = 0;
     for (const [k, v] of Object.entries(all || {})) {
-      if (k.startsWith("lc:")) { lc++; lcChars += JSON.stringify(v).length; }
+      if (k.startsWith("ka:")) { lc++; lcChars += JSON.stringify(v).length; }
       else if (k.startsWith("diag:")) { if (v && now - v.t < DIAG_DAY) tabs.push(v); else old.push(k); }
     }
     if (old.length) chrome.storage.local.remove(old);
-    const sum = { req: 0, ok: 0, err: 0, r429: 0, ms: 0, slowMs: 0, merged: 0, hit: 0, stale: 0, miss: 0, draws: 0, drawMs: 0,
+    const sum = { req: 0, ok: 0, err: 0, r429: 0, ms: 0, slowMs: 0, hit: 0, stale: 0, miss: 0, draws: 0, drawMs: 0,
       maxDrawMs: 0, skipped: 0, jsErr: 0, lastOk: 0, lastErr: null, since: 0 };
     for (const d of tabs) {
-      for (const k of ["req", "ok", "err", "r429", "ms", "merged", "hit", "stale", "miss", "draws", "drawMs", "skipped", "jsErr"]) sum[k] += d[k] || 0;
+      for (const k of ["req", "ok", "err", "r429", "ms", "hit", "stale", "miss", "draws", "drawMs", "skipped", "jsErr"]) sum[k] += d[k] || 0;
       sum.slowMs = Math.max(sum.slowMs, d.slowMs || 0);
       sum.maxDrawMs = Math.max(sum.maxDrawMs, d.maxDrawMs || 0);
       sum.lastOk = Math.max(sum.lastOk, d.lastOk || 0);
@@ -480,6 +496,8 @@ function readDiag(cb) {
 }
 function healthOf(s) {
   if (napiHand) return ["warn", "No API mode is on", "Nothing is asked from Karasu"];
+  if (!keyThere) return ["warn", "No API key yet", "Nothing is asked from Karasu without one"];
+  if (keyBad) return ["bad", "Your API key doesn't work", "Change it on the key page"];
   if (napiAuto) return ["bad", "Karasu API isn't answering", `No API mode is on; next try ${new Date(napiAuto.next).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}`];
   if (apiTest && (!s.lastOk || apiTest.at > s.lastOk)) {
     return apiTest.ok ? ["ok", "Karasu API is up", `Answered in ${fmtMs(apiTest.ms)} · ${ago(apiTest.at)}`]
@@ -487,7 +505,7 @@ function healthOf(s) {
   }
   if (!s.req) return ["", "Karasu API", "No requests yet: open karasu.live, or Test now"];
   const recentErr = s.lastErr && s.lastErr.where === "api" && s.lastErr.t > s.lastOk;
-  if (recentErr && s.lastErr.msg === "HTTP 429") return ["warn", "Rate limited by Karasu", `Last answer ${agoShort(s.lastOk)}; the extension waits and retries`];
+  if (recentErr && s.lastErr.msg === "HTTP 429") return ["warn", "Rate limited by Karasu", `Karasu allows 10 requests a minute; the extension waits`];
   if (recentErr) return ["bad", "Karasu API is failing", `Last good answer ${agoShort(s.lastOk)}`];
   if (s.err / s.req > 0.1) return ["warn", "Karasu API is patchy", `${Math.round((s.err / s.req) * 100)}% of requests failed`];
   return ["ok", "Karasu API is up", `Last answer ${agoShort(s.lastOk)}`];
@@ -503,7 +521,6 @@ function renderDiag() {
     $("dReq").textContent = s.req.toLocaleString();
     $("dErr").textContent = `${s.err.toLocaleString()} · ${s.r429.toLocaleString()}`;
     $("dMs").textContent = s.req ? `${fmtMs(s.ms / s.req)} · ${fmtMs(s.slowMs)}` : "–";
-    $("dMerged").textContent = s.merged.toLocaleString();
     $("dDraws").replaceChildren(s.draws.toLocaleString());
     if (s.skipped) {
       const held = document.createElement("small");
@@ -548,7 +565,7 @@ function toolsOpen() {
   renderDiag();
 }
 chrome.storage.onChanged.addListener((c, area) => {
-  if (!toolsOn || area !== "local" || !Object.keys(c).some((k) => k.startsWith("diag:") || k.startsWith("lc:"))) return;
+  if (!toolsOn || area !== "local" || !Object.keys(c).some((k) => k.startsWith("diag:") || k.startsWith("ka:"))) return;
   clearTimeout(diagTimer);
   diagTimer = setTimeout(renderDiag, 300);
 });
@@ -559,22 +576,19 @@ $("hTest").addEventListener("click", async () => {
   b.disabled = true;
   b.textContent = "Testing…";
   const t0 = performance.now();
-  try {
-    const r = await fetch("https://api.karasu.live/v1/graphql", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ query: "query { __typename }" }), signal: AbortSignal.timeout(10000) });
-    const j = r.ok ? await r.json() : null;
-    apiTest = { ok: !!j?.data, ms: performance.now() - t0, at: Date.now(), msg: r.ok ? "Answered, but not as expected" : `HTTP ${r.status}${r.status === 429 ? " (rate limited)" : ""}` };
-  } catch (e) {
-    apiTest = { ok: false, ms: performance.now() - t0, at: Date.now(), msg: e?.name === "TimeoutError" ? "No answer within 10 s" : "Couldn't reach Karasu (offline?)" };
-  }
+  const { obsKey } = await chrome.storage.local.get({ obsKey: "" }), r = await KeeApi.test(obsKey);
+  const msg = { 0: "Couldn't reach Karasu (offline?)", 401: "Karasu didn't accept your key", 403: "Karasu turned off API access for your key", 429: "Too many requests this minute, try again soon" }[r.code] || `HTTP ${r.code}`;
+  apiTest = { ok: r.ok, ms: performance.now() - t0, at: Date.now(), msg };
+  if (r.ok) chrome.storage.local.set({ apiKeyBad: 0 });
+  else if (r.code === 401 || r.code === 403) chrome.storage.local.set({ apiKeyBad: r.code });
   if (apiTest.ok && napiAuto) chrome.storage.local.set({ noApiAuto: null });
-  b.disabled = napiHand;
+  b.disabled = napiHand || !keyThere;
   b.textContent = "Test now";
   renderDiag();
 });
 $("cClear").addEventListener("click", () => {
   chrome.storage.local.get(null, (all) => {
-    const keys = Object.keys(all || {}).filter((k) => k.startsWith("lc:"));
+    const keys = Object.keys(all || {}).filter((k) => k.startsWith("ka:"));
     const done = () => { $("cClear").textContent = "Cleared ✓"; renderDiag(); setTimeout(() => { $("cClear").textContent = "Clear cache"; }, 1500); };
     keys.length ? chrome.storage.local.remove(keys, done) : done();
   });
