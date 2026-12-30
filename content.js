@@ -6751,7 +6751,7 @@
   const MC_BOX = "data-kee-mercurial", MC_API = "https://api.karasu.live/mercurial/players/";
   const MC_BANDS = [["clean", "Clean", "hsl(142 70% 45%)"], ["low", "Low", "hsl(88 60% 48%)"], ["moderate", "Moderate", "hsl(45 95% 55%)"],
     ["high", "High", "hsl(25 90% 55%)"], ["extreme", "Extreme", "hsl(0 80% 58%)"]]; // Karasu's own names and colours
-  const mercurials = new Map(); // steam -> { total, n: { band: count }, at: { band: ISO date } }, null while loading, { failed }
+  const mercurials = new Map(); // steam -> { total, n: { band: count }, at: { band: ISO date }, last: { b, at, map } }, null while loading, { failed }
   const mcLatest = (list, band) => (Array.isArray(list) ? list : []).filter((x) => x?.suspicionBand === band && !isNaN(new Date(x.analyzedAt)))
     .map((x) => x.analyzedAt).sort((a, b) => new Date(b) - new Date(a))[0] || null;
   async function loadMercurial(steam, re) {
@@ -6763,10 +6763,13 @@
       return r.json();
     };
     try {
-      const { data } = await cached(`mercurial ${steam}`, statTtl(steam), async () => {
+      const { data } = await cached(`mercurial2 ${steam}`, statTtl(steam), async () => {
         const d = await ask(""), g = d?.aggregate;
         if (!d?.available || !g?.suspicionDistribution) return { total: 0, n: {}, at: {} }; // private, not analysed yet...
         const out = { total: Number(g.demosAnalyzed) || 0, n: {}, at: {} };
+        const last = (Array.isArray(d.recentReports) ? d.recentReports : []).filter((x) => x && MC_BANDS.some(([b]) => b === x.suspicionBand) && !isNaN(new Date(x.analyzedAt)))
+          .sort((a, b) => new Date(b.analyzedAt) - new Date(a.analyzedAt))[0];
+        if (last) out.last = { b: last.suspicionBand, at: last.analyzedAt, map: String(last.map || "") };
         await Promise.all(MC_BANDS.map(async ([b]) => {
           out.n[b] = Number(g.suspicionDistribution[b]) || 0;
           if (!out.n[b]) return;
@@ -6800,6 +6803,10 @@
     .r .v { text-align: right; color: #fff; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
     .r .d { text-align: right; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .r.z .k, .r.z .v, .r.z .d { color: #5f5f68; font-weight: 500; }
+    .lm { display: flex; align-items: center; gap: 10px; min-height: 27px; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 13px; } /* v8.0.0 (Miroslav) */
+    .lm .k { width: 74px; flex: none; color: #fff; font-weight: 700; white-space: nowrap; }
+    .lm .mp { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lm .bd { padding: 1px 8px; border-radius: 5px; font-size: 12px; } .lm .d { margin-left: auto; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .r.cut { margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,.16); } /* v7.9.9 (Miroslav): Clean to Moderate usually don't mean cheating */
   `;
   let mcKey = "";
@@ -6839,6 +6846,17 @@
     bx.append(hd);
     if (m?.total) {
       const rs = h("div", "rs"), year = new Date().getFullYear();
+      const day = (at) => at.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(at.getFullYear() === year ? {} : { year: "numeric" }) });
+      if (m.last) { // the newest scanned demo; a match Mercurial hasn't scanned yet isn't in Karasu's answer
+        const [, word, c] = MC_BANDS.find(([b]) => b === m.last.b), at = new Date(m.last.at), lm = h("div", "lm"), tag = h("span", "bd", word);
+        tag.style.setProperty("--b", c);
+        const mp = m.last.map.replace(/^(de|cs|ar|aim)_/, "").replace(/^./, (x) => x.toUpperCase());
+        lm.append(h("span", "k", "Last match"), tag);
+        if (mp) lm.append(h("span", "mp", mp));
+        lm.append(h("span", "d", day(at)));
+        lm.title = `The newest match Mercurial has scanned${mp ? ` (${mp})` : ""}: ${word}, scanned ${at.toLocaleString()}. A match played just now shows up once it's scanned.`;
+        rs.append(lm);
+      }
       for (const [b, word, c] of MC_BANDS) {
         const n = m.n[b] || 0, at = m.at[b] ? new Date(m.at[b]) : null;
         const r = h("div", n ? "r" : "r z"), t = h("span", "t"), fill = h("i");
@@ -6847,7 +6865,7 @@
         fill.style.width = `${n ? Math.max(3, Math.min(100, (n / m.total) * 100)) : 0}%`;
         t.append(fill);
         r.append(h("span", "k", word), t, h("span", "v", n.toLocaleString()),
-          h("span", "d", at ? at.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(at.getFullYear() === year ? {} : { year: "numeric" }) }) : "–"));
+          h("span", "d", at ? day(at) : "–"));
         r.title = n ? `${n.toLocaleString()} of ${m.total.toLocaleString()} demos scored ${word}${at ? `, the latest scanned ${at.toLocaleString()}` : ""}.` : `No demo scored ${word}.`;
         rs.append(r);
       }
