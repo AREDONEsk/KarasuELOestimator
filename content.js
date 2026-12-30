@@ -4566,33 +4566,10 @@
     .big { display: flex; align-items: baseline; gap: 7px; }
     .big b { font-size: 30px; font-weight: 900; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
     .big span { font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #71717a; }
-    .ug { display: grid; grid-template-columns: repeat(auto-fit, minmax(66px, 1fr)); gap: 6px; margin-top: 6px; }
-    .ugh { display: flex; justify-content: space-between; margin-top: 12px; font-size: 11px; color: #8f8c84; } .ugh b { font-weight: 700; color: #d4d4d8; }
-    .ug > div { min-width: 0; padding: 8px 9px; border-radius: 8px; background: rgba(255,255,255,.025); border: 1px solid rgba(255,255,255,.07); }
-    .ug span { display: block; font-size: 10px; line-height: 1.3; color: #8f8c84; white-space: nowrap; }
-    .ug b { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 14px; font-weight: 800; line-height: 18px; color: #fff; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .ug .role { border-color: color-mix(in srgb, var(--rc) 38%, transparent); background: color-mix(in srgb, var(--rc) 9%, transparent); }
-    .ug .role b { color: var(--rc); font-size: 13px; } .ug svg { width: 13px; height: 13px; flex: none; }`;
-  // Role and usual game (v8.2.4, Miroslav's pick): the role and the averages of the last 20 matches, from the same answer.
-  function usualGame(p) {
-    const l = p.last_20 || {}, n = Number(l.matches) || 0, role = roleOf(p.role), g = h("div", "ug");
-    const tile = (label, value, tip) => {
-      const d = h("div"), b = h("b");
-      b.append(value); d.append(h("span", "", label), b); d.title = tip; g.append(d);
-      return [d, b];
-    };
-    if (rolesOn() && role !== "unknown") {
-      const [d, b] = tile("Role", ROLE_LOOK[role][0], "Their main role on Karasu.");
-      d.className = "role"; d.style.setProperty("--rc", ROLE_LOOK[role][1]);
-      b.insertAdjacentHTML("afterbegin", ROLE_ICON[role]);
-    }
-    const num = (v) => (n && v != null && Number.isFinite(Number(v)) ? Number(v) : null), over = `on average over their last ${n === 1 ? "match" : `${n} matches`}.`;
-    const kills = num(l.avg_kills), adr = num(l.adr), hs = num(l.hs_pct);
-    if (kills != null) tile("Avg kills", String(+kills.toFixed(1)), `Kills per match, ${over}`)[1].style.color = TINT[killsTone(kills)];
-    if (adr != null) tile("ADR", String(Math.round(adr)), `Damage per round, ${over}`)[1].style.color = HL_COL[adrTier(adr)] || TINT.gold;
-    if (hs != null) tile("Headshots", `${Math.round(hs)}%`, `Share of kills that were headshots, ${over}`);
-    return g.childElementCount ? g : null;
-  }
+    .role { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; color: var(--rc); }
+    .role span { font-size: 10px; line-height: 1; color: #8f8c84; }
+    .role b { display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 800; line-height: 1; white-space: nowrap; }
+    .role svg { width: 14px; height: 14px; flex: none; }`;
   let tmKey = "";
   function decorateTotalMatches() {
     const old = document.querySelectorAll(`[${TM_BOX}]`);
@@ -4602,7 +4579,7 @@
     if (!steam || !card || !apiFeat("featProfile")) { old.forEach((x) => x.remove()); tmKey = ""; return; }
     const p = profileOf(steam);
     const after = card.querySelector(":scope > ul.profile-form-matches");
-    const key = `${steam}|${p ? JSON.stringify([p.total_matches, p.role, p.last_20, rolesOn()]) : "…"}`;
+    const key = `${steam}|${p ? [p.total_matches, p.role, rolesOn()] : "…"}`;
     const host0 = old[0];
     if (key === tmKey && old.length === 1 && host0.parentElement === card && (!after || host0.previousElementSibling === after)) return;
     old.forEach((x) => x.remove());
@@ -4627,13 +4604,16 @@
     big.append(h("b", "", n.toLocaleString()), h("span", "", n === 1 ? "match" : "matches"));
     body.append(big);
     body.title = `${n.toLocaleString()} matches on Karasu.`;
-    box.append(head, body);
-    const ug = usualGame(p);
-    if (ug) { // named, since Karasu's own numbers in the next card are over 30 games
-      const n = Number(p.last_20?.matches) || 0, cap = h("div", "ugh");
-      cap.append(h("b", "", "Usual game"), n ? `last ${n === 1 ? "match" : `${n} matches`}` : "");
-      box.append(cap, ug);
+    const role = roleOf(p.role);
+    if (rolesOn() && role !== "unknown") { // only the role (v8.2.5, Miroslav): averages next to Karasu's own 30-game ones were confusing
+      const r = h("div", "role"), b = h("b", "", ROLE_LOOK[role][0]);
+      r.style.setProperty("--rc", ROLE_LOOK[role][1]);
+      r.title = "Their main role on Karasu.";
+      b.insertAdjacentHTML("afterbegin", ROLE_ICON[role]);
+      r.append(h("span", "", "Role"), b);
+      body.append(r);
     }
+    box.append(head, body);
     root.append(st, box);
     if (after) after.after(host); else card.append(host);
   }
