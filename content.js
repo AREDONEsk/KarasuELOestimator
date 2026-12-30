@@ -1673,7 +1673,7 @@
     noteForm(steam, d);
     feedResult(steam, d);
     const x = xpOf(d), elo = Number(d.elo?.current), pos = Number(d.leaderboard?.position);
-    if (x) { xpCache.set(steam, x.level); xpSeen(steam, x.level, x.xp); }
+    if (x) { xpCache.set(steam, x.level); xpSeen(steam, x.level, x.xp, Number(d.progress.year)); }
     if (Number.isFinite(elo) && pos > 0 && (rankSnap?.steam !== steam || rankSnap.elo !== elo || rankSnap.g !== pos || Date.now() - rankSnap.at > 10 * MIN)) {
       rankSnap = { steam, elo, g: pos, at: Date.now() };
       save("local", { [RANK_KEY]: rankSnap });
@@ -1754,12 +1754,17 @@
   // api.js asks, keeps the answers (24 hours at most) and stays within Karasu's 10 requests a minute. How long an answer
   // counts as fresh here: people change with every game, a finished match doesn't.
   const MIN = 60000;
-  const TTL = { profile: 30 * MIN, others: 120 * MIN, live: 3 * MIN, match: 10 * MIN, done: 24 * 60 * MIN };
+  const TTL = { party: 10 * MIN, profile: 30 * MIN, others: 120 * MIN, live: 3 * MIN, match: 10 * MIN, done: 24 * 60 * MIN };
   const me17 = () => karasuMe() || (settings.mySteam ? String(settings.mySteam) : null);
   const statTtl = (steam) => (String(steam) === me17() ? TTL.profile : TTL.others);
   // One player's answer (yours comes with your XP). Throws when there is none.
   const getPlayer = async (steam, o = {}) => (await (String(steam) === me17() ? Api.me(steam, o) : Api.player(steam, o))).data;
-  const matchDone = (d) => !!d?.match?.ended_at && !!d.teams?.some((t) => t.players?.some((p) => p.match));
+  // Finished with its stats and Elo changes in, so the answer won't change any more. They can land a little after the end; a match
+  // that still lacks some of it half an hour later (no Elo in some modes) stays that way.
+  const matchDone = (d) => {
+    const end = Date.parse(d?.match?.ended_at), ps = (d?.teams || []).flatMap((t) => t.players || []);
+    return end > 0 && (Date.now() - end > 30 * MIN || (ps.some((p) => p.match?.kills != null) && ps.some((p) => Number.isFinite(p.match?.elo_change))));
+  };
   const getMatch = async (id, o = {}) => (await Api.match(id, { ttl: (d) => (matchDone(d) ? TTL.done : o.live || TTL.match), ...o })).data;
   // Last-20 HLTV of the API as a form: { r, n, t }. Someone with 30+ games counts as a full sample, as with the page's last 30.
   const apiForm = (d) => {
@@ -3668,7 +3673,7 @@
     for (const s of want) {
       formAsked.set(s, now);
       const put = (d) => { partyAns.set(s, d); noteForm(s, d); if (alive()) decorateQueue(); };
-      getPlayer(s, { ttl: statTtl(s), prio: 4, want: () => !!document.querySelector(".party-slots"), fresh: put }).then(put, () => formAsked.set(s, Date.now() - 9 * MIN));
+      getPlayer(s, { ttl: TTL.party, prio: 4, want: () => !!document.querySelector(".party-slots"), fresh: put }).then(put, (e) => { if (e?.code === 0) formAsked.delete(s); else formAsked.set(s, Date.now() - 9 * MIN); }); // 0: you left the page before it was sent
     }
   }
 
@@ -7476,6 +7481,8 @@
       const g = n?.games?.[0];
       if (!o || !g || String(o.steam) !== String(n.steam) || o.games?.[0]?.id === g.id || o.games?.some((x) => x.id === g.id)) return;
       if (String(n.steam) !== String(settings.mySteam || "")) return;
+      // Your party played too: their streaks moved. A moment later, once their saved answers are marked old (api.js expirePlayers).
+      setTimeout(() => { formAsked.clear(); decorateQueue(); }, 1500);
       const from = g.pre ?? g.post - g.d, to = g.post ?? g.pre + g.d;
       if (Number.isFinite(from) && Number.isFinite(to)) newResult(from, to, g.id);
     }
@@ -8580,9 +8587,11 @@
   // answer is asked for again in the first two minutes (resultAsk). Your level before the game is the last one seen
   // this year (party card, profile, or the last game's check), kept in chrome.storage.local "xpMine".
   chrome.storage.local.get({ xpMine: null }, (v) => { if (!xpMine) xpMine = v.xpMine; });
-  function xpSeen(steam, lv, xp) {
+  function xpSeen(steam, lv, xp, year) {
     if (String(settings.mySteam || "") !== String(steam)) return;
-    const y = new Date().getFullYear();
+    // The answer's own year: levels start over each year, and one saved before New Year must not count for the new one (v8.3.4).
+    const y = year || new Date().getFullYear();
+    if (xpMine && String(xpMine.steam) === String(steam) && xpMine.y > y) return;
     // XP only goes up within a year. Less of it is an old cached answer (v7.5.3: it made the moment play twice).
     const same = xpMine && String(xpMine.steam) === String(steam) && xpMine.y === y;
     if (same && (xpMine.lv > lv || (xpMine.xp ?? -1) > (xp ?? -1) || (xpMine.xp === xp && Date.now() - xpMine.at < 10 * MIN))) return;

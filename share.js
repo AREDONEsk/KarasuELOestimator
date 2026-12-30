@@ -16,7 +16,9 @@
   const pageMatch = () => location.pathname.match(/\/matches\/([0-9a-f]{8}-[0-9a-f-]{27})/i)?.[1] || null;
 
   const done = (d) => /finished/i.test(d?.match?.status || "");
-  const getMatch = async (id, prio) => (await Api.match(id, { prio, ttl: (d) => (done(d) ? Api.DAY : 60e3) })).data;
+  // Kept for the day only once the stats are in, which can be a little after the match is marked finished (v8.3.4).
+  const settled = (d) => done(d) && (Date.now() - Date.parse(d.match.ended_at) > 30 * 60e3 || (d.teams || []).some((t) => t.players?.some((p) => p.match?.kills != null)));
+  const getMatch = async (id, prio) => (await Api.match(id, { prio, ttl: (d) => (settled(d) ? Api.DAY : 55e3) })).data;
   const getMe = async (steam, force) => (await Api.me(steam, { prio: 5, ttl: 5 * 60e3, force })).data;
 
   // ---------- the match ----------
