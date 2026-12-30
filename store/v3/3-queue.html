@@ -1,23 +1,24 @@
 <!doctype html>
-<!-- v3 store screenshot 3 (v7.9.5): the Fancy Queue Page (flags with form, role, XP rank and win / loss streak hems), saved parties, Level Bar with the ladder chase, the bottom row with the estimated wait. Render: node store/v3/render.js -->
+<!-- v3 store screenshot 3 (v9.0.0): the Fancy Queue Page (flags with form, role and win / loss streak hems, Level Bar) and the missions scroll, opened. Render: node store/v3/render.js -->
 <html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
   body { background: radial-gradient(60% 80% at 100% 100%, rgba(168,85,247,.16), transparent 60%),
                      radial-gradient(55% 70% at 0% 0%, rgba(34,211,238,.10), transparent 60%), #0d0f13; }
-  .text { position: absolute; left: 64px; top: 124px; width: 316px; }
+  .text { position: absolute; left: 64px; top: 124px; width: 330px; }
   h1 { font-size: 36px; }
-  .shot { position: absolute; right: 40px; top: 96px; width: 836px; background: #07080b; padding: 8px 0 10px; }
+  .q, .m { position: absolute; left: 440px; width: 800px; background: #07080b; }
+  .q { top: 22px; } .m { top: 480px; }
 </style></head><body>
   <div class="text">
-    <div class="tag">THE NEW QUEUE PAGE</div>
+    <div class="tag">THE FANCY QUEUE PAGE</div>
     <h1>Your party, <em>flying its flags</em>.</h1>
     <ul class="pts">
-      <li style="--c:#ef4444"><b>Fancy Queue Page</b><span>Form, role, Elo and XP rank on a flag for each player. One click brings the old page back.</span></li>
-      <li style="--c:#fbbf24"><b>Streaks on the flags <span class="new">NEW</span></b><span>Who gets extra Elo for the next win, and who gets less after a losing run.</span></li>
-      <li style="--c:#67e8f9"><b>Estimated wait <span class="new">NEW</span></b><span>A rough guide to how long the queue will take.</span></li>
-      <li style="--c:#4ade80"><b>Saved parties</b><span>Invite your usual stack with one click. Optional, in Settings.</span></li>
-      <li style="--c:#22c5e8"><b>Level Bar + Ladder Chase</b><span>The leaderboard players just ahead and behind, and the Elo to pass them.</span></li>
+      <li style="--c:#ef4444"><b>A flag for each player</b><span>Form, role and Elo in their level color. One click brings the old page back.</span></li>
+      <li style="--c:#fbbf24"><b>Next win</b><span>Who gets extra Elo for the next win, and who gets less after a losing run.</span></li>
+      <li style="--c:#22c5e8"><b>Level Bar</b><span>How far you are from the next level.</span></li>
+      <li style="--c:#4ade80"><b>Missions scroll <span class="new">NEW</span></b><span>Your XP, daily and weekly missions, and the next free Karasu+ week, without leaving the queue.</span></li>
     </ul>
   </div>
-  <div class="shot"><img src="../v2/shots/queue-fancy.png" alt=""></div>
+  <div class="shot q"><img src="shots/queue.png" alt=""></div>
+  <div class="shot m"><img src="shots/missions.png" alt=""></div>
   <script src="levels.js"></script>
 </body></html>

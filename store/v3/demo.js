@@ -1,4 +1,4 @@
-// Demo data for the v2 store graphics: made-up players only (never real Karasu names).
+// Demo data for the store graphics: made-up players only (never real Karasu names).
 // Each player: name, Elo, last-30 HLTV (r), last-10 HLTV (r10, for the trend arrow), games,
 // K/D, avg kills, win rate, recent form, country, premade party (null = solo), avatar colour.
 const P = (name, elo, r, r10, kd, kills, wr, form, cc, party, av) => ({ name, elo, r, r10, games: 30, kd, kills, wr, form, cc, party, av });
@@ -26,17 +26,6 @@ module.exports = {
   // Its own made-up party, so it can show both tiers: Saffron Overperforming, Brindle Strong form.
   queue: [P("Brindle", 3420, 1.55, 1.58, 1.4, 19.2, 58, "WWLWW", "CZ", "q", "#f59e0b"), P("Tern", 2960, 1.08, 1.1, 1.1, 16.0, 52, "WLWLW", "PL", "q", "#0ea5e9"),
     "Nightjar", P("Saffron", 3780, 1.72, 1.8, 1.7, 22.4, 68, "WWWWW", "SK", "q", "#ef4444"), P("Moth", 2850, 0.95, 0.93, 0.92, 13.4, 45, "LWLLW", "HU", "q", "#64748b")],
-  // Profile clashes (you = Nightjar, them = the profile player): with?, win?, map, us, them, your HLTV, their HLTV, Elo change, days ago.
-  clashes: [
-    [false, true, "de_mirage", 13, 9, 1.21, 1.48, 27, 1], [true, true, "de_ancient", 13, 6, 1.34, 1.71, 22, 3],
-    [true, true, "de_anubis", 13, 11, 1.05, 1.62, 18, 3], [false, false, "de_dust2", 10, 13, 0.98, 1.84, -21, 6],
-    [false, true, "de_inferno", 13, 11, 1.27, 1.31, 25, 9], [true, false, "de_nuke", 11, 13, 1.12, 1.55, -16, 12],
-    [false, false, "de_ancient", 7, 13, 0.86, 1.92, -23, 15], [true, true, "de_mirage", 13, 4, 1.48, 1.66, 19, 21],
-    [false, true, "de_train", 13, 10, 1.19, 1.24, 24, 26],
-  ],
-  // FACEIT Elo karasu.live stores for linked accounts (v2.7.8+, "FACEIT Elo" switch). Missing = no linked account.
-  faceit: { Nightjar: 2312, PixelFox: 2584, Ember: 2141, Halcyon: 2836, Kestrel: 3410, Vortex: 2476, Glacier: 2688, Mantis: 1995, Driftwood: 2363,
-    Starling: 2954, Copperhead: 2611, Wren: 3187, Basilisk: 2402, Juniper: 3342, Tamarack: 2290, Ospreys: 2738, Lumen: 3065, Fennec: 1925, Cobalt: 2847 },
   // Leaderboard page (made-up players): rank, name, Elo, last-30 HLTV, last-10 HLTV, W/L, country.
   board: [
     ["Starling", 4712, 1.12, 1.10, "412 / 301", "SE"], ["Copperhead", 4583, 0.97, 0.93, "388 / 322", "DK"],

@@ -21,6 +21,7 @@ async function tidy(updated) {
     if (Object.keys(keep).length < Object.keys(v).length) await chrome.storage.local.set({ [k]: keep });
   }
   if (updated || old(all.sessionCache?.t)) gone.push("sessionCache");
+  for (const k of ["lastResult", "myRank", "xpMine", "liveMatch"]) if (all[k] && old(all[k].at)) gone.push(k); // your own numbers (v9.0.0)
   if (gone.length) await chrome.storage.local.remove(gone);
   if (updated) await chrome.storage.sync.remove(["featSteamFriends", "steamOfferHidden"]); // Steam friends, removed in v8.1.2
 }
