@@ -390,8 +390,6 @@
       animation: shine 4s linear infinite, flame 2.6s ease-in-out infinite; }
     @keyframes flame { 0%, 100% { box-shadow: 0 0 4px rgba(250,204,21,.25); } 30% { box-shadow: 0 0 8px rgba(234,179,8,.4); }
       75% { box-shadow: 0 0 7px rgba(253,224,71,.35); } }
-    .proj { margin-top: 6px; font-size: 10.5px; font-weight: 600; color: #a1a1aa; font-variant-numeric: tabular-nums;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .me { --lc: #8a8b96; display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 10px 14px;
       border-radius: 12px; border: 1px solid rgba(255,255,255,.07);
       background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--lc) 12%, transparent), transparent 55%),
@@ -633,7 +631,6 @@
     .wcard .big .to { font-size: 12px; margin: 0 3px; }
     .wcard .meter { margin: 6px 0 3px; }
     .wcard .ends { font-size: 9px; }
-    .wcard .proj { margin-top: 4px; font-size: 9.5px; }
     .wcard .foot { margin-top: -2px; font-size: 9.5px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     /* Narrower match room (chat open): teams side by side on top, the middle below them. */
     @container (max-width: 940px) {
@@ -694,17 +691,6 @@
   };
 
   const HEX = "M21 2 39 12.5v21L21 44 3 33.5v-21Z";
-
-  // Where a win or loss would leave you: "→ 1,646 · Level 5", or "▼ Level 4" if it changes level.
-  function proj(elo, change) {
-    const after = Math.max(0, elo + change);
-    const was = M.level(elo), now = M.level(after);
-    const p = h("div", "proj", `→ ${after.toLocaleString()} · `);
-    const lb = h("b", "", now.label === was.label ? now.label : `${change > 0 ? "▲" : "▼"} ${now.label}`);
-    lb.style.color = now.color;
-    p.append(lb);
-    return p;
-  }
 
   // A win or loss tile. With your usual rating range known, the big number is the range of
   // Elo from your usual bad game to your usual good game, the meter highlights that band and
@@ -964,7 +950,6 @@
     const tw = tile("w", `If ${nm} win${who ? "s" : ""}`, "+", now.win, bad.win, great.win, range && { lo: lo.win, hi: hi.win }, flame, streak, cut);
     const tl = tile("l", `If ${nm} lose${who ? "s" : ""}`, "−", now.loss, bad.loss, great.loss, range && { lo: lo.loss, hi: hi.loss });
     if (who) [tw, tl].forEach((t) => t.querySelector("b").title = `At ${who.name}'s ${r.toFixed(2)} average`);
-    if (elo !== null && !finished) { tw.append(proj(elo, now.win)); tl.append(proj(elo, -now.loss)); }
     tiles.append(tw, tl);
 
     const foot = h("div", "foot");
