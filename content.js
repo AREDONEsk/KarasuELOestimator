@@ -4566,10 +4566,14 @@
     .big { display: flex; align-items: baseline; gap: 7px; }
     .big b { font-size: 30px; font-weight: 900; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
     .big span { font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #71717a; }
-    .role { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; color: var(--rc); }
-    .role span { font-size: 10px; line-height: 1; color: #8f8c84; }
-    .role b { display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 800; line-height: 1; white-space: nowrap; }
-    .role svg { width: 14px; height: 14px; flex: none; }`;
+    .role { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 8px; padding: 9px 14px; border-radius: 10px;
+      border: 1px solid color-mix(in srgb, var(--rc) 38%, transparent); background: color-mix(in srgb, var(--rc) 9%, transparent); }
+    .role span { display: block; margin-bottom: 2px; font-size: 10px; line-height: 1.3; color: #a1a1aa; }
+    .role p { margin: 0; font-size: 12px; line-height: 1.35; color: #c4c4cc; text-align: right; text-wrap: balance; }
+    .role b { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 800; line-height: 18px; color: var(--rc); white-space: nowrap; }
+    .role svg { width: 15px; height: 15px; flex: none; }`;
+  const ROLE_TEXT = { sniper: "Plays mostly with the AWP", entry: "Goes in first and takes the opening duels", // v8.2.6, Miroslav
+    support: "Helps the team with grenades and trades", rifler: "All-round player with a rifle" };
   let tmKey = "";
   function decorateTotalMatches() {
     const old = document.querySelectorAll(`[${TM_BOX}]`);
@@ -4604,16 +4608,18 @@
     big.append(h("b", "", n.toLocaleString()), h("span", "", n === 1 ? "match" : "matches"));
     body.append(big);
     body.title = `${n.toLocaleString()} matches on Karasu.`;
+    box.append(head, body);
     const role = roleOf(p.role);
-    if (rolesOn() && role !== "unknown") { // only the role (v8.2.5, Miroslav): averages next to Karasu's own 30-game ones were confusing
+    if (rolesOn() && role !== "unknown") { // in its own box beneath (v8.2.6), only the role (v8.2.5, Miroslav): averages next to Karasu's own 30-game ones were confusing
       const r = h("div", "role"), b = h("b", "", ROLE_LOOK[role][0]);
       r.style.setProperty("--rc", ROLE_LOOK[role][1]);
       r.title = "Their main role on Karasu.";
       b.insertAdjacentHTML("afterbegin", ROLE_ICON[role]);
-      r.append(h("span", "", "Role"), b);
-      body.append(r);
+      const who = h("div");
+      who.append(h("span", "", "Role"), b);
+      r.append(who, h("p", "", ROLE_TEXT[role]));
+      box.append(r);
     }
-    box.append(head, body);
     root.append(st, box);
     if (after) after.after(host); else card.append(host);
   }
