@@ -948,7 +948,7 @@
       const x = M.streakBonus(hot, 9).toFixed(2).replace(/0$/, "");
       const plain = (rr) => M.estimate(ownAvg, enemyAvg, rr, capElo ?? undefined, 0).win;
       streak = { x, hi: plain(range ? range[1] : highR), at: plain(r),
-        title: sure ? `You won your last ${hot} games, probably above the team's average (kills and deaths). Karasu multiplies a win by ×${x} (after the 40 cap) when this game is above the team's average too, about HLTV 1.15+.`
+        title: sure ? `${who ? `${who.name} is` : "You are"} on a win streak: Karasu multiplies the next win by ×${x} (after the 40 cap) when this game is above average too, about HLTV 1.15+.`
           : `${who ? `${who.name} is` : "You are"} on a win streak. If those wins were above the team's average, Karasu multiplies the next win by ×${x} (after the 40 cap) when this game is above it too, about HLTV 1.15+.` };
     }
     // Loss streak (v7.6.3): the same tile the other way round, a pale number and the lost Elo striped red.
@@ -957,7 +957,7 @@
       const x = M.lossPenalty(cold);
       const plain = (rr) => M.estimate(ownAvg, enemyAvg, rr, capElo ?? undefined, 0).win;
       cut = { x, hi: plain(range ? range[1] : highR), best: plain(highR),
-        title: `You lost your last ${cold >= 6 ? "6 or more" : cold} games, probably playing below the team's average (kills and deaths). Karasu then cuts the next win to ×${x}, however well this game goes. The Elo shown already counts it.` };
+        title: `${who ? `${who.name} is` : "You are"} on a loss streak: Karasu cuts the next win to ×${x}, however well this game goes. The Elo shown already counts it.` };
     }
     const tw = tile("w", `If ${nm} win${who ? "s" : ""}`, "+", now.win, bad.win, great.win, range && { lo: lo.win, hi: hi.win }, flame, streak, cut);
     const tl = tile("l", `If ${nm} lose${who ? "s" : ""}`, "−", now.loss, bad.loss, great.loss, range && { lo: lo.loss, hi: hi.loss });
@@ -1867,16 +1867,15 @@
     catch (e) { setTimeout(() => { if (lineups.get(id) === null) lineups.delete(id); if (alive() && here()) refresh(false); }, e?.code === 0 ? 0 : e?.code === 404 ? 90000 : 30000); }
   }
   // Win / loss streak going into this match, for the win-streak bonus and the loss-streak penalty: { hot, cold, sure }.
-  // Yours: your recent games with a guess from kills and deaths whether each was above the team's average (session.js, sure).
-  // Anyone else's: the API's streak length, or Karasu's own flame on the row; whether those wins were above average isn't known,
-  // so a loss streak isn't counted for them. A finished match's streaks are the ones of today, so only the flame is used.
+  // From the API's own streak multiplier (sure). Without it: your recent games (session.js), or for anyone else the streak's
+  // length or Karasu's own flame on the row; whether those wins were above average isn't known then, so a loss streak isn't
+  // counted. A finished match's streaks are the ones of today, so only the flame is used.
   function streakOf(name, finished) {
-    const S = globalThis.KarasuSession, mine = !name || name === myName();
-    if (mine && !finished && !noApi() && sesCache && String(sesCache.steam) === me17() && sesCache.games?.length) {
-      const hot = S.hotStreak(sesCache.games), cold = S.coldStreak(sesCache.games);
-      return { hot, cold, sure: hot >= 2 };
-    }
-    const nm = name || myName(), st = finished ? null : lineupInfo(nm)?.p?.streak;
+    const S = globalThis.KarasuSession, mine = !name || name === myName(), nm = name || myName();
+    const p = finished ? null : lineupInfo(nm)?.p, said = M.streakFrom(p?.streak_multiplier);
+    if (said) return { ...said, sure: true };
+    if (mine && !finished && !noApi() && sesCache && String(sesCache.steam) === me17() && sesCache.games?.length) return S.streakNow(sesCache);
+    const st = p?.streak;
     return { hot: st ? (st.result === "win" ? Number(st.matches) || 0 : 0) : pageHot(nm), cold: 0, sure: false };
   }
 
@@ -5837,12 +5836,13 @@
       ${cut ? `<path d="${line}" fill="none" stroke="#ef4444" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>`
         : `<g clip-path="url(#m)"><path d="${band(0, HEM)}" fill="none" stroke="#fbbf24" stroke-width="9"/><g class="shine"><path d="M40 ${H - 140}H110L70 ${H}H0Z" fill="url(#w)"/></g></g>`}</svg>`;
   }
-  // Each player's win-streak bonus going into their next game. Yours also counts below-average wins out and shows the loss-streak
-  // penalty (session.js, a guess from your K/D); for teammates the API gives only how many games in a row they won.
+  // Each player's win-streak bonus going into their next game. From the API's streak multiplier; an answer without it
+  // gives only how many games in a row a teammate won.
   function fanStreak(steam, own) {
     if (noApi() || !steam) return { hot: 0, cold: 0 };
     if (own) return streakOf(null, false);
-    const st = partyAns.get(String(steam))?.streak;
+    const d = partyAns.get(String(steam)), said = M.streakFrom(d?.streak_multiplier), st = d?.streak;
+    if (said) return { ...said, sure: true };
     return { hot: st?.result === "win" ? Number(st.matches) || 0 : 0, cold: 0 };
   }
   let fanCards = [];
@@ -5869,11 +5869,11 @@
       put("--kee-nf", Math.max(0.5, Math.min(1, 200 / (inkCtx.measureText(name).width || 1))).toFixed(3));
       const role = partyRole(steam);
       const xp = steam && feat("featXp") ? xpCache.get(String(steam)) : null;
-      const { hot, cold } = fanStreak(steam, own);
+      const { hot, cold, sure } = fanStreak(steam, own);
       const x = hot >= 2 ? String(+M.streakBonus(hot, 9).toFixed(2)) : "";
       const cx = cold >= 3 ? String(M.lossPenalty(cold)) : "";
       w.toggleAttribute("data-kee-ftorn", !!cx);
-      const key = [kind, elo, role, xp, x, hot, cx, cold].join("|");
+      const key = [kind, elo, role, xp, x, hot, cx, cold, sure].join("|");
       if (host?.dataset.key === key) continue;
       host?.remove();
       host = document.createElement("div");
@@ -5893,7 +5893,7 @@
         // In plain words (v7.7.9, Miroslav): "+20% ELO" instead of "×1.2".
         const pc = Math.round(((cx || x) - 1) * 100), off = Math.abs(pc);
         b.append(`${pc < 0 ? "−" : "+"}${off}%`, h("i", "", "ELO"));
-        b.title = cx ? `Loss streak: you lost the last ${cold >= 6 ? "6 or more" : cold} games, most likely below the team's average, so your next win gives about ${off}% less Elo` : `Win-streak bonus: ${own ? "you" : "they"} won the last ${hot} games. If those were above the team's average, ${own ? "your" : "their"} next win like that gives ${off}% more Elo`;
+        b.title = cx ? `Loss streak: ${own ? "your" : "their"} next win gives ${off}% less Elo` : `Win-streak bonus: ${sure ? "" : "if the last wins were above average, "}${own ? "your" : "their"} next win gives ${off}% more Elo if ${own ? "you" : "they"} play above average in it`;
         row(cx ? "next cut" : "next", "NEXT WIN");
         row(cx ? "bon cut" : "bon", b);
       }
@@ -8454,7 +8454,7 @@
   }
 
   // Every stat tile of the drawer: net Elo, W–L, K/D; current streak, longest W / L runs, avg kills.
-  function swTiles(s, all) {
+  function swTiles(s, streak) {
     const st = h("div", "st");
     const cell = (b, lbl) => { const d = h("div"); d.append(b, h("small", "", lbl)); if (TIPS[lbl]) d.title = TIPS[lbl]; st.append(d); };
     const wl = h("b", ""); wl.append(h("span", "pos", String(s.w)), h("i", "", "–"), h("span", "neg", String(s.l)));
@@ -8467,16 +8467,15 @@
     cell(h("b", kd === null ? "" : kd >= 1.1 ? "pos" : kd < 0.9 ? "neg" : "", kd === null ? "–" : kd.toFixed(2)), "K/D");
     let bestW = 0, worstL = 0, run = 0, last = null;
     for (const g of s.games) { run = g.win === last ? run + 1 : 1; last = g.win; if (g.win) bestW = Math.max(bestW, run); else worstL = Math.max(worstL, run); }
-    // v4.7.6: with Karasu's win-streak bonus on (2+ wins in a row above your team's average), the
+    // v4.7.6: with Karasu's win-streak bonus on (2+ wins in a row above average), the
     // streak tile says so in amber: "3W 🔥 ×1.2".
-    const hot = globalThis.KarasuSession?.hotStreak ? KarasuSession.hotStreak([...all].sort((a, b) => b.t - a.t)) : 0;
+    const { hot, cold } = streak;
     const sb = h("b", last ? "pos" : "neg", `${run}${last ? "W" : "L"}`);
     if (hot >= 2) {
       sb.append(h("em", "wsb", `🔥 ×${hot >= 3 ? "1.2" : "1.15"}`));
-      sb.parentTitle = `Win-streak bonus: your next win above your team's average gets ×${hot >= 3 ? "1.20" : "1.15"} Elo`;
+      sb.parentTitle = `Win-streak bonus: your next win above average gets ×${hot >= 3 ? "1.20" : "1.15"} Elo`;
     }
-    // v7.6.3: with Karasu's loss-streak penalty on (3+ losses in a row below your team's average): "5L ×0.55".
-    const cold = globalThis.KarasuSession?.coldStreak ? KarasuSession.coldStreak([...all].sort((a, b) => b.t - a.t)) : 0;
+    // v7.6.3: with Karasu's loss-streak penalty on (3+ losses in a row below average): "5L ×0.55".
     if (cold >= 3) sb.append(h("em", "wsb cut", `×${M.lossPenalty(cold)}`));
     cell(sb, "Streak");
     if (cold >= 3) st.lastChild.title = `${TIPS.Streak}\nLoss streak: your next win gives only ×${M.lossPenalty(cold)} Elo`;
@@ -8577,7 +8576,7 @@
     gw.append(swGraph(s, t));
     cap(gw, "Elo", s.start, s.end);
     const gc = h("div", "gc"); gc.append(gw);
-    gd.append(swTiles(s, c.games), gc, swRight(s, t));
+    gd.append(swTiles(s, S.streakNow(c)), gc, swRight(s, t));
     pn.append(hd, gd);
     dw.append(pn);
 
@@ -8603,21 +8602,20 @@
     bs.append(swSpark(s), x);
     band.append(bn, bs);
     cd.append(band);
-    // v4.7.2: while Karasu's win-streak bonus is on (2+ wins in a row above your team's average), a gold
+    // v4.7.2: while Karasu's win-streak bonus is on (2+ wins in a row above average), a gold
     // label sits in the seam under the band (v5.9.2).
-    const hot = S.hotStreak ? S.hotStreak([...c.games].sort((a, b) => b.t - a.t)) : 0;
+    const { hot, cold } = S.streakNow(c);
     if (hot >= 2) {
       const ws = h("div", "wsb " + dir);
       ws.append(h("span", "", `🔥 Winstreak Elo bonus ×${hot >= 3 ? "1.2" : "1.15"}`));
-      ws.title = `${hot} wins in a row above your team's average: your next win like that gets Karasu's ×${hot >= 3 ? "1.20" : "1.15"} Elo bonus`;
+      ws.title = `You are on a win streak: your next win above average gets Karasu's ×${hot >= 3 ? "1.20" : "1.15"} Elo bonus`;
       cd.append(ws);
     }
     // v7.6.3: the loss-streak penalty in the same place, in plain red.
-    const cold = S.coldStreak ? S.coldStreak([...c.games].sort((a, b) => b.t - a.t)) : 0;
     if (cold >= 3) {
       const ws = h("div", "wsb cut " + dir);
       ws.append(h("span", "", `Loss streak: win ×${M.lossPenalty(cold)}`));
-      ws.title = `You lost the last ${cold >= 6 ? "6 or more" : cold} games playing below your team's average, so Karasu cuts your next win to ×${M.lossPenalty(cold)}. One loss at or above the team's average, or a win, clears it.`;
+      ws.title = `You are on a loss streak, so Karasu cuts your next win to ×${M.lossPenalty(cold)}. A win, or one loss above average, clears it.`;
       cd.append(ws);
     }
     const bd = h("div", "bd");
@@ -8648,7 +8646,7 @@
       if (lm.chance != null) im.append(h("div", "imc", `${lm.chance}% win chance`));
       im.title = `Live match: +${lm.win} if you win, −${lm.loss} if you lose at your ${lm.rating?.toFixed(2) ?? ""} HLTV average`
         + (lm.winLo != null ? `; from +${lm.winLo} to +${lm.winHi} for a win and −${lm.lossLo} to −${lm.lossHi} for a loss across your usual HLTV range` : "")
-        + (lm.hot >= 2 ? `. Win-streak bonus on: a win above your team's average gets ×${lm.hot >= 3 ? "1.20" : "1.15"}` : "")
+        + (lm.hot >= 2 ? `. Win-streak bonus on: a win above average gets ×${lm.hot >= 3 ? "1.20" : "1.15"}` : "")
         + (lm.cold >= 3 ? `. Loss-streak penalty on: this win is cut to ×${M.lossPenalty(lm.cold)}` : "") + ".";
       bd.append(im);
     } else {

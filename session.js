@@ -2,16 +2,16 @@
 // Used by the popup (session tracker) and by content.js (which keeps the cached copy fresh while karasu.live is open).
 // The API lists your last 5 games; the ones noted earlier today are kept with them, for 24 hours at most (Karasu's rule).
 (() => {
-  const KEY = "sessionCache";  // chrome.storage.local: { steam, t: asked at, games }
+  const KEY = "sessionCache";  // chrome.storage.local: { steam, t: asked at, games, mult: your streak multiplier }
   const GAP = 3 * 3600e3;      // games started less than 3 hours apart belong to the same session
   const FRESH = 5 * 60e3;      // ask again at most every 5 minutes
   const DAY = 24 * 3600e3;
   const mapLabel = (m) => String(m || "").trim().replace(/^[a-z]{2}_/i, "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) || null;
 
   // Newest first: [{ id, t, win, tie, d, pre, post, pm, k (kills), x (deaths), m (map) }].
-  // pm stands for Karasu's performance multiplier (1.0+ = above the team's average, what the streak bonus looks at). The API
-  // doesn't say it, so it is a guess from kills and deaths, tested on 9,678 player states: a win with K/D 1+ was above
-  // average 9 times in 10, a loss with K/D under 0.9 below it 8 times in 10.
+  // pm is Karasu's performance multiplier (1.0+ = above average, what the streak bonus looks at). An answer without it
+  // gets a guess from kills and deaths, tested on 9,678 player states: a win with K/D 1+ was above average 9 times in
+  // 10, a loss with K/D under 0.9 below it 8 times in 10.
   function gamesOf(d, old) {
     let post = Number(d?.elo?.current);
     const fresh = (d?.recent_matches || []).filter((g) => g?.match_id && Number.isFinite(g.elo_change) && g.played_at)
@@ -20,7 +20,7 @@
         const win = g.result === "win", tie = g.result === "tie", p = Number.isFinite(post) ? post : null;
         if (p !== null) post -= g.elo_change;
         return { id: g.match_id, t, win, tie, d: g.elo_change, pre: p === null ? null : p - g.elo_change, post: p,
-          pm: kd === null || tie ? null : win ? (kd >= 1 ? 1.01 : 0.9) : kd < 0.9 ? 0.8 : 1, k, x, m: mapLabel(g.map) };
+          pm: Number.isFinite(g.performance_multiplier) ? g.performance_multiplier : kd === null || tie ? null : win ? (kd >= 1 ? 1.01 : 0.9) : kd < 0.9 ? 0.8 : 1, k, x, m: mapLabel(g.map) };
       });
     const have = new Set(fresh.map((g) => g.id)), from = Date.now() - DAY;
     return [...fresh, ...(old || []).filter((g) => !have.has(g.id) && g.t > from)].sort((a, b) => b.t - a.t);
@@ -55,7 +55,7 @@
     return streak >= TILT_STREAK ? { streak, lost } : null;
   }
 
-  // Win-streak bonus (v4.7.2): wins in a row, newest first, each above your team's average (pm, a guess, see gamesOf).
+  // Win-streak bonus (v4.7.2): wins in a row, newest first, each above average (pm, see gamesOf).
   // 2+ means your next such win gets Karasu's x1.15 (x1.20 from 3) bonus, see model.js streakBonus.
   function hotStreak(games) {
     let k = 0;
@@ -63,12 +63,21 @@
     return k;
   }
 
-  // Loss-streak penalty (v7.6.3): losses in a row, newest first, each below your team's average.
+  // Loss-streak penalty (v7.6.3): losses in a row, newest first, each below average.
   // 3+ means Karasu cuts your next win, see model.js lossPenalty.
   function coldStreak(games) {
     let k = 0;
     for (const g of games || []) if (!g.win && !g.tie && g.pm != null && g.pm < 1) k++; else break;
     return k;
+  }
+
+  // The streak going into your next game: { hot, cold, sure }. Karasu's own multiplier when the answer had it (sure),
+  // otherwise counted from your games.
+  function streakNow(c) {
+    const said = globalThis.KarasuEloModel?.streakFrom(c?.mult);
+    if (said) return { ...said, sure: true };
+    const g = [...(c?.games || [])].sort((a, b) => b.t - a.t);
+    return { hot: hotStreak(g), cold: coldStreak(g), sure: false };
   }
 
   // Calls back with the cached games (if any), and again with the games and your whole API answer once it's there:
@@ -82,7 +91,7 @@
       const c = old(v);
       if (c) cb(c);
       const take = (d, t) => { try { chrome.storage.local.get({ [KEY]: null }, (now) => {
-        const was = old(now), fresh = { steam: String(steam), t, games: gamesOf(d, was?.games) };
+        const was = old(now), fresh = { steam: String(steam), t, games: gamesOf(d, was?.games), mult: d.streak_multiplier };
         if (was?.games[0] && fresh.games[0] && was.games[0].id !== fresh.games[0].id) Api.expirePlayers(); // a new game: players' numbers moved
         if (!was || was.t < t) try { chrome.storage.local.set({ [KEY]: fresh }); } catch { /* extension reloaded */ }
         cb(fresh, d);
@@ -94,5 +103,5 @@
     }); } catch { cb(null); }
   }
 
-  globalThis.KarasuSession = { gamesOf, session, tilt, hotStreak, coldStreak, load, KEY, GAP, FRESH };
+  globalThis.KarasuSession = { gamesOf, session, tilt, streakNow, load, KEY, GAP, FRESH };
 })();

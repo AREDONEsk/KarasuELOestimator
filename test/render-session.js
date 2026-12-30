@@ -7,7 +7,7 @@ const ME = "76561198082306844";
 const shot = async (tag, { pin = false, games, extra, width = 1440, height = 800, sidebar = true, live = null, start = 1420 } = {}) => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
-  await require("./kit").shim(page, require("./kit").world({ games: [] }));
+  await require("./kit").shim(page, require("./kit").world({ games: [], players: { [ME]: { streak_multiplier: undefined } } }));
   page.on("pageerror", (e) => console.log("PAGEERR", e.message));
   await page.addInitScript(({ ME, pin, games, live, start }) => {
     const ls = [];
