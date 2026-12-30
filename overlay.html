@@ -3,9 +3,10 @@
   Karasu ELO Estimator: stream overlay (v5.9.8; K/D + ADR colours v6.0.2).
   For OBS: add a Browser source, tick "Local file" and pick this file. Size 420 x 170.
   The extension's popup (Overview tab > Stream overlay > Save file) saves a copy with your Steam ID filled in.
-  You can also open it as overlay.html?steam=7656119XXXXXXXXXX.
+  You can also open it as overlay.html?steam=7656119XXXXXXXXXX&key=YOUR_API_KEY.
+  The saved copy holds your personal Karasu API key (needed since Dec 30, 2026): don't share that file.
 
-  Data: Karasu's public player API (any website or OBS may call it, 10 requests a minute per IP,
+  Data: Karasu's public player API (any website or OBS may call it with a key, 10 requests a minute per player,
   numbers refresh at most once a minute), read every 60 s. It has no HLTV ratings, so HLTV here is
   estimated from the last 20 games' kills per round, deaths per round and ADR:
     0.7454 + 0.6959 x KPR - 0.7952 x DPR + 0.0062 x ADR
@@ -72,6 +73,7 @@
 <div class="msg" id="msg"></div>
 <script>
 const STEAM_ID = "__STEAM_ID__"; // filled in by the extension when it saves this file
+const API_KEY = "__API_KEY__"; // your own key from karasu.live > Settings > API Keys, filled in too; keep this file to yourself
 const API = "https://api.karasu.live/public/v1/players/";
 const EVERY = 60e3;
 
@@ -79,6 +81,12 @@ const steam = (() => {
   const q = new URLSearchParams(location.search).get("steam");
   const id = /^\d{17}$/.test(q || "") ? q : STEAM_ID;
   return /^\d{17}$/.test(id) ? id : null;
+})();
+// Sent as ?key=, as Karasu's docs say for OBS: a browser can't send it as a header (the CORS preflight gets a 404).
+const key = (() => {
+  const ok = (k) => /^[\w.~+/=-]{20,}$/.test(k || "");
+  const q = new URLSearchParams(location.search).get("key");
+  return ok(q) ? q : ok(API_KEY) ? API_KEY : null;
 })();
 const $ = (id) => document.getElementById(id);
 const sign = (n) => (n > 0 ? "+" : n < 0 ? "−" : "±") + Math.abs(n);
@@ -179,15 +187,21 @@ function draw(d) {
 let wait = EVERY;
 async function load() {
   try {
-    const res = await fetch(API + steam, { cache: "no-store" });
+    const res = await fetch(API + steam + "?key=" + encodeURIComponent(key), { cache: "no-store" });
     if (res.status === 429) wait = Math.min(wait * 2, 5 * 60e3); // slow down
     else if (res.ok) { wait = EVERY; draw(await res.json()); }
-    else if (res.status === 404 && $("ov").hidden) $("msg").textContent = "Karasu has no player with this Steam ID.";
+    else if (res.status === 401 || res.status === 403) { // wrong / deleted key, or banned from the API: say so and ask rarely
+      wait = 10 * 60e3;
+      $("ov").hidden = true;
+      $("msg").textContent = res.status === 401 ? "Karasu didn't accept the API key. Save this file again from the extension with a new key."
+        : "Karasu has blocked this account from its API.";
+    } else if (res.status === 404 && $("ov").hidden) $("msg").textContent = "Karasu has no player with this Steam ID.";
   } catch { /* offline: keep what is shown */ }
   setTimeout(load, wait);
 }
 
-if (steam) load();
+if (steam && key) load();
+else if (steam) $("msg").textContent = "No Karasu API key: save this file again from the extension with your key.";
 else $("msg").textContent = "No Steam ID: save this file again from the extension, or add ?steam=<your 17-digit Steam ID>.";
 </script>
 </body>
