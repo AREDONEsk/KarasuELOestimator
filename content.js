@@ -1539,6 +1539,7 @@
     rememberMySession();
     refreshProfile();
     decorateConsistency();
+    decorateMercurial();
     decorateBehaviour();
     decorateTotalMatches();
     decorateBestMap();
@@ -6740,6 +6741,118 @@
       }
     }
     root.append(st, box);
+    if (after) after.after(host); else card.append(host);
+  }
+
+  // ---------- Mercurial: moved from the profile's left card to under Consistency (v7.9.8, Miroslav) ----------
+  // Karasu's own button (left card) is hidden while ours stands in the middle; a click on ours clicks it, so it still opens
+  // the Mercurial tab. One row per score with how many demos got it and when the latest one was scanned. Karasu's summary
+  // answer holds the counts and the 5 newest demos, so only a score older than those needs one more small request.
+  const MC_BOX = "data-kee-mercurial", MC_API = "https://api.karasu.live/mercurial/players/";
+  const MC_BANDS = [["clean", "Clean", "hsl(142 70% 45%)"], ["low", "Low", "hsl(88 60% 48%)"], ["moderate", "Moderate", "hsl(45 95% 55%)"],
+    ["high", "High", "hsl(25 90% 55%)"], ["extreme", "Extreme", "hsl(0 80% 58%)"]]; // Karasu's own names and colours
+  const mercurials = new Map(); // steam -> { total, n: { band: count }, at: { band: ISO date } }, null while loading, { failed }
+  const mcLatest = (list, band) => (Array.isArray(list) ? list : []).filter((x) => x?.suspicionBand === band && !isNaN(new Date(x.analyzedAt)))
+    .map((x) => x.analyzedAt).sort((a, b) => new Date(b) - new Date(a))[0] || null;
+  async function loadMercurial(steam, re) {
+    if (noApi()) return;
+    if (!re) mercurials.set(steam, null);
+    const ask = async (path) => {
+      const r = await kFetch(MC_API + encodeURIComponent(steam) + path, { credentials: "omit" });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    };
+    try {
+      const { data } = await cached(`mercurial ${steam}`, statTtl(steam), async () => {
+        const d = await ask(""), g = d?.aggregate;
+        if (!d?.available || !g?.suspicionDistribution) return { total: 0, n: {}, at: {} }; // private, not analysed yet...
+        const out = { total: Number(g.demosAnalyzed) || 0, n: {}, at: {} };
+        await Promise.all(MC_BANDS.map(async ([b]) => {
+          out.n[b] = Number(g.suspicionDistribution[b]) || 0;
+          if (!out.n[b]) return;
+          out.at[b] = mcLatest(d.recentReports, b);
+          if (!out.at[b]) { try { out.at[b] = mcLatest((await ask(`/reports?offset=0&band=${b}`))?.items, b); } catch { /* the row just has no date */ } }
+        }));
+        return out;
+      }, undefined, () => loadMercurial(steam, true));
+      mercurials.set(steam, data);
+    } catch { if (!re) failedCard(mercurials, steam, decorateMercurial); }
+    if (alive()) decorateMercurial();
+  }
+  const MC_CSS = `
+    :host { display: block; font-family: inherit; }
+    .mc { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07); color: #8f8c84; animation: in .35s ease-out both; }
+    @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
+    @media (prefers-reduced-motion: reduce) { .mc { animation: none; } }
+    .bx { border: 1px solid rgba(255,255,255,.09); border-radius: 10px; background: rgba(255,255,255,.025); overflow: hidden; }
+    .hd { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; }
+    .hd:hover { background: rgba(255,255,255,.04); } .hd:focus-visible { outline: 2px solid #22d3ee; outline-offset: -2px; }
+    .hd img { width: 28px; height: 28px; flex: none; border-radius: 6px; }
+    .nm { font-size: 16px; font-weight: 700; color: #fff; }
+    .bd { padding: 3px 10px; border-radius: 6px; font-size: 14px; font-weight: 700; color: var(--b); background: color-mix(in srgb, var(--b) 18%, transparent); }
+    .nt { font-size: 12px; }
+    .tt { margin-left: auto; font-size: 12px; white-space: nowrap; } .tt b { color: #fff; }
+    .go { flex: none; display: block; } .hd > .go:not(.tt + .go) { margin-left: auto; }
+    .rs { padding: 4px 14px 10px; border-top: 1px solid rgba(255,255,255,.06); }
+    .r { display: grid; grid-template-columns: 74px minmax(0, 1fr) 34px 84px; gap: 10px; align-items: center; min-height: 27px; font-size: 13px; }
+    .r .k { color: var(--b); font-weight: 700; }
+    .r .t { height: 5px; border-radius: 3px; background: #25252b; overflow: hidden; } .r .t i { display: block; height: 100%; border-radius: 3px; background: var(--b); }
+    .r .v { text-align: right; color: #fff; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+    .r .d { text-align: right; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .r.z .k, .r.z .v, .r.z .d { color: #5f5f68; font-weight: 500; }
+  `;
+  let mcKey = "";
+  function decorateMercurial() {
+    const old = document.querySelectorAll(`[${MC_BOX}]`);
+    const steam = location.pathname.match(/^\/players\/(\d+)/)?.[1];
+    const card = profileFormCard(), src = document.querySelector("button.mercurial-summary");
+    const show = (b) => { b.style.removeProperty("display"); b.removeAttribute("data-kee-moved"); };
+    if (!steam || !card || !src || !feat("featProfile")) { old.forEach((x) => x.remove()); document.querySelectorAll("button.mercurial-summary[data-kee-moved]").forEach(show); mcKey = ""; return; }
+    if (!noApi() && !mercurials.has(steam)) loadMercurial(steam);
+    const m = noApi() ? null : mercurials.get(steam);
+    const pill = src.querySelector(".mercurial-summary__band"), band = pill?.textContent.trim() || "", col = pill?.style.getPropertyValue("--band").trim() || "#a1a1aa";
+    const note = band ? "" : src.querySelector(".mercurial-summary__note")?.textContent.trim() || "";
+    const key = `${steam}|${band}|${note}|${m ? JSON.stringify(m) : "…"}`;
+    const after = card.querySelector(`:scope > [${CON_BOX}]`) || card.querySelector(":scope > .profile-rating-range") || card.querySelector(":scope > .profile-form-tiles");
+    if (!src.hasAttribute("data-kee-moved")) { src.style.setProperty("display", "none", "important"); src.setAttribute("data-kee-moved", ""); }
+    const host0 = old[0];
+    if (key === mcKey && old.length === 1 && host0.parentElement === card) {
+      if (after && host0.previousElementSibling !== after) after.after(host0); // Consistency just came in or redrew
+      return;
+    }
+    old.forEach((x) => x.remove());
+    mcKey = key;
+    const host = document.createElement("div");
+    host.setAttribute(MC_BOX, "");
+    const root = host.attachShadow({ mode: "open" });
+    const box = h("div", "mc"), bx = h("div", "bx"), hd = h("button", "hd");
+    hd.type = "button";
+    hd.title = "Mercurial checks match demos for cheating. Click for the full Mercurial tab.";
+    hd.addEventListener("click", () => document.querySelector("button.mercurial-summary")?.click());
+    const img = h("img");
+    img.src = "/partners/mercurial-logo.svg"; img.alt = "";
+    hd.append(img, h("span", "nm", "Mercurial"));
+    if (band) { const b = h("span", "bd", band); b.style.setProperty("--b", col); hd.append(b); } else if (note) hd.append(h("span", "nt", note));
+    if (m?.total) { const t = h("span", "tt"); t.append(h("b", "", m.total.toLocaleString()), m.total === 1 ? " demo" : " demos"); hd.append(t); }
+    hd.insertAdjacentHTML("beforeend", `<svg class="go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`);
+    bx.append(hd);
+    if (m?.total) {
+      const rs = h("div", "rs"), year = new Date().getFullYear();
+      for (const [b, word, c] of MC_BANDS) {
+        const n = m.n[b] || 0, at = m.at[b] ? new Date(m.at[b]) : null;
+        const r = h("div", n ? "r" : "r z"), t = h("span", "t"), fill = h("i");
+        r.style.setProperty("--b", c);
+        fill.style.width = `${n ? Math.max(3, Math.min(100, (n / m.total) * 100)) : 0}%`;
+        t.append(fill);
+        r.append(h("span", "k", word), t, h("span", "v", n.toLocaleString()),
+          h("span", "d", at ? at.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(at.getFullYear() === year ? {} : { year: "numeric" }) }) : "–"));
+        r.title = n ? `${n.toLocaleString()} of ${m.total.toLocaleString()} demos scored ${word}${at ? `, the latest scanned ${at.toLocaleString()}` : ""}.` : `No demo scored ${word}.`;
+        rs.append(r);
+      }
+      bx.append(rs);
+    }
+    box.append(bx);
+    root.append(h("style", "", MC_CSS), box);
     if (after) after.after(host); else card.append(host);
   }
 
