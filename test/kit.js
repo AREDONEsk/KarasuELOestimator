@@ -35,7 +35,7 @@ function answer(w, p) {
   if (w.answer) { const a = w.answer(p.replace("/public/v1", "")); if (a !== undefined) return a; }
   const m = p.match(/^\/public\/v1\/(me|players|matches)(?:\/([^/]+))?$/);
   if (!m) return null;
-  if (m[1] === "me") { const d = player(w, ME); return { ...d, recent_matches: d.recent_matches.map((g) => ({ performance_multiplier: 1.05, ...g })), progress: { year: new Date().getFullYear(), level: w.xp.level, xp: w.xp.level * 600 + w.xp.into, xp_into_level: w.xp.into, xp_per_level: 600, max_level: 1000, daily_streak: 2, daily_missions: [], weekly_missions: [] } }; }
+  if (m[1] === "me") { const d = player(w, ME); return { ...d, recent_matches: d.recent_matches.map((g) => ({ performance_multiplier: 1.05, ...g })), progress: { year: new Date().getFullYear(), level: w.xp.level, xp: w.xp.level * 600 + w.xp.into, xp_into_level: w.xp.into, xp_per_level: 600, max_level: 1000, daily_streak: 2, daily_missions: w.daily || [], weekly_missions: w.weekly || [] } }; }
   return m[1] === "players" ? player(w, m[2]) : match(w, m[2]);
 }
 
@@ -57,6 +57,7 @@ async function open({ pages, w = world(), sync = {}, local = { obsKey: KEY }, vi
     }
     if (u.hostname === "api.karasu.live" || (u.hostname === "karasu.live" && u.pathname.startsWith("/api/"))) { wrong.push(`${q.method()} ${q.url()}`); return r.fulfill({ status: 500, body: "" }); }
     if (u.hostname !== "karasu.live") return r.fulfill({ status: 404, body: "" });
+    if (u.pathname === "/badges/karasu-plus.svg" && fs.existsSync(process.env.PLUS_SVG || "")) return r.fulfill({ contentType: "image/svg+xml", body: fs.readFileSync(process.env.PLUS_SVG) });
     const html = pages(u.pathname);
     r.fulfill(html ? { contentType: "text/html", body: html } : { status: 404, body: "" });
   });
