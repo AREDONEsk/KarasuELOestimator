@@ -6797,7 +6797,8 @@
     .nm { font-size: 16px; font-weight: 700; color: #fff; }
     .bd { padding: 3px 10px; border-radius: 6px; font-size: 14px; font-weight: 700; color: var(--b); background: color-mix(in srgb, var(--b) 18%, transparent); }
     .nt { font-size: 12px; }
-    .tt { margin-left: auto; font-size: 12px; white-space: nowrap; } .tt b { color: #fff; }
+    /* One line high: when the tag leaves no room, the "+N empty" part wraps out of sight instead of squeezing the rest. */
+    .tt { margin-left: auto; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 4px; height: 18px; line-height: 18px; overflow: hidden; font-size: 12px; white-space: nowrap; } .tt b { color: #fff; }
     .go { flex: none; display: block; } .hd > .go:not(.tt + .go) { margin-left: auto; }
     .rs { padding: 4px 14px 10px; border-top: 1px solid rgba(255,255,255,.06); }
     .r { display: grid; grid-template-columns: 74px minmax(0, 1fr) 34px 84px; gap: 10px; align-items: center; min-height: 27px; font-size: 13px; }
@@ -6805,14 +6806,17 @@
     .r .t { height: 5px; border-radius: 3px; background: #25252b; overflow: hidden; } .r .t i { display: block; height: 100%; border-radius: 3px; background: var(--b); }
     .r .v { text-align: right; color: #fff; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
     .r .d { text-align: right; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    /* v8.0.5 (Miroslav): a score nobody got is a small faint line. Faded cell by cell, so the divider above High keeps its colour. */
-    .r.z { min-height: 17px; font-size: 10.5px; line-height: 1.3; } .r.z .k, .r.z .v, .r.z .d { color: #6f6f78; font-weight: 500; font-size: inherit; }
-    .r.z > * { opacity: .6; } .r.z .t { height: 3px; }
+    .r.z .k, .r.z .v, .r.z .d { color: #5f5f68; font-weight: 500; }
+    /* v8.0.6 (Miroslav, like the old Nemeses card): scores without demos are folded away and slide open while the pointer or keyboard focus is on the card. */
+    .zf { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows .25s ease, opacity .2s ease, visibility .25s; }
+    .zf > div { overflow: hidden; min-height: 0; }
+    .bx:hover .zf, .bx:has(:focus-visible) .zf { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+    @media (prefers-reduced-motion: reduce) { .zf { transition: none; } }
     .lm { display: flex; align-items: center; gap: 10px; min-height: 27px; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 13px; } /* v8.0.0 (Miroslav) */
     .lm .k { width: 74px; flex: none; color: #fff; font-weight: 700; white-space: nowrap; }
     .lm .mp { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .lm .bd { padding: 1px 8px; border-radius: 5px; font-size: 12px; } .lm .d { margin-left: auto; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .r.cut { margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,.16); } /* v7.9.9 (Miroslav): Clean to Moderate usually don't mean cheating */
+    .cut { height: 1px; margin: 5px 0; background: rgba(255,255,255,.16); } /* v7.9.9 (Miroslav): Clean to Moderate usually don't mean cheating */
   `;
   // v8.0.1 (Miroslav): Karasu's "View history" at the bottom of this card stands right under Mercurial, so it opens the Mercurial tab too.
   document.addEventListener("click", (e) => {
@@ -6855,7 +6859,10 @@
     img.src = "/partners/mercurial-logo.svg"; img.alt = "";
     hd.append(img, h("span", "nm", "Mercurial"));
     if (band) { const b = h("span", "bd", band); b.style.setProperty("--b", col); hd.append(b); } else if (note) hd.append(h("span", "nt", note));
-    if (m?.total) { const t = h("span", "tt"); t.append(h("b", "", m.total.toLocaleString()), m.total === 1 ? " demo" : " demos"); hd.append(t); }
+    if (m?.total) { const t = h("span", "tt"); const dm = h("span"); dm.append(h("b", "", m.total.toLocaleString()), m.total === 1 ? " demo" : " demos"); t.append(dm);
+      const none = MC_BANDS.filter(([b]) => !m.n[b]).length;
+      if (none) t.append(h("span", "", `· +${none} empty`));
+      hd.append(t); }
     hd.insertAdjacentHTML("beforeend", `<svg class="go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`);
     bx.append(hd);
     if (m?.total) {
@@ -6871,17 +6878,20 @@
         lm.title = `The newest match Mercurial has scanned${mp ? ` (${mp})` : ""}: ${word}, scanned ${at.toLocaleString()}. A match played just now shows up once it's scanned.`;
         rs.append(lm);
       }
+      const fold = (el) => { const z = h("div", "zf"), zi = h("div"); zi.append(el); z.append(zi); return z; };
+      // The divider stays only where it has a visible score on both sides; otherwise it folds with the empty ones.
+      const some = (bs) => bs.some((b) => m.n[b] > 0), split = some(["clean", "low", "moderate"]) && some(["high", "extreme"]);
       for (const [b, word, c] of MC_BANDS) {
+        if (b === "high") { const cut = h("div", "cut"); rs.append(split ? cut : fold(cut)); }
         const n = m.n[b] || 0, at = m.at[b] ? new Date(m.at[b]) : null;
         const r = h("div", n ? "r" : "r z"), t = h("span", "t"), fill = h("i");
-        if (b === "high") r.classList.add("cut");
         r.style.setProperty("--b", c);
         fill.style.width = `${n ? Math.max(3, Math.min(100, (n / m.total) * 100)) : 0}%`;
         t.append(fill);
         r.append(h("span", "k", word), t, h("span", "v", n.toLocaleString()),
           h("span", "d", at ? day(at) : "–"));
         r.title = n ? `${n.toLocaleString()} of ${m.total.toLocaleString()} demos scored ${word}${at ? `, the latest scanned ${at.toLocaleString()}` : ""}.` : `No demo scored ${word}.`;
-        rs.append(r);
+        rs.append(n ? r : fold(r));
       }
       bx.append(rs);
     }
