@@ -6,7 +6,7 @@ const tiles = (r) => `<section class="profile-summary-panel" aria-label="Last 30
 <div class="profile-form-tile"><dt>ELO gained</dt><dd>+242<span>x</span></dd></div><div class="profile-form-tile"><dt>Rating</dt><dd>${r}<span>Average</span></dd></div></dl>
 <div class="profile-rating-range">Peak</div></section><section class="profile-summary-panel" aria-label="Recent matches"><ul class="profile-form-matches"></ul></section>`;
 const profile = (n, elo) => `<!doctype html><body style="background:#000;color:#ccc;font:13px sans-serif;width:900px"><h1 class="profile-identity-name" title="${n}">${n}</h1>
-<div class="profile-identity-standing" style="width:380px"><div class="profile-identity-rating-line"><span class="profile-identity-elo">${elo}</span></div></div>${tiles("1.45")}</body>`;
+<div class="profile-identity-content" style="display:flex;flex-direction:column;justify-content:space-between;height:600px"><div>top</div><div class="profile-identity-standing" style="width:380px"><div class="profile-identity-rating-line"><span class="profile-identity-elo">${elo}</span></div></div></div>${tiles("1.45")}</body>`;
 const row = (i, name, steam, elo) => `<tr class="leaderboard-row"><td>${i}</td><td><a class="leaderboard-player" href="/players/${steam}">${name}</a></td><td>${elo}</td><td>5</td><td>1–1</td><td>50%</td><td>SK</td></tr>`;
 const board = `<!doctype html><body style="background:#000;color:#ccc;font:13px sans-serif"><div class="leaderboard-boards"><button class="leaderboard-board">Global</button><button class="leaderboard-board">Weekly</button><button class="leaderboard-board">Country</button></div>
 <div class="leaderboard-results"><table class="leaderboard-table"><thead><tr><th>#</th><th>Player</th><th>ELO</th><th>Lvl</th><th>W–L</th><th>W/L%</th><th>Country</th></tr></thead><tbody>
@@ -77,6 +77,7 @@ const only = process.env.ONLY;
     console.log(got);
     assert.match(got.profile, /plays like/i);
     assert.match(got.bestmap, /Mirage/i);
+    assert.ok(await page.evaluate(() => { const s = document.querySelector(".profile-identity-standing"); return s.getBoundingClientRect().top - s.previousElementSibling.getBoundingClientRect().bottom < 30; }), "no gaps in a stretched left card (v8.1.5)");
     assert.match(got.totalmatches, /147/);
     assert.ok(!got.consistency && !got.behaviour);
     await shot("profile");
