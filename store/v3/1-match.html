@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- v3 store screenshot 1 (v7.9.5): the match room panel under the map veto (win chance, win/lose Elo with the Streak tag, ELO | FORM toggle, premade frames) and the Auto-Join card. Render: node store/v3/render.js -->
+<!-- v3 store screenshot 1 (v9.0.0): the match room panel under the map veto (win chance, win/lose Elo as a range, ELO | FORM toggle, premade frames) and the Auto-Join card. Render: node store/v3/render.js -->
 <html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
   body { background: radial-gradient(55% 70% at 0% 0%, rgba(248,113,113,.12), transparent 60%),
                      radial-gradient(55% 70% at 100% 0%, rgba(74,222,128,.14), transparent 60%), #0d0f13; }
@@ -17,12 +17,12 @@
     <div><div class="tag">IN THE MATCH ROOM</div><h1>Win chance, and <em>the Elo on the line</em>.</h1></div>
     <div class="chips"><span>Win chance from Elo + form</span><span class="hot">🔥 Win-streak bonus</span><span>ELO | FORM toggle</span><span>Map veto odds</span><span>Premade stacks</span></div>
   </div>
-  <div class="shot main"><img src="../v2/shots/veto-cards.png" alt=""></div>
-  <div class="shot aj"><img src="../v2/shots/auto-join.png" alt=""></div>
+  <div class="shot main"><img src="shots/match.png" alt=""></div>
+  <div class="shot aj"><img src="shots/auto-join.png" alt=""></div>
   <div class="two">
     <ul class="pts">
-      <li style="--c:#fbbf24"><b>Auto-Join <span class="new">NEW</span></b><span>Joins the match server for you, at the moment you pick on the slider.</span></li>
-      <li style="--c:#4ade80"><b>Server ping <span class="new">NEW</span></b><span>Your ping, right next to the server city.</span></li>
+      <li style="--c:#fbbf24"><b>Auto-Join</b><span>Joins the match server for you, at the moment you pick on the slider.</span></li>
+      <li style="--c:#4ade80"><b>Server ping</b><span>Your ping, right next to the server city.</span></li>
     </ul>
   </div>
   <script src="levels.js"></script>

@@ -7456,8 +7456,9 @@
   const TONE_UP = "#4ade80", TONE_DOWN = "#f87171";
   const onQueuePage = () => !!document.querySelector("dl.queue-stats");
 
+  const inDay = (x) => (x && Date.now() - x.at < 24 * 3600e3 ? x : null); // Karasu's rule: kept 24 hours at most, your own numbers too (v9.0.0; background.js deletes them)
   let ultEver = {}; // steam ID -> true once that account's real Elo has reached Ultimate (seen here)
-  chrome.storage.local.get({ [RES_KEY]: null, ultEver: {}, [RANK_KEY]: null }, (v) => { lastResult = v[RES_KEY]; ultEver = v.ultEver || {}; rankSnap = rankSnap || v[RANK_KEY]; });
+  chrome.storage.local.get({ [RES_KEY]: null, ultEver: {}, [RANK_KEY]: null }, (v) => { lastResult = inDay(v[RES_KEY]); ultEver = v.ultEver || {}; rankSnap = rankSnap || inDay(v[RANK_KEY]); });
   try { CSS.registerProperty({ name: "--kee-a", syntax: "<angle>", inherits: false, initialValue: "0deg" }); } catch { /* already, or not supported: the rim just doesn't spin */ }
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "local" || !alive()) return;
@@ -8586,7 +8587,7 @@
   // rim in that colour and soft sparks while it's up. Level 1000: rainbow. XP lands a little after the Elo, so your
   // answer is asked for again in the first two minutes (resultAsk). Your level before the game is the last one seen
   // this year (party card, profile, or the last game's check), kept in chrome.storage.local "xpMine".
-  chrome.storage.local.get({ xpMine: null }, (v) => { if (!xpMine) xpMine = v.xpMine; });
+  chrome.storage.local.get({ xpMine: null }, (v) => { if (!xpMine) xpMine = inDay(v.xpMine); });
   function xpSeen(steam, lv, xp, year) {
     if (String(settings.mySteam || "") !== String(steam)) return;
     // The answer's own year: levels start over each year, and one saved before New Year must not count for the new one (v8.3.4).

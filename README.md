@@ -5,19 +5,19 @@
 </p>
 
 <p align="center">
-  <img src="store/v3/2-rows-1280x800.png" width="800" alt="Player rows with form, roles and a hover card">
+  <img src="store/v3/2-rows-1280x800.png" width="800" alt="Player rows with form and roles, and the Friends leaderboard">
 </p>
 
 <p align="center">
-  <img src="store/v3/3-queue-1280x800.png" width="800" alt="Queue page with party form, roles and the Level Bar">
+  <img src="store/v3/3-queue-1280x800.png" width="800" alt="Queue page with the party as flags, the Level Bar and the missions scroll">
 </p>
 
 <p align="center">
-  <img src="store/v3/4-profile-1280x800.png" width="800" alt="Profile with Plays like and Best map">
+  <img src="store/v3/4-profile-1280x800.png" width="800" alt="Profile with Plays like, Best map, role and total matches">
 </p>
 
 <p align="center">
-  <img src="store/v3/5-session-1280x800.png" width="800" alt="Session bar, Top 10 moment and Settings">
+  <img src="store/v3/5-session-1280x800.png" width="800" alt="Share card, session tracker, stream overlay and Settings">
 </p>
 
 
