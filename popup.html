@@ -325,6 +325,7 @@
   .napi .obs { margin-left: 6px; border-color: #16b4dc; background: #16b4dc; color: #041318; } .napi .obs:hover { background: #3cc8ea; border-color: #3cc8ea; color: #041318; }
   /* No working key: red to purple, like the box on Karasu's pages (v8.3.2, Miroslav). */
   .napi.key { border: 2px solid transparent; color: #eadcf5; background: linear-gradient(120deg, #3a0f17, #28103c) padding-box, linear-gradient(120deg, #ef4444, #a855f7) border-box; }
+  .napi.key { display: grid; grid-template-columns: 1fr auto; column-gap: 14px; align-items: center; } .napi.key .obs { grid-area: 1 / 2 / 3; margin: 0; }
   .napi.key .obs { border: 0; color: #fff; background: linear-gradient(90deg, #dc2626, #9333ea); } .napi.key .obs:hover { color: #fff; background: linear-gradient(90deg, #ef4444, #a03ff0); }
   .ky { padding-top: 7px; padding-bottom: 7px; } .ky .opt { padding: 0; } .ky.ok small { color: #4ade80; } .ky.no { border-color: rgba(251,191,36,.5); } .ky.no small { color: #fbbf24; }
   /* v8.2.7 (Miroslav): a saved key that works is green inside a cyan border. */

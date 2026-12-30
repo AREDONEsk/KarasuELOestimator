@@ -89,7 +89,7 @@
     /* No working key: red to purple (v8.3.2, Miroslav). */
     .b.key { width: min(380px, calc(100vw - 32px)); padding: 16px 18px; border: 2px solid transparent; color: #eadcf5; box-shadow: 0 12px 34px rgba(0,0,0,.6), 0 0 26px rgba(168,85,247,.28);
       background: linear-gradient(120deg, #3a0f17, #28103c) padding-box, linear-gradient(120deg, #ef4444, #a855f7) border-box; }
-    .key b { font-size: 16px; } .key .m { margin-top: 12px; color: #fff; font-weight: 700; }
+    .key b { font-size: 16px; } .key .r { margin-top: 0; } .key .m { margin-top: 12px; color: #fff; font-weight: 700; }
     ul { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; margin: 7px 0 10px; padding: 0; list-style: none; } li { position: relative; padding-left: 17px; } li::before { content: "✕"; position: absolute; left: 0; color: #f87171; font-weight: 800; }
     .key .go { display: block; width: 100%; margin-top: 14px; padding: 10px 14px; text-align: center; color: #fff; background: linear-gradient(90deg, #dc2626, #9333ea); } .key .go:hover { background: linear-gradient(90deg, #ef4444, #a03ff0); }
     .x { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; text-align: center; font-size: 16px; line-height: 24px; } .x:hover { background: rgba(255,255,255,.12); color: #fff; }`;
@@ -109,10 +109,10 @@
     x.addEventListener("click", () => { shut = w; put(w, X_KEY); draw(); });
     const [title, text] = {
       auto: ["Karasu's API isn't answering", "Some features are hidden until it does. The extension tries again once a day. Win chance, Elo estimates and FORM still work."],
-      key: ["Add your free Karasu API key", "Karasu asks every player to use their own key. It takes about a minute."],
+      key: ["Add your free Karasu API key", "Karasu asks every player to use their own key.\nIt takes about a minute."],
       bad: ["Your Karasu API key doesn't work", bad === 403 ? "Karasu has turned off API access for this key." : "Karasu didn't accept it. It may be deleted or mistyped."],
     }[w];
-    box.append(el("b", "", title), el("p", "", text));
+    box.append(el("b", "", title), ...text.split("\n").map((t, i) => el("p", i ? "r" : "", t)));
     if (w !== "auto") {
       const ul = el("ul");
       ul.append(...MISSING.map((t) => el("li", "", t)));
