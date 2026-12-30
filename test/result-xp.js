@@ -9,7 +9,7 @@ const check = (name, ok, got) => { if (!ok) bad++; console.log(ok ? "PASS" : "FA
 (async () => {
   const browser = await chromium.launch();
   // me(n): the answer to the nth ask; a number = that HTTP status.
-  const run = async ({ me, sync = {}, width = 1280, ms = 9500, prev = null }) => {
+  const run = async ({ me, sync = {}, width = 1280, ms = 9500, prev = null, play = true }) => {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     const asks = [];
     page.on("pageerror", (e) => { bad++; console.error("page error:", e.message); });
@@ -32,7 +32,7 @@ const check = (name, ok, got) => { if (!ok) bad++; console.log(ok ? "PASS" : "FA
     await page.goto("https://karasu.live/play");
     for (const f of ["model.js", "session.js", "content.js"]) await page.addScriptTag({ path: path.join(__dirname, "..", f) });
     await page.waitForTimeout(800);
-    await page.evaluate((ME) => { // a new game lands in the session cache
+    if (play) await page.evaluate((ME) => { // a new game lands in the session cache
       const o = window.L.sessionCache, n = { steam: ME, games: [{ id: "new", pre: 1394, post: 1415, d: 21, win: true, h: 1.2, n: 24, t: Date.now() }, ...o.games] };
       window.subs.forEach((f) => f({ sessionCache: { oldValue: o, newValue: n } }, "local"));
     }, ME);
@@ -47,7 +47,7 @@ const check = (name, ok, got) => { if (!ok) bad++; console.log(ok ? "PASS" : "FA
   const now = Date.now(), iso = (t) => new Date(t).toISOString();
   const old = { source: "match", result: "loss", map: "de_nuke", xp: 300, at: iso(now - 50 * 60e3) };
   const game = { source: "match", result: "win", map: "de_mirage", xp: 450, at: iso(now + 1000) }, mission = { source: "mission", xp: 500, at: iso(now + 2000) };
-  const [ok, late, gone, out, off, noapi, seen, small] = await Promise.all([
+  const [ok, late, gone, out, off, noapi, seen, small, reload, flaky] = await Promise.all([
     run({ me: () => ({ xp: 149 * 600 + 320, gainsSinceSeen: [old, game, mission] }) }),
     run({ me: (n) => (n < 3 ? { xp: 100 * 600, gainsSinceSeen: [old] } : { xp: 100 * 600 + 450, gainsSinceSeen: [old, game] }), ms: 13000 }),
     run({ me: () => ({ xp: 100 * 600 + 50, gainsSinceSeen: [old] }), ms: 14000 }),
@@ -56,6 +56,8 @@ const check = (name, ok, got) => { if (!ok) bad++; console.log(ok ? "PASS" : "FA
     run({ me: () => ({ nothing: 1 }), ms: 14000 }),
     run({ me: () => ({ xp: 700, gainsSinceSeen: [{ ...game, at: iso(now - 60e3) }] }), prev: { k: "0", from: 1, to: 2, at: now - 5 * 60e3, id: "old", xs: "ok", xp: { to: 700, gain: 450, parts: [], g: now - 60e3 } }, ms: 14000 }),
     run({ me: () => ({ xp: 149 * 600 + 320, gainsSinceSeen: [game] }), width: 700 }),
+    run({ me: () => ({ xp: 149 * 600 + 320, gainsSinceSeen: [game] }), play: false, prev: { k: "9", from: 1394, to: 1415, at: now - 5000, id: "old", fs: "none", lb: "none", queueDone: true, xs: "wait", xp: null, xg: 0 }, ms: 12000 }),
+    run({ me: (n) => (n === 1 ? { xp: 100 * 600 + 50, gainsSinceSeen: [] } : 500), ms: 14000 }),
   ]);
   check("the game's XP with its mission, not the older match", ok.text === "XP Level 149 320 / 600 +950", ok);
   check("one read-only ask", ok.asks.join() === "GET", ok.asks);
@@ -67,6 +69,8 @@ const check = (name, ok, got) => { if (!ok) bad++; console.log(ok ? "PASS" : "FA
   check("unknown answer: no row", noapi.strip && noapi.text === null, noapi);
   check("the game before isn't counted twice", seen.text === "XP Level 1 100 / 600", seen);
   check("narrow window: nothing sticks out", small.text !== null && small.over <= 0, small);
+  check("page reloaded while waiting: the XP still comes", reload.text === "XP Level 149 320 / 600 +450", reload);
+  check("later asks fail: the first answer still shows where you stand", flaky.text === "XP Level 100 50 / 600", flaky);
   await browser.close();
   process.exit(bad ? 1 : 0);
 })();
