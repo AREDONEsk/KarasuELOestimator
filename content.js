@@ -51,6 +51,7 @@
   const resultViews = new Set(); // shown rows waiting for the form: { k, form }
   const RANK_KEY = "myRank";     // your leaderboard places as last seen: { steam, elo, g, c, cc, at } (v4.6.6)
   let rankSnap = null, rankAsk = 0;
+  const xpViews = new Set();     // queue strips waiting for the game's XP: { k, set(r) } (v8.0.2)
   const rankViews = new Set();   // queue strips waiting for the after-game places: { k, set(r) }
   let swLiveM = null;             // v4.8.0: your live match for the session bar (chrome.storage.local "liveMatch"); here, not in that section, so the match room can use it early
   const liveSeen = new Set();    // match pages seen Live on this page
@@ -3343,6 +3344,8 @@
   // Level 0 (no XP yet this year) keeps the plain frame. Miroslav: colour only, no XP text on the card.
   const XP_API = "https://api.karasu.live/identity/progress/players/";
   const XP_MAX = 1000;
+  const XP_STEP = 600; // XP per level
+  const XP_WAIT = 2 * 60e3; // how long the Last match strip waits for a game's XP
   const XP_MIN = 21; // v6.9.7 (Miroslav): low levels get no frame, ring, brush or coloured name, like level 0; v7.0.0: 1–20 (was 1–49)
 
   // 950–999: the Ultimate level cyan (rgb 14 165 201) instead of Karasu's near-white #eef2ff (v6.9.5, Miroslav).
@@ -10763,6 +10766,24 @@
     .lbr .rn.t3g { color: #a5f3fc; text-shadow: 0 0 10px rgba(34,211,238,.9); }
     .c.t3rim { box-shadow: 0 0 0 1px rgba(34,211,238,.35), 0 0 28px rgba(34,211,238,.35); }
     .c.t10rim { box-shadow: 0 0 0 1px rgba(251,191,36,.75), 0 0 26px rgba(251,191,36,.3); }
+    /* Your XP (v8.0.2): on the leaderboard's line, or on its own below when the strip is narrow. */
+    .ln { flex: 1 1 100%; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 22px; margin: 7px -64px 0 0; padding-top: 7px; border-top: 1px solid #23252f; }
+    .ln:empty { display: none; }
+    :host(.wide) .c.shr .ln { margin-right: -134px; } /* SHARE and HIDE sit on the row above */
+    .ln .lbr { flex: 0 0 auto; margin: 0; padding: 0; border: 0; }
+    .xpr { --xc: #7d8590; flex: 0 0 auto; display: flex; align-items: center; gap: 8px; height: 20px; font: 800 12px/1 Oxanium, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .xpr .xk, .xpr .xl { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .xpr .xk { color: #8a8b96; }
+    .xpr .xl { color: var(--xc); }
+    .xpr .xl.up { animation: xup .6s ease-out; }
+    @keyframes xup { 30% { transform: scale(1.25); text-shadow: 0 0 10px var(--xc); } }
+    .xpr .xb { position: relative; width: 84px; height: 6px; border-radius: 3px; overflow: hidden; background: #262934; }
+    .xpr .xb i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--xc); }
+    .xpr.max .xb i { background: linear-gradient(90deg, #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39); }
+    .xpr .xn { min-width: 58px; color: #c9cad3; font-size: 11px; font-weight: 700; }
+    .xpr .xn.wait { color: #6b6d78; animation: wait 1.1s ease-in-out infinite alternate; }
+    .xpr .xd { min-width: 32px; color: #4ade80; }
+    .xpr .xd.pop { animation: pop .4s cubic-bezier(.2,.9,.3,1.4) both; }
     /* The Karasu+ moment (v7.0.1): a free Karasu+ week from your XP level (every 50 levels). A band over the strip with
        Karasu's Karasu+ badge filling in your new XP colour, then KARASU+ stamps in, a turning rim in that colour and sparks. */
     /* v7.4.7 (Miroslav): it plays over the strip's own rows, in the strip's own height, so the Queue button isn't pushed off
@@ -10811,7 +10832,7 @@
       box-shadow: 0 0 26px -4px color-mix(in srgb, var(--xc) 45%, transparent); }
     .c.kprim.kpmax { background: linear-gradient(180deg, #17181f, #111218) padding-box,
         conic-gradient(from var(--kee-a, 0deg), #22d3ee, #8847ff, #d32ce6, #eb4b4b, #e4ae39, #22d3ee) border-box; }
-    @media (prefers-reduced-motion: reduce) { .c, .c.out, .v.tick, .v.done, .hx.up, .d, .ring, .sh, .hx.land, .lvb, .fl.go, .swp.go, .c.cel .uw, .c.cel .us, .c.rim, .sp i, .lbr .rn, .lbr .rd, .lbr .rd .ci svg, .lbr .t10, .kt.on .kn, .kt.on .ks, .kb.on.pop, .kb .kfl.go, .c.kprim { animation: none; } .sh, .ring { display: none; } .c.cel .us { opacity: 1; } }`;
+    @media (prefers-reduced-motion: reduce) { .c, .c.out, .v.tick, .v.done, .hx.up, .d, .ring, .sh, .hx.land, .lvb, .fl.go, .swp.go, .c.cel .uw, .c.cel .us, .c.rim, .sp i, .lbr .rn, .lbr .rd, .lbr .rd .ci svg, .lbr .t10, .xpr .xl.up, .xpr .xn, .xpr .xd, .kt.on .kn, .kt.on .ks, .kb.on.pop, .kb .kfl.go, .c.kprim { animation: none; } .sh, .ring { display: none; } .c.cel .us { opacity: 1; } }`;
   const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n).toLocaleString()}`;
   const TONE_UP = "#4ade80", TONE_DOWN = "#f87171";
   const onQueuePage = () => !!document.querySelector("dl.queue-stats");
@@ -10828,6 +10849,8 @@
       if (r && r.fs !== "wait") for (const v of resultViews) if (v.k === r.k) { resultViews.delete(v); r.fs === "ok" ? v.form?.set(r.ft, 1300) : v.form?.gone(); v.done?.(); }
       // ... and the leaderboard places.
       if (r && r.lb && r.lb !== "wait") for (const v of rankViews) if (v.k === r.k) { rankViews.delete(v); v.set(r); }
+      // ... and the XP.
+      if (r && r.xs && r.xs !== "wait") for (const v of xpViews) if (v.k === r.k) { xpViews.delete(v); v.set(r); }
       // ... and the Karasu+ moment, if another tab found it and hasn't shown it.
       if (r?.kp && !r.kpDone && !c[RES_KEY].oldValue?.kp) kpShow();
     }
@@ -10872,10 +10895,12 @@
     // Your XP level before the game (v7.0.1): the last one seen this year, for the Karasu+ moment.
     const xf = steam && xpMine && String(xpMine.steam) === steam && xpMine.y === new Date().getFullYear() ? xpMine.lv : null;
     lastResult = { k: String(now), from, to, at: now, id, ff, ft: null, fs: ff === null ? "none" : "wait", cel, floatDone: false, queueDone: false, closed: false,
-      gf: pre?.g ?? null, cf: pre?.c ?? null, cc: snap?.cc ?? null, gt: null, ct: null, lb: steam ? "wait" : "none", xf, kp: null, kpDone: false };
+      gf: pre?.g ?? null, cf: pre?.c ?? null, cc: snap?.cc ?? null, gt: null, ct: null, lb: steam ? "wait" : "none", xf, kp: null, kpDone: false,
+      xs: steam && feat("featXp") ? "wait" : "none", xp: null };
     saveResult();
     const k = lastResult.k;
     if (steam) resultRanks(steam, to, k);
+    if (lastResult.xs === "wait") resultXp(steam, k, r?.xp?.g || 0);
     if (steam && xf !== null) kpWatch(steam, k);
     if (ff !== null) resultForm(steam, to, (ft) => {
       const cur = lastResult;
@@ -11055,7 +11080,10 @@
       if (formAt === null && performance.now() < eloAt + 3000) return; // the form is late: don't hold the places for it
       ranks.start(Math.max(eloAt, formAt ?? 0) + 250, animate);
     };
-    if (ranks) { c.append(ranks.el); c.classList.add("lbx"); if (formAt === null) setTimeout(kick, eloAt + 3000 - t0); }
+    // Your XP (v8.0.2, Miroslav) shares the leaderboard's line, so the strip stays as low as it was.
+    const xpr = wide ? xpRow(r, eloAt, animate) : null;
+    if (xpr) { const ln = h("div", "ln"); if (ranks) ln.append(ranks.el); ln.append(xpr); c.append(ln); c.classList.add("lbx"); }
+    if (ranks) { if (!xpr) c.append(ranks.el); c.classList.add("lbx"); if (formAt === null) setTimeout(kick, eloAt + 3000 - t0); }
     if (form) {
       if (r.fs === "ok") animate ? formSet(r.ft) : form.final(r.ft);
       else if (r.fs === "none") form.gone();
@@ -11140,10 +11168,10 @@
       g.d.after(t);
       // Top 3 (v5.3.1): the Ultimate treatment, cyan place + turning cyan rim + sparks, when this game took you in.
       if (three && x.gf != null && x.gf > 3) {
-        row.parentNode?.classList?.add("rim", "t3rim"); row.parentNode?.style?.setProperty("--tone", ULT_CYAN); g.n.classList.add("t3g");
+        row.closest(".c")?.classList.add("rim", "t3rim"); row.closest(".c")?.style.setProperty("--tone", ULT_CYAN); g.n.classList.add("t3g");
         const root = row.getRootNode();
         if (root instanceof ShadowRoot) stripSparks(root, true);
-      } else if (x.gf != null && x.gf > 10) { row.parentNode?.classList?.add("t10rim"); g.n.classList.add("t10g"); }
+      } else if (x.gf != null && x.gf > 10) { row.closest(".c")?.classList.add("t10rim"); g.n.classList.add("t10g"); }
     };
     let at = null, anim = true, data = r.lb === "ok" ? r : null;
     const run = () => {
@@ -11169,6 +11197,54 @@
       started: false,
       start(t, animate) { this.started = true; at = t; anim = animate; run(); },
     };
+  }
+  // "XP  LEVEL 149 [bar] 320 / 600  +450" (v8.0.2, Miroslav): your XP level's own progress, counted from before the
+  // game to after it (the bar runs full and starts again at a new level). r.xs: "wait" | "ok" | "none";
+  // r.xp = { to, gain, parts: [[source, xp]], g }: your XP this year, and what this game brought (null: not known).
+  function xpRow(r, eloAt, animate) {
+    if (!feat("featXp") || noApi() || (r.xs !== "ok" && !(r.xs === "wait" && Date.now() - r.at < XP_WAIT))) return null;
+    const row = h("div", "xpr"), lv = h("span", "xl"), bar = h("span", "xb"), fill = h("i"), n = h("span", "xn wait", "···"), d = h("span", "xd");
+    bar.append(fill);
+    row.append(h("span", "xk", "XP"), lv, bar, n, d);
+    let shown = null;
+    const paint = (xp) => {
+      const l = Math.min(XP_MAX, Math.floor(xp / XP_STEP)), max = l >= XP_MAX, into = Math.floor(xp - l * XP_STEP);
+      row.style.setProperty("--xc", xpColour(l));
+      row.classList.toggle("max", max);
+      lv.textContent = `Level ${l}`;
+      n.textContent = max ? "Max" : `${into} / ${XP_STEP}`;
+      fill.style.width = max ? "100%" : `${(into / XP_STEP) * 100}%`;
+      if (shown !== null && l > shown) { lv.classList.remove("up"); void lv.offsetWidth; lv.classList.add("up"); }
+      shown = l;
+    };
+    const set = (cur, anim) => {
+      const x = cur.xp;
+      if (cur.xs !== "ok" || !x) { row.remove(); return; }
+      n.className = "xn";
+      const from = x.gain ? x.to - x.gain : x.to;
+      const l = Math.min(XP_MAX, Math.floor(x.to / XP_STEP));
+      const names = { match: "match", mission: "missions", streak: "daily streak", stand_in: "stand-in" };
+      row.title = [x.gain ? `This game: +${x.gain.toLocaleString()} XP${x.parts.length > 1 ? ` (${x.parts.map(([k, v]) => `${names[k] || "other"} ${v.toLocaleString()}`).join(", ")})` : ""}` : "Your XP level",
+        l < XP_MAX ? `${((l + 1) * XP_STEP - x.to).toLocaleString()} XP to level ${l + 1}` : "Level 1000: the top of this year"].join("\n");
+      const pill = () => { if (x.gain) { d.textContent = `+${x.gain.toLocaleString()}`; if (anim) d.classList.add("pop"); } };
+      if (!anim || !x.gain || calm()) { paint(x.to); pill(); return; }
+      paint(from);
+      const ms = Math.min(2600, 900 + 500 * (l - Math.floor(from / XP_STEP)));
+      setTimeout(() => {
+        pill();
+        const t0 = performance.now();
+        const step = () => {
+          if (!row.isConnected) return;
+          const t = Math.min(1, (performance.now() - t0) / ms);
+          paint(from + x.gain * (1 - Math.pow(1 - t, 3)));
+          if (t < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }, Math.max(0, eloAt + 250 - performance.now()));
+    };
+    if (r.xs === "ok") set(r, animate);
+    else xpViews.add({ k: r.k, set: (cur) => set(cur, true) });
+    return row;
   }
   function resultHost(attr, val) {
     const host = document.createElement("div");
@@ -12393,6 +12469,51 @@
       else done(null, null, null);
     };
     setTimeout(ask, waits.shift());
+  }
+
+  // Your XP after the game (v8.0.2). Only Karasu's own Progress page data has it (the public answer has the level
+  // alone), so this one request goes with your Karasu sign-in, like that page's own. Only the XP total and the latest
+  // game's gains are used. It only reads: Karasu's "since your last visit" list on the Progress page stays as it is.
+  // Asked at 6, 20, 45 and 90 s, until the game's XP is in; signed out: asked once.
+  const XP_ME = "https://api.karasu.live/identity/progress/me";
+  function resultXp(steam, k, seen) {
+    const waits = [6000, 14000, 25000, 45000];
+    const done = (xp) => {
+      const cur = lastResult;
+      if (cur?.k !== k || cur.xs !== "wait") return;
+      cur.xp = xp; cur.xs = xp ? "ok" : "none";
+      saveResult();
+      for (const v of xpViews) if (v.k === k) { xpViews.delete(v); v.set(cur); }
+    };
+    const ask = async () => {
+      const cur = lastResult;
+      if (!alive() || cur?.k !== k || cur.xs !== "wait") return;
+      if (noApi()) return done(null);
+      let plain = null;
+      try {
+        const res = await kFetch(XP_ME, { credentials: "include" });
+        if (res.status === 401 || res.status === 403) return done(null);
+        const x = res.ok ? xpFrom(await res.json(), cur.at, seen) : null;
+        if (x) { xpSeen(steam, Math.min(XP_MAX, Math.floor(x.to / XP_STEP))); if (x.gain) return done(x); plain = x; }
+      } catch { /* try again */ }
+      if (waits.length) setTimeout(ask, waits.shift());
+      else done(plain); // the game's own XP never showed: just where you stand
+    };
+    setTimeout(ask, waits.shift());
+  }
+  // Karasu's answer → { to, gain, parts, g }. The game is the newest match (or stand-in) gain; missions and the daily
+  // streak it completed land within minutes of it. An older match (or the one before, seen) isn't this game.
+  function xpFrom(d, at, seen) {
+    const to = Number(d?.xp);
+    if (!Number.isFinite(to) || to < 0) return null;
+    const list = (Array.isArray(d.gainsSinceSeen) ? d.gainsSinceSeen : [])
+      .map((g) => ({ s: String(g?.source || ""), xp: Number(g?.xp), t: new Date(g?.at).getTime() })).filter((g) => g.xp > 0 && Number.isFinite(g.t));
+    const game = Math.max(0, ...list.filter((g) => g.s === "match" || g.s === "stand_in").map((g) => g.t));
+    if (!game || game <= seen || game < at - 15 * 60e3) return { to, gain: null, parts: [], g: seen };
+    const by = {};
+    for (const g of list) if (Math.abs(g.t - game) < 5 * 60e3) by[g.s] = (by[g.s] || 0) + g.xp;
+    const parts = Object.entries(by);
+    return { to, gain: Math.min(to, parts.reduce((a, [, v]) => a + v, 0)), parts, g: game };
   }
 
   function resultForm(steam, to, cb) {
