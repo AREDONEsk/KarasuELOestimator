@@ -54,6 +54,16 @@ globalThis.KarasuEloModel = (() => {
   const LOSS_PENALTY = [1, 1, 1, 0.85, 0.7, 0.55, 0.4]; // by cold streak length, the last one for 6+
   const lossPenalty = (cold) => LOSS_PENALTY[Math.min(cold || 0, LOSS_PENALTY.length - 1)];
 
+  // Karasu's API says it itself since v8.1.1 (streak_multiplier, 0.4 to 1.2, 1 = no effect): the streak it stands for,
+  // as { hot, cold } for estimate(). null when the answer has no such number.
+  function streakFrom(x) {
+    if (typeof x !== "number" || !(x > 0)) return null;
+    if (x > 1) return { hot: x >= 1.175 ? 3 : 2, cold: 0 };
+    let cold = 0;
+    LOSS_PENALTY.forEach((p, i) => { if (Math.abs(p - x) < Math.abs(LOSS_PENALTY[cold] - x)) cold = i; });
+    return { hot: 0, cold };
+  }
+
   // elo (optional): the player's own pre-match Elo. Karasu never takes Elo below 0, so the loss is
   // capped at what the player has (a player on 0 Elo loses nothing). v4.0.0.
   // hot (optional): the player's hot streak going in (see streakBonus).
@@ -173,5 +183,5 @@ globalThis.KarasuEloModel = (() => {
     return { dir: d >= TREND_STEP ? "up" : d <= -TREND_STEP ? "down" : "flat", d, last10, last30 };
   }
 
-  return { estimate, streakBonus, lossPenalty, winChance, shownChance, ELO_SCALE, preMatchAvg, level, levels: LEVELS, FLAME_RATING, FORM_FULL_GAMES, FORM_CENTER, formRating, formElo, formTrend, fadeAvg, FORM_GAMES };
+  return { estimate, streakBonus, lossPenalty, streakFrom, winChance, shownChance, ELO_SCALE, preMatchAvg, level, levels: LEVELS, FLAME_RATING, FORM_FULL_GAMES, FORM_CENTER, formRating, formElo, formTrend, fadeAvg, FORM_GAMES };
 })();

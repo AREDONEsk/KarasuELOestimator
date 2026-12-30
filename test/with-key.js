@@ -81,12 +81,19 @@ const only = process.env.ONLY;
     spent("hover card", 1);
   });
   await part("queue", async () => {
+    // The streaks come from the API's streak_multiplier (v8.1.1), not from the games: yours counts 2 good wins, the API says x1.2.
+    w.players[THEM] = { streak: { result: "loss", matches: 4 }, streak_multiplier: 0.7 };
     await go("/play", 5000);
     await shot("queue");
     spent("queue page", 3);
     const cards = await text(page, ".party-slots > div [data-kee-queue]");
     console.log("cards:", cards);
     assert.match(cards.join(" "), /form/i);
+    const next = await text(page, '[data-kee-queue="fan"]');
+    console.log("flags:", next);
+    assert.match(next.join(" | "), /NEXT WIN \+20% ?ELO/i);
+    assert.match(next.join(" | "), /NEXT WIN −30% ?ELO/i);
+    assert.match(await page.evaluate(() => document.querySelector("[data-kee-session]").shadowRoot.querySelector(".wsb")?.textContent || ""), /Winstreak Elo bonus ×1\.2(?!\d)/i);
     // A game ends: your Elo changes on the page, then the API has it, then the XP.
     await page.evaluate(() => { const L = window.__all("local").sessionCache; window.__before = L.games.length; });
     w.elo = 1436; w.place = 52;

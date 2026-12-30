@@ -23,10 +23,10 @@ function player(w, id) {
   return { player: { steam_id: id, name: nameOf(id), country: "SK", avatar_url: "", banner_url: null, karasu_plus: false, profile_url: `https://karasu.live/players/${id}` },
     elo: { current: elo, level: 5, level_name: "Level 5", level_color: "#6366f1", next_level_elo: 1500, to_next_level: 1500 - elo, change_24h: 25 },
     leaderboard: { position: mine ? w.place : 300, total: 9000 }, recent_matches: games, role: ROLES[Number(id.slice(-1)) % 5] || null, total_matches: 147,
-    streak: { result: "win", matches: 3 }, last_20: last20(mine ? 1.18 : 1.31), maps: mapStats(), updated_at: iso(Date.now()), ...(w.players[id] || {}) };
+    streak: { result: "win", matches: 3 }, streak_multiplier: 1.2, last_20: last20(mine ? 1.18 : 1.31), maps: mapStats(), updated_at: iso(Date.now()), ...(w.players[id] || {}) };
 }
 function match(w, id) {
-  const p = (name, i) => { const s = steamOf(name), a = player(w, s); return { steam_id: s, name, avatar_url: "", banner_url: null, role: a.role, captain: i % 5 === 0, elo: a.elo.current, level: 5, total_matches: 100 + i, streak: a.streak, last_20: a.last_20, maps: a.maps,
+  const p = (name, i) => { const s = steamOf(name), a = player(w, s); return { steam_id: s, name, avatar_url: "", banner_url: null, role: a.role, captain: i % 5 === 0, elo: a.elo.current, level: 5, total_matches: 100 + i, streak: a.streak, streak_multiplier: a.streak_multiplier, last_20: a.last_20, maps: a.maps,
     match: w.live ? null : { elo_change: i < 5 ? 21 : -20, kills: 25 - i, deaths: 12 + i, assists: 4, kd: +((25 - i) / (12 + i)).toFixed(2), adr: 100 - i * 4, hs_pct: 40 } }; };
   return { match: { match_id: id, status: w.live ? "Live" : "Finished", type: "Competitive", best_of: 1, region: "Europe", started_at: iso(Date.now() - 40 * 60e3), ended_at: w.live ? null : iso(Date.now() - 5 * 60e3), match_url: "" },
     maps: [{ map: "de_mirage", score: w.live ? [0, 0] : [13, 9] }], teams: [0, 1].map((t) => ({ average_elo: 1400, won: w.live ? null : t === 0, players: NAMES.slice(t * 5, t * 5 + 5).map((n, i) => p(n, t * 5 + i)) })), updated_at: iso(Date.now()) };
@@ -35,7 +35,7 @@ function answer(w, p) {
   if (w.answer) { const a = w.answer(p.replace("/public/v1", "")); if (a !== undefined) return a; }
   const m = p.match(/^\/public\/v1\/(me|players|matches)(?:\/([^/]+))?$/);
   if (!m) return null;
-  if (m[1] === "me") return { ...player(w, ME), progress: { year: new Date().getFullYear(), level: w.xp.level, xp: w.xp.level * 600 + w.xp.into, xp_into_level: w.xp.into, xp_per_level: 600, max_level: 1000, daily_streak: 2, daily_missions: [], weekly_missions: [] } };
+  if (m[1] === "me") { const d = player(w, ME); return { ...d, recent_matches: d.recent_matches.map((g) => ({ performance_multiplier: 1.05, ...g })), progress: { year: new Date().getFullYear(), level: w.xp.level, xp: w.xp.level * 600 + w.xp.into, xp_into_level: w.xp.into, xp_per_level: 600, max_level: 1000, daily_streak: 2, daily_missions: [], weekly_missions: [] } }; }
   return m[1] === "players" ? player(w, m[2]) : match(w, m[2]);
 }
 
