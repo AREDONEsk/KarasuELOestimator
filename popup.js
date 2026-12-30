@@ -205,7 +205,7 @@ const PRESETS = {
     tip: "The match room (hide last-5, compact stats, map estimates), profile outlook and no sidebar promos. No roles, session tracker, tilt warning, Level Bar, XP rank visuals or Fancy Queue Page." },
   standard: { on: ["featHideWL", "featMatches", "featMaps", "queueRoles", "featHidePromos", "featLadder", "featProfile", "featXp", "featFancyQueue"],
     tip: "Everything except the session tracker and tilt warning." },
-  fancy: { on: [...Object.keys(FEATS).filter((k) => k !== "featSavedParties"), "featFancyQueue"], tip: "Every feature switch on, the Fancy Queue Page included. Saved parties and Steam friends stay as you set them." },
+  fancy: { on: [...Object.keys(FEATS).filter((k) => k !== "featSavedParties"), "featFancyQueue"], tip: "Every feature switch on, the Fancy Queue Page included. Saved parties stay as you set them." },
 };
 const presetBtns = [...document.querySelectorAll("[data-preset]")];
 function markPreset() {
@@ -380,26 +380,6 @@ chrome.storage.onChanged.addListener((c, area) => {
 // shimmers but keeps colours.
 chrome.storage.sync.get({ featMuteAnim: false }, (v) => { $("featMuteAnim").checked = v.featMuteAnim === true; });
 $("featMuteAnim").addEventListener("change", () => chrome.storage.sync.set({ featMuteAnim: $("featMuteAnim").checked }));
-// Steam friends (Settings, Extra features since v8.1.0; sync featSteamFriends, off unless turned on; presets leave it alone): needs Chrome's access to steamcommunity.com. Turning it on
-// opens steam.html, which says what is read and where it goes before it asks (v7.6.5, Chrome Web Store disclosure
-// rules); turning it off gives the access back.
-{
-  const STEAM = { origins: ["https://steamcommunity.com/*"] }, box = $("featSteamFriends");
-  chrome.storage.sync.get({ featSteamFriends: false }, async (v) => {
-    box.checked = v.featSteamFriends === true && await chrome.permissions.contains(STEAM);
-    countFeats();
-  });
-  box.addEventListener("change", () => {
-    if (box.checked) {
-      box.checked = false; // on once you agree on that page
-      chrome.tabs.create({ url: chrome.runtime.getURL("steam.html") });
-    } else {
-      chrome.storage.sync.set({ featSteamFriends: false });
-      chrome.storage.local.remove("steamFriends");
-      chrome.permissions.remove(STEAM).catch(() => {});
-    }
-  });
-}
 {
   const cores = navigator.hardwareConcurrency || 0, mem = navigator.deviceMemory || 0; // deviceMemory is capped at 8
   const bits = [cores && `${cores} CPU threads`, mem && `${mem >= 8 ? "8+" : mem} GB memory`].filter(Boolean);

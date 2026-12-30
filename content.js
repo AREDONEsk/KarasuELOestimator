@@ -4610,8 +4610,6 @@
     const a = t.closest('a[href*="/players/"]');
     if (a) {
       const steam = hcSteamIn(a);
-      const mine = a.getRootNode().host; // a row of our STEAM tab (steam.js)
-      if (steam && mine?.hasAttribute?.("data-kee-steam")) return { el: a, steam, name: a.querySelector(".nm")?.textContent || "", beside: mine.closest(".friends-panel") };
       // Not a link to the profile you're already on, and not a big block (a whole card or row) that merely links.
       if (!steam || location.pathname.startsWith(`/players/${steam}`)) return null;
       const r = a.getBoundingClientRect();
@@ -4859,7 +4857,7 @@
     document.body.append(hcHost);
     hcFill(c, tg, null);
     hcPlace(tg);
-    // Scrolling inside our own shadow roots (the STEAM tab) never reaches the document's scroll listener.
+    // Scrolling inside our own shadow roots never reaches the document's scroll listener.
     const within = tg.el.getRootNode();
     if (within !== document) within.addEventListener("scroll", hcClose, { passive: true, capture: true, once: true });
     let d;

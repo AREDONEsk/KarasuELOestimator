@@ -1,5 +1,5 @@
-// Hover cards in Karasu's Friends panel (v7.7.8): on its own friend rows and in our STEAM tab, with Karasu's API and store faked.
-// Saves test/friends-hover.png and test/steam-hover.png. Usage: node test/friends-hover.js
+// Hover cards in Karasu's Friends panel (v7.7.8): on its own friend rows, with Karasu's API and store faked.
+// Saves test/friends-hover.png. Usage: node test/friends-hover.js
 const { chromium } = require("playwright");
 const fs = require("fs"), path = require("path");
 const F = (n) => path.join(__dirname, "..", n);
@@ -17,7 +17,7 @@ const MAPS = [["de_ancient", 12, 7], ["de_nuke", 4, 6], ["de_mirage", 6, 4]];
   const asked = await require("./kit").shim(page, w);
   await page.route("https://karasu.live/**", (x) => x.fulfill({ contentType: "text/html", body: fs.readFileSync(path.join(__dirname, "friends-panel.html"), "utf8") }));
   await page.addInitScript(({ F, ids, me }) => {
-    const local = {}, sync = { featSteamFriends: true };
+    const local = {}, sync = {};
     const area = (d) => ({ get: (q, cb) => { const v = typeof q === "string" ? (q in d ? { [q]: d[q] } : {}) : { ...q, ...d }; if (cb) cb(v); return Promise.resolve(v); }, set: async (o) => { Object.assign(d, o); }, remove: async () => {} });
     window.chrome = { runtime: { id: "demo", sendMessage: async () => ({ state: "ok", ids }) }, storage: { sync: area(sync), local: area(local), onChanged: { addListener() {} } } };
     addEventListener("DOMContentLoaded", () => {
@@ -28,7 +28,7 @@ const MAPS = [["de_ancient", 12, 7], ["de_nuke", 4, 6], ["de_mirage", 6, 4]];
     });
   }, { F: [[id(1), "Radex", 871], [id(2), "stanly", 524], [id(3), "ervin", 1258], [id(4), "YnoX", 3300], [id(5), "Levii", 1], [id(6), "Levii", 2]], ids: [20, 21].map(id), me: id(9) });
   await page.goto("https://karasu.live/play");
-  for (const f of ["page-bridge.js", "model.js", "session.js", "content.js", "steam.js"]) await page.addScriptTag({ path: F(f) });
+  for (const f of ["page-bridge.js", "model.js", "session.js", "content.js"]) await page.addScriptTag({ path: F(f) });
   await page.waitForTimeout(3500);
 
   const card = () => page.evaluate(() => { const c = document.querySelector("[data-kee-hc]")?.shadowRoot.querySelector(".c"); if (!c) return null; const r = c.getBoundingClientRect(); return { text: c.innerText.replace(/\s+/g, " "), full: !!c.querySelector(".tiles"), l: r.left, r: r.right, t: r.top, b: r.bottom }; });
@@ -52,17 +52,6 @@ const MAPS = [["de_ancient", 12, 7], ["de_nuke", 4, 6], ["de_mirage", 6, 4]];
   await row("stanly").locator(".friend-row__avatar").hover(); await page.waitForTimeout(700); check("a click keeps it closed until you leave the row", !(await card()));
   await away(); await row("stanly").hover(); check("and it's back the next time", !!(await full())?.full);
   await away();
-
-  await page.locator("[data-kee-steam-tab]").click();
-  const sr = (n) => page.locator("[data-kee-steam] a.rw", { hasText: n });
-  await sr("nova").hover();
-  const early = await page.waitForFunction(() => document.querySelector("[data-kee-hc]")?.shadowRoot.querySelector(".nm")?.textContent, null, { timeout: 3000 }).then((x) => x.jsonValue(), () => null);
-  check("STEAM tab: named from the start", early === "nova", early);
-  c = await full();
-  check("STEAM tab: full card beside the panel", !!c?.full && /nova 2,210 Elo/.test(c.text) && beside(c), c);
-  await page.screenshot({ path: path.join(__dirname, "steam-hover.png") });
-  await page.evaluate(() => { const b = document.querySelector("[data-kee-steam]").shadowRoot.querySelector(".bd"); b.style.maxHeight = "60px"; b.scrollTop = 20; });
-  await page.waitForTimeout(150); check("STEAM tab: scrolling closes it", !(await card()));
   await browser.close();
   console.log(bad ? `${bad} FAILED` : "ALL PASS");
   process.exit(bad ? 1 : 0);
