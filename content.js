@@ -3160,20 +3160,18 @@
   const watchTeams = () => document.querySelectorAll("article.match-overview__team").forEach((t) => { if (!teamW.has(t)) { teamW.set(t, 0); teamRO.observe(t); } });
 
   // ---------- FACEIT Elo + level on each match row (v2.7.8, from FACEIT's own API since v9.0.2) ----------
-  // The service worker (faceit.js) asks FACEIT by Steam ID, keeps the answers and shares them between tabs. The Steam IDs come
+  // faceit.js asks FACEIT by Steam ID, keeps the answers and shares them between tabs. The Steam IDs come
   // with Karasu's answer about the match, so there is nothing to look up without a Karasu API key.
   const fcSeen = new Map(); // Steam ID -> { v: { elo, lvl, nick } | { none: true } | null (no answer yet), t: asked at }
   function loadFaceit(ids) {
     const now = Date.now(), want = [...new Set(ids)].filter((s) => { const e = fcSeen.get(s); return !e || now - e.t > (e.v ? 60 : 2) * MIN; });
     if (!want.length || !alive()) return;
     for (const s of want) fcSeen.set(s, { v: fcSeen.get(s)?.v || null, t: now });
-    try {
-      chrome.runtime.sendMessage({ type: "kee-faceit", ids: want }, (r) => {
-        if (chrome.runtime.lastError || !r?.got || !alive()) return;
-        for (const [s, v] of Object.entries(r.got)) fcSeen.set(s, { v, t: now });
-        if (Object.keys(r.got).length && feat("featFaceit")) { decorateFaceit(); fitNamesSoon(); }
-      });
-    } catch { /* reloaded */ }
+    globalThis.KeeFaceit?.get(want).then((got) => {
+      if (!alive()) return;
+      for (const [s, v] of Object.entries(got)) fcSeen.set(s, { v, t: now });
+      if (Object.keys(got).length && feat("featFaceit")) { decorateFaceit(); fitNamesSoon(); }
+    }, () => {});
   }
   // FACEIT's own level colours (1 grey, 2–3 green, 4–7 yellow, 8–9 orange, 10 red).
   const fcColor = (l) => (l >= 10 ? "#fe1f00" : l >= 8 ? "#ff6309" : l >= 4 ? "#ffc800" : l >= 2 ? "#1ce400" : "#eeeeee");

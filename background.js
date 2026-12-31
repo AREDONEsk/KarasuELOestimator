@@ -1,6 +1,5 @@
 // Service worker. Needs no extra permission: opening or switching to a tab and flashing a window in the taskbar are open to
 // every extension.
-importScripts("faceit.js"); // FACEIT Elo by Steam ID
 
 // ---------- the API key page, and tidying up (v8.0.9) ----------
 // Karasu asks every user to have their own API key, so a new install opens the page that explains it (setup.html). People who
@@ -15,7 +14,7 @@ async function tidy(updated) {
   const all = await chrome.storage.local.get(null), now = Date.now(), DAY = 24 * 3600e3;
   const old = (t) => !(t <= now && now - t <= DAY);
   const gone = Object.keys(all).filter((k) => (k.startsWith("ka:") && old(all[k]?.t)) || k.startsWith("lc:") || (updated && OLD.includes(k)));
-  for (const k of ["seenForms", "lbForm"]) {
+  for (const k of ["seenForms", "lbForm", "faceitSeen"]) {
     const v = all[k];
     if (!v || typeof v !== "object" || gone.includes(k)) continue;
     const keep = Object.fromEntries(Object.entries(v).filter(([, e]) => !old(e?.t)));

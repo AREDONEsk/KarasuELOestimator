@@ -52,8 +52,8 @@ const lineup = { matches_by_pk: { lineup_1: team(["rdo1337", "AREDONE", "Hrdina"
     await page.addInitScript((strip) => {
       const sync = { featFaceit: true, featHideWL: !strip, featMatches: true, rating: 1.02, ratingAuto: true, myElo: null, ratingLow: 0.52, ratingHigh: 1.41 };
       const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {} });
-      const faceit = (m, cb) => cb?.(m.type === "kee-faceit" ? { got: Object.fromEntries(m.ids.map((s, i) => [s, i === 4 ? { none: true } : { elo: 2100 + i * 150, lvl: 10, nick: "" }])) } : {});
-      window.chrome = { runtime: { id: "demo", sendMessage: faceit }, storage: { sync: area(sync), local: area({}), onChanged: { addListener() {} } } };
+      window.KeeFaceit = { get: async (ids) => Object.fromEntries(ids.map((s, i) => [s, i === 4 ? { none: true } : { elo: 2100 + i * 150, lvl: 10, nick: "" }])) };
+      window.chrome = { runtime: { id: "demo" }, storage: { sync: area(sync), local: area({}), onChanged: { addListener() {} } } };
     }, strip);
     // Karasu's 7-stat rows, and 4-digit Elo everywhere.
     const cell = (t, v) => `<div title="${t}"><dt>${t}</dt><dd>${v}</dd></div>`;

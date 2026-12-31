@@ -29,6 +29,7 @@
         "model.js",
         "session.js",
         "share.js",
+        "faceit.js",
         "content.js",
         "accept.js",
         "autojoin.js",
