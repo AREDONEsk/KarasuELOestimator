@@ -1,14 +1,14 @@
 # Karasu ELO Estimator – Privacy Policy
 
-Last updated: 30 December 2026
+Last updated: 31 December 2026
 
 Karasu ELO Estimator is an unofficial browser extension for karasu.live. It is not affiliated with, endorsed by, or made by Karasu.
 
 ## Summary
 
-The extension never sends anything to its developer, and it does not sell your data or use it for advertising. What leaves your browser goes only to karasu.live's own services and, for pictures, to Steam: read-only requests to Karasu's public API, made with the Karasu API key you add yourself, which name players and matches by their public IDs; loading profile pictures; and, when you click a saved party, party invites sent through karasu.live itself. All of it is described below.
+The extension never sends anything to its developer, and it does not sell your data or use it for advertising. What leaves your browser goes only to karasu.live's own services, to FACEIT for FACEIT Elo and, for pictures, to Steam: read-only requests to Karasu's public API, made with the Karasu API key you add yourself, which name players and matches by their public IDs; FACEIT lookups of the players in a match room by their public Steam IDs (unless you switch FACEIT Elo off); loading profile pictures; and, when you click a saved party, party invites sent through karasu.live itself. All of it is described below.
 
-Without an API key, the extension asks Karasu's API for nothing.
+Without an API key, the extension asks Karasu's API and FACEIT for nothing.
 
 ## What the extension reads
 
@@ -39,6 +39,8 @@ The extension asks for three things:
 
 Answers are kept on your computer and shared by all your karasu.live tabs, so opening the same page again usually doesn't ask again. They are kept for 24 hours at most, as Karasu's rules require. All tabs together send at most 8 requests a minute, and if Karasu answers that it is busy, the extension waits.
 
+**FACEIT Elo.** While "FACEIT Elo" is on (it is by default; switch it off in Settings), opening a match room asks FACEIT's public Data API (open.faceit.com) for each player in it, by their public Steam ID, to show their FACEIT Elo and level. FACEIT sees the Steam ID asked about and, as with any request, your IP address. The requests carry the extension's own FACEIT key, not yours, and nothing about you, your Karasu account or your Karasu key. Answers (FACEIT name, Elo and level, or that there is no account) are used for 6 hours and deleted after a day, so the same player usually isn't asked about again.
+
 **When the API doesn't answer.** After several failed requests the extension stops asking. Before that, if there was no answer at all, it checks once whether karasu.live's website answers (its robots.txt file). It then tests the API once a day, or when you press "Test now" in Diagnostics, and goes back to normal when it answers. When you save a key or press "Test now", one request checks the key.
 
 **Profile pictures.** The Friends leaderboard, the saved parties row and its window show the listed players' public profile pictures, and the share card shows your own. Your browser loads them from the same addresses karasu.live's own pages use (api.karasu.live, or Steam's picture server avatars.steamstatic.com), like any picture on a web page. The extension adds no information to these requests, does not send your key with them and does not store the pictures. The share card itself is drawn in your browser and put on your clipboard, or saved if you click "Save picture"; it is not uploaded or stored by the extension.
@@ -60,7 +62,8 @@ The extension saves a small amount of data using Chrome's built-in extension sto
 - your last game's result for the "Last match" card (your Elo, form, leaderboard place and XP before and after it, when it was noticed, and whether the card was already shown or hidden), your last seen leaderboard place, and your last seen Karasu XP level (with your public Steam ID and the year), so the Karasu+ moment can tell when a game took you past a level with a free Karasu+ week. Not used after 24 hours, and deleted the next time the browser starts
 - whether your account has reached Ultimate before (yes, with your public Steam ID), kept until you uninstall the extension
 - the API's answers about players and matches described above, and the form of players you came across in match rooms, and on profiles (name, public Steam ID when known, average HLTV rating, number of games, Elo and when you saw it), so other tabs, reloads, the play page can use them. Deleted after 24 hours, or with "Clear cache"
-- the times of the requests of the last minute, to stay under Karasu's limit
+- FACEIT's answers described above, deleted after a day (the next time the extension uses them or the browser starts) or with "Clear cache"
+- the times of the requests to Karasu of the last minute and to FACEIT of the last hour, and until when FACEIT asked the extension to wait, to stay under their limits
 - diagnostics counters for the Tools tab, one set per open karasu.live tab: how many requests the extension sent and how many failed or were rate limited, how long they took, how often a kept answer was used, how many times and how long the page was redrawn, the extension version, the kind of page (for example "matches") and the last error message. No player names, Steam IDs, match data or key. Deleted after a day without updates, or with "Reset counters". "Copy report" copies these counters, your feature switches, browser version (the browser's user-agent text) and number of CPU threads and memory to your clipboard, never your Steam ID, Elo or key, and nothing is sent anywhere
 
 The extension also keeps a few small notes in karasu.live's own storage in your browser, so a page reload doesn't undo them: for example that you closed the session card or the tilt warning for now, which matches Auto-Join already joined or was cancelled for in that tab, or how far the play page's animations got during the current queue. Most are deleted by the browser when you close the tab; one, the time of a play-page animation, is kept for a couple of hours. They hold no data about other players and are never sent anywhere.
@@ -69,8 +72,8 @@ This data stays in your Chrome profile. If you are signed in to Chrome with sync
 
 ## What the extension does not do
 
-- It does not send any data to the developer, to advertisers, to analytics services or to data brokers. The only services it contacts are karasu.live's and, as described on this page, Steam's.
-- It makes no network requests other than the requests to Karasu's public API, the one robots.txt check, the party invites and the profile pictures, all described on this page. (Auto-Join opens steam:// links, which Chrome passes to the Steam app on your computer; the extension itself sends nothing.)
+- It does not send any data to the developer, to advertisers, to analytics services or to data brokers. The only services it contacts are karasu.live's and, as described on this page, FACEIT's and Steam's.
+- It makes no network requests other than the requests to Karasu's public API and FACEIT's, the one robots.txt check, the party invites and the profile pictures, all described on this page. (Auto-Join opens steam:// links, which Chrome passes to the Steam app on your computer; the extension itself sends nothing.)
 - It does not read your karasu.live login, passwords, or account details.
 - It does not track your browsing; it only runs on karasu.live pages. The badge legend page opens inside the extension itself and loads nothing from the internet.
 - It does not use analytics, advertising, or cookies of its own.

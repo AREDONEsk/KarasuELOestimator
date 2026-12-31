@@ -76,7 +76,7 @@
 
   // ---------- the box ----------
   // What is hidden without a working key (v8.3.2, Miroslav: say what is missing). Keep it in step with what asks apiFeat() / noApi().
-  const MISSING = ["Missions and XP level", "Map win rates", "Session tracker", "Win streak Elo bonus", "Player roles", "Best map on profiles", "Rank after a match", "Share card"];
+  const MISSING = ["Missions and XP level", "Map win rates", "Session tracker", "Win streak Elo bonus", "Player roles", "FACEIT Elo", "Best map on profiles", "Rank after a match", "Share card"];
   const CSS = `
     :host { all: initial; }
     .b { position: fixed; right: 16px; bottom: 16px; z-index: 2147483000; box-sizing: border-box; width: min(330px, calc(100vw - 32px)); padding: 12px 14px; border: 1px solid #ef4444; border-radius: 10px;

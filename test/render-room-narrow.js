@@ -46,13 +46,14 @@ const lineup = { matches_by_pk: { lineup_1: team(["rdo1337", "AREDONE", "Hrdina"
 (async () => {
   const browser = await chromium.launch();
   const fails = [];
-  for (const strip of [false, true]) {
+  for (const strip of process.env.STRIP ? [process.env.STRIP === "1"] : [false, true]) {
     const page = await browser.newPage({ viewport: { width: 960, height: 900 }, deviceScaleFactor: 2 });
     await require("./kit").shim(page);
     await page.addInitScript((strip) => {
       const sync = { featFaceit: true, featHideWL: !strip, featMatches: true, rating: 1.02, ratingAuto: true, myElo: null, ratingLow: 0.52, ratingHigh: 1.41 };
       const area = (data) => ({ get: (d, cb) => cb({ ...d, ...Object.fromEntries(Object.keys(d).filter((k) => k in data).map((k) => [k, data[k]])) }), set: () => {} });
-      window.chrome = { runtime: { id: "demo" }, storage: { sync: area(sync), local: area({}), onChanged: { addListener() {} } } };
+      const faceit = (m, cb) => cb?.(m.type === "kee-faceit" ? { got: Object.fromEntries(m.ids.map((s, i) => [s, i === 4 ? { none: true } : { elo: 2100 + i * 150, lvl: 10, nick: "" }])) } : {});
+      window.chrome = { runtime: { id: "demo", sendMessage: faceit }, storage: { sync: area(sync), local: area({}), onChanged: { addListener() {} } } };
     }, strip);
     // Karasu's 7-stat rows, and 4-digit Elo everywhere.
     const cell = (t, v) => `<div title="${t}"><dt>${t}</dt><dd>${v}</dd></div>`;
@@ -94,11 +95,14 @@ const lineup = { matches_by_pk: { lineup_1: team(["rdo1337", "AREDONE", "Hrdina"
         // Karasu's "Ready" mark (before the match starts) never lands on the stat tiles or FORM.
         const mk = R(".match-overview__markers"), hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
         const av = R(".av"), inAv = mk.left >= av.left - 1 && mk.right <= av.right + 1 && mk.top >= av.top - 1 && mk.bottom <= av.bottom + 1; // v7.6.8: inside the avatar
-        return { nameBad: nameBad || !inAv || hit(mk, hist) || hit(mk, f), h: Math.round(li.getBoundingClientRect().height), own: fc.hasAttribute("data-wrap"), stacked: hist.top > rank.bottom - 2,
+        // FACEIT (v9.0.2): on every row, inside it, clear of the name, FORM and the tiles.
+        const fe = li.querySelector('[data-kee-row="fc"]'), fr = fe?.getBoundingClientRect(), last = parts[parts.length - 1];
+        const fcBad = !fr || fr.right > li.getBoundingClientRect().right || hit(fr, f) || hit(fr, hist) || hit(fr, last), fcOwn = !!fe?.hasAttribute("data-wrap");
+        return { fcBad, fcOwn, nameBad: nameBad || !inAv || hit(mk, hist) || hit(mk, f), h: Math.round(li.getBoundingClientRect().height), own: fc.hasAttribute("data-wrap"), stacked: hist.top > rank.bottom - 2,
           gapForm: Math.round(f.left - rank.right), gapTiles: Math.round(hist.left - f.right), spill: li.scrollWidth > li.clientWidth + 1 };
       }));
-      const bad = rows.filter((r) => r.own || r.spill || r.nameBad || r.gapForm < 0 || (!r.stacked && r.gapTiles < 0));
-      console.log(`${bad.length ? "FAIL" : "ok  "} strip ${strip ? "on " : "off"} roster ${w}px: heights ${[...new Set(rows.map((r) => r.h))]}, FORM on its own line in ${rows.filter((r) => r.own).length} rows, gap to Elo ${Math.min(...rows.map((r) => r.gapForm))}, to tiles ${Math.min(...rows.map((r) => r.gapTiles))}, overlaps ${rows.filter((r) => r.nameBad).length}${rows[0].stacked ? " (tiles below)" : ""}`);
+      const bad = rows.filter((r) => r.own || r.fcBad || r.spill || r.nameBad || r.gapForm < 0 || (!r.stacked && r.gapTiles < 0));
+      console.log(`FACEIT bad ${rows.filter((r) => r.fcBad).length}, wrapped ${rows.filter((r) => r.fcOwn).length} ${bad.length ? "FAIL" : "ok  "} strip ${strip ? "on " : "off"} roster ${w}px: heights ${[...new Set(rows.map((r) => r.h))]}, FORM on its own line in ${rows.filter((r) => r.own).length} rows, gap to Elo ${Math.min(...rows.map((r) => r.gapForm))}, to tiles ${Math.min(...rows.map((r) => r.gapTiles))}, overlaps ${rows.filter((r) => r.nameBad).length}${rows[0].stacked ? " (tiles below)" : ""}`);
       if (bad.length) fails.push(w);
       if (!strip) await page.locator(".match-overview__team").first().screenshot({ path: path.join(__dirname, `room-narrow-${w}.png`) });
     }

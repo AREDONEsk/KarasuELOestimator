@@ -267,7 +267,7 @@
   #tabSettings:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; align-items: start; }
   #tabSettings .col { display: flex; flex-direction: column; }
   #tabSettings .card { padding: 10px 12px; margin-bottom: 8px; }
-  #tabSettings .opt { gap: 10px; padding: 6px 0; }
+  #tabSettings .opt { gap: 10px; padding: 5px 0; }
   #tabSettings .opt .tx { font-size: 12px; line-height: 1.25; }
   #tabSettings .opt .tx small { font-size: 10px; line-height: 1.3; margin-top: 1px; color: #80818c; }
   #tabSettings .sw { width: 30px; height: 17px; }
@@ -511,6 +511,8 @@
         <span class="sw"><input type="checkbox" data-feat="featMatches"><span></span></span></label>
       <label class="opt"><span class="tx">Map estimates<small>Map win chances in the veto, your map stats in the queue</small></span>
         <span class="sw"><input type="checkbox" data-feat="featMaps"><span></span></span></label>
+      <label class="opt"><span class="tx">FACEIT Elo<small>FACEIT Elo and level on match rows</small></span>
+        <span class="sw"><input type="checkbox" data-feat="featFaceit"><span></span></span></label>
       <label class="opt"><span class="tx">Display Roles<small>Main role on match rows and queue cards</small></span>
         <span class="sw"><input type="checkbox" data-feat="queueRoles"><span></span></span></label>
     </div>

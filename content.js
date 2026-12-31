@@ -7,7 +7,7 @@
   // FEATURES can be switched off; every other feature is always on, so an "off" value stored by an
   // older version (featPanel, featRows, featParties, featLeaderboard, featClashes, featOverviewElo,
   // featQueue, or the old master "on" key) is ignored.
-  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featTilt: true, featHidePromos: true, featSession: true, featXp: true, featFancyQueue: true };
+  const FEATURES = { featLadder: true, featProfile: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featTilt: true, featHidePromos: true, featSession: true, featXp: true, featFancyQueue: true };
   let settings = { ...FEATURES, rating: 1.0, ratingAuto: false, myElo: null, ratingLow: null, ratingHigh: null, mySteam: null };
   // Page only (noapi.js: no API key yet, a refused one, or Karasu's API doesn't answer): nothing is asked
   // from Karasu. What the page itself shows keeps working: Elo, win chance, form on profiles and in the match room, premades,
@@ -15,7 +15,7 @@
   // Karasu's public API (api.js) is hidden: the features in API_FEATS, and whatever asks apiFeat().
   const Api = globalThis.KeeApi;
   const noApi = () => !Api || globalThis.KeeNoApi?.on !== false;
-  const API_FEATS = new Set(["featMaps", "featTilt", "featSession", "featXp", "featOverviewElo"]);
+  const API_FEATS = new Set(["featMaps", "featFaceit", "featTilt", "featSession", "featXp", "featOverviewElo"]);
   const feat = (k) => (!(k in FEATURES) || settings[k] !== false) && !(API_FEATS.has(k) && noApi());
   const apiFeat = (k) => !noApi() && feat(k);
   const rolesOn = () => !!settings.queueRoles && !noApi();
@@ -2408,7 +2408,7 @@
   const RCSS = TIER_CSS + `
     :host { display: inline-flex; align-items: center; vertical-align: middle; font-family: inherit; }
     :host([data-kee-row="lv"]) { margin-left: 6px; }
-    :host([data-kee-row="form"]) { margin: 0 0 0 3px; } /* tighter so Form and last-5 fit one line (v3.0.0) */
+    :host([data-kee-row="form"]) { margin: 0 0 0 3px; } /* tighter so Form, last-5 and FACEIT fit one line (v3.0.0) */
     .hx { --lc: #8a8b96; position: relative; width: 17px; height: 19px; flex: none; }
     .hx svg { display: block; width: 100%; height: 100%; }
     .hx path { fill: color-mix(in srgb, var(--lc) 18%, #111319); stroke: var(--lc); stroke-width: 3.5; }
@@ -2562,6 +2562,7 @@
     decorateMvp(rows);
     decorateXp(rows);
     decorateRowRoles(rows);
+    decorateFaceit(rows);
     decorateLeft(rows);
     watchTeams();
     fitNamesSoon();
@@ -3153,9 +3154,167 @@
     for (const { target, contentRect } of entries) {
       if (Math.abs(contentRect.width - (teamW.get(target) || 0)) > 1) { teamW.set(target, contentRect.width); changed = true; }
     }
-    if (changed) fitNamesSoon();
+    // FACEIT first: it decides how much room the name line has.
+    if (changed) requestAnimationFrame(() => { if (!alive()) return; if (feat("featFaceit")) decorateFaceit(); fitNamesSoon(); });
   });
   const watchTeams = () => document.querySelectorAll("article.match-overview__team").forEach((t) => { if (!teamW.has(t)) { teamW.set(t, 0); teamRO.observe(t); } });
+
+  // ---------- FACEIT Elo + level on each match row (v2.7.8, from FACEIT's own API since v9.0.2) ----------
+  // The service worker (faceit.js) asks FACEIT by Steam ID, keeps the answers and shares them between tabs. The Steam IDs come
+  // with Karasu's answer about the match, so there is nothing to look up without a Karasu API key.
+  const fcSeen = new Map(); // Steam ID -> { v: { elo, lvl, nick } | { none: true } | null (no answer yet), t: asked at }
+  function loadFaceit(ids) {
+    const now = Date.now(), want = [...new Set(ids)].filter((s) => { const e = fcSeen.get(s); return !e || now - e.t > (e.v ? 60 : 2) * MIN; });
+    if (!want.length || !alive()) return;
+    for (const s of want) fcSeen.set(s, { v: fcSeen.get(s)?.v || null, t: now });
+    try {
+      chrome.runtime.sendMessage({ type: "kee-faceit", ids: want }, (r) => {
+        if (chrome.runtime.lastError || !r?.got || !alive()) return;
+        for (const [s, v] of Object.entries(r.got)) fcSeen.set(s, { v, t: now });
+        if (Object.keys(r.got).length && feat("featFaceit")) { decorateFaceit(); fitNamesSoon(); }
+      });
+    } catch { /* reloaded */ }
+  }
+  // FACEIT's own level colours (1 grey, 2–3 green, 4–7 yellow, 8–9 orange, 10 red).
+  const fcColor = (l) => (l >= 10 ? "#fe1f00" : l >= 8 ? "#ff6309" : l >= 4 ? "#ffc800" : l >= 2 ? "#1ce400" : "#eeeeee");
+  // Elo number tint (Miroslav's bands): under 1,100 soft red (v2.8.2), up to 1,600 soft yellow,
+  // 1,601–2,199 white, 2,200–3,000 soft green, above 3,000 cyan (v2.8.3).
+  const fcEloTint = (e) => (e < 1100 ? "#fca5a5" : e <= 1600 ? "#fde68a" : e < 2200 ? "#ffffff" : e <= 3000 ? "#9ff0b8" : "#67e8f9");
+  // Above 3,000 the cyan gets the same still gradient as a gold HLTV rating, in cyan tones (v3.5.7, still since v3.5.8).
+  const FC_CY_RULE = `color: #67e8f9 !important; -webkit-text-fill-color: transparent !important;
+      background-image: linear-gradient(90deg, #67e8f9, #e6fdff, #67e8f9) !important; background-size: 200% 100% !important;
+      background-repeat: repeat !important; background-position: 0 0 !important;
+      -webkit-background-clip: text !important; background-clip: text !important;`;
+  const FC_CY_CSS = `
+    .fc-cy { ${FC_CY_RULE} }`;
+  const FCCSS = `
+    :host { display: inline-flex; margin-left: auto; padding-left: var(--kee-fcpl, 8px); align-self: center; font-family: inherit; }
+    .fc { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .fc.off { opacity: .35; } /* v7.6.9 (Miroslav): no FACEIT account linked, so it steps back */
+    .tx { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+    .lb { font-size: 8.5px; font-weight: 800; letter-spacing: .12em; color: #8a8b96; }
+    .el { display: inline-block; min-width: 4.6ch; text-align: right; font-size: 13px; font-weight: 800; color: #e5e7eb; } /* fixed width so the rings line up (v2.8.1) */
+    .lv { --c: #eee; position: relative; width: 18px; height: 18px; flex: none; }
+    .vr { display: inline-flex; align-items: center; gap: 4px; }
+    .lv svg { display: block; width: 100%; height: 100%; }
+    .lv .bg { fill: #16181e; stroke: #2a2d36; stroke-width: 2.5; }
+    .lv .arc { fill: none; stroke: var(--c); stroke-width: 2.5; stroke-linecap: round; }
+    .lv text { fill: var(--c); font: 800 11px Oxanium, "Segoe UI", system-ui, sans-serif; }
+    .none { display: inline-block; min-width: calc(4.6ch + 22px); text-align: right; font-size: 13px; font-weight: 700; color: #7a7d88; } /* as wide as ring + number (v3.0.0) */
+    ${FC_CY_CSS}
+  `;
+  function fcBadge(lvl) {
+    const ns = "http://www.w3.org/2000/svg";
+    const el = (t, a) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+    const wrap = h("span", "lv");
+    wrap.style.setProperty("--c", fcColor(lvl));
+    const svg = el("svg", { viewBox: "0 0 22 22" });
+    const r = 9.5, c = 2 * Math.PI * r, part = Math.min(1, Math.max(0.1, lvl / 10));
+    svg.append(el("circle", { class: "bg", cx: 11, cy: 11, r }),
+      el("circle", { class: "arc", cx: 11, cy: 11, r, "stroke-dasharray": `${c * part} ${c}`, transform: "rotate(135 11 11)" }));
+    const t = el("text", { x: 11, y: 11.5, "text-anchor": "middle", "dominant-baseline": "central" });
+    t.textContent = String(lvl);
+    svg.append(t);
+    wrap.append(svg);
+    return wrap;
+  }
+  // Level ring right in front of the tinted number (v2.7.9).
+  function fcValue(v) {
+    const vr = h("span", "vr");
+    if (v.lvl) vr.append(fcBadge(v.lvl));
+    const el = h("span", "el", v.elo.toLocaleString());
+    el.style.color = fcEloTint(v.elo);
+    if (v.elo > 3000) el.classList.add("fc-cy");
+    vr.append(el);
+    return vr;
+  }
+  const fcTitle = (v) => `FACEIT${v.nick ? ` (${v.nick})` : ""}: ${v.elo.toLocaleString()} Elo${v.lvl ? ` · level ${v.lvl}` : ""}`;
+  function decorateFaceit(rows) {
+    rows = rows || document.querySelectorAll("article.match-overview__team .match-overview__player, article.match-overview__team .match-overview__roster > li");
+    const teams = document.querySelectorAll("article.match-overview__team");
+    if (!feat("featFaceit")) {
+      document.querySelectorAll(`[${RBOX}="fc"]`).forEach((x) => x.remove());
+      // v7.6.1: give the name line back the room it kept free for FACEIT.
+      for (const li of new Set(rows)) if (li.style.getPropertyValue("--kee-fcw")) li.style.removeProperty("--kee-fcw");
+      teams.forEach((t) => t.removeAttribute("data-kee-tight"));
+      return;
+    }
+    for (const t of document.querySelectorAll(".match-overview__team[data-kee-tight]")) {
+      if (Math.abs(t.getBoundingClientRect().width - Number(t.dataset.keeTight)) > 1) t.removeAttribute("data-kee-tight");
+    }
+    const ids = [];
+    for (const li of new Set(rows)) {
+      const meta = li.querySelector(".match-overview__meta");
+      const name = li.querySelector(".match-overview__player-name")?.textContent.trim();
+      const steam = name ? lineupInfo(name)?.steam : null;
+      if (steam) ids.push(steam);
+      const got = steam ? fcSeen.get(steam)?.v : null;
+      // Nothing until FACEIT has answered; a dash once we know there's no FACEIT account.
+      if (!meta || !got) { li.querySelector(`[${RBOX}="fc"]`)?.remove(); continue; }
+      const v = got.none ? null : got;
+      const key = v ? `${v.elo}|${v.lvl}` : "none";
+      let host = meta.querySelector(`:scope > [${RBOX}="fc"]`);
+      if (host && host.dataset.key === key && !host.nextElementSibling) { fcAlign(li, host); continue; }
+      host?.remove();
+      host = document.createElement("span");
+      host.setAttribute(RBOX, "fc");
+      host.dataset.key = key;
+      const root = host.attachShadow({ mode: "open" });
+      const st = document.createElement("style");
+      st.textContent = FCCSS;
+      const fc = h("span", "fc");
+      const tx = h("span", "tx");
+      if (!v) {
+        tx.append(h("span", "lb", "FACEIT"), h("span", "none", "–"));
+        fc.classList.add("off");
+        fc.append(tx);
+        fc.title = "No FACEIT account with CS2 for this Steam account";
+      } else {
+        tx.append(h("span", "lb", "FACEIT"), fcValue(v));
+        fc.append(tx);
+        fc.title = fcTitle(v);
+      }
+      root.append(st, fc);
+      meta.append(host);
+      fcAlign(li, host);
+    }
+    if (ids.length) loadFaceit(ids);
+  }
+  // Line the FACEIT number up with Karasu's stat numbers (Rating, K/D, ...) on the same row
+  // (v2.8.8): shift the block vertically so the number's middle matches the Rating value's middle.
+  function fcAlign(li, host) {
+    const dd = li.querySelector(".match-overview__rating dd") || li.querySelector(".match-overview__history dd");
+    const num = host.shadowRoot?.querySelector(".el, .none");
+    if (!dd || !num) return;
+    const cur = Number(host.dataset.dy || 0);
+    const a = dd.getBoundingClientRect(), b = num.getBoundingClientRect();
+    if (!a.height || !b.height) return;
+    // b is measured with the current shift applied; work out the shift from the unshifted position.
+    const dy = Math.round((a.top + a.height / 2) - (b.top - cur + b.height / 2));
+    // Only when the stats sit beside the identity column (wide layout), not when they wrap below it.
+    const beside = a.left > b.right - 4 && Math.abs(dy) < 40;
+    // If the meta row wrapped and the block landed on a line of its own, leave it there
+    // (right-aligned) instead of lifting it onto the last-5 strip (v3.0.0).
+    const rank = li.querySelector(".match-overview__rank")?.getBoundingClientRect();
+    const hb = host.getBoundingClientRect();
+    const wrapped = !!rank && rank.height > 0 && hb.top - cur >= rank.bottom - 2;
+    // v7.5.9: no room beside the stat tiles. Drop the word FORM for the whole team (COMPACT_CSS) and measure
+    // again; it stays dropped until the team's width changes, so it can't flip back and forth.
+    const team = li.closest(".match-overview__team");
+    if (wrapped && beside && team && !team.hasAttribute("data-kee-tight") && document.getElementById("kee-compact")) {
+      team.setAttribute("data-kee-tight", String(Math.round(team.getBoundingClientRect().width)));
+      return fcAlign(li, host);
+    }
+    if (wrapped !== host.hasAttribute("data-wrap")) host.toggleAttribute("data-wrap", wrapped);
+    const want = beside && !wrapped ? dy : 0;
+    // v5.8.5: while the FACEIT block is lifted next to the name line, that line must stop short of
+    // it (a long name line with Left match + badges ran over "FACEIT" and the Role tile).
+    const fcw = beside && !wrapped ? `${Math.ceil(hb.width) + 8}px` : "";
+    if (li.style.getPropertyValue("--kee-fcw") !== fcw) { if (fcw) li.style.setProperty("--kee-fcw", fcw); else li.style.removeProperty("--kee-fcw"); }
+    if (want === cur) return;
+    host.dataset.dy = String(want);
+    host.style.transform = want ? `translateY(${want}px)` : "";
+  }
 
   // Karasu's last-5 W/L strip next to each player's Elo, hidden by default (Settings: "Hide last-5
   // results") because it mostly fuels blaming. One page-level style rule; removed when switched off.
@@ -4722,7 +4881,7 @@
     after.after(host);
   }
 
-  addEventListener("resize", () => { if (!alive()) return; if (feat("featRows")) { decorateLeft(); fitNamesSoon(); } });
+  addEventListener("resize", () => { if (!alive()) return; if (feat("featFaceit")) decorateFaceit(); if (feat("featRows")) { decorateLeft(); fitNamesSoon(); } });
 
   // ---------- Elo change in the Match overview drawer ----------
   // The Matches page opens a quick "Match overview" drawer (div.overview-drawer) with a scoreboard

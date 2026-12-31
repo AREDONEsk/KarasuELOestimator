@@ -192,7 +192,7 @@ $("acceptDelay").addEventListener("change", (e) => {
 });
 // Settings tab: feature switches; the page scripts read the same keys.
 // Defaults (v4.5.1): every switch starts on, the tilt warning included, except Saved parties (off since v7.8.6, Miroslav); a saved choice is kept. Every other feature is always on.
-const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featTilt: true, featHidePromos: true, featXp: true, featSavedParties: false, queueRoles: true };
+const FEATS = { featLadder: true, featProfile: true, featSession: true, featMaps: true, featHideWL: true, featMatches: true, featFaceit: true, featTilt: true, featHidePromos: true, featXp: true, featSavedParties: false, queueRoles: true };
 const featBoxes = [...document.querySelectorAll("[data-feat]")];
 // Fancy Queue Page (v7.0.7): on for everyone since v7.4.4, unless switched off here, on the queue page or with the Minimal preset.
 const fancyBox = document.querySelector('[data-opt="featFancyQueue"]');
@@ -202,8 +202,8 @@ const boxKey = (b) => b.dataset.feat || b.dataset.opt;
 // whose set matches the switches lights up; after changing a switch by hand none does (custom).
 const PRESETS = {
   minimal: { on: ["featHideWL", "featMatches", "featMaps", "featHidePromos", "featProfile"],
-    tip: "The match room (hide last-5, compact stats, map estimates), profile outlook and no sidebar promos. No roles, session tracker, tilt warning, Level Bar, XP rank visuals or Fancy Queue Page." },
-  standard: { on: ["featHideWL", "featMatches", "featMaps", "queueRoles", "featHidePromos", "featLadder", "featProfile", "featXp", "featFancyQueue"],
+    tip: "The match room (hide last-5, compact stats, map estimates), profile outlook and no sidebar promos. No FACEIT Elo, roles, session tracker, tilt warning, Level Bar, XP rank visuals or Fancy Queue Page." },
+  standard: { on: ["featHideWL", "featMatches", "featMaps", "featFaceit", "queueRoles", "featHidePromos", "featLadder", "featProfile", "featXp", "featFancyQueue"],
     tip: "Everything except the session tracker and tilt warning." },
   fancy: { on: [...Object.keys(FEATS).filter((k) => k !== "featSavedParties"), "featFancyQueue"], tip: "Every feature switch on, the Fancy Queue Page included. Saved parties stay as you set them." },
 };
@@ -270,7 +270,7 @@ chrome.storage.local.remove("ladderPreview");
 chrome.storage.sync.remove("previewTier");
 // Before v2.7.5 these features had switches too (and v1.x had a master "on" switch); clear any
 // "off" value left behind. content.js ignores these keys anyway, so this is only tidying up.
-chrome.storage.sync.remove(["on", "featPanel", "featRows", "featParties", "featLeaderboard", "featClashes", "featOverviewElo", "featQueue", "featFaceit", "featSynergy", "featSanctions", "featHover", "featNemeses", "featHideNemeses", "noApi"]);
+chrome.storage.sync.remove(["on", "featPanel", "featRows", "featParties", "featLeaderboard", "featClashes", "featOverviewElo", "featQueue", "featSynergy", "featSanctions", "featHover", "featNemeses", "featHideNemeses", "noApi"]);
 
 // Overview / Settings / Tools tabs; the popup always opens on Settings (v4.3.9). Tools (v6.1.8) holds
 // Performance mode, Diagnostics and any later tool cards: new switches go there, never on Settings.
@@ -350,7 +350,7 @@ let napiAuto = null, keyThere = false, keyBad = 0, toolsOn = false;
 const openSetup = () => { chrome.tabs.create({ url: chrome.runtime.getURL("setup.html") }); window.close(); };
 $("keyBtn").addEventListener("click", openSetup);
 $("napiGo").addEventListener("click", openSetup);
-const NAPI_MISS = "You're missing missions and XP, map win rates, the session tracker, streak bonus, roles, best maps and the share card.";
+const NAPI_MISS = "You're missing missions and XP, map win rates, the session tracker, streak bonus, roles, FACEIT Elo, best maps and the share card.";
 function napiShow() {
   const why = !keyThere ? "key" : keyBad ? "bad" : napiAuto ? "auto" : "";
   $("napiNote").hidden = !why;
@@ -562,7 +562,7 @@ $("hTest").addEventListener("click", async () => {
 });
 $("cClear").addEventListener("click", () => {
   chrome.storage.local.get(null, (all) => {
-    const keys = Object.keys(all || {}).filter((k) => k.startsWith("ka:"));
+    const keys = Object.keys(all || {}).filter((k) => k.startsWith("ka:") || k === "faceitSeen");
     const done = () => { $("cClear").textContent = "Cleared ✓"; renderDiag(); setTimeout(() => { $("cClear").textContent = "Clear cache"; }, 1500); };
     keys.length ? chrome.storage.local.remove(keys, done) : done();
   });

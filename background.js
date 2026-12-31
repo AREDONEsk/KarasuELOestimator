@@ -1,5 +1,6 @@
 // Service worker. Needs no extra permission: opening or switching to a tab and flashing a window in the taskbar are open to
 // every extension.
+importScripts("faceit.js"); // FACEIT Elo by Steam ID
 
 // ---------- the API key page, and tidying up (v8.0.9) ----------
 // Karasu asks every user to have their own API key, so a new install opens the page that explains it (setup.html). People who
