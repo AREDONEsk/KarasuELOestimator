@@ -441,6 +441,19 @@ $("featMuteAnim").addEventListener("change", () => chrome.storage.sync.set({ fea
   });
 }
 
+// Player thumbs (thumbs.js, v9.0.2): off until turned on here or in the match room's question.
+if (globalThis.KeeThumbs?.ready) {
+  const box = $("featThumbs"), del = $("thumbsForget");
+  $("thumbsRow").hidden = false;
+  chrome.storage.sync.get({ featThumbs: null }, (v) => { box.checked = v.featThumbs === true; });
+  box.addEventListener("change", () => chrome.storage.sync.set({ featThumbs: box.checked }));
+  del.addEventListener("click", async (e) => {
+    e.preventDefault(); // it sits in the switch's label
+    del.textContent = "Deleting…";
+    try { const n = await KeeThumbs.forget(); del.textContent = n === 1 ? "1 vote deleted" : `${n} votes deleted`; } catch { del.textContent = "Didn't work, try again"; }
+  });
+}
+
 // Diagnostics: each open karasu.live tab keeps its counters in storage.local "diag:<id>" (content.js);
 // here they are added up. Tabs that haven't reported for a day are dropped.
 const DIAG_DAY = 24 * 3600e3;

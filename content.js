@@ -1493,6 +1493,7 @@
     decorateSession();
     decorateFriends();
     decorateMapPrefs();
+    drawThumbs();
     const dropVeto = () => document.querySelectorAll(`[${VBOX}]`).forEach((x) => x.remove());
     if (!feat("featPanel")) { old.forEach((b) => b.remove()); panelHost = null; dropVeto(); lastKey = ""; return; }
     const { teams, finished } = readTeams();
@@ -1846,6 +1847,11 @@
     lineups.set(id, map);
     mapData.delete(id);
     if (map.size && alive()) refresh(true);
+  }
+  // Player thumbs (thumbs.js, v9.0.2): who is on this page.
+  function drawThumbs() {
+    const T = globalThis.KeeThumbs, id = noApi() ? null : pageMatchId();
+    if (T?.ready) T.draw({ path: location.pathname, id, match: (id && rooms.get(id)) || null, me: me17() });
   }
   async function loadLineup() {
     const id = pageMatchId();
@@ -9082,7 +9088,7 @@
     if (!alive()) { watcher.disconnect(); return; }
     keepPanel(); // before the next frame, so a dropped panel never shows as a gap
     // Ignore changes inside our own boxes and the row decorations being added or removed.
-    const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX) || n.hasAttribute(PFBOX) || n.hasAttribute(DBOX) || n.hasAttribute(QBOX) || n.hasAttribute(XBOX) || n.hasAttribute(FBOX) || n.hasAttribute(SWBOX) || n.hasAttribute(SW_GAP));
+    const ours = (n) => n.nodeType === 1 && (n.hasAttribute(RBOX) || n.hasAttribute(VBOX) || n.hasAttribute(PFBOX) || n.hasAttribute(DBOX) || n.hasAttribute(QBOX) || n.hasAttribute(XBOX) || n.hasAttribute(FBOX) || n.hasAttribute(SWBOX) || n.hasAttribute(SW_GAP) || n.hasAttribute("data-kee-thumbs"));
     if (records.every((r) => (r.target.closest && r.target.closest(`[${BOX}]`))
       || ((r.addedNodes.length || r.removedNodes.length) && [...r.addedNodes, ...r.removedNodes].every(ours)))) return;
     // Someone joined or left your party: Karasu keeps the places and swaps what is in them, so the cards are redrawn

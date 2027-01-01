@@ -320,7 +320,7 @@
   #tabTools .sw input:checked + span::after { transform: translateX(13px); }
   /* v6.5.8: tighter Tools tab so both columns (and open Diagnostics details) fit Chrome's 600 px popup without a scrollbar */
   #tabTools .card { padding: 8px 11px; margin-bottom: 6px; }
-  #toolsRight:has(#dMore:not([hidden])) .ln .win { display: none; } /* room for the numbers without a scrollbar */
+  #toolsRight:has(#dMore:not([hidden])) .ln .win, #toolsRight:has(#dMore:not([hidden])) .th { display: none; } /* room for the numbers without a scrollbar */
   .napi { grid-column: 1 / -1; margin: 0 0 8px; padding: 8px 11px; border: 1px solid #ef4444; border-radius: 9px; background: #2a0d10; color: #fecaca; font-size: 11.5px; line-height: 1.4; } .napi b { color: #fff; }
   .napi .obs { margin-left: 6px; border-color: #16b4dc; background: #16b4dc; color: #041318; } .napi .obs:hover { background: #3cc8ea; border-color: #3cc8ea; color: #041318; }
   /* No working key: red to purple, like the box on Karasu's pages (v8.3.2, Miroslav). */
@@ -339,6 +339,7 @@
   #tabTools .dev { margin-top: 5px; padding-top: 5px; }
   #tabTools .ln .win { margin-top: 4px; padding-top: 5px; }
   #tabTools .health { margin-bottom: 5px; padding: 5px 9px; }
+  .th[hidden] { display: none; } #tabTools .th { padding-top: 7px; padding-bottom: 7px; } #tabTools .th .opt { padding: 0; } .th a { color: #3cc8ea; }
   #tabTools .kv { gap: 1px 10px; font-size: 10.5px; line-height: 1.3; }
   #tabTools .kv .sep { margin: 2px 0; }
   #tabTools .lerr { margin-top: 3px; }
@@ -595,6 +596,10 @@
       <div class="win"><small>Or Chrome <b>⋮ → Cast, save and share → Install page as app</b></small>
         <button type="button" class="obs" id="launchOpen">Open app window</button></div>
     </div>
+    <div class="card th" id="thumbsRow" hidden>
+      <label class="opt"><span class="tx">Player thumbs<small>Anonymous thumbs up or down after a match. Sends your votes and the Steam IDs of players you open to our database. <a href="#" id="thumbsForget">Delete my votes</a></small></span>
+        <span class="sw"><input type="checkbox" id="featThumbs"><span></span></span></label>
+    </div>
     <div class="card ky" id="keyCard">
       <div class="opt"><span class="tx">Karasu API key<small id="keyHint">Checking…</small></span>
         <button type="button" class="obs" id="keyBtn">Set up</button></div>
@@ -630,6 +635,7 @@
   <p>Unofficial. Estimates are based on real Karasu matches and are usually within 1–2 Elo. Not affiliated with Karasu.</p>
 
   <script src="model.js"></script>
+  <script src="thumbs.js"></script>
   <script src="sound.js"></script>
   <script src="api.js"></script>
   <script src="popup.js"></script>

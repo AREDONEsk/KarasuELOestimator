@@ -40,7 +40,7 @@ function answer(w, p) {
 }
 
 // Opens a browser with the mocked site. pages: path -> html (function of the path). Returns { page, go, sent, wrong, w, ... }.
-async function open({ pages, w = world(), sync = {}, local = { obsKey: KEY }, viewport = { width: 1480, height: 1000 }, scale = 1, init } = {}) {
+async function open({ pages, w = world(), sync = {}, local = { obsKey: KEY }, viewport = { width: 1480, height: 1000 }, scale = 1, init, edit } = {}) {
   const browser = await chromium.launch(), context = await browser.newContext({ viewport, deviceScaleFactor: scale }), page = await context.newPage();
   const sent = [], wrong = [], errors = [];
   page.on("pageerror", (e) => { errors.push(e.message); console.error("page error:", e.message); process.exitCode = 1; });
@@ -82,7 +82,7 @@ async function open({ pages, w = world(), sync = {}, local = { obsKey: KEY }, vi
   if (init) await page.addInitScript(...init);
   const go = async (p, ms = 3000) => {
     await page.goto("https://karasu.live" + p);
-    for (const f of SCRIPTS) await page.addScriptTag({ path: path.join(root, f) });
+    for (const f of SCRIPTS) await page.addScriptTag(edit ? { content: edit(f, fs.readFileSync(path.join(root, f), "utf8")) } : { path: path.join(root, f) });
     await page.waitForTimeout(ms);
   };
   return { browser, page, go, sent, wrong, errors, w };
